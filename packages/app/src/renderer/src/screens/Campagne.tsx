@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState, type ReactNode } from "react";
-import type { ResultatAchat } from "@magic-trims/core";
+import { clesPossedees, type ResultatAchat } from "@magic-trims/core";
 import { OnlineTables, type TablesEnLigne } from "../components/OnlineTables";
 import type { Community } from "../community";
 import { storage, type SavedDeck } from "../storage";
@@ -13,6 +13,7 @@ import { Ouverture } from "../campagne/Ouverture";
 import { useEchap } from "../components/useEchap";
 import { compteDe, useAchats, useBoutique, useDonneesCampagne } from "../campagne/useCampagne";
 import { useCampagneDecks } from "../campagne-decks";
+import { deckDuJoueur } from "../deck-analyse";
 import { Bandeau, type LienBandeau } from "../accueil/Bandeau";
 import { Heros, illustrationsTuiles } from "../accueil/Heros";
 import { Panneau } from "../accueil/Panneau";
@@ -106,7 +107,8 @@ function CampagneConnectee(props: PropsCampagne & { conn: NonNullable<ReturnType
   // Les decks servent à l'accueil et au classement (illustration) ; la page « Decks » charge les siens.
   const prog = useCampagneDecks(commence && (page === "accueil" || page === "classement"));
   const decks = prog.decks ?? [];
-  const deck = decks.find((d) => d.id === choisi) ?? decks[0];
+  const possedees = useMemo(() => clesPossedees(prog.collection ?? []), [prog.collection]);
+  const deck = deckDuJoueur(decks, choisi, possedees);
   const choisir = (d: SavedDeck) => {
     setChoisi(d.id);
     storage.setSelectedCampaignDeck(d.id);

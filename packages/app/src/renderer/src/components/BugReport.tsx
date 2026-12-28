@@ -1,5 +1,6 @@
 import { texteErreur } from "../erreurs";
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import {
   BUG_TEXT_MAX,
   BUG_TITLE_MAX,
@@ -58,7 +59,8 @@ export function BugReportButton(props: { className?: string }) {
       <button className={props.className ?? "link"} data-testid="signaler-bug" title="Signaler un bug (capture et journal de partie joints)" onClick={() => void open()}>
         🐞 Signaler un bug
       </button>
-      {form && <BugReportForm thumbnail={form.thumbnail} base={form.base} onClose={() => setForm(null)} />}
+      {/* Hors du menu qui contient le bouton (réglages de la table) : il se referme sans emporter la fenêtre. */}
+      {form && createPortal(<BugReportForm thumbnail={form.thumbnail} base={form.base} onClose={() => setForm(null)} />, document.body)}
     </>
   );
 }

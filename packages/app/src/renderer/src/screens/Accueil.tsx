@@ -4,6 +4,7 @@ import { session, useSession } from "../session";
 import { DECKS_CHANGED, DECKS_SYNCED, storage, type SavedDeck } from "../storage";
 import { useDeckSync } from "../deckSync";
 import { useCommunity } from "../community";
+import { deckDuJoueur } from "../deck-analyse";
 import { OnlineTables, useTablesEnLigne, type TablesEnLigne } from "../components/OnlineTables";
 import { OnlineMembers } from "../components/OnlineMembers";
 import { Historique } from "../historique/Historique";
@@ -114,7 +115,7 @@ export function Accueil() {
   };
 
   const mesTables = tables.data?.tables.filter((t) => t.seated).map((t) => t.id);
-  const deck = decks.find((d) => d.id === choisi) ?? decks[0];
+  const deck = deckDuJoueur(decks, choisi);
   const choisir = (d: SavedDeck) => {
     setChoisi(d.id);
     storage.setSelectedDeck(d.id);

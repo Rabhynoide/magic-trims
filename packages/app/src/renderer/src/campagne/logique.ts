@@ -181,3 +181,10 @@ export function carteVitrine(donnees: DonneesBoosters, edition: EditionBooster, 
   const choix = mythiques.length > 0 ? mythiques : cartes.filter((c) => c.rarete === "r");
   return choix[rang % Math.max(choix.length, 1)] ?? cartes[0] ?? null;
 }
+
+/** Carte précise d'un achat. Un terrain de base n'a pas de numéro dans les données : n'importe laquelle de ses versions dans l'édition. */
+export function carteOuverte<C extends { name: string }>(cartes: Map<string, C> | null, c: { edition: string; numero: string; nom: string }): C | undefined {
+  const edition = `${c.edition.toLowerCase()}/`;
+  if (c.numero) return cartes?.get(edition + c.numero.toLowerCase());
+  return [...(cartes ?? [])].find(([cle, d]) => cle.startsWith(edition) && d.name === c.nom)?.[1];
+}

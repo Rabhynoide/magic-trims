@@ -273,4 +273,16 @@ describe("localizer : traduction des cartes", () => {
     await vi.advanceTimersByTimeAsync(100);
     expect(magic.localizeCards.mock.calls[0]![0].map((c) => c.id)).toEqual(["b"]);
   });
+
+  it("traduireNoms : les noms anglais d'un message sur un deck passent dans la langue du joueur", async () => {
+    poserPont(async () => ({}));
+    const l = await neuf();
+    const { traduireNoms } = await import("../src/renderer/src/localization");
+    const deck = { commanders: [carte("Fire (Lord)")], cards: [{ card: carte("Fire") }, { card: carte("Sol Ring") }, { card: carte("Opt") }] } as never;
+    l.receive("fr", { "Fire (Lord)": fr("Seigneur du feu"), Fire: fr("Feu"), Opt: fr("Choix") });
+    expect(traduireNoms(deck, "Fire (Lord), Fire, Sol Ring")).toBe("Seigneur du feu, Feu, Sol Ring");
+    expect(traduireNoms(deck, "Fire est présent en 2 exemplaires.")).toBe("Feu est présent en 2 exemplaires.");
+    // Pas au milieu d'un mot.
+    expect(traduireNoms(deck, "Options, Opt")).toBe("Options, Choix");
+  });
 });

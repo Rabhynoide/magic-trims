@@ -117,6 +117,7 @@ test("menu des mots-clés à coût alternatif : sneak, web-slinging, freerunning
 
 test("lancer pour le coût de web-slinging : la créature engagée à renvoyer se choisit, puis le sort part sur la pile", async () => {
   appli = await lancer(motsClesCoutAlternatif());
+  await appli.page.getByTestId("bouton-journal").click();
   const { page, ids } = appli;
   await menuDeCarte(page, ids.spider!);
   await page.screenshot({ path: "e2e-captures/menu-web-slinging.png" });
@@ -166,6 +167,7 @@ test("menu d'une capacité activable par tous sur la carte d'un adversaire (Flai
 
 test("capacité activée depuis la zone de commandement (Derevi) : proposée au menu, puis Derevi arrive en jeu", async () => {
   appli = await lancer(activerDepuisCommandement());
+  await appli.page.getByTestId("bouton-journal").click();
   const { page, ids } = appli;
   const entrees = await menuDeCarte(page, ids.derevi!);
   expect(entrees.filter((e) => /^Activer/.test(e))).toHaveLength(1);
@@ -176,6 +178,7 @@ test("capacité activée depuis la zone de commandement (Derevi) : proposée au 
 
 test("« Counter target blue spell » (Red Elemental Blast) : un sort vert de la pile n'est pas cliquable, un bleu l'est", async () => {
   appli = await lancer(cibleParCouleur());
+  await appli.page.getByTestId("bouton-journal").click();
   const { page, ids } = appli;
   await page.locator(`[data-instance-id="${ids.contre}"]`).first().dblclick();
   const bandeau = page.locator(".targeting-banner", { hasText: "Contre rouge" });
@@ -298,6 +301,7 @@ test("bouton « Signaler un bug » en partie : capture, contexte et rapport enre
   await appli.app.evaluate(({ shell }) => {
     shell.openPath = async () => "";
   });
+  await page.getByTestId("engrenage").click();
   await page.getByTestId("signaler-bug").click();
   await expect(page.getByText("Joindre cette capture")).toBeVisible();
   await expect(page.getByText(/le journal complet de la partie/)).toBeVisible();
@@ -324,10 +328,11 @@ test("frise du tour entre les boards : étape en cours, saut d'étape, plus de b
   appli = await lancer(eveil());
   const frise = appli.page.getByTestId("turn-band");
   await expect(frise).toContainText("Tour 1");
-  await expect(frise.getByRole("button")).toHaveCount(12);
+  await expect(frise.locator(".turn-step")).toHaveCount(12);
   await expect(frise.locator('[aria-current="step"]')).toHaveText("Principale");
   await expect(appli.page.locator(".phase-bar")).toHaveCount(0);
-  await expect(frise).not.toContainText("priorité");
+  await expect(frise.locator(".turn-band-owner, .turn-band-steps").first()).not.toContainText("priorité");
+  await expect(frise.locator(".turn-band-steps")).not.toContainText("priorité");
   // Barre du bas : plus de « Tour N · mode » ni de boutons de dé.
   await expect(appli.page.locator(".toolbar")).not.toContainText("Dé 6");
   await expect(appli.page.locator(".toolbar")).not.toContainText("Chacun pour soi");
@@ -338,7 +343,7 @@ test("frise du tour entre les boards : étape en cours, saut d'étape, plus de b
   expect(Math.abs(depuisLeBas - 0.6)).toBeLessThan(0.02);
   await appli.page.screenshot({ path: "e2e-captures/frise-tour.png" });
   // Les étapes ne bougent pas quand l'étape en cours change (cases de largeur égale).
-  const positions = () => frise.getByRole("button").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
+  const positions = () => frise.locator(".turn-step").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
   const avant = await positions();
   // Un clic sur une étape où l'on peut répondre pose puis retire l'arrêt (plus de saut d'étape).
   const entretien = frise.getByTestId("frise-upkeep");
@@ -368,29 +373,30 @@ test("frise du tour entre les boards : étape en cours, saut d'étape, plus de b
   expect(coupesTouche1).toEqual([]);
 });
 
-test("bibliothèque, commandement, cimetière et exil : 2 colonnes au format d'une carte (63 × 88)", async () => {
+test("ses zones en 2 × 2 au format carte ; celles des adversaires en puces dans leur bandeau", async () => {
   appli = await lancer(eveil());
-  for (const zone of await appli.page.locator(".player-body").all()) {
-    const cases = zone.locator(".side-zones > *");
-    await expect(cases).toHaveCount(4);
-    const [bib, cmd, cim, exil] = await Promise.all([0, 1, 2, 3].map(async (i) => (await cases.nth(i).boundingBox())!));
-    for (const b of [bib!, cmd!, cim!, exil!]) expect(Math.abs(b.width / b.height - 63 / 88)).toBeLessThan(0.02);
-    // Colonne 1 : Bibliothèque, Cimetière, Exil ; colonne 2 : Commandement, centré sur la colonne.
-    expect(Math.abs(cim!.x - bib!.x)).toBeLessThan(1);
-    expect(Math.abs(exil!.x - bib!.x)).toBeLessThan(1);
-    expect(cim!.y).toBeGreaterThan(bib!.y);
-    expect(exil!.y).toBeGreaterThan(cim!.y);
-    expect(cmd!.x).toBeGreaterThan(bib!.x);
-    expect(Math.abs(cmd!.y + cmd!.height / 2 - (bib!.y + (exil!.y + exil!.height - bib!.y) / 2))).toBeLessThan(2);
-    // Le tableau est centré verticalement dans la zone du joueur.
-    const zc = (await zone.boundingBox())!;
-    expect(Math.abs(bib!.y - zc.y - (zc.y + zc.height - (exil!.y + exil!.height)))).toBeLessThan(3);
-    // La grille tient dans la zone du joueur, sans être coupée.
-    const z = (await zone.boundingBox())!;
-    expect(exil!.y + exil!.height).toBeLessThanOrEqual(z.y + z.height + 1);
-  }
-  await expect(appli.page.locator('.command-zone [data-testid="carte"]')).toHaveCount(2);
-  await appli.page.screenshot({ path: "e2e-captures/piles-format-carte.png" });
+  const moi = appli.page.locator(".player-area.mine");
+  const cases = moi.locator(".side-zones > *");
+  await expect(cases).toHaveCount(4);
+  const [bib, cmd, cim, exil] = await Promise.all([0, 1, 2, 3].map(async (i) => (await cases.nth(i).boundingBox())!));
+  for (const b of [bib!, cmd!, cim!, exil!]) expect(Math.abs(b.width / b.height - 63 / 88)).toBeLessThan(0.02);
+  // Bibliothèque | Commandement, puis Cimetière | Exil.
+  expect(Math.abs(cim!.x - bib!.x)).toBeLessThan(1);
+  expect(Math.abs(exil!.x - cmd!.x)).toBeLessThan(1);
+  expect(Math.abs(cmd!.y - bib!.y)).toBeLessThan(1);
+  expect(cim!.y).toBeGreaterThan(bib!.y);
+  // La colonne (zones, portrait, nom) tient dans la zone du joueur.
+  const zone = (await moi.boundingBox())!;
+  const bandeau = (await moi.locator(".bandeau").boundingBox())!;
+  expect(bandeau.y + bandeau.height).toBeLessThanOrEqual(zone.y + zone.height + 1);
+  await expect(moi.locator('.command-zone [data-testid="carte"]')).toHaveCount(1);
+  // Adversaire : pas de cases, des puces cliquables.
+  const adversaire = appli.page.locator(".player-area.compact");
+  await expect(adversaire.locator(".side-zones")).toHaveCount(0);
+  await expect(adversaire.locator(".puce-command")).toBeVisible();
+  await adversaire.locator(".puce-command").click();
+  await expect(appli.page.locator('.modal [data-testid="carte"]')).toHaveCount(1);
+  await appli.page.screenshot({ path: "e2e-captures/bandeaux.png" });
 });
 
 test("cartes du champ de bataille : leur taille suit le remplissage", async () => {
@@ -422,6 +428,9 @@ test("colonne du journal : couleurs, zoom au survol d'un nom de carte, ouvrir / 
   appli = await lancer(boardRempli(2));
   const page = appli.page;
   const journal = page.getByTestId("journal");
+  // Fermé par défaut : le bouton « Journal » de la frise l'ouvre.
+  await expect(journal).toHaveCount(0);
+  await page.getByTestId("bouton-journal").click();
   await expect(journal).toBeVisible();
   await expect(page.locator(".preview")).toHaveCount(0);
   await expect(page.locator(".sidebar .chat, .sidebar-chat")).toHaveCount(0);
@@ -613,6 +622,7 @@ test("cible choisie d'office : la source, la cible et la bande s'affichent même
 
 test("« up to one target » : « Passer cette cible » laisse la première vide et vise quand même la suivante", async () => {
   appli = await lancer(ciblesFacultatives());
+  await appli.page.getByTestId("bouton-journal").click();
   const { page, ids } = appli;
   const bandeau = page.locator(".targeting-banner", { hasText: "All Shall Smolder in My Wake" });
   const passer = page.getByTestId("cible-passer");
@@ -674,7 +684,7 @@ test("salon : les decks de la communauté s'affichent dans « Choisir mon deck �
     });
     const { page } = appli;
     await nouvellePartie(page);
-    await page.getByRole("button", { name: "Choisir un deck" }).click();
+    await page.getByRole("button", { name: /^(Choisir un deck|Changer)$/ }).click();
     await page.getByRole("tab", { name: /Communauté/ }).click();
     const ligne = page.locator(".deck-table tbody tr", { hasText: "Deck de Bob" });
     await expect(ligne).toBeVisible({ timeout: 20_000 });
@@ -703,7 +713,7 @@ test("salon : filtres et tri des tableaux de decks (nom, couleurs, tranche, lég
   });
   const { page } = appli;
   await nouvellePartie(page);
-  await page.getByRole("button", { name: "Choisir un deck" }).click();
+  await page.getByRole("button", { name: /^(Choisir un deck|Changer)$/ }).click();
   const noms = () => page.locator(".deck-table tbody tr .deck-name strong").allTextContents();
   await expect(page.locator(".deck-table tbody tr")).toHaveCount(2, { timeout: 20_000 });
   // Plus de colonne « Format ».
@@ -778,7 +788,7 @@ test("fenêtre du deck : stats (courbe, couleurs, sources) et mains d'essai avec
   });
   const { page } = appli;
   await nouvellePartie(page);
-  await page.getByRole("button", { name: "Choisir un deck" }).click();
+  await page.getByRole("button", { name: /^(Choisir un deck|Changer)$/ }).click();
   await page.locator(".deck-table tbody tr", { hasText: "Deck stats" }).locator("td.deck-name").click();
   await page.getByTestId("onglet-stats").click();
   await expect(page.getByTestId("stats-resume")).toContainText("100 cartes · 39 terrains · 61 autres cartes");
@@ -1031,7 +1041,7 @@ test("table à cinq dans une petite fenêtre : les quatre adversaires sur une ra
       }),
     )
     .toBeGreaterThanOrEqual(8);
-  expect((await zones.first().locator(".pile").first().boundingBox())!.height).toBeGreaterThan(40);
+  await expect(zones.first().locator(".puce-library")).toBeInViewport();
   await page.screenshot({ path: "e2e-captures/table-a-cinq.png" });
 });
 
@@ -1090,18 +1100,17 @@ test("« you may sacrifice a creature » : après « Oui », la question s'effac
   const passer = page.getByRole("button", { name: /Passer/ }).first();
   const question = page.locator(".choice-dock .targeting-banner", { hasText: "Autel du caveau" });
   const bandeau = page.locator(".table-main > .targeting-banner", { hasText: "à sacrifier" });
-  await page.getByTestId("bouton-journal").click();
   await expect(page.locator(".table.log-closed")).toHaveCount(1);
   await passer.click();
   await expect(page.locator(".center-stack")).toBeVisible();
   await passer.click();
-  await question.getByRole("button", { name: "Oui" }).click();
+  await page.getByTestId("touche-3").click();
   await expect(bandeau).toBeVisible();
   await expect(question).toHaveCount(0);
   await page.screenshot({ path: "e2e-captures/sacrifice-facultatif.png" });
-  // Clic réel : Playwright échoue si un autre élément (la languette du journal) couvre le bouton.
+  // Clic réel : Playwright échoue si un autre élément couvre le bouton.
   await bandeau.getByRole("button", { name: "Annuler" }).click({ timeout: 5000 });
-  await question.getByRole("button", { name: "Oui" }).click();
+  await page.getByTestId("touche-3").click();
   await page.locator(`[data-instance-id="${ids.ours}"]`).first().click({ timeout: 5000 });
   await expect(question).toHaveCount(0);
   await expect(bandeau).toHaveCount(0);

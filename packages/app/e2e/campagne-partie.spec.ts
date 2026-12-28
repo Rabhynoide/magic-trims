@@ -94,7 +94,7 @@ test("Campagne : partie à deux, victoire par abandon, pièces et Elo à l'écra
     await vie.pressSequentially("30", { delay: 60 });
     await vie.press("Enter");
     await expect(vie).toHaveValue("30");
-    await page.getByRole("button", { name: "Choisir un deck" }).click();
+    await page.getByRole("button", { name: /^(Choisir un deck|Changer)$/ }).click();
     await page.getByRole("row", { name: /Deck d.Alice/ }).first().click();
     await expect(page.locator(".chosen-deck")).toContainText("Deck d'Alice");
     await page.screenshot({ path: join(CAPTURES, "20-salon-campagne.png") });
@@ -172,7 +172,7 @@ test("Campagne : d'un compte neuf à la partie lancée contre un bot", async () 
     await page.getByTestId("ouverture-fermer").click().catch(() => page.keyboard.press("Escape"));
     await page.getByTestId("depart-jouer").click();
     await page.getByRole("button", { name: "Créer une partie de Campagne" }).click();
-    await page.getByRole("button", { name: "Choisir un deck" }).click();
+    await page.getByRole("button", { name: /^(Choisir un deck|Changer)$/ }).click();
     await page.getByRole("row", { name: new RegExp(nom) }).first().locator(".deck-colors").click({ timeout: 60_000 });
     await expect(page.locator(".chosen-deck")).toContainText(nom);
     // Seul à table : la partie ne se lance pas.
@@ -195,7 +195,6 @@ test("Campagne : d'un compte neuf à la partie lancée contre un bot", async () 
     expect(decks.filter((d) => !d.deleted).map((d) => d.name)).toEqual([nom]);
 
     // Blessures de commandant : affichées, jamais modifiables d'un clic (un adversaire pouvait en recevoir 21).
-    await expect(page.getByTestId("blessures-commandant").first()).toBeVisible();
     await expect(page.getByTestId("blessures-commandant").getByRole("button")).toHaveCount(0);
     // Coupure du serveur : un seul bandeau tant qu'elle dure, puis la partie reprend sans rien faire.
     await serveur.close();
@@ -283,7 +282,7 @@ async function tableEnLigne(noms: string[], regler: (hote: GameClient) => void =
     );
     await page.reload();
     await page.getByRole("button", { name: "Rejoindre" }).click();
-    await page.getByRole("button", { name: "Choisir un deck" }).click();
+    await page.getByRole("button", { name: /^(Choisir un deck|Changer)$/ }).click();
     await page.getByRole("row", { name: /Deck d.Alice/ }).first().click();
     // Même avec des réglages longs ou une petite fenêtre, le bouton reste à l'écran sans défiler.
     await expect(page.getByTestId("ready-button")).toBeInViewport({ ratio: 1 });
@@ -309,8 +308,8 @@ test("table en ligne à trois : joueur déconnecté signalé, vote, abandon, pui
   await mkdir(CAPTURES, { recursive: true });
   const { page, joueurs, asseoir, fermer } = await tableEnLigne(["Bruno", "Chloé"]);
   try {
-    // Même commandant partout : le nom du joueur les distingue.
-    await expect(page.getByTestId("blessures-commandant").filter({ hasText: "(Bruno)" }).first()).toBeVisible();
+    // Aucune blessure de commandant reçue : pas de pastille.
+    await expect(page.getByTestId("blessures-commandant")).toHaveCount(0);
     await expect(page.getByTestId("joueur-deconnecte")).toHaveCount(0);
     // Sans chrono : la table dit qui elle attend après deux secondes, sauf à ce joueur lui-même.
     const aQui = (await page.getByTestId("turn-band").textContent())!;
@@ -333,11 +332,13 @@ test("table en ligne à trois : joueur déconnecté signalé, vote, abandon, pui
     await asseoir("Chloé");
     await expect(page.getByTestId("joueur-deconnecte")).toHaveCount(0);
 
+    await page.getByTestId("engrenage").click();
     await page.getByRole("button", { name: "Abandonner" }).click();
     await expect(page.getByText("éliminé (abandon)")).toBeVisible();
     await expect(page.getByRole("button", { name: "Abandonner" })).toHaveCount(0);
     await page.screenshot({ path: join(CAPTURES, "41-elimine.png") });
     // De retour à l'accueil : reprendre sa place, sans « Regarder » à côté des joueurs de sa propre table.
+    await page.getByTestId("engrenage").click();
     await page.getByRole("button", { name: "Quitter" }).click();
     await expect(page.getByRole("button", { name: "Reprendre ma place" })).toBeVisible();
     await expect(page.getByTestId("membres-en-ligne")).toContainText("Bruno · en partie");

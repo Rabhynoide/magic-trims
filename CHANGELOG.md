@@ -5,6 +5,12 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Decks : les cartes manquantes et les messages de légalité donnent le nom des cartes dans ta langue (PR 1102)
+- Table de jeu : frise du tour plus lisible, réglages de partie (signaler un bug, abandonner, quitter) dans un seul bouton, journal fermé par défaut (PR 1101).
+- Campagne : les terrains de base des boosters s'affichent avec leur image, et une carte achetée porte son nom traduit (PR 1100)
+- Table de jeu : chaque joueur a son portrait de commandant avec ses points de vie, un état « Son tour » ou « Attaqué », et les zones des adversaires tiennent en puces cliquables (PR 1099).
+- **Correctif : bot figé sur l'ordre de ses capacités** : en ligne, un bot dont plusieurs capacités se déclenchaient en même temps pendant le tour d'un autre joueur ne choisissait jamais leur ordre et la partie restait bloquée. Deux autres blocages du même genre sont corrigés (commandant à remettre en zone de commandement pendant un choix de mana, joueur actif qui abandonne). Le chrono de réflexion couvre aussi ces choix. Moteur 285 (PR 1098).
+- Page Decks : la recherche et les filtres répondent tout de suite, même avec plus de cent decks (PR 1097)
 - Le salon d'une table a une nouvelle présentation : une grande case par joueur avec son commandant, les réglages à droite (PR 1096).
 - Synchronisation des decks : un titre trop long ou un deck refusé par le serveur ne bloque plus les autres decks (PR 1095)
 - « Nouvelle partie » dit d'écrire ton nom quand il manque, et l'aide de « Importer un deck » tient en trois lignes, une par site (PR 1094)

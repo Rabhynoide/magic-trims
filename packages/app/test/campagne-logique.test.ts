@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import type { CarteCollection, DonneesBoosters } from "@magic-trims/core";
-import { apercuEditions, cleCarte, compteParEdition, comparerNumeros, couleursDe, editionsHorsBoosters, ensembleCollection, entreesEdition, filtrer, pourcentage, SANS_FILTRE, type InfosCarte } from "../src/renderer/src/campagne/logique";
+import { apercuEditions, carteOuverte, cleCarte, compteParEdition, comparerNumeros, couleursDe, editionsHorsBoosters, ensembleCollection, entreesEdition, filtrer, pourcentage, SANS_FILTRE, type InfosCarte } from "../src/renderer/src/campagne/logique";
 import { envoyer, nouvelIdentifiant, operationEnAttente, reponseDefinitive, type Operation, type Stockage } from "../src/renderer/src/campagne/operations";
 
 const donnees = JSON.parse(readFileSync(new URL("../../core/src/progression/donnees/editions.json", import.meta.url), "utf8")) as DonneesBoosters;
@@ -130,5 +130,16 @@ describe("achats rejouables sans double débit", () => {
     const s = stockage();
     await envoyer("a", conn, { opId: "1", demande: { type: "booster" }, depuis: 1 }, async () => ({ ok: false, error: "", status: 0 }), s);
     expect(operationEnAttente("b", s)).toBeNull();
+  });
+});
+
+describe("carte d'un booster ouvert", () => {
+  const cartes = new Map([["dtk/10", { name: "Roast" }], ["m20/270", { name: "Mountain" }], ["dtk/256", { name: "Swamp" }], ["dtk/257", { name: "Swamp" }]]);
+
+  it("retrouve la carte par son numéro, et un terrain de base (sans numéro) par son nom dans son édition", () => {
+    expect(carteOuverte(cartes, { edition: "DTK", numero: "10", nom: "Roast" })).toBe(cartes.get("dtk/10"));
+    expect(carteOuverte(cartes, { edition: "DTK", numero: "", nom: "Swamp" })).toBe(cartes.get("dtk/256"));
+    expect(carteOuverte(cartes, { edition: "DTK", numero: "", nom: "Mountain" })).toBeUndefined();
+    expect(carteOuverte(null, { edition: "DTK", numero: "", nom: "Swamp" })).toBeUndefined();
   });
 });

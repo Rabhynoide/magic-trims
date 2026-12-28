@@ -1,19 +1,16 @@
-import { useAttendus } from "./attendus";
+import { Bandeau, attaquantsDe } from "./bandeau";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useStackTargets } from "../../components/StackTargets";
-import { isArchenemy, playableIds, MANA_LABELS, MANA_TYPES, manaRestrictionLabel, TURN_TIMER_WARNING_SECONDS, playersChoosingOpeningHand, counterLabel, starEnemies, battlefieldCardWidth, type CardView, type GameView, type PlayerId, type VisibleCardView } from "@magic-trims/core";
+import { playableIds, TURN_TIMER_WARNING_SECONDS, playersChoosingOpeningHand, battlefieldCardWidth, type CardView, type GameView, type PlayerId, type VisibleCardView } from "@magic-trims/core";
 import { Card } from "../../components/Card";
-import { battlefieldRow, cardImage, cardName, manaSymbolUrl } from "../../cards";
+import { battlefieldRow, cardImage, cardName } from "../../cards";
 import { libraryTopItems } from "../../menus";
 import { session, useSession } from "../../session";
-import { useSignaledBy } from "../../signals";
 import { sleeveCss } from "../../sleeves";
 import { ui, useUi } from "../../ui-store";
-import { act, type ZoneTarget, sameSide, hasPriority, useDrop, tapOrProduce, targetProps, playCard, openCardMenu } from "./utils";
+import { act, type ZoneTarget, sameSide, useDrop, tapOrProduce, targetProps, playCard, openCardMenu } from "./utils";
 import { type CombatUi } from "./combat";
-import { DungeonBadge } from "./choix-cartes";
 import { largeurCartesAdversaire } from "./taille-cartes";
-import { estCoequipier, numeroEquipe } from "./equipes";
 import { groupIdentical, type PermanentGroup } from "./piles";
 
 /**
@@ -56,6 +53,7 @@ export function PlayerArea(props: {
   const p = view.players[playerId]!;
   const isMe = playerId === view.viewerId;
   const sleeve = sleeveCss(p.sleeve);
+  const bandeau = <Bandeau view={view} playerId={playerId} compact={props.compact === true} onOpenZone={props.onOpenZone} />;
   const battlefieldDrop = useDrop({ zone: "battlefield", playerId }, view);
   const commandDrop = useDrop({ zone: "command", playerId }, view);
   const graveDrop = useDrop({ zone: "graveyard", playerId }, view);
@@ -66,18 +64,10 @@ export function PlayerArea(props: {
   const topKnown = topCandidate && !topCandidate.hidden ? topCandidate : null;
   const topImg = topKnown ? cardImage(view, topKnown, "small") : null;
   const active = sameSide(view, view.turn.activePlayerId, playerId);
-  const priority = hasPriority(view, playerId);
-  const attendu = useAttendus(view).includes(playerId);
   const eliminated = view.outcome.eliminated[playerId];
-  // Cartes en main que le serveur nous montre : coéquipier du Géant à deux têtes, main révélée par un effet.
-  const mainVisible = p.zones.hand.some((c) => !c.hidden);
   const size = props.compact ? "tiny" : "small";
   const { targeting, boardPick } = useUi();
   const stackTargets = useStackTargets();
-  const signaledBy = useSignaledBy("player", playerId);
-  // Le salon reste tenu à jour pendant la partie : c'est lui qui dit qui a perdu la connexion.
-  const absent = useSession().lobby?.players.some((j) => j.id === playerId && !j.isBot && !j.connected) ?? false;
-  const playerTarget = targeting?.specs[targeting.index]?.player && !p.hasConceded;
 
   // Une Aura ou un Équipement s'affiche sur la carte hôte, même si celle-ci est
   // à un autre joueur (Pacifisme posé sur une créature adverse).
@@ -166,141 +156,16 @@ export function PlayerArea(props: {
 
   return (
     <section
-      className={`player-area ${props.compact ? "compact" : "mine"} ${active ? "active" : ""} ${eliminated ? "eliminated" : ""}`}
+      className={`player-area ${props.compact ? "compact" : "mine"} ${active ? "active" : ""} ${attaquantsDe(view, playerId) > 0 ? "attaque" : ""} ${eliminated ? "eliminated" : ""}`}
       style={sleeve ? ({ "--sleeve": sleeve } as React.CSSProperties) : undefined}
     >
-      <header
-        className={`player-header ${stackTargets.players.has(playerId) ? "stack-targeted" : ""} ${signaledBy.length > 0 ? "signaled" : ""}`}
-        data-player-id={playerId}
-        data-signale={signaledBy.length > 0 ? signaledBy.join(", ") : undefined}
-        onMouseDown={(e) => {
-          // Clic molette sur l'en-tête : montre ce joueur aux autres.
-          if (e.button !== 1) return;
-          e.preventDefault();
-          session.signal({ kind: "player", id: playerId });
-        }}
-      >
-        <strong className="player-name">{p.name}</strong>
-        {playerTarget && (
-          <button className="primary small" onClick={() => ui.pickTarget({ kind: "player", id: playerId })}>
-            Cibler
-          </button>
-        )}
-        {priority && <span className="badge badge-priority">priorité</span>}
-        {attendu && !priority && !absent && (
-          <span className="badge badge-priority" title="La table attend une décision de ce joueur." data-testid="joueur-attendu">
-            attendu
-          </span>
-        )}
-        {view.turnControl?.controlledId === playerId && (
-          <span className="badge badge-warn" title="Un effet comme Mindslaver : le contrôleur prend toutes les décisions de ce joueur pendant ce tour, avec ses cartes et ses ressources.">
-            tour contrôlé par {view.players[view.turnControl.controllerId]?.name ?? "un joueur"}
-          </span>
-        )}
-        <PlayerTags view={view} playerId={playerId} />
-        {eliminated && <span className="badge badge-warn">éliminé ({eliminated})</span>}
-        {absent && !eliminated && !view.outcome.winners && (
-          <span className="badge badge-warn" title="Ce joueur a perdu la connexion : la partie l'attend." data-testid="joueur-deconnecte">
-            déconnecté
-          </span>
-        )}
-        {view.monarch === playerId && (
-          <span className="badge badge-ok" title="Monarque : pioche une carte au début de son étape de fin.">
-            ♛ monarque
-          </span>
-        )}
-        {view.initiative === playerId && (
-          <span className="badge badge-ok" title="Initiative : s'aventure dans Undercity au début de son entretien ; un joueur dont les créatures le blessent au combat la prend.">
-            initiative
-          </span>
-        )}
-        {(p.dungeon || p.completedDungeons?.length) && <DungeonBadge player={p} />}
-        {p.ring && (
-          <span
-            className="badge badge-ok"
-            title={`L'Anneau l'a tenté ${p.ring.tempted} fois (niveau ${Math.min(4, p.ring.tempted)})${(() => {
-              const bearer = p.zones.battlefield.find((c) => c.instanceId === p.ring!.bearer);
-              return bearer ? ` ; porteur : ${cardName(view, bearer)}` : "";
-            })()}`}
-          >
-            💍 Anneau {Math.min(4, p.ring.tempted)}
-          </span>
-        )}
-        {p.speed !== undefined && (
-          <span className={`badge${p.speed >= 4 ? " badge-ok" : ""}`} title="Vitesse : augmente de 1 une fois par tour quand un adversaire perd des points de vie pendant son tour (au plus 4, vitesse maximale).">
-            vitesse {p.speed}{p.speed >= 4 ? " (max)" : ""}
-          </span>
-        )}
-        {p.untilNextTurn?.protection && (
-          <span className="badge badge-ok" title="Jusqu'à son prochain tour : ni ciblé, ni blessé">
-            protection contre tout
-          </span>
-        )}
-        {p.untilNextTurn?.lifeCantChange && (
-          <span className="badge badge-ok" title="Jusqu'à son prochain tour, ses points de vie ne peuvent pas changer">
-            PV figés
-          </span>
-        )}
-        <Stepper
-          label="PV"
-          value={p.life}
-          className="life"
-                  />
-        <Stepper
-          label="Poison"
-          value={p.poison}
-                  />
-        {!isMe && mainVisible && (
-          <button
-            className="hand-count"
-            title={`Voir la main de ${p.name} (${p.zones.hand.length} carte(s))`}
-            data-testid="voir-main"
-            onClick={() => props.onOpenZone({ zone: "hand", playerId })}
-          >
-            <span className="hand-count-icon" aria-hidden="true" />
-            {p.zones.hand.length}
-            <small>voir la main</small>
-          </button>
-        )}
-        {!isMe && !mainVisible && (
-          <span className="hand-count" title={`${p.zones.hand.length} carte(s) en main`}>
-            <span className="hand-count-icon" aria-hidden="true" />
-            {p.zones.hand.length}
-            <small>en main</small>
-          </span>
-        )}
-        <ManaPoolView view={view} playerId={playerId} />
-        {Object.entries(p.counters).map(([kind, n]) => (
-          <Stepper
-            key={kind}
-            label={counterLabel(kind)}
-            value={n}
-          />
-        ))}
-        {p.assistOffer && p.assistOffer.turn === view.turn.number && (
-          <span className="badge badge-ok" title="Aide (assist) : cet autre joueur paiera une part du coût générique de son prochain sort avec l'aide.">
-            aide de {view.players[p.assistOffer.from]?.name} : {"{"}{p.assistOffer.amount}{"}"}
-          </span>
-        )}
-        {!isMe && !view.spectator && !view.outcome.winners && (
-          <button
-            className="link small"
-            title="Aide (assist) : proposer de payer une part du coût générique de son prochain sort avec l'aide, depuis ta réserve de mana."
-            onClick={async () => {
-              const value = await ui.askNumber(`Aider ${p.name} : combien de mana générique payer au plus (0 pour retirer) ?`, 2, 0);
-              if (value !== null) void act({ type: "offerAssist", playerId, amount: value });
-            }}
-          >
-            aider
-          </button>
-        )}
-      </header>
-
-      <CommanderDamage view={view} playerId={playerId} />
+      {props.compact && bandeau}
 
       <div className="player-body">
-        {/* 2 colonnes au format carte (demande du user) : Bibliothèque, Cimetière, Exil empilés à gauche, Commandement à droite, le tout centré verticalement. */}
-        <div className="side-zones" style={{ "--rows": p.zones.phasedOut?.length > 0 ? 4 : 3 } as React.CSSProperties}>
+        {/* Sa colonne : zones en 2 × 2 au format carte (Bibliothèque, Commandement / Cimetière, Exil), puis son portrait. Les adversaires ont des puces dans leur bandeau. */}
+        {!props.compact && (
+        <div className="colonne-moi">
+        <div className="side-zones" style={{ "--rows": p.zones.phasedOut?.length > 0 ? 3 : 2 } as React.CSSProperties}>
           <div
             className={`pile ${libraryDrop.className}`}
             data-zone="library"
@@ -382,6 +247,9 @@ export function PlayerArea(props: {
             />
           )}
         </div>
+        {bandeau}
+        </div>
+        )}
 
         <div
           ref={battlefieldRef}
@@ -408,138 +276,6 @@ export function PlayerArea(props: {
         </div>
       </div>
     </section>
-  );
-}
-
-function PlayerTags(props: { view: GameView; playerId: PlayerId }) {
-  const { view, playerId } = props;
-  const salon = useSession().lobby;
-  const tags: string[] = [];
-  if (view.settings.mode !== "supervillainRumble" && isArchenemy(view, playerId)) tags.push("archenemy");
-  const mode = view.settings.mode;
-  if (mode === "teams" || mode === "twoHeadedGiant" || mode === "archenemy") {
-    if (mode !== "archenemy") tags.push(`équipe ${numeroEquipe(view, playerId, salon)}`);
-    if (estCoequipier(view, playerId)) tags.push("coéquipier");
-  }
-  if (mode === "star" && playerId === view.viewerId) {
-    tags.push(
-      `ennemis : ${starEnemies(view as never, playerId)
-        .map((id) => view.players[id]!.name)
-        .join(", ")}`,
-    );
-  }
-  return (
-    <>
-      {tags.map((t) => (
-        <span key={t} className="badge">
-          {t}
-        </span>
-      ))}
-    </>
-  );
-}
-
-/**
- * Réserve de mana. La sienne : clic pour ajouter, clic droit pour dépenser.
- * Celle des autres : seulement le mana présent.
- */
-function ManaPoolView(props: { view: GameView; playerId: PlayerId }) {
-  const { view, playerId } = props;
-  const pool = view.players[playerId]!.manaPool;
-  if (!pool) return null;
-  const reserved = view.players[playerId]!.restrictedMana ?? [];
-  const isMe = playerId === view.viewerId;
-  const shown = MANA_TYPES.filter((m) => isMe || pool[m] > 0);
-  if (shown.length === 0) return null;
-  return (
-    <span className="mana-pool" title="Réserve de mana">
-      {shown.map((m) => (
-        <span
-          key={m}
-          className={`mana ${pool[m] > 0 ? "has" : ""}`}
-          aria-label={`Mana ${MANA_LABELS[m]} : ${pool[m]}`}
-        >
-          <img src={manaSymbolUrl(m)} alt={m} />
-          {pool[m] > 0 && <span className="mana-count">{pool[m]}</span>}
-        </span>
-      ))}
-      {isMe && view.players[playerId]!.lifeForMana === view.turn.number && (
-        // Channel : payer 1 PV pour ajouter {C}, à tout moment où une capacité de mana peut être activée (jusqu'à la fin du tour).
-        <button className="mana-life" data-testid="payer-pv-mana" title="Payer 1 point de vie pour ajouter {C} (jusqu'à la fin du tour)" onClick={() => void act({ type: "payLifeForMana" })}>
-          1 PV → <img src={manaSymbolUrl("C")} alt="C" />
-        </button>
-      )}
-      {reserved.length > 0 && (
-        <span className="mana-reserved" title="Mana réservé à certains sorts">
-          {reserved.map((r) => `{${r.mana}}`).join("")} ({[...new Set(reserved.map((r) => manaRestrictionLabel(r)))].join(", ")})
-        </span>
-      )}
-    </span>
-  );
-}
-
-function Stepper(props: { label: string; value: number; onChange?: (delta: number) => void; className?: string }) {
-  const { onChange } = props;
-  // Sans `onChange` (jeu manuel désactivé) : simple affichage de la valeur.
-  if (!onChange) {
-    return (
-      <span className={`stepper ${props.className ?? ""}`}>
-        <span className="stepper-value">
-          {props.value}
-          <small>{props.label}</small>
-        </span>
-      </span>
-    );
-  }
-  return (
-    <span className={`stepper ${props.className ?? ""}`} title="Maj+clic : ±5">
-      <button onClick={(e) => onChange(e.shiftKey ? -5 : -1)} aria-label={`${props.label} moins`}>
-        −
-      </button>
-      <span className="stepper-value">
-        {props.value}
-        <small>{props.label}</small>
-      </span>
-      <button onClick={(e) => onChange(e.shiftKey ? 5 : 1)} aria-label={`${props.label} plus`}>
-        +
-      </button>
-    </span>
-  );
-}
-
-/** Blessures reçues de chaque commandant adverse : comptées par le moteur, jamais modifiables à la main. */
-function CommanderDamage(props: { view: GameView; playerId: PlayerId }) {
-  const { view, playerId } = props;
-  const p = view.players[playerId]!;
-  const commanders: VisibleCardView[] = [];
-  for (const other of Object.values(view.players)) {
-    if (other.id === playerId) continue;
-    if (view.settings.sharedTeamLife && view.teams.some((t) => t.includes(other.id) && t.includes(playerId))) continue;
-    for (const cards of Object.values(other.zones)) {
-      for (const c of cards) if (!c.hidden && c.isCommander) commanders.push(c);
-    }
-  }
-  if (commanders.length === 0) return null;
-  return (
-    <div className="commander-damage">
-      {commanders.map((c) => {
-        const dmg = p.commanderDamage[c.instanceId] ?? 0;
-        const name = cardName(view, c).split(",")[0];
-        // Deux adversaires jouent le même commandant : le nom du joueur les distingue.
-        const joueur = view.players[c.ownerId]?.name ?? "?";
-        const homonyme = commanders.some((autre) => autre !== c && cardName(view, autre) === cardName(view, c));
-        return (
-          <span
-            key={c.instanceId}
-            className={`cmd-chip ${dmg >= view.settings.commanderDamageLimit ? "lethal" : ""}`}
-            title={`Blessures de combat reçues de ${cardName(view, c)} (${joueur}) : ${dmg} sur ${view.settings.commanderDamageLimit}`}
-            data-testid="blessures-commandant"
-          >
-            <span className="cmd-chip-nom">{name}</span> {homonyme && <span>({joueur})</span>} <span>{dmg}</span>
-          </span>
-        );
-      })}
-    </div>
   );
 }
 

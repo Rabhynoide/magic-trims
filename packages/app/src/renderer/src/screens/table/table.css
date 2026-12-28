@@ -1,0 +1,591 @@
+/* Table de jeu (maquette « avec portrait ») : bandeaux des joueurs. Couleurs : or = son tour, rouge = attaqué. */
+.table {
+  --or: #f0c05a;
+  --rouge: #ee5a52;
+  --encre: #0a1215;
+  --creme: #f3efe6;
+}
+.table .player-area {
+  container: joueur / inline-size;
+  border-radius: 10px;
+}
+.table .player-area.active {
+  border-color: var(--or);
+  box-shadow: inset 0 0 0 1px var(--or);
+}
+.table .player-area.attaque {
+  border-color: var(--rouge);
+  box-shadow: inset 0 0 0 1px var(--rouge);
+}
+.bandeau {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  flex: none;
+  padding-bottom: 8px;
+}
+.bandeau.ciblable {
+  cursor: pointer;
+}
+.bandeau.ciblable .portrait {
+  box-shadow: 0 0 0 3px var(--accent-strong);
+}
+.portrait {
+  position: relative;
+  flex: none;
+  display: flex;
+  width: 108px;
+  height: 80px;
+  border-radius: 10px;
+  background: var(--encre);
+  box-shadow: 0 0 0 1px rgb(243 239 230 / 0.45);
+}
+.table .player-area.active .portrait {
+  box-shadow: 0 0 0 3px var(--or);
+}
+.table .player-area.attaque .portrait {
+  box-shadow: 0 0 0 3px var(--rouge);
+}
+/* Deux commandants (partenaires) : le portrait se partage en deux. */
+.portrait img {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 20%;
+  border-radius: 10px;
+}
+.portrait img + img {
+  border-radius: 0 10px 10px 0;
+}
+.portrait img:has(+ img) {
+  border-radius: 10px 0 0 10px;
+}
+.portrait-pv {
+  position: absolute;
+  left: 50%;
+  bottom: -9px;
+  translate: -50% 0;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 3px;
+  min-width: 46px;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: var(--encre);
+  box-shadow: 0 0 0 2px var(--creme);
+  color: var(--creme);
+  font: 600 26px/1.12 Grenze, Georgia, serif;
+  white-space: nowrap;
+}
+.portrait-pv small {
+  font: 700 11px "Alegreya Sans", sans-serif;
+  color: #c3cecf;
+}
+.bandeau-milieu {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.bandeau-titre {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.player-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 600 22px/1.1 Grenze, Georgia, serif;
+}
+.etat {
+  padding: 0 9px;
+  border-radius: 5px;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 21px;
+  white-space: nowrap;
+}
+.etat-tour {
+  background: var(--or);
+  color: #1d1503;
+}
+.etat-attaque {
+  background: var(--rouge);
+  color: #1d0403;
+}
+.bandeau-puces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.puce {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 6px;
+  background: rgb(9 16 19 / 0.72);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+}
+button.puce:hover {
+  background: #2c4149;
+}
+.puce small {
+  font-size: 10px;
+  color: var(--or);
+}
+.puce.playable {
+  box-shadow: 0 0 0 2px var(--or);
+}
+.commander-damage {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+.cmd-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding-right: 8px;
+  border-radius: 13px;
+  background: rgb(9 16 19 / 0.8);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.cmd-chip img {
+  width: 26px;
+  height: 26px;
+  border-radius: 13px;
+  object-fit: cover;
+  object-position: 50% 20%;
+}
+/* Le visage suffit ; le nom reste lu par les lecteurs d'écran (et affiché sans illustration). */
+.cmd-chip img + .cmd-chip-nom {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.cmd-chip:not(:has(img)) {
+  padding-left: 9px;
+}
+.cmd-chip.lethal {
+  background: #5a2420;
+}
+/* Place étroite (table à cinq, petite fenêtre) : portrait réduit, blessures sous le bandeau. */
+@container joueur (max-width: 440px) {
+  .bandeau {
+    flex-wrap: wrap;
+    gap: 6px 8px;
+  }
+  .portrait {
+    width: 68px;
+    height: 56px;
+  }
+  .portrait-pv {
+    font-size: 20px;
+    min-width: 34px;
+  }
+  .portrait-pv small {
+    display: none;
+  }
+  /* Le nom à côté du portrait, les zones sur toute la largeur en dessous. */
+  .bandeau-milieu {
+    display: contents;
+  }
+  .bandeau-titre {
+    flex: 1 1 calc(100% - 78px);
+    min-width: 0;
+    align-self: center;
+  }
+  .bandeau-puces {
+    flex: 1 1 100%;
+  }
+  .player-name {
+    font-size: 18px;
+  }
+  .puce {
+    height: 24px;
+    padding: 0 5px;
+    gap: 3px;
+    font-size: 14px;
+  }
+  .commander-damage {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+}
+
+/* Sa colonne : zones 2 × 2 puis portrait et nom, à gauche de son champ de bataille. */
+.colonne-moi {
+  flex: none;
+  width: clamp(150px, 26cqh, 204px);
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+}
+.colonne-moi .side-zones > .command-zone {
+  grid-row: 1;
+  align-self: start;
+}
+.colonne-moi .side-zones {
+  --pile-h: min(128px, calc((74cqh - 62px - (var(--rows) - 1) * 6px) / var(--rows)));
+  align-self: center;
+}
+.colonne-moi .bandeau {
+  position: relative;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  padding-bottom: 0;
+}
+.colonne-moi .portrait {
+  width: 100%;
+  height: clamp(56px, 26cqh, 160px);
+}
+.colonne-moi .portrait-pv {
+  font-size: clamp(22px, 9cqh, 44px);
+}
+/* Ses blessures de commandant : sur son portrait, sans prendre de hauteur. */
+.colonne-moi .commander-damage {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+}
+/* Fenêtre basse : zones et portrait côte à côte, pour que les cases restent lisibles. */
+@container (max-height: 320px) {
+  .colonne-moi {
+    flex-direction: row;
+    width: auto;
+    align-items: center;
+  }
+  .colonne-moi .side-zones {
+    --pile-h: min(128px, calc((100cqh - (var(--rows) - 1) * 6px) / var(--rows)));
+  }
+  .colonne-moi .bandeau {
+    width: 130px;
+    gap: 10px;
+  }
+  .colonne-moi .portrait {
+    height: clamp(56px, 45cqh, 110px);
+  }
+}
+
+/* Frise du tour : « Tour N, à qui », les étapes, puis Journal et réglages. */
+.turn-band {
+  position: relative;
+  z-index: 20;
+  flex: none;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  padding: 3px 8px 3px 16px;
+  border-radius: 8px;
+  background: var(--encre);
+  color: #93a4a7;
+}
+.turn-band-owner {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 130px;
+  white-space: nowrap;
+  font: 600 21px/1 Grenze, Georgia, serif;
+}
+.turn-band-owner strong {
+  font-weight: 600;
+  color: var(--creme);
+}
+.turn-band-owner small {
+  font-size: inherit;
+  color: var(--creme);
+}
+.turn-band.mine .turn-band-owner small {
+  color: var(--or);
+}
+.turn-band-steps {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+}
+/* Cases de largeur égale : le cadre doré de l'étape en cours ne décale rien. */
+.turn-step {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 110px;
+  height: 34px;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--creme);
+  font-size: 15px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.turn-step.phase-start {
+  margin-left: 8px;
+}
+.turn-step:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.turn-step.past {
+  color: #93a4a7;
+}
+.turn-step.current {
+  font-weight: 800;
+  color: var(--creme);
+  box-shadow: inset 0 0 0 2px var(--or);
+}
+/* Arrêt posé : point doré sous l'étape. */
+.turn-step.stop::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 1px;
+  width: 7px;
+  height: 7px;
+  margin-left: -3.5px;
+  border-radius: 50%;
+  background: var(--or);
+}
+.turn-step:not(:disabled):hover {
+  background: #2c4149;
+  cursor: pointer;
+}
+.turn-band-outils {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.frise-journal,
+.turn-band .gear-menu summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 36px;
+  margin: 0;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 6px;
+  background: #1a282d;
+  color: var(--creme);
+  font-size: 15px;
+  font-weight: 700;
+}
+.frise-journal[aria-expanded="true"] {
+  box-shadow: inset 0 0 0 1px #56696e;
+}
+/* Le menu s'ouvre sous la frise, aligné à droite, et défile dans une fenêtre basse. */
+.turn-band .gear-list {
+  top: 100%;
+  bottom: auto;
+  right: 0;
+  left: auto;
+  margin: 6px 0 0;
+  max-height: calc(60vh - 40px);
+  overflow-y: auto;
+  color: var(--text);
+}
+.gear-partie {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sidebar-tabs .sidebar-fermer {
+  flex: none;
+}
+/* Frise étroite (journal ouvert, petite fenêtre) : icônes seules et étapes plus serrées. */
+@media (max-width: 1500px) {
+  .turn-band {
+    gap: 8px;
+    padding-left: 10px;
+  }
+  .turn-band-owner {
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    font-size: 16px;
+  }
+  .turn-step {
+    font-size: 13px;
+  }
+  .turn-step.phase-start {
+    margin-left: 3px;
+  }
+  .frise-journal {
+    font-size: 0;
+    gap: 0;
+  }
+}
+
+/* Partie basse : son board et sa main, puis la colonne de droite (pile, questions, combat, boutons). */
+.table .board-mine {
+  flex-direction: row;
+}
+.mine-centre {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.colonne-droite {
+  flex: none;
+  width: clamp(220px, 15vw, 290px);
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.colonne-haut {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.colonne-haut .center-stack {
+  --stack-card-h: clamp(120px, 18vh, 230px);
+  flex: none;
+}
+.colonne-haut .center-stack-box {
+  width: 100%;
+  max-width: 100%;
+  padding: 8px;
+}
+.colonne-haut .center-stack-effect,
+.colonne-haut .center-stack-caption {
+  max-width: 100%;
+}
+.colonne-haut .choice-dock {
+  flex: none;
+  width: 100%;
+  max-height: none;
+  overflow: visible;
+}
+/* La question garde son texte ; ses boutons Oui / Non sont les gros boutons du bas de la colonne. */
+.colonne-haut [data-repris] {
+  display: none;
+}
+.colonne-haut .targeting-banner,
+.colonne-haut .combat-panel {
+  flex: none;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: left;
+}
+.colonne-haut .combat-panel select {
+  max-width: 100%;
+}
+.toolbar {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.touches {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.key-button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.touches .key-button {
+  min-height: 44px;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 7px;
+  background: #1a282d;
+  font-size: clamp(12px, 1.6vh, 14px);
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: left;
+}
+.touches .key-button kbd {
+  border: 0;
+  padding: 0;
+  color: var(--or);
+}
+.key-button-label {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+/* Le gros bouton orange (touche 1), ou Oui / Non : hauteur fixe. */
+.gros-boutons {
+  display: grid;
+  gap: 8px;
+  height: clamp(58px, 9vh, 96px);
+}
+.gros-boutons.oui-non {
+  grid-template-columns: 1fr 1fr;
+}
+.gros-boutons .key-button {
+  position: relative;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: 0 8px 5px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 10px;
+  background: var(--creme);
+  color: #0f191d;
+  box-shadow: inset 0 -6px 0 #a9b8ba;
+  font: 700 clamp(18px, 3vh, 30px)/1.02 Grenze, Georgia, serif;
+  text-align: center;
+}
+.gros-boutons .key-button.primary {
+  background: #f26b2c;
+  color: #1d0c03;
+  box-shadow: inset 0 -6px 0 #b5430f;
+}
+.gros-boutons .key-button:disabled {
+  filter: saturate(0.2) brightness(0.6);
+}
+.gros-boutons .key-button kbd {
+  position: absolute;
+  top: 5px;
+  left: 6px;
+  border: 0;
+  font: 700 12px "Alegreya Sans", sans-serif;
+}
+.gros-boutons .key-button-label {
+  flex: 0 1 auto;
+}
+.key-button-detail {
+  font: 700 12px/1.1 "Alegreya Sans", sans-serif;
+}

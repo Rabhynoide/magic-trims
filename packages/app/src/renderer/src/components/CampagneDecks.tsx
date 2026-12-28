@@ -4,6 +4,7 @@ import { CampagneImport } from "./CampagneImport";
 import { DeckBuilder } from "../screens/DeckBuilder";
 import { cartesAbsentes, clesPossedees } from "@magic-trims/core";
 import { useCampagneDecks } from "../campagne-decks";
+import { traduireNoms } from "../localization";
 import { session } from "../session";
 import type { SavedDeck } from "../storage";
 
@@ -57,7 +58,7 @@ export function CampagneDecks(props: { onSection: (section: "collection" | "bout
           return (
             <>
               {absentes.length > 0 && (
-                <span className="hint" data-testid="deck-manquantes" title={`Deck non jouable, cartes pas encore possédées : ${absentes.join(", ")}`}>
+                <span className="hint" data-testid="deck-manquantes" title={`Deck non jouable, cartes pas encore possédées : ${traduireNoms(d.deck, absentes.join(", "))}`}>
                   ⚠ {absentes.length}
                 </span>
               )}

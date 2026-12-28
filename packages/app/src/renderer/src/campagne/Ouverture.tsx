@@ -1,8 +1,9 @@
 import { useMemo, useState, useSyncExternalStore } from "react";
 import type { ResultatAchat } from "@magic-trims/core";
 import { animationPrefs } from "../animations";
-import { useEditions, useLangueCartes } from "./cartes-edition";
+import { nomAffiche, useEditions, useLangueCartes } from "./cartes-edition";
 import { useEchap } from "../components/useEchap";
+import { carteOuverte } from "./logique";
 import type { Demande } from "./operations";
 import { Tuile } from "./Tuile";
 
@@ -25,7 +26,10 @@ export function Ouverture(props: { resultat: ResultatAchat; demande: Demande | n
   const { cartes } = useEditions(codes);
   const [tout, setTout] = useState(niveau !== "full");
   const nouvelles = r.cartes.filter((c) => c.nouvelle).length;
-  const source = props.noms.get(r.source) ?? props.noms.get(r.source.toLowerCase()) ?? r.source;
+  const seule = r.type === "carte" ? r.cartes[0] : undefined;
+  const source = seule
+    ? `${nomAffiche(carteOuverte(cartes, seule), seule.nom)} (${seule.edition.toUpperCase()} ${seule.numero})`
+    : props.noms.get(r.source) ?? props.noms.get(r.source.toLowerCase()) ?? r.source;
   // Animation « révélation » seulement au niveau complet ; sinon tout est affiché d'un coup.
   const anime = niveau === "full" && !tout;
   return (
@@ -42,7 +46,7 @@ export function Ouverture(props: { resultat: ResultatAchat; demande: Demande | n
           {r.cartes.map((c, i) => (
             <Tuile
               key={`${c.edition}/${c.numero}/${i}`}
-              data={cartes?.get(`${c.edition.toLowerCase()}/${c.numero.toLowerCase()}`)}
+              data={carteOuverte(cartes, c)}
               nom={c.nom}
               rarete={c.rarete}
               nouveau={c.nouvelle}
