@@ -8,7 +8,7 @@ Dernière mise à jour : 2026-12-28. **26 753 cartes Commander « full »** (mot
 
 | Date | Lot | Moteur | Total full | Reste notable |
 |---|---|---|---|---|
-| 28/12 | Lien de vie, contact mortel, infection et flétrissure hors combat (PR NNNN) : valent pour les capacités, les sorts et une source déjà partie (`motsClesDeLaSource`, `withLiensDeVie`, `reducer-degats.ts`) | 302 | 26 753 (inchangé) | jeton source disparu |
+| 28/12 | Lien de vie, contact mortel, infection et flétrissure hors combat (PR 1161) : valent pour les capacités, les sorts et une source déjà partie (`motsClesDeLaSource`, `withLiensDeVie`, `reducer-degats.ts`) | 302 | 26 753 (inchangé) | jeton source disparu |
 | 28/12 | Bots et paiement (PR 1152, #1143, #1138, #1139, #1087, #1144) : Signets et terrains filtres payés pendant un paiement (`mana-convertisseurs.ts`), blocage à deux contre la menace, couleur par défaut, mulligan des bots à recherche | 300 | 26 753 (inchangé) | Cascading Cataracts à la main |
 | 28/12 | Sacrifice imposé par un adversaire à un joueur protégé (#1150, PR 1151) : plus de choix demandé, d'option ni de paiement par sacrifice (`sacrifiables`, `statics-divers.ts`) ; `sacrificePermanent` rend faux si rien n'est sacrifié. Tamiyo, Collector of Tales (même protection, plus la défausse) reste à lire | 299 | 26 753 (inchangé) | |
 | 28/12 | Capacités de mana inhabituelles, lot 1 (PR 1149, #68) : restrictions (`mana-regle.ts`), destinataire, remplacement du mana (`mana-engage.ts`), dépense libre ou imposée (`coutAPayer`), coûts « mill » et « exile a card from your hand », jetons terrain | 298 | 26 623 → 26 753 (+130) | ~40 isolées |
