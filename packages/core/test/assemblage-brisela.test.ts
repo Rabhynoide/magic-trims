@@ -175,7 +175,7 @@ describe("Assemblage (701.42, 712) : Gisela et Bruna en Brisela", () => {
   it("727.2 : quand la partie recommence, les deux cartes reviennent dans le deck", () => {
     const { g, base } = assembler();
     const s = structuredClone(g);
-    s.restartPending = { controllerId: "p1", keep: [] };
+    s.restartPending = { controllerId: "p1", keep: [], putOnBattlefield: false };
     performRestart(s);
     expect(checkInvariants(s, base)).toEqual([]);
     expect([...zone(s, "p1", "library"), ...zone(s, "p1", "hand")]).toEqual(expect.arrayContaining([GISELA, BRUNA]));
