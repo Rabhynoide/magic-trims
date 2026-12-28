@@ -213,6 +213,8 @@ function lireCondition(text: string): StaticCondition | null {
   if (/^(?:it|~|this creature)(?:'s| is) enchanted or equipped$/i.test(t)) return { kind: "any", conds: [{ kind: "self", state: "enchanted" }, { kind: "self", state: "equipped" }] };
   // Starting Town : « it's your first, second, or third turn of the game ».
   if ((m = PREMIERS_TOURS.exec(t))) return { kind: "premiersTours", max: m[2] ? 3 : m[1] ? 2 : 1 };
+  if (/^tribute wasn't paid$/i.test(t)) return { kind: "not", cond: { kind: "self", state: "tributPaye" } };
+  if (/^it(?:'s| is) not your turn$/i.test(t)) return { kind: "not", cond: { kind: "self", state: "yourTurn" } };
   if (/^it(?:'s| is) your turn$/i.test(t)) return { kind: "self", state: "yourTurn" };
   if (/^it(?:'s| is) the first combat phase of the turn$/i.test(t)) return { kind: "self", state: "firstCombatPhase" };
   if (/^it(?:'s| is) the first combat phase of your turn$/i.test(t)) return { kind: "self", state: "firstCombatPhaseYourTurn" };
@@ -541,6 +543,8 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
           return !!source.impending;
         case "harnessed":
           return !!g.cards[source.instanceId]?.harnessed;
+        case "tributPaye":
+          return !!(g.cards[source.instanceId] ?? source).tributPaye;
         case "onBattlefield":
           return g.cards[source.instanceId]?.zone === "battlefield";
         case "attacking":

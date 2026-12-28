@@ -122,7 +122,7 @@ export function castRestriction(g: GameState, playerId: PlayerId, typeLine: stri
   // Know Evil, Choose Your Champion : interdiction jusqu'au prochain tour d'un joueur ; Silence : ce tour.
   const kind = /\bcreature\b/.test(type) ? "creatureSpells" : "noncreatureSpells";
   const ban = g.playerBans?.find((b) => b.playerId === playerId && b.what === kind && (b.turn === undefined || b.turn === g.turn.number));
-  if (ban) return `${ban.source} t'empêche de lancer ce sort ${ban.untilTurnOf ? `jusqu'au prochain tour de ${g.players[ban.untilTurnOf]?.name ?? "?"}` : "ce tour"}.`;
+  if (ban) return `${ban.source} t'empêche de lancer ce sort ${ban.forever ? "pour le reste de la partie" : ban.untilTurnOf ? `jusqu'au prochain tour de ${g.players[ban.untilTurnOf]?.name ?? "?"}` : "ce tour"}.`;
   // Damping Engine : « A player who controls more permanents than each other player can't … cast artifact, creature, or enchantment spells. »
   const plusDePermanents = mostPermanentsBan(g, playerId, typeLine);
   if (plusDePermanents) return `${plusDePermanents.name} : tu contrôles plus de permanents que chaque autre joueur, tu ne peux pas lancer ce sort.`;

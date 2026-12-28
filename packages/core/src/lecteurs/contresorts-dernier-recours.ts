@@ -100,6 +100,10 @@ export function lireContresortsDernierRecours(c: Lecture): boolean {
     result.effects.push({ type: "counter", target: target({ label: "sort lancé depuis un cimetière", spell: { types: [], notTypes: [], fromGraveyard: true } }) });
     return true;
   }
+  if (/^counter target spell that wasn't cast from its owner's hand$/i.test(s)) {
+    result.effects.push({ type: "counter", target: target({ label: "sort qui n'a pas été lancé depuis la main de son propriétaire", spell: { types: [], notTypes: [], pasDeLaMain: true } }) });
+    return true;
+  }
   // Dawn Charm : « Counter target spell that targets you. »
   if (/^counter target spell that targets you$/i.test(s)) {
     result.effects.push({ type: "counter", target: target({ label: "sort qui vous cible", spell: { types: [], notTypes: [] }, targetsYouPlayer: true }) });

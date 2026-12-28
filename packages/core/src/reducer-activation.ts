@@ -241,6 +241,8 @@ export function activateAbility(
     if (cost.discardFilter && toDiscard.some((c) => !matchesCardInHand(g, c, cost.discardFilter!, actor.id))) {
       throw new ActionError(`Il faut défausser une carte ${permanentLabel(cost.discardFilter).replace(RE_SUFFIXE_QUE_TU_CONTROLES, "")}.`);
     }
+    // Grandeur : « Discard another card named ~ ».
+    if (cost.discardSameName && toDiscard.some((c) => c.instanceId === card.instanceId || cardName(g, c) !== cardName(g, card))) throw new ActionError(`Il faut défausser une autre carte nommée ${cardName(g, card)}.`);
     // Lys Alana Scarblade : « Discard an Elf card ».
     if (cost.discardSubtype && toDiscard.some((c) => !typeLineHasCreatureType(g.cardData[c.cardId]?.typeLine ?? "", g.cardData[c.cardId]?.oracleText ?? "", cost.discardSubtype!))) {
       throw new ActionError(`Il faut défausser une carte ${cost.discardSubtype}.`);

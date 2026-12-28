@@ -1,6 +1,7 @@
 import { corpsDessus } from "./lecteurs/dessus.js";
 import { quantityOf } from "./effects-variable.js";
 import { type Amount } from "./effects-types-quantites.js";
+import type { ResolutionCost } from "./effects-types-cibles.js";
 import { type Unless } from "./effects-types-condition.js";
 import { knownKeyword, parsePermanentFilterText, parseSpellEffects, type Effect, type PermanentFilter, type SpellEffects } from "./effects.js";
 import { keywordList, NUMBER_WORDS } from "./text.js";
@@ -800,6 +801,37 @@ export function simpleKeywordTriggers(part: string): TriggeredAbility[] | null {
   }
   if (/^storm$/i.test(p)) {
     return [{ text: "Storm", condition: { on: "cast", whose: "you", types: [], notTypes: [], self: true }, effects: { targets: [], effects: [{ type: "copySpell", perSpellCast: true }], unknown: [] }, ifUntapped: false, optional: false }];
+  }
+  // Tempête funèbre (702.69a) : une copie par permanent mis au cimetière depuis le champ de bataille ce tour, compté à la résolution.
+  if (/^gravestorm$/i.test(p)) {
+    return [{ text: "Gravestorm", condition: { on: "cast", whose: "you", types: [], notTypes: [], self: true }, effects: { targets: [], effects: [{ type: "copySpell", parMisAuCimetiere: true, newTargets: true }], unknown: [] }, ifUntapped: false, optional: false }];
+  }
+  // Ondulation (702.60a) : révéler les N cartes du dessus, lancer gratuitement celles qui ont le nom du sort, le reste dessous.
+  if ((m = /^ripple (\d+)$/i.exec(p))) {
+    return [{ text: p, condition: { on: "cast", whose: "you", types: [], notTypes: [], self: true }, effects: { targets: [], effects: [{ type: "castFree", from: "libraryTop", count: parseInt(m[1]!, 10), reveal: true, any: true, filter: { memeNom: true }, rest: "bottom" }], unknown: [] }, ifUntapped: false, optional: true }];
+  }
+  // Hantise (702.55a) : un permanent mis au cimetière depuis le champ de bataille, ou un sort mis au cimetière en se résolvant.
+  if (/^haunt$/i.test(p)) {
+    const hanter: SpellEffects = { targets: [{ label: "créature à hanter", permanent: { types: ["creature"], notTypes: [] } }], effects: [{ type: "hanter", target: 0 }], unknown: [] };
+    const meurt = parseTriggerCondition("~ is put into a graveyard from the battlefield") ?? parseTriggerCondition("~ dies");
+    if (!meurt) return null;
+    return [
+      { text: "Haunt", condition: meurt, effects: hanter, ifUntapped: false, optional: false },
+      { text: "Haunt", condition: { on: "sortResolu" }, effects: hanter, ifUntapped: false, optional: false, fromGraveyard: true },
+    ];
+  }
+  // Recouvrement (702.59a) : fonctionne seulement depuis le cimetière ; payer rend la carte à la main, sinon elle est exilée.
+  if ((m = /^recover(?: |\s*[—–-]\s*)(.+)$/i.exec(p))) {
+    const cout = m[1]!.trim();
+    const cost: ResolutionCost | null = /^(?:\{[^}]+\})+$/.test(cout)
+      ? { text: cout, mana: cout }
+      : /^pay half your life, rounded up$/i.test(cout)
+        ? { text: "la moitié de tes points de vie", lifeOf: { q: { count: { kind: "half", of: { kind: "lifeTotal" }, up: true } } } }
+        : null;
+    const condition = parseTriggerCondition("a creature is put into your graveyard from the battlefield");
+    if (!cost || !condition) return null;
+    const effects: Effect[] = [{ type: "mayPayCost", cost }, { type: "returnSelf", ifPaid: true }, { type: "exileSelfGraveyard", ifPaid: false }];
+    return [{ text: p, condition, effects: { targets: [], effects, unknown: [] }, ifUntapped: false, optional: false, fromGraveyard: true }];
   }
   // Écho : « Echo {1}{G} », « Echo—Discard a card », « Echo—Pay 3 life ».
   if ((m = /^echo(?: |\s*[—-]\s*)(.+)$/i.exec(p))) {

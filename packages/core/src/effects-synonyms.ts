@@ -295,6 +295,9 @@ export const SENTENCE_SYNONYMS: Synonym[] = [
   { id: "melanger", example: "{2}, {T}: Shuffle your library.", from: /\bshuffle your library\b/gi, to: "shuffle" },
   // Soul's Grace : « equal to target creature's power » = choisir la cible, puis lire sa force.
   { id: "gain-valeur-de-la-cible", example: "You gain life equal to target creature's power.", from: /^You gain life equal to (target creature)'s (power|toughness|mana value)\.?$/i, to: "Choose $1. You gain life equal to that creature's $2." },
+  { id: "faire-combattre-la-source", example: "When this creature enters, you may have this creature fight another target creature.", from: /^((?:you may )?)have (?:this creature|~) fight (another target .+)$/i, to: "$1~ fights $2" },
+  // Sozin's Comet, Fire Nation Palace : « gains firebending N » = la capacité déclenchée que ce mot-clé représente (702.189a).
+  ...["un", "deux", "trois", "quatre", "cinq"].map((mot, i) => ({ mot, n: i + 1 })).map(({ mot, n }): Synonym => ({ id: `firebending-donne-${mot}`, example: `Target creature gains firebending ${n} until end of turn.`, from: new RegExp(`\\bgains? firebending ${n} until end of turn\\b`, "g"), to: `gains "Whenever this creature attacks, add ${"{R}".repeat(n)}. This mana lasts until end of combat." until end of turn` })),
   // Leonardo's Technique : « one or two target creature cards each with mana value 3 or less » = « … cards with mana value 3 or less ».
   { id: "cartes-chacune-de-valeur", example: "Return two target creature cards each with mana value 3 or less from your graveyard to the battlefield.", from: /\b(target (?:[a-z]+ )?cards) each (with mana value \d+ or (?:less|greater))\b/gi, to: "$1 $2" },
 ];

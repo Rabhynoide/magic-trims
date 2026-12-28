@@ -9,7 +9,7 @@
  */
 import { parseStaticCondition } from "./statics.js";
 import { splitSentence } from "./effects-clauses.js";
-import { overloadCost, overloadedText, parseEscalate } from "./effects-helpers.js";
+import { cleavedText, overloadCost, overloadedText, parseEscalate } from "./effects-helpers.js";
 import { parseFactoredSentence } from "./effects-quantities.js";
 import { parseReferentSentence } from "./effects-referent.js";
 import { rewriteSentence } from "./effects-synonyms.js";
@@ -79,6 +79,9 @@ function lireTexte(oracleText: string, cardName: string, options: { alternative?
     const parsed = parseSpellEffects(options.alternative ? overloadedText(oracleText) : oracleText.split("\n").filter((l) => !/^overload \{/i.test(l)).join("\n"), cardName);
     return { ...parsed, alternativeCost: overload, overload: true };
   }
+  // Pourfendre (702.148a) : lancé pour ce coût, le sort perd le texte entre crochets ; sinon les crochets n'ont pas d'effet.
+  const cleave = /^cleave ((?:\{[^}]+\})+)/im.exec(oracleText)?.[1];
+  if (cleave) return { ...parseSpellEffects(cleavedText(oracleText, !!options.alternative), cardName), alternativeCost: cleave, cleave: true };
   // Éveil (702.113a) : « Awaken N—{coût} » : lancé pour ce coût, le sort met aussi N marqueurs +1/+1 sur un terrain ciblé que l'on contrôle,
   // qui devient une créature Élémental 0/0 avec la célérité (pour toujours). Sans éveil, la ligne n'a pas d'effet ni de cible.
   const awaken = AWAKEN_RE.exec(oracleText);

@@ -126,7 +126,12 @@ export function applyManaEffect(c: EffectContext, effect: Effect): boolean {
         keep[color] += count;
         recipient.manaPersist = { turn: g.turn.number, mana: keep };
       }
-      log(g, null, `${recipient.name} ajoute ${formatMana(Array(count).fill(color))}${effect.persist ? " (il reste jusqu'à la fin du tour)" : ""}.`);
+      if (effect.persistCombat && count > 0) {
+        const keep = recipient.manaCombat?.turn === g.turn.number ? recipient.manaCombat.mana : emptyPool();
+        keep[color] += count;
+        recipient.manaCombat = { turn: g.turn.number, mana: keep };
+      }
+      log(g, null, `${recipient.name} ajoute ${formatMana(Array(count).fill(color))}${effect.persistCombat ? " (il reste jusqu'à la fin du combat)" : ""}${effect.persist ? " (il reste jusqu'à la fin du tour)" : ""}.`);
       break;
     }
     case "lifeForMana":

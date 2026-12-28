@@ -499,6 +499,26 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       state.paid = state.optionalDone = true;
       break;
     }
+    case "epique": {
+      // Une copie faite par Twincast garde la capacité épique (707.10) ; celles de l'entretien ne l'ont plus.
+      const d = g.cardData[source.cardId]!;
+      const sansEpique = (texte: string) => texte.split("\n").filter((l) => !/^epic\b/i.test(l)).join("\n");
+      const id = `epique:${d.id}`;
+      g.cardData[id] ??= { ...d, id, oracleText: sansEpique(d.oracleText) };
+      for (const what of ["creatureSpells", "noncreatureSpells"] as const) (g.playerBans ??= []).push({ playerId: caster.id, what, forever: true, source: sourceName });
+      (g.delayedTriggers ??= []).push({
+        text: "At the beginning of your upkeep, copy this spell. You may choose new targets for the copy.",
+        sourceId: source.instanceId,
+        controllerId: caster.id,
+        cardId: source.instanceId,
+        step: "upkeep",
+        playerId: caster.id,
+        repeat: true,
+        sortCopie: { ...structuredClone(source), cardId: id },
+      });
+      log(g, null, `${caster.name} ne peut plus lancer de sort de la partie : ${sourceName} sera copié au début de chacun de ses entretiens (épique).`);
+      break;
+    }
     case "banPlayers": {
       const label = { attack: "ne peut pas attaquer", creatureSpells: "ne peut pas lancer de sort de créature", noncreatureSpells: "ne peut pas lancer de sort non-créature" };
       for (const [k, i] of effect.targets.entries()) {

@@ -14,7 +14,7 @@ import { editCardOf, liveCard } from "./etat-copie.js";
  * marqueurs de mot-clé et des champs d'état `animated`, `crewed`, `ptBoost`, `ptSwitches`.
  */
 import { evaluateLayers, evaluateLayersUpTo6, finishLayers, type Layer, type LayerEffect, type LayerProgress } from "./layer-engine.js";
-import { CANT_ATTACK_ONLY_PLAYER, CANT_ATTACK_PLAYER, CANT_ATTACK_SOURCE_CONTROLLER, CANT_ATTACK_SOURCE_CONTROLLER_ONLY, GOADED, GOADED_BY, oracleLines, selfToTilde, stationText } from "./text.js";
+import { CANT_ATTACK_ONLY_PLAYER, CANT_ATTACK_PLAYER, CANT_ATTACK_SOURCE_CONTROLLER, CANT_ATTACK_SOURCE_CONTROLLER_ONLY, GOADED, GOADED_BY, oracleLines, RE_TEXTE_A_PALIERS, selfToTilde, stationText } from "./text.js";
 import { countAtLeast, countValue, type CountSpec, isCreatureSubtype, matchesFilter, matchesFilterState, rawStaticsOf, type PermFilter, staticConditionHolds, type StaticAbility, type StaticCondition, partagentUnType, typesDeCreatureDe } from "./statics.js";
 import type { StatiqueEnPlus } from "./statics-types.js";
 import type { CardData, CardInstance, CardInstanceId, ContinuousEffect, EffectDuration, GameState, PlayerId } from "./types.js";
@@ -129,7 +129,7 @@ function faceOfCard(g: GameState, card: CardInstance): FaceInfo {
     toughness: face?.toughness ?? data.toughness,
     // Carte à double face sans `colors` au niveau de la carte (Jorn // Kaldring) : couleurs de la face, ou à défaut celles de son coût de mana (105.2).
     colors: face?.colors ?? ((data.colors?.length ?? 0) > 0 || !face ? data.colors ?? [] : [...new Set((face.manaCost.match(/\{[^}]*\}/g) ?? []).flatMap((sym) => [...sym.matchAll(/[WUBRG]/g)].map((m) => m[0])))]),
-    station: /^Station\b/m.test(oracleText),
+    station: RE_TEXTE_A_PALIERS.test(oracleText),
     changeling: RE_CREATURE_KINDRED.test(typeLine) && RE_CHANGELIN.test(oracleText),
     devoid: /^Devoid\b/m.test(oracleText),
     parsedType: gele(parseTypeLine(typeLine)),
@@ -145,12 +145,12 @@ function toNumber(value: string | undefined): number {
   return Number.isFinite(n) ? n : 0;
 }
 
-/** Station : les capacités « N+ » atteintes et le seuil de créature d'un vaisseau sur le champ de bataille, ou `null`. */
-function stationOf(g: GameState, card: CardInstance): { lines: string[]; creatureAt?: number } | null {
+/** Station, carte à niveaux : les capacités « N+ » atteintes, la force et l'endurance de base du palier et le seuil de créature d'un vaisseau sur le champ de bataille, ou `null`. */
+function stationOf(g: GameState, card: CardInstance): ReturnType<typeof stationText> {
   if (card.zone !== "battlefield" || card.faceDown) return null;
   const face = faceOfCard(g, card);
   if (!face.station) return null;
-  const st = stationText(face.oracleText, card.counters["charge"] ?? 0, face.power !== undefined && face.power !== null);
+  const st = stationText(face.oracleText, card.counters, face.power !== undefined && face.power !== null);
   return st && { ...st, lines: oracleLines(selfToTilde(st.lines.join("\n"), face.name)) };
 }
 
@@ -818,6 +818,11 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
   if (station?.creatureAt !== undefined && (card.counters["charge"] ?? 0) >= station.creatureAt) {
     out.push({ id: "station", layer: 4, timestamp: stamp(card), affects: () => target, apply: (o) => ({ ...o, types: [...new Set([...o.types, "Creature"])] }) });
   }
+  // Carte à niveaux (711.2a, b) : la force et l'endurance de base du palier (613.4b).
+  if (station?.base) {
+    const { power, toughness } = station.base;
+    out.push({ id: "niveau", layer: "7b", timestamp: stamp(card), affects: () => target, apply: (o) => ({ ...o, power: toNumber(power), toughness: toNumber(toughness) }) });
+  }
   // Reconfigurer (702.151b) : attaché à une créature, l'équipement n'est plus une créature.
   if (reconfiguredAttached(g, card)) {
     out.push({ id: "reconfiguré", layer: 4, timestamp: MAX_STAMP, affects: () => target, apply: (o) => ({ ...o, types: o.types.filter((t) => t !== "Creature"), subtypes: o.subtypes.filter((t) => !isCreatureSubtype(t)) }) });
@@ -1161,7 +1166,7 @@ function layerActive(w: LayerWorld, card: CardInstance): boolean {
   if (card.animated || card.crewed || card.ptBoost || card.ptSwitches) return true;
   if (w.g.players[card.controllerId]?.ring?.bearer === card.instanceId) return true;
   if (reconfiguredAttached(w.g, card)) return true;
-  if ((card.counters?.["charge"] ?? 0) > 0 && stationOf(w.g, card)) return true;
+  if (faceOfCard(w.g, card).station) return true;
   if ((w.g.continuousEffects?.length ?? 0) > 0) return true;
   for (const [kind, n] of Object.entries(card.counters ?? {})) if (n > 0 && (/^[+-]\d+\/[+-]\d+$/.test(kind) || KEYWORD_COUNTERS.has(kind))) return true;
   return w.anySource;

@@ -667,6 +667,8 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
       if (alt && altEffects?.alternativeIf === "commander") items.push({ label: `Lancer ${f.name} sans payer son coût (si tu contrôles un commandant)`, onClick: cast(true) });
       // Surcharge (Cyclonic Rift) : « target » devient « each », sans cible à choisir.
       else if (alt && altEffects?.overload) items.push({ label: `Lancer ${f.name} avec surcharge ${alt}`, onClick: cast(true) });
+      // Pourfendre (Path of Peril) : le texte entre crochets est retiré.
+      else if (alt && altEffects?.cleave) items.push({ label: `Lancer ${f.name} en pourfendant ${alt} (sans le texte entre crochets)`, onClick: cast(true) });
       // Éveil (Planar Outburst) : le terrain ciblé devient une créature 0/0 avec N marqueurs +1/+1.
       else if (alt && altEffects?.awaken) items.push({ label: `Lancer ${f.name} avec éveil ${altEffects.awaken} ${alt}`, onClick: cast(true) });
       // Gush, Sunscour, Snag, Fireblast, Land Grant… : un coût alternatif composé (mana, PV, cartes à exiler, défausser, sacrifier ou renvoyer).

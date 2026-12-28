@@ -1089,7 +1089,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     const appliedReduction = Math.min(reduction, Math.max(0, genericLeft));
     const details = [
       x !== undefined ? `X = ${xValue}` : "",
-      alternative ? (effects?.overload ? "surcharge" : effects?.awaken ? "éveil" : "coût alternatif") : "",
+      alternative ? (effects?.overload ? "surcharge" : effects?.cleave ? "pourfendre" : effects?.awaken ? "éveil" : "coût alternatif") : "",
       evokeCost ? "évocation" : "",
       isAltKeyword(castAlt) ? `${ALT_KEYWORD_FR[castAlt]} ${altCost}${altGy ? ", depuis le cimetière" : ""}` : "",
       kicks > 0 ? (kickedWith.length ? `kicker ${kickedWith.map((i) => kickOptions![i]!).join(" et ")}` : kickInfo?.squad ? `escouade${kickInfo.mana ? ` ${kickInfo.mana}` : ""} × ${kicks}` : kickInfo?.mana ? `${kickInfo.multi ? "multikicker" : "kicker"} ${kickInfo.mana}${kicks > 1 ? ` × ${kicks}` : ""}` : "kicker") : "",

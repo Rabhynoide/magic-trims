@@ -6,7 +6,7 @@ import { matchesPermanent } from "./effects.js";
 import { thresholdValue, withThresholdBounds } from "./effects-match.js";
 import { sagaChapters } from "./triggers.js";
 import { manaSpentCondHolds } from "./statics-couts-alternatifs.js";
-import { type GraveyardReplace, cantEnterFrom, isModified, enterAsCopyOf, devourCount, playsTopRevealed, countersForbiddenOn, entersTapped, entersTappedForRad, entersPrepared, entersTappedByOthers, extraEnterCounters, enterAsByOthers, entersInstead, entersWithCounters, kickConditionHolds, looksAtTop, staticsOf, staticsOfData, chooseTypeOf, choosePlayersOf, chooseOptionsOf, madnessCost, controls, mostCommonCreatureType, countValue, staticConditionHolds, typesDeCreature, typeChoisiEnCout } from "./statics.js";
+import { type GraveyardReplace, cantEnterFrom, isModified, enterAsCopyOf, devourCount, marqueursDArrivee, sharesCreatureType, playsTopRevealed, countersForbiddenOn, entersTapped, entersTappedForRad, entersPrepared, entersTappedByOthers, extraEnterCounters, enterAsByOthers, entersInstead, entersWithCounters, kickConditionHolds, looksAtTop, staticsOf, staticsOfData, chooseTypeOf, choosePlayersOf, chooseOptionsOf, madnessCost, controls, mostCommonCreatureType, countValue, staticConditionHolds, typesDeCreature, typeChoisiEnCout } from "./statics.js";
 import { addContinuousEffect, grantedAbilityTexts, forgetEffectsOn, nextTimestamp } from "./layers.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
 import { colorsOf, COMBAT_KEYWORDS, creatureStats, forceHorsJeu, hasKeyword, isCreature, objectInfo } from "./combat.js";
@@ -14,9 +14,9 @@ import { type StaticAbility } from "./statics-types.js";
 import { sansLaSource } from "./statics-decomptes.js";
 import { HIDDEN_ORDERED_ZONES, PUBLIC_ZONES, type CardData, type CardInstance, type CardInstanceId, type FaceDownAs, type GameState, type PlayerId, type PlayerState, type Zone } from "./types.js";
 import { ActionError } from "./reducer-types.js";
-import { askOrderByChoice, cardName, dayNightBound, log, noteDeath, prepare, setDayNight, setMonarch, unprepare, zoneTo } from "./reducer-divers.js";
+import { askOrderByChoice, cardName, dayNightBound, log, noteDeath, plural, prepare, setDayNight, setMonarch, unprepare, zoneTo } from "./reducer-divers.js";
 import { noteFait } from "./statics-conditions-tour.js";
-import { descriptionFait, emit, emitEnters, emitUnattached, entryEffects, entryReplacement, newInstance, renameInstance, shuffleLibrary } from "./reducer-instances.js";
+import { announceReveal, descriptionFait, emit, emitEnters, emitUnattached, entryEffects, entryReplacement, newInstance, renameInstance, shuffleLibrary } from "./reducer-instances.js";
 import { currentTypeLine } from "./reducer-mana.js";
 import { entersUntapped, playerCounterCount, releasePhased, sacrificePermanent, tokenShielded } from "./reducer-permanents.js";
 import { V } from "./reducer-variables.js";
@@ -580,6 +580,38 @@ export function moveCardTo(
     const e = entryReplacement(g, card, options.controllerId ?? card.controllerId, startData, options.copyDataId ? 0 : card.faceIndex);
     if (e.controllerId !== (options.controllerId ?? card.controllerId) || e.dataId !== startData) options = { ...options, controllerId: e.controllerId, copyDataId: e.dataId === card.cardId ? undefined : e.dataId };
   }
+  // Amplification, tribut : des choix faits pendant l'arrivée (614.12), que la créature soit lancée ou non.
+  if (to === "battlefield" && from !== "battlefield" && !card.ability && !card.faceDown && !options.faceDown) {
+    delete card.tributPaye;
+    const donnees = g.cardData[options.copyDataId ?? card.cardId];
+    const face = options.copyDataId ? 0 : card.faceIndex;
+    const who = options.controllerId ?? card.controllerId;
+    // 702.38a : révéler de sa main autant de cartes voulues qui partagent un type de créature avec elle.
+    const amplification = marqueursDArrivee(donnees, face, "Amplify");
+    if (amplification > 0) {
+      const decrit = (d: CardData | undefined, i: number) => ({ typeLine: d?.faces?.[i]?.typeLine ?? d?.typeLine ?? "", oracleText: d?.faces?.[i]?.oracleText ?? d?.oracleText ?? "" });
+      const elle = decrit(donnees, face);
+      const candidates = g.players[who]!.zones.hand.map((id) => g.cards[id]!).filter((c) => c.instanceId !== card.instanceId && sharesCreatureType(elle, decrit(g.cardData[c.cardId], 0)));
+      const revelees = candidates.filter((c) => askReplacementChoice(who, `${cardName(g, card)} (amplification) : révéler ${cardName(g, c)} ?`, [{ id: "yes", label: "Révéler", cardId: c.instanceId }, { id: "no", label: "Garder cachée" }], "yes", true) === "yes");
+      if (revelees.length > 0) {
+        announceReveal(g, who, revelees.map((c) => c.instanceId), g.turnOrder, cardName(g, card));
+        log(g, who, `${g.players[who]!.name} révèle ${revelees.map((c) => cardName(g, c)).join(", ")} (${cardName(g, card)}, amplification).`);
+        card.enterExtraCounters = [...(card.enterExtraCounters ?? []), { kind: "+1/+1", n: amplification * revelees.length }];
+      }
+    }
+    // 702.104a : un adversaire choisi peut mettre N marqueurs +1/+1 de plus sur elle.
+    const tribut = marqueursDArrivee(donnees, face, "Tribute");
+    const adversaires = tribut > 0 ? opponentsOf(g, who) : [];
+    if (adversaires.length > 0) {
+      const choisi = adversaires.length === 1 ? adversaires[0]!.id : askReplacementChoice(who, `${cardName(g, card)} (tribut) : quel adversaire choisit ?`, adversaires.map((p) => ({ id: p.id, label: p.name })), adversaires[0]!.id);
+      const paie = askReplacementChoice(choisi, `${cardName(g, card)} (tribut) : la faire arriver avec ${plural(tribut, "marqueur")} +1/+1 de plus ? Sinon, sa capacité se déclenche.`, [{ id: "yes", label: "Payer le tribut" }, { id: "no", label: "Ne pas payer" }], "no") === "yes";
+      log(g, choisi, `${g.players[choisi]!.name} ${paie ? "paie" : "ne paie pas"} le tribut de ${cardName(g, card)}.`);
+      if (paie) {
+        card.tributPaye = true;
+        card.enterExtraCounters = [...(card.enterExtraCounters ?? []), { kind: "+1/+1", n: tribut }];
+      }
+    }
+  }
   // 800.4b : un objet qui serait mis sur le champ de bataille ou sur la pile sous le contrôle d'un joueur qui a quitté la partie
   // reste dans sa zone.
   if ((to === "battlefield" || to === "stack") && from !== to && !card.ability && g.players[options.controllerId ?? card.controllerId]?.hasConceded) {
@@ -1052,6 +1084,7 @@ export function moveCardTo(
     delete card.castPermission;
     delete card.exiledWith;
     delete card.exiledWithMoves;
+    delete card.hante;
     delete card.exiledBy;
     delete card.rebound;
     delete card.suspended;

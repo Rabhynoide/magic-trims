@@ -1,6 +1,6 @@
 import { NUMBER_WORDS } from "./text.js";
 import { goadersOf, cardTypeLine, hasCreatureType, sharesCreatureType, isModified, staticConditionHolds, typeLineHasCreatureType } from "./statics.js";
-import { colorsOf, creatureStats, hasKeyword } from "./combat.js";
+import { colorsOf, creatureStats, hasKeyword, isCreature } from "./combat.js";
 import { basePT } from "./layers.js";
 import { areTeammates, isActivePlayer, teamOf } from "./modes.js";
 import { matchesPermanent } from "./effects-match.js";
@@ -114,6 +114,8 @@ export function conditionMatches(
       if (c.land && !event.land) return false;
       return whoseMatches(g, c.whose, source.controllerId, event.controllerId);
     case "dies":
+      // Hantise : la source, en exil, hante la créature morte (choisie par `queueTriggers`).
+      if (c.on === "hanteeMeurt") return g.cards[source.instanceId]?.zone === "exile";
       if (c.on !== "dies") return false;
       if (c.putWithSource && !g.cards[source.instanceId]?.putWith?.some((x) => x.id === event.cardId && (g.cards[x.id]?.moves ?? x.moves + 1) === x.moves + 1)) return false;
       if (event.cardId !== source.instanceId && (c.legendary || c.nontoken)) {
@@ -357,6 +359,8 @@ export function conditionMatches(
       return c.on === "massZone" && c.what === (event.type === "phasedOut" ? "phasedOut" : "exiled") && !(c.others && event.cardId === source.instanceId);
     case "miracleRevealed":
       return c.on === "miracle" && event.cardId === source.instanceId;
+    case "sortResolu":
+      return c.on === "sortResolu" && event.cardId === source.instanceId;
     case "madnessExiled":
       return c.on === "madness" && event.cardId === source.instanceId;
     case "transformed":
@@ -729,7 +733,9 @@ export function ifStateHolds(g: GameState, ifState: TriggeredAbility["ifState"],
   if (ifState.castSpentOverPower) {
     const record = eventCardId ? g.players[controllerId]?.castHistory?.spells.find((r) => r.cardId === eventCardId) : undefined;
     const src = g.cards[sourceId];
-    if (!record || !src || src.zone !== "battlefield" || (record.manaSpent ?? 0) <= creatureStats(g, src).power) return false;
+    if (!record || !src || src.zone !== "battlefield" || (record.manaSpent ?? 0) <= (ifState.castSpentOverPower === "ouEndurance" ? Math.min(creatureStats(g, src).power, creatureStats(g, src).toughness) : creatureStats(g, src).power)) return false;
+    // 702.191a : « if this permanent is a creature ».
+    if (ifState.castSpentOverPower === "ouEndurance" && !isCreature(g, src)) return false;
   }
   if (ifState.evolve) {
     // 608.2h : la créature arrivée puis partie est lue sur sa dernière information connue ; `eventStats` : un jeton qui a cessé d'exister.

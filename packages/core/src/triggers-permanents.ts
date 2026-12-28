@@ -4,7 +4,7 @@ import { rewriteLine, rewriteLineForced } from "./effects-synonyms.js";
 import { parseActivatedLine } from "./activated.js";
 import { manaOptionsDetailed } from "./mana.js";
 import { parsePermanentFilterText, selfToTilde } from "./effects.js";
-import { COND_EXTRA, joinModes, keywordReminderLines, stripAbilityWord } from "./text.js";
+import { COND_EXTRA, joinModes, keywordReminderLines, stripAbilityWord, texteDeHantise } from "./text.js";
 import { squadCost, offspringCost, parseStaticLine, parseStaticPair, parseStaticCondition } from "./statics.js";
 import { type PermanentAbilities, type TriggeredAbility } from "./triggers-lancer.js";
 import { V } from "./triggers-variables.js";
@@ -66,6 +66,9 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
     // Animate Dead, Necromancy : « When ~ enters, … . When ~ leaves the battlefield, … » : deux capacités sur une même ligne.
     const twoTriggers = /^((?:When|Whenever) .+\.) (When (?:this [A-Za-z]+|~|[A-Z][\w',-]*(?: [\w',-]+)*) leaves the battlefield, [^"]+)$/.exec(raw.trim());
     if (twoTriggers) return [twoTriggers[1]!, twoTriggers[2]!];
+    // Hantise (702.55c) : l'arrivée d'un côté, la mort de la créature hantée (depuis l'exil) de l'autre.
+    const hantise = texteDeHantise(raw);
+    if (hantise) return [...(/ enters or the creature /i.test(raw) ? [raw.replace(/ or the creature it haunts dies,/i, ",")] : []), hantise];
     const reminder = keywordReminderLines(raw);
     if (reminder) return reminder;
     // Mirrodin Besieged : « As ~ enters, choose Mirran or Phyrexian. • Mirran — … • Phyrexian — … » : une ligne par choix, marquée.
@@ -96,7 +99,8 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
     }
     // Mots-clés simples (Prowess, Exalted, Bushido, Flanking, Soulshift, Storm, Écho), seuls ou dans une liste (« Flying, prowess »).
     {
-      const parts = line.split(/,\s*/);
+      // « Recover—Pay half your life, rounded up. » : un coût écrit avec une virgule, pas une liste de mots-clés.
+      const parts = /^recover\b/i.test(line) ? [line] : line.split(/,\s*/);
       const rest: string[] = [];
       let found = false;
       for (const part of parts) {
@@ -538,10 +542,11 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         body = underpaid[1]!.replace(/\bequal to the difference\b/i, "equal to that spell's mana value minus the mana spent to cast it");
       }
       // Liberator, Urza's Battlethopter : « Whenever you cast a spell, if the amount of mana spent to cast that spell is greater than ~'s power, … »
-      const overPower = /^if the amount of mana spent to cast that spell is greater than ~'s power, (.+)$/i.exec(body);
+      // Incrément (702.191a) : « … greater than this creature's power or toughness » (l'une ou l'autre).
+      const overPower = /^if the amount of mana spent to cast that spell is greater than ~'s power( or toughness)?, (.+)$/i.exec(body);
       if (overPower && condition?.on === "cast") {
-        ifState = { ...ifState, castSpentOverPower: true };
-        body = overPower[1]!;
+        ifState = { ...ifState, castSpentOverPower: overPower[1] ? "ouEndurance" : true };
+        body = overPower[2]!;
       }
       const castBoth = /^if you've cast both a creature spell and a noncreature spell this turn, (.+)$/i.exec(body);
       if (castBoth) {

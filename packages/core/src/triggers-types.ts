@@ -140,6 +140,8 @@ export type TriggerEvent =
   | { type: "countersRemoved"; cardId: CardInstanceId; kind: string; amount: number; zone: "battlefield" | "exile" }
   /** Un permanent passe hors phase (directement ou indirectement, 702.26). */
   | { type: "phasedOut"; cardId: CardInstanceId }
+  /** Un permanent revient en phase (702.26c). */
+  | { type: "phasedIn"; cardId: CardInstanceId }
   /** Une carte ou un jeton est mis en exil depuis une autre zone. */
   | { type: "putIntoExile"; cardId: CardInstanceId; /** La zone d'où vient la carte et son propriétaire (Laelia : « from your library and/or your graveyard »). */ from?: Zone; ownerId?: PlayerId }
   /** Une créature est épuisée en attaquant (701.43). */
@@ -148,6 +150,8 @@ export type TriggerEvent =
   | { type: "enlisted"; cardId: CardInstanceId; amount: number }
   /** Une carte avec la folie est défaussée en exil (702.35a). */
   | { type: "madnessExiled"; cardId: CardInstanceId }
+  /** Hantise (702.55a) : un sort est mis au cimetière pendant sa résolution. */
+  | { type: "sortResolu"; cardId: CardInstanceId }
   /** Miracle (702.94a) : la première carte piochée du tour est révélée. */
   | { type: "miracleRevealed"; cardId: CardInstanceId }
   /** Un permanent se transforme (701.28) ; `dayNight` : le jour ou la nuit a changé (726). */
@@ -225,6 +229,9 @@ type TriggerConditionBase =
   | { on: "playerDamaged"; chosen: true }
   /** Selfless Squire : « Whenever damage that would be dealt to you is prevented » ; Darien : « Whenever you're dealt damage » (`dealt`). */
   | { on: "youPrevented" }
+  /** Hantise (702.55) : le sort mis au cimetière pendant sa résolution ; la créature hantée meurt (la source est en exil). */
+  | { on: "sortResolu" }
+  | { on: "hanteeMeurt" }
   /** Curse of Opulence : « Whenever enchanted player is attacked » (508.3e, une fois par combat). */
   | { on: "enchantedPlayerAttacked" }
   /** Imprison This Insolent Wretch : « When the chosen player is attacked or becomes the target of a spell or ability » (`chosenPlayers` de la source). */

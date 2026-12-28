@@ -48,7 +48,9 @@ Cause commune : seuls certains coûts sont lus pour les mots-clés à coût. Lir
 - 702.52 Dredge (lot mots-clés 1) : la question « dredge ? » se pose à chaque pioche tant qu'une carte à Dredge N est au cimetière avec assez de cartes en bibliothèque (réponse par défaut des bots : piocher normalement, ils ne dredgent jamais).
 - 702.39 Provoke (lot mots-clés 1) : le « you may » est le choix de la cible (cible facultative, comme Fighter Class) ; la créature provoquée est dégagée puis doit bloquer si elle le peut ce combat.
 - 702.72 Champion (lot mots-clés 1) : le champion et la carte exilée sont liés par `exiledWith` ; le bot ne choisit jamais d'exiler (il sacrifie le champion).
-- Firebending X (4 cartes : X = force, nombre de créatures, marqueurs d'expérience) non lu ; Firebending N lu (mana rouge gardé jusqu'à la fin du combat, `PlayerState.manaCombat`).
+- [x] Firebending X : lu (moteur 289, PR 1112).
+- 702.60 Ondulation (PR 1112) : les cartes révélées non lancées vont sous la bibliothèque au hasard ; attendu : dans l'ordre voulu par le joueur.
+- 702.38 amplification et 702.104 tribut (PR 1112) : un jeton créé en copie d'une telle créature arrive sans poser la question.
 - 702.33 kicker : « Spend only colored mana on X » (Emblazoned Golem) : le paiement ne sait pas imposer des couleurs différentes pour X.
 - 702.34 rétrospective donnée : l'appli ne propose qu'un des deux coûts quand ils sont identiques (même résultat).
 - 702.37 morph : « turn face down » et les hausses de coût de mue (Exiled Doomsayer, Backslide) non lus.

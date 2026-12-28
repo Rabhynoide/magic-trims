@@ -227,6 +227,12 @@ export function devourCount(data: CardData | undefined, faceIndex: number): numb
   return m ? parseInt(m[1]!, 10) : 0;
 }
 
+/** Amplification N (702.38a) et tribut N (702.104a) : le nombre de marqueurs +1/+1 imprimé, 0 sans cette capacité. */
+export function marqueursDArrivee(data: CardData | undefined, faceIndex: number, motCle: "Amplify" | "Tribute"): number {
+  const m = new RegExp(`^${motCle} (\\d+)(?:\\s*\\(|$)`, "m").exec(data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "");
+  return m ? parseInt(m[1]!, 10) : 0;
+}
+
 /** Le coût pour retourner une créature face visible (702.37) : mana, points de vie, défausse ou révélation d'une carte de la main. */
 export interface MorphCost {
   /** Texte du coût, tel qu'imprimé (« {4}{G} », « Pay 5 life »). */

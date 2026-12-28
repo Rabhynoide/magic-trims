@@ -290,7 +290,7 @@ export function lireSi(texte: string, evenement: string, c: TriggerCondition): S
   }
   // « it » : la source quand l'événement parle d'elle ; sinon l'objet de l'événement, pas lu ici.
   let etat = t;
-  if (/^(?:it|its|it's|that|he|she|he's|she's|his|her)\b/i.test(t) && !/^it(?:'s| is) (?:your|an opponent's|day|night|the first)\b/i.test(t)) {
+  if (/^(?:it|its|it's|that|he|she|he's|she's|his|her)\b/i.test(t) && !/^it(?:'s| is) (?:your|not your|an opponent's|day|night|the first)\b/i.test(t)) {
     if (!soi || PARTI.has(c.on)) return null;
     etat = t.replace(/^(?:it|he|she)'s not\b/i, "~ is not").replace(/^(?:it|he|she)'s\b/i, "~ is").replace(/^(?:it|he|she)\b/i, "~").replace(/^(?:its|his|her)\b/i, "~'s");
   }

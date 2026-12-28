@@ -413,6 +413,7 @@ export function phaseIn(g: GameState, players: PlayerState[], only?: CardInstanc
       bring(c);
     }
   }
+  for (const c of back) emit(g, { type: "phasedIn", cardId: c.instanceId });
   if (back.length > 0) log(g, null, `${back.map((c) => cardName(g, c)).join(", ")} ${back.length > 1 ? "reviennent" : "revient"} (fin de la mise hors phase).`);
 }
 

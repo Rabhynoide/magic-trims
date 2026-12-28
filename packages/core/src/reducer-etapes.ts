@@ -12,7 +12,7 @@ import { activeNames, cardName, drawCards, log, names, setDayNight, skipsFirstDr
 import { activePlayers } from "./reducer-verification.js";
 import { askReplacementChoice } from "./replacement.js";
 import { PHASE_END_STEPS, followingStep } from "./reducer-tour.js";
-import { phaseIn, sacrificePermanent, untap, untapHeld } from "./reducer-permanents.js";
+import { phaseIn, phaseOut, sacrificePermanent, untap, untapHeld } from "./reducer-permanents.js";
 import { moveCardTo } from "./reducer-zones.js";
 import { addRevealed, announceReveal, emit } from "./reducer-instances.js";
 import { offerRebound } from "./reducer-joueurs.js";
@@ -33,7 +33,7 @@ function endTableEffectsUntilTurnOf(g: GameState, active: PlayerId[]): void {
     if (g.attackBans.length === 0) delete g.attackBans;
   }
   if (g.playerBans) {
-    g.playerBans = g.playerBans.filter((b) => (b.untilTurnOf ? !active.includes(b.untilTurnOf) : b.turn === g.turn.number));
+    g.playerBans = g.playerBans.filter((b) => b.forever || (b.untilTurnOf ? !active.includes(b.untilTurnOf) : b.turn === g.turn.number));
     if (g.playerBans.length === 0) delete g.playerBans;
   }
   if (g.manaTapEffects) {
@@ -183,7 +183,13 @@ export function enterStep(g: GameState, step: TurnStep): void {
   if (step === "endCombat" || step === "main2") delete g.turn.attackOnly;
   g.turn.step = step;
   // Mise hors phase : les permanents du joueur actif reviennent avant son dégagement (règle 502.1).
-  if (step === "untap") phaseIn(g, activePlayers(g).filter((p) => !((p.skipUntapSteps ?? 0) > 0 || etapeSauteeParStatique(g, p.id, "untap"))));
+  // Phasing (702.26a) : au même moment, les permanents en phase qui l'ont passent hors phase ; ceux qui reviennent n'y repartent pas.
+  if (step === "untap") {
+    const joueurs = activePlayers(g).filter((p) => !((p.skipUntapSteps ?? 0) > 0 || etapeSauteeParStatique(g, p.id, "untap")));
+    const partants = joueurs.flatMap((p) => p.zones.battlefield.map((id) => g.cards[id]!)).filter((c) => hasKeyword(g, c, "Phasing"));
+    phaseIn(g, joueurs);
+    if (partants.length > 0) phaseOut(g, partants);
+  }
   // Jour et nuit (726.3a) : le joueur actif du tour précédent n'a lancé aucun sort → la nuit ; deux ou plus → le jour.
   // Une phase de début supplémentaire (Sphinx of the Second Sun) n'est pas le début d'un tour : ni jour / nuit, ni fin des effets « until your next turn ».
   const turnStart = step === "untap" && !g.turn.extraBeginning;

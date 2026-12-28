@@ -399,6 +399,16 @@ export function overloadedText(oracleText: string): string {
     .replace(/\bTarget\b/g, "Each");
 }
 
+/** Pourfendre (702.148a) : le texte sans la ligne de coût, et sans ce qui est entre crochets si ce coût a été payé. */
+export function cleavedText(oracleText: string, paid: boolean): string {
+  return oracleText
+    .split("\n")
+    .filter((line) => !/^cleave \{/i.test(line))
+    .map((line) => (paid ? line.replace(/ ?\[[^\]]*\]/g, "").trim() : line.replace(/\. \[X is ([^\]]+)\.\]/, ", where X is $1.").replace(/[[\]]/g, "")))
+    .filter(Boolean)
+    .join("\n");
+}
+
 /** Escalade (702.120a) : « Escalate {1} », « Escalate—Tap an untapped creature you control. » (le texte de rappel est déjà retiré). */
 const ESCALATE_LINE = /^escalate\s*(?:—|-)?\s*(.+?)\.?$/i;
 

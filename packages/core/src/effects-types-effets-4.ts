@@ -22,7 +22,7 @@ export type EffectPart4 =
   | { type: "manaRider"; rider: "commanderCounters" | "commanderScry" | "creatureHaste" | "creatureCounter" }
   /** « Add {G} for each Elf you control », « Add an amount of {G} equal to ~'s power » ; `mana: "any"` : n mana de la couleur choisie. */
   /** `restrict` : « Spend this mana only to cast noncreature spells » (Immortus) : mot de type, éventuellement « Noncreature ». */
-  | { type: "manaPer"; mana: string; amount: Amount; /** Karn, Legacy Reforged : « This mana can't be spent to cast nonartifact spells » : seuls les sorts de ce type (et toute capacité) peuvent le dépenser. */ onlySpellType?: string; /** Radiant Lotus : « Target player adds … » : le joueur visé (n° de cible) reçoit le mana. */ player?: number; /** Tanuki Transplanter : « Until end of turn, you don't lose this mana as steps and phases end ». */ persist?: boolean; restrict?: string; /** Elementalist's Palette : « Spend this mana only on costs that contain {X} ». */ xOnly?: boolean }
+  | { type: "manaPer"; mana: string; amount: Amount; /** Karn, Legacy Reforged : « This mana can't be spent to cast nonartifact spells » : seuls les sorts de ce type (et toute capacité) peuvent le dépenser. */ onlySpellType?: string; /** Radiant Lotus : « Target player adds … » : le joueur visé (n° de cible) reçoit le mana. */ player?: number; /** Tanuki Transplanter : « Until end of turn, you don't lose this mana as steps and phases end ». */ persist?: boolean; /** « Firebending X » : « This mana lasts until end of combat ». */ persistCombat?: boolean; restrict?: string; /** Elementalist's Palette : « Spend this mana only on costs that contain {X} ». */ xOnly?: boolean }
   /** « Add four mana in any combination of colors » (Baxter Building), « Add X mana in any combination of {U} and/or {R} » (Vivi) : le joueur choisit chaque mana (`GameState.pendingMana`). */
   | { type: "manaCombo"; count: Amount; allowed: string[]; /** Bigger on the Inside : « Target player adds two mana of any one color » : le joueur visé (n° de cible) reçoit le mana et fait le choix. */ player?: number; /** Photon : « add that much mana of any one color » : tout le mana est de la même couleur. */ sameColor?: boolean; /** Photon : « you don't lose this mana as steps and phases end ». */ persist?: boolean; /** Ashling, Rimebound : « Spend this mana only to cast spells with mana value 4 or greater ». */ restrictMinMv?: number; /** Interplanar Beacon : « two mana of different colors ». */ distinct?: boolean; /** « Spend this mana only to cast planeswalker spells » : type de sort permis (comme manaPer.restrict). */ restrict?: string }
   /**
@@ -32,6 +32,8 @@ export type EffectPart4 =
   | { type: "returnSelf"; anyZone?: boolean }
   /** Skyfisher Spider : « exile this card from your graveyard » (la source, si elle y est encore). */
   | { type: "exileSelfGraveyard" }
+  /** Hantise (702.55a) : exiler la source de son cimetière, hantant la créature ciblée. */
+  | { type: "hanter"; target: number }
   /** Suspension (702.62a) : « remove a time counter from ~ » (à l'entretien, si la carte est suspendue). */
   | { type: "suspendTick" }
   /** Suspension : « cast ~ without paying its mana cost » quand le dernier marqueur de temps est retiré. */

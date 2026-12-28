@@ -100,6 +100,8 @@ export interface ActivationCost {
   discardType?: string;
   /** « Discard a nonblack card » (Krovikan Sorcerer), « Discard a historic card » (Sanctum Spirit), « Discard a legendary card » : la carte de la main doit correspondre au filtre. */
   discardFilter?: PermanentFilter;
+  /** Grandeur : « Discard another card named ~ » : une carte du même nom que la source. */
+  discardSameName?: true;
   /** « Discard a card at random » (Ogre Shaman, Amok) : les cartes sont tirées au hasard dans la main au paiement, sans choix. */
   discardRandom?: boolean;
   /** « Discard your hand » (Null Brooch, Slate of Ancestry) : toute la main est défaussée au paiement. */
@@ -391,6 +393,11 @@ function parseActivationCost(text: string): ActivationCost | null {
       cost.discardCards = 1;
       cost.discardFilter = filter;
     }
+    // Grandeur (207.2c) : « Discard another card named Korlash, Heir to Blackblade ».
+    else if (/^discard another card named ~$/i.test(part)) {
+      cost.discardCards = 1;
+      cost.discardSameName = true;
+    }
     // Aryel : « Tap X untapped Knights you control ».
     else if ((m = /^tap x untapped (.+?) you control$/i.exec(part))) {
       const filter = parsePermanentFilterText(`${m[1]!} you control`);
@@ -499,7 +506,7 @@ export function resolutionCostOf(text: string): ResolutionCost | null {
       continue;
     }
     const c = parseActivationCost(part.charAt(0).toUpperCase() + part.slice(1));
-    if (!c || c.mana || c.tap || c.loyalty !== undefined || c.loyaltyX || c.sacrificeSelf || c.exert || c.exileSelf || c.discardSelf || c.libraryBottomSelf || c.fromGraveyard || c.fromHand || c.craft || c.crew !== undefined || c.station || c.untapSelf || c.unattachSelf || c.energyX || c.lifeCommanderColors || c.revealSecretPlayer || c.discardRandom || c.discardToTop || c.exileTopLibrary || c.exileTopGraveyard || c.discardHand || c.discardX || c.sacrificeExile || c.sacrificeReturn || c.sacrificeAny || c.sacrificeX || c.lifeX || c.returnSelf || c.revealCards || c.tapOthers?.countX || c.removeCountersAmong?.countX || c.exileFromGraveyard?.countX || c.removeCounter?.any || c.removeCountersAmong) return null;
+    if (!c || c.discardSameName || c.mana || c.tap || c.loyalty !== undefined || c.loyaltyX || c.sacrificeSelf || c.exert || c.exileSelf || c.discardSelf || c.libraryBottomSelf || c.fromGraveyard || c.fromHand || c.craft || c.crew !== undefined || c.station || c.untapSelf || c.unattachSelf || c.energyX || c.lifeCommanderColors || c.revealSecretPlayer || c.discardRandom || c.discardToTop || c.exileTopLibrary || c.exileTopGraveyard || c.discardHand || c.discardX || c.sacrificeExile || c.sacrificeReturn || c.sacrificeAny || c.sacrificeX || c.lifeX || c.returnSelf || c.revealCards || c.tapOthers?.countX || c.removeCountersAmong?.countX || c.exileFromGraveyard?.countX || c.removeCounter?.any || c.removeCountersAmong) return null;
     if (c.life) out.life = (out.life ?? 0) + c.life;
     if (c.energy) out.energy = (out.energy ?? 0) + c.energy;
     if (c.sacrifice) {

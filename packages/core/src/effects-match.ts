@@ -648,6 +648,7 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
     if (spec.spell.opponentControls && card.controllerId === casterId) return false;
     if (spec.spell.pasLance && !card.spellCopy) return false;
     if (spec.spell.fromGraveyard && !card.castFromGraveyard) return false;
+    if (spec.spell.pasDeLaMain && card.castFromHand) return false;
     if (spec.singleTarget && (card.targets?.length ?? 0) !== 1) return false;
     if (spec.spell.colorless && colorsOf(g, card).length > 0) return false;
     if (spec.spell.multicolored && colorsOf(g, card).length < 2) return false;
