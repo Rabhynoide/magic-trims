@@ -90,11 +90,13 @@ export function CardChoicePanel(props: { view: GameView }) {
   const name = abilitySourceName(view, waiting);
   const chooser = choice.playerId ?? waiting.controllerId;
   if (chooser !== view.viewerId) {
+    const vote = choice.kind === "vote";
     return (
-      <Question calme titre={`${view.players[chooser]?.name} choisit`}>
+      <Question calme titre={`${view.players[chooser]?.name} ${vote ? "vote" : "choisit"}`}>
         <p>
-          {view.players[chooser]?.name} choisit une carte pour <strong>{name}</strong>.
+          {view.players[chooser]?.name} {vote ? "vote pour" : "choisit une carte pour"} <strong>{name}</strong>.
         </p>
+        {vote && !waiting.secretVotes && <Decompte view={view} choice={choice} />}
       </Question>
     );
   }
@@ -386,6 +388,30 @@ function VentureChoice(props: { view: GameView; title: string; hint: string; cho
   );
 }
 
+/** Décompte public des votes (701.38), pour le votant comme pour les autres : par mot, ou par carte votée. */
+function Decompte(props: { view: GameView; choice: NonNullable<VisibleCardView["cardChoice"]> }) {
+  const votes = props.choice.votes ?? [];
+  const cards = visibleCards(props.view);
+  const word = (id: string) => id.slice("choix:".length);
+  // Les options « choix:… » comptent même à zéro ; une carte n'apparaît qu'une fois qu'elle a reçu un vote.
+  const options = [...new Set([...props.choice.options.filter((o) => o.startsWith("choix:")).map(word), ...votes.map((v) => v.option)])];
+  if (options.length === 0) return null;
+  return (
+    <div className="vote-tally">
+      {options.map((o) => {
+        const pour = votes.filter((v) => v.option === o);
+        const carte = cards.get(o);
+        return (
+          <div key={o}>
+            <strong>{pour.length}</strong> {carte ? cardName(props.view, carte) : o}
+            <small> {pour.map((v) => v.name).join(", ")}</small>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 /** Vote (701.38) : le décompte des votes déjà exprimés est public. On vote pour un mot, un joueur ou un objet (permanent, carte du cimetière). */
 function VoteChoice(props: { view: GameView; title: string; hint: string; choice: NonNullable<VisibleCardView["cardChoice"]>; source: VisibleCardView; onVote: (optionId: string) => void }) {
   const { view, choice } = props;
@@ -401,16 +427,7 @@ function VoteChoice(props: { view: GameView; title: string; hint: string; choice
   const contenu = (
     <>
       <p>{props.hint}</p>
-      {mots.length > 0 && (
-        <div className="vote-tally">
-          {mots.map((o) => (
-            <div key={o}>
-              <strong>{pour(word(o)).length}</strong> {word(o)}
-              <small> {pour(word(o)).map((v) => v.name).join(", ")}</small>
-            </div>
-          ))}
-        </div>
-      )}
+      <Decompte view={view} choice={choice} />
     </>
   );
   if (objets.length === 0) {

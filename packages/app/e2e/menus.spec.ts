@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { lancer, lancerAccueil, menuDeCarte, nouvellePartie, ouvrirDecks, type AppliLancee } from "./lancer-appli.js";
 import { fakeDeck } from "../../core/test/helpers.js";
-import { raccordEnCartes, choixHorsTour, coutsMotsCles, blocageMultiple, activableParTous, activerDepuisCommandement, ninjutsuCommandant, cibleParCouleur, archenemy, aventureExilee, badges, boardRempli, capacitesCreatures, cinqJoueurs, rangeeMixte, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, paiement, planActif, grandeMain, joueurCharge, cibleAuto, cibleChoisie, cartesRevelees, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, creatureEnX, mainTropPleine, coutFacultatif, coutFacultatifPermanent, offrande, modesJoueursDifferents, sacrificeFacultatif, cibleJoueurs, choixDonjon, miracle, ponder } from "./scenarios.js";
+import { raccordEnCartes, choixHorsTour, coutsMotsCles, blocageMultiple, activableParTous, activerDepuisCommandement, ninjutsuCommandant, cibleParCouleur, archenemy, aventureExilee, badges, boardRempli, capacitesCreatures, cinqJoueurs, rangeeMixte, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, paiement, planActif, grandeMain, joueurCharge, cibleAuto, cibleChoisie, cartesRevelees, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, creatureEnX, mainTropPleine, coutFacultatif, coutFacultatifPermanent, offrande, modesJoueursDifferents, sacrificeFacultatif, cibleJoueurs, choixDonjon, miracle, ponder, voteEnCours } from "./scenarios.js";
 
 
 let appli: AppliLancee | null = null;
@@ -1360,3 +1360,12 @@ for (const [nom, scenario, bouton] of [["miracle : « Révéler »", miracle, "R
     await expect(page.locator(".dock-question").getByRole("button", { name: bouton })).toBeInViewport({ ratio: 1 });
   });
 }
+
+test("vote : pendant le vote d'un autre joueur, son panneau dit qu'il vote et montre le décompte (#1155)", async () => {
+  appli = await lancer(voteEnCours());
+  const panneau = appli.page.locator(".dock-question");
+  await expect(panneau).toContainText("Bruno vote pour Plea for Power.");
+  await expect(panneau.locator(".vote-tally")).toContainText("1 time Alice");
+  await expect(panneau.locator(".vote-tally")).toContainText("0 knowledge");
+  await appli.page.screenshot({ path: "e2e-captures/vote-attente.png" });
+});
