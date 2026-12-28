@@ -7,6 +7,8 @@ import { Overlays } from "../components/Overlays";
 import { MusicPlayer } from "../components/MusicPlayer";
 import { AnimationLayer } from "../components/AnimationLayer";
 import { AutoAim } from "../components/AutoAim";
+import { AidesTour } from "../components/AidesTour";
+import { aidesTour, useAidesTour } from "../tour-adverse-store";
 import { EndScreen } from "../components/EndScreen";
 import { CardZoom } from "../components/CardZoom";
 import { backgroundCss, tableBackground } from "../table-bg";
@@ -153,6 +155,7 @@ function PlayerTable() {
   const fond = backgroundCss(bgPrefs, TABLE_BG_IMAGES);
   const { targeting } = useUi();
   const trigger = useTriggerTargets(view);
+  const { suivi } = useAidesTour();
   // Partie terminée (104.1) : plus aucune commande de jeu, seulement le journal, la lecture de la table et « Quitter ».
   const ended = view.outcome.winners !== null;
 
@@ -169,7 +172,7 @@ function PlayerTable() {
               <PlayerArea key={id} view={view} playerId={id} compact onOpenZone={setZoneViewer} combat={combatUi} />
             ))}
           </div>
-          <TurnBand view={view} isActive={drivesTurn} journal={{ ouvert: logOpen, nonLus: unread, basculer }} menu={<MenuPartie view={view} />} />
+          <TurnBand view={view} isActive={drivesTurn} journal={{ ouvert: logOpen, nonLus: unread, basculer }} menu={<MenuPartie view={view} />} resume={suivi?.resume && !ended ? { ouvert: !suivi.ferme, basculer: aidesTour.basculerResume } : undefined} />
           {/* Partie basse (3/5 de la hauteur, demande du user) : son board et sa main ; à droite, la pile et les boutons. */}
           <div className="board-mine">
             <div className="mine-centre">
@@ -180,7 +183,9 @@ function PlayerTable() {
               <div className="colonne-haut">
                 <SharedZones view={view} />
                 <RevealPanel view={view} />
-                <CenterStack view={view} />
+                <AidesTour view={view}>
+                  <CenterStack view={view} />
+                </AidesTour>
               </div>
               {/* Les questions de la partie s'affichent ici, leurs réponses à la place des boutons du bas. */}
               <div className="dock-questions" ref={dock.corps} />

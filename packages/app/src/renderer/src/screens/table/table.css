@@ -1290,3 +1290,203 @@ button.puce:hover {
   font-size: 12px;
   font-weight: 800;
 }
+
+/* ---- Aides des tours adverses : sort en grand et résumé, dans le haut de la colonne. ---- */
+.sort-grand {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding-bottom: 6px;
+  border-radius: 12px;
+  background: #0d171b;
+  box-shadow: inset 0 0 0 2px #7d9196;
+  overflow: hidden;
+}
+.sort-grand.vise {
+  box-shadow: inset 0 0 0 3px var(--rouge);
+}
+.sort-grand header {
+  width: 100%;
+  padding: 6px 12px;
+  background: #33474f;
+  font-weight: 700;
+}
+.sort-grand.vise header {
+  background: #a3181b;
+}
+.sort-grand p {
+  margin: 0;
+  padding: 0 10px;
+  text-align: center;
+  font-size: 14px;
+}
+.sort-carte {
+  flex: 1 1 0;
+  min-height: 0;
+  aspect-ratio: 63 / 88;
+  max-width: calc(100% - 12px);
+  object-fit: contain;
+  border-radius: 4.5% / 3.2%;
+}
+.sort-grand .sort-carte.card-back {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  text-align: center;
+}
+.sort-grand.anim-full .sort-carte,
+.sort-grand.anim-full .sort-lire {
+  animation: sort-arrive 0.28s ease-out;
+}
+.sort-grand.anim-reduced .sort-carte,
+.sort-grand.anim-reduced .sort-lire {
+  animation: sort-fondu 0.2s ease-out;
+}
+@keyframes sort-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.92);
+  }
+}
+@keyframes sort-fondu {
+  from {
+    opacity: 0;
+  }
+}
+.sort-lire {
+  display: none;
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  overflow-y: auto;
+  padding: 0 9px;
+  font-size: 14px;
+  line-height: 1.25;
+}
+.sort-lire .aide-art {
+  float: left;
+  margin: 2px 9px 2px 0;
+}
+.sort-lire strong {
+  display: block;
+  font-size: 17px;
+}
+@media (max-width: 1500px), (max-height: 760px) {
+  .sort-grand .sort-carte.sort-carte {
+    display: none;
+  }
+  .sort-lire {
+    display: block;
+  }
+}
+.sort-precedents {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: #101b20;
+  font-size: 13px;
+}
+.aide-art {
+  flex: none;
+  width: 44px;
+  height: 33px;
+  border-radius: 5px;
+  object-fit: cover;
+}
+.resume-tour {
+  flex: 1 1 0;
+  min-height: 90px;
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  background: #0d171b;
+  box-shadow: inset 0 0 0 1px #56696e;
+  overflow: hidden;
+}
+.resume-tour header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 4px 2px 12px;
+  background: #1a282d;
+  font-weight: 700;
+}
+.resume-tour header button {
+  border: 0;
+  background: none;
+  min-width: 36px;
+}
+.resume-corps {
+  overflow-y: auto;
+  padding: 8px;
+  font-size: 14px;
+  line-height: 1.25;
+}
+.resume-pv {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 0 4px 6px;
+  font-size: 18px;
+}
+.resume-corps ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.resume-corps li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 7px 3px 3px;
+  border-radius: 7px;
+  background: #1a282d;
+}
+.resume-corps li > span:not(.aide-art) {
+  flex: 1;
+  min-width: 0;
+}
+.resume-corps li.aide-adversaire {
+  background: none;
+}
+.resume-corps em {
+  font-style: normal;
+  font-weight: 700;
+  color: #ffb3ae;
+}
+.aide-nom {
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+.table .card.neuf {
+  position: relative;
+}
+.table .card.neuf::before {
+  content: "nouveau";
+  position: absolute;
+  z-index: 2;
+  left: 3px;
+  bottom: 3px;
+  padding: 0 6px;
+  border-radius: 9px;
+  background: #6cb8f5;
+  color: #06131c;
+  font-weight: 800;
+  font-size: 11px;
+  line-height: 1.3;
+  pointer-events: none;
+}
+.table .card.vu {
+  box-shadow: 0 0 0 4px #6cb8f5;
+}

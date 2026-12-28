@@ -302,22 +302,34 @@ jobs:
   # prévient seulement qu'une nouvelle version existe) ; voir docs/mac.md.
   # Sur main, attend la release créée par le job Windows puis y ajoute le .dmg.
   # Un échec ici ne touche ni l'installateur Windows ni la release.
+  #
+  # Machine Intel en premier : les machines Mac Apple Silicon de GitHub
+  # manquent souvent (« The job was not acquired by Runner », job annulé au
+  # bout de 15 min). En cas d'échec, installateur-mac-secours réessaie.
   installateur-mac:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 30
     needs: installateur-windows
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    # always() : sans lui, l'échec d'un job plus haut dans la chaîne
+    # (stats-cartes) ferait sauter le Mac alors que Windows est publié.
+    if: ${{ always() && needs.installateur-windows.result == 'success' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
     permissions:
       contents: write
     env:
       PUBLIER: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-    steps:
+    steps: &etapes-mac
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      - name: Chiffres des cartes gérées (accueil)
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: stats-cartes
+          path: packages/app/src/renderer/src/data
       - name: Numéro de version
         if: env.PUBLIER == 'true'
         run: npm pkg set version=0.1.${{ github.run_number }} -w @magic-trims/app
@@ -333,12 +345,31 @@ jobs:
           VERSION: 0.1.${{ github.run_number }}
         run: |
           ls -la
-          gh release upload "v$VERSION" "MagicTrims-$VERSION-mac.dmg" --repo "${{ github.repository }}" --clobber
+          for essai in 1 2 3; do
+            gh release upload "v$VERSION" "MagicTrims-$VERSION-mac.dmg" --repo "${{ github.repository }}" --clobber && exit 0
+            sleep $((essai * 20))
+          done
+          exit 1
       - uses: actions/upload-artifact@v7
         with:
           name: MagicTrims-installateur-mac
           path: packages/app/release/*.dmg
           if-no-files-found: error
+          overwrite: true
+
+  # Second essai, sur une machine Apple Silicon (autre réserve de machines),
+  # seulement si le premier n'a pas abouti (machine non obtenue, panne
+  # passagère de npm, de GitHub…). Mêmes étapes.
+  installateur-mac-secours:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    needs: [installateur-windows, installateur-mac]
+    if: ${{ always() && needs.installateur-windows.result == 'success' && needs.installateur-mac.result != 'success' && needs.installateur-mac.result != 'skipped' }}
+    permissions:
+      contents: write
+    env:
+      PUBLIER: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    steps: *etapes-mac
 
   # Image Docker du serveur maison (packages/serveur, docs/serveur-maison.md).
   # Sur main et à la demande : construite et publiée sur GHCR

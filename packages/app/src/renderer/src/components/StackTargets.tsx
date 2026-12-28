@@ -132,7 +132,8 @@ function StackArrows(props: { view: GameView; hovered: string | null }) {
     const tick = () => {
       const next: Trait[] = [];
       for (const item of items) {
-        const from = document.querySelector(`.center-stack-item [data-instance-id="${CSS.escape(item.id)}"]`);
+        // Le sort montré en grand (AidesTour) tient lieu de carte de la pile.
+        const from = document.querySelector(`.center-stack-item [data-instance-id="${CSS.escape(item.id)}"], [data-grand-id="${CSS.escape(item.id)}"]`);
         if (!from) continue;
         item.targets.forEach((t, i) => {
           const el = findTargetEl(t);

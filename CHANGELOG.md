@@ -5,6 +5,10 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Table : quand un adversaire lance un sort, il s'affiche en grand quelques secondes dans la colonne de droite, en rouge s'il te vise (PR 1165).
+- Table : au début de ton tour, « Depuis ton dernier tour » résume ce qui t'a touché et ce qu'ont fait les adversaires (PR 1165).
+- Mac : le fichier .dmg manquait à beaucoup de versions, il est maintenant construit sur une autre machine avec un second essai en cas d’échec (PR 1164)
+- 100 cartes Commander de plus sont gérées (26 959 en tout) : capacités « Activate only … » (Idol of Oblivion, Desert), effets qui terminent le tour (Time Stop, Sundial of the Infinite), Équipements au coût spécial (Nightmare Lash, Leather Armor), sorts qui s'activent depuis la main ou le cimetière (Magma Opus, Hammer of Bogardan), couleur ou marqueur au choix (Scuttlemutt, Owen Grady). (PR 1163)
 - Correctif : sur une table chargée, les étiquettes d'Auras et d'Équipements ne couvrent plus la carte voisine (PR 1162).
 - Lien de vie et contact mortel : les blessures infligées par une capacité ou un sort font maintenant gagner les points de vie et détruisent la créature touchée, même si la source a quitté le champ de bataille entre-temps. (PR 1161)
 - **105 cartes Commander de plus gérées (26 755 → 26 860)**, surtout des Auras : Spreading Seas, Song of the Dryads, les Zendikon, Pentarch Ward, Regeneration, Phantom Wings, Curse of Death's Hold, Reality Acid, mais aussi Ellivere, Kestia, Calix, Killian et Lavaspur Boots. (PR 1160)

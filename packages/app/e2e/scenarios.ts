@@ -16,6 +16,8 @@ import { createGame } from "../../core/src/setup.js";
 
 export interface Scenario {
   game: GameState;
+  /** Joueurs tenus par l'ordinateur. */
+  bots?: string[];
   /** Identifiants d'instance utiles aux tests. */
   ids: Record<string, string>;
 }
@@ -112,6 +114,20 @@ function mana(g: GameState, joueur: string, reserve: string): GameState {
 /** Début de partie à `n` joueurs, tout le monde a gardé sa main, phase principale du joueur 1 (Alice, l'hôte). */
 function base(n: number): GameState {
   return act(newTestGame(n), "p1", { type: "nextStep", to: "main1" });
+}
+
+/**
+ * Partie à deux contre un bot : le bot a une montagne, un ours à détruire chez Alice et un éphémère pour le
+ * faire. Alice finit son tour : le sort du bot s'affiche en grand, puis le résumé revient à son tour.
+ */
+export function toursAdverses(): Scenario {
+  let g = base(2);
+  const montagne = fakeCard("Mountain", { typeLine: "Basic Land — Mountain", manaCost: "", manaValue: 0, oracleText: "({T}: Add {R}.)" });
+  let ours: string;
+  ({ g, id: ours } = enJeu(g, "p1", CARTES.ours));
+  for (let n = 0; n < 2; n++) ({ g } = enJeu(g, "p2", montagne));
+  const sort = enMain(g, "p2", CARTES.voltageSurge);
+  return { game: g, ids: { ours, sort }, bots: ["p2"] };
 }
 
 /** Wear Down en main, deux artefacts/enchantements adverses : menu « en promettant un cadeau ». */
@@ -630,6 +646,7 @@ export function snapshotOf(s: Scenario): HostSnapshot {
     name: s.game.players[id]!.name,
     token: `jeton-${id}`,
     isHost: i === 0,
+    ...(s.bots?.includes(id) ? { isBot: true } : {}),
     deck: fakeDeck(s.game.players[id]!.name),
     schemes: [],
   }));
