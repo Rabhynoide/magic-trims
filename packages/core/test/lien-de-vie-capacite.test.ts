@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { applyAction, type GameAction } from "./preparation.js";
 import type { ManaType } from "../src/mana.js";
-import type { CardData, GameState, Target } from "../src/types.js";
+import type { Target } from "../src/effects.js";
+import type { CardData, GameState } from "../src/types.js";
 import { fakeCard, newTestGame } from "./helpers.js";
 
 // 120.3, 702.2b, 702.15b : le contact mortel et le lien de vie valent pour toutes les blessures de la source, pas seulement au combat.
