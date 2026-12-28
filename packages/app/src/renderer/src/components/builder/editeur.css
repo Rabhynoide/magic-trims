@@ -1,0 +1,1008 @@
+/* Éditeur de deck (maquette « façon Arena ») : recherche au centre, deck toujours visible à droite. */
+.ed {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #0f191d;
+  color: #f3efe6;
+  font: 16px/1.3 "Alegreya Sans", "Segoe UI", sans-serif;
+  --text-dim: #a9b8ba;
+  --bg: #0c1518;
+  --bg-elevated: #1a282d;
+  --border: #45595f;
+}
+.ed button:focus-visible,
+.ed input:focus-visible,
+.ed select:focus-visible,
+.ed textarea:focus-visible {
+  outline: 3px solid #f0c05a;
+  outline-offset: 2px;
+}
+.ed h2,
+.ed h3,
+.ed .modal h2 {
+  margin: 22px 0 10px;
+  color: #f3efe6;
+  font: 600 25px/1.1 Grenze, Georgia, serif;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.ed .modal h2 {
+  margin: 0;
+}
+.ed h3 span {
+  color: #a9b8ba;
+  font: 500 16px/1 "Alegreya Sans", "Segoe UI", sans-serif;
+}
+
+/* ---- Bandeau ---- */
+.ed-haut {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-height: 64px;
+  padding: 8px 24px;
+  background: #0a1215;
+}
+.ed .builder-name {
+  flex: 0 1 330px;
+  min-width: 140px;
+  height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font: 600 28px/1 Grenze, Georgia, serif;
+}
+.ed .builder-name:hover,
+.ed .builder-name:focus {
+  background: #1a282d;
+}
+.builder-spacer {
+  flex: 1;
+}
+.ed .ed-b {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px #6d8085;
+  background: rgb(9 16 19 / 0.6);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.ed .ed-b:hover:not(:disabled) {
+  background: #2c4149;
+}
+.ed .ed-icone {
+  width: 44px;
+  padding: 0;
+  font-size: 22px;
+}
+.ed .court {
+  display: none;
+}
+.ed-etiquette {
+  padding: 4px 10px;
+  border-radius: 5px;
+  background: #1a282d;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.ed .support-mark.bracket {
+  font-size: 16px;
+}
+.ed-etiquette.builder-count {
+  background: #4a3310;
+  color: #ffd58a;
+}
+.ed-etiquette.builder-count.ok {
+  background: #1f4a32;
+  color: #bdf0cd;
+}
+.ed-etiquette.camp {
+  background: #f3efe6;
+  color: #0f191d;
+}
+.builder-loading {
+  padding: 32px;
+  text-align: center;
+}
+
+/* ---- Corps : centre et colonne du deck ---- */
+.ed-corps {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 372px;
+}
+.ed-centre,
+.ed-panneau,
+.ed-recherche,
+.builder-deck {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ed-panneau,
+.ed-recherche,
+.builder-deck {
+  flex: 1;
+}
+.ed-panneau[hidden] {
+  display: none;
+}
+.ed-onglets {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 12px 24px 0;
+}
+.ed .ed-onglets button {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: #c3cecf;
+  font-size: 18px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.ed .ed-onglets button:hover {
+  color: #fff;
+}
+.ed .ed-onglets button[aria-selected="true"] {
+  background: #f3efe6;
+  color: #0f191d;
+}
+.ed-defile {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 24px 24px;
+  scrollbar-width: thin;
+  scrollbar-color: #56696e transparent;
+}
+
+/* ---- Filtres ---- */
+.ed-filtres {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 14px 24px 0;
+}
+.ed input[type="search"],
+.ed input:not([type]),
+.ed input[type="number"],
+.ed select {
+  height: 44px;
+  min-width: 0;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
+  background-color: #1a282d;
+}
+.ed select option,
+.ed select optgroup {
+  background: #1a282d;
+}
+.ed-filtres input[type="search"] {
+  flex: 1 1 220px;
+  max-width: 330px;
+}
+.ed input::placeholder,
+.ed textarea::placeholder {
+  color: #a9b8ba;
+}
+.ed-couleurs,
+.ed-types {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.ed .ed-pip {
+  width: 38px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.ed .ed-pip img {
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  border-radius: 50%;
+  opacity: 0.5;
+}
+.ed .ed-pip:hover img {
+  opacity: 0.85;
+}
+.ed .ed-pip[aria-pressed="true"] img {
+  opacity: 1;
+  box-shadow:
+    0 0 0 3px #0f191d,
+    0 0 0 5px #f3efe6;
+}
+.ed-types {
+  flex-basis: 100%;
+}
+.ed .ed-puce {
+  min-height: 36px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: #c3cecf;
+  font-weight: 700;
+}
+.ed .ed-puce:hover {
+  background: #1a282d;
+  color: #fff;
+}
+.ed .ed-puce[aria-pressed="true"] {
+  background: #f3efe6;
+  color: #0f191d;
+}
+.ed-segments {
+  display: flex;
+  padding: 2px;
+  border-radius: 24px;
+  background: rgb(0 0 0 / 0.4);
+  box-shadow: inset 0 0 0 1px #56696e;
+}
+.ed .ed-segments button {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 20px;
+  background: none;
+  color: #c3cecf;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.ed .ed-segments button[aria-pressed="true"] {
+  background: #f3efe6;
+  color: #0f191d;
+}
+.ed-coche {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  cursor: pointer;
+}
+.ed-coche input {
+  width: 20px;
+  height: 20px;
+  accent-color: #f26b2c;
+}
+.ed-tiroir {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: #16232a;
+}
+.ed .ed-tiroir input:not([type="checkbox"]),
+.ed .ed-tiroir select {
+  background-color: #22343a;
+}
+.ed-mana {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #a9b8ba;
+}
+.ed .ed-mana input {
+  width: 72px;
+}
+
+/* ---- Cartes en images ---- */
+.ed .deck-cards-grid {
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+  gap: 16px 14px;
+}
+.ed .builder-results-grid {
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+}
+.ed .deck-card {
+  overflow: visible;
+  border-radius: 5% / 3.6%;
+  box-shadow: 0 5px 14px rgb(0 0 0 / 0.45);
+  transition: transform 0.15s;
+}
+.ed .deck-card img,
+.ed .deck-card-text {
+  border-radius: inherit;
+}
+.ed .deck-card-text {
+  height: 100%;
+  background: #0c1518;
+}
+.ed .deck-card:hover,
+.ed .deck-card:focus-within {
+  transform: translateY(-4px);
+  z-index: 2;
+}
+.ed .deck-card-qty {
+  left: auto;
+  right: -6px;
+  top: -8px;
+  min-width: 30px;
+  border-radius: 14px;
+  background: #f0c05a;
+  color: #1d1503;
+  text-align: center;
+  z-index: 1;
+}
+.ed .deck-card-support {
+  top: 12%;
+}
+.ed .dans-le-deck {
+  outline: 3px solid #f0c05a;
+}
+.ed .builder-card.has-problem {
+  outline: 3px solid #ee5a52;
+}
+.builder-card.clickable {
+  cursor: pointer;
+}
+.ed-note {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 44%;
+  padding: 4px 6px;
+  border-radius: 5px;
+  background: rgb(9 16 19 / 0.92);
+  font-weight: 700;
+  font-size: 15px;
+  text-align: center;
+}
+.builder-card-actions {
+  position: absolute;
+  inset: auto 0 8px 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  opacity: 0;
+}
+.builder-card:hover .builder-card-actions,
+.builder-card:focus-within .builder-card-actions {
+  opacity: 1;
+}
+.ed .builder-card-actions button {
+  min-width: 38px;
+  height: 38px;
+  padding: 0 10px;
+  border: 0;
+  background: #f3efe6;
+  color: #0f191d;
+  font-weight: 800;
+  box-shadow: 0 3px 10px rgb(0 0 0 / 0.6);
+}
+.builder-problem {
+  position: absolute;
+  top: 24%;
+  right: 4px;
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: #ee5a52;
+  color: #1b0605;
+}
+.builder-more {
+  display: block;
+  margin: 16px auto 0;
+}
+
+/* ---- Voir le deck ---- */
+.builder-zone,
+.builder-groups,
+.builder-group {
+  border-radius: 8px;
+}
+.drop-over {
+  outline: 2px dashed #f0c05a;
+  outline-offset: 3px;
+}
+.builder-drop-hint {
+  padding: 14px;
+  border: 1px dashed #45595f;
+  border-radius: 8px;
+}
+.builder-maybe {
+  margin-top: 20px;
+  border-top: 1px solid #2a3c42;
+}
+.ed .builder-group-menu {
+  min-width: 34px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: #c3cecf;
+  font-weight: 800;
+}
+.ed .builder-group-menu:hover {
+  background: #2c4149;
+}
+.ed .builder-deck .builder-zone .deck-cards-grid,
+.ed .builder-deck .builder-group .deck-cards-grid {
+  grid-template-columns: repeat(auto-fill, minmax(136px, 160px));
+}
+.builder-groups.stacks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0 18px;
+}
+.builder-groups.stacks .builder-group {
+  width: 170px;
+}
+.builder-stack {
+  display: flex;
+  flex-direction: column;
+  width: 170px;
+}
+/* Pile : seul le haut des cartes couvertes dépasse (environ 34 px sur 237). */
+.builder-stack .builder-card:not(:last-child) {
+  margin-bottom: -203px;
+}
+.builder-stack .builder-card {
+  flex: none;
+  width: 170px;
+}
+.ed .builder-stack .builder-card:hover {
+  z-index: 3;
+}
+.builder-groups.list {
+  columns: 300px;
+  column-gap: 26px;
+}
+.builder-groups.list .builder-group {
+  break-inside: avoid-column;
+}
+.builder-zone > .builder-list {
+  max-width: 330px;
+}
+.builder-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  position: relative;
+  min-height: 32px;
+  margin-bottom: 3px;
+  padding: 2px 8px;
+  border-radius: 5px;
+  background: #0c1518;
+  cursor: pointer;
+}
+.builder-line:hover {
+  box-shadow: inset 0 0 0 2px #8fa0a3;
+}
+.builder-line.has-problem .builder-line-name {
+  color: #ff9f8c;
+}
+.builder-line.non-possedee {
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+.builder-line-qty {
+  width: 22px;
+  text-align: right;
+  color: #f0c05a;
+  font-weight: 800;
+}
+.builder-line-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.builder-line-tags {
+  color: #a9b8ba;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ed .builder-line .deck-card-support {
+  position: static;
+}
+.builder-line-cost {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.builder-line-buttons {
+  display: none;
+  gap: 2px;
+}
+.builder-line:hover .builder-line-buttons,
+.builder-line:focus-within .builder-line-buttons {
+  display: flex;
+}
+.ed .builder-line-buttons button {
+  padding: 0 9px;
+  border: 0;
+  background: #f3efe6;
+  color: #0f191d;
+  font-weight: 800;
+}
+
+/* ---- Colonne du deck ---- */
+.ed-cote {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: #16232a;
+}
+.ed-commandants {
+  flex: none;
+  display: flex;
+  height: 164px;
+  background: #0a1215;
+}
+.ed-sans-commandant {
+  flex: 1;
+  margin: 12px 14px 0;
+  padding: 12px;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 6px;
+  border: 2px dashed #6d8085;
+  border-radius: 10px;
+  text-align: center;
+}
+.ed-sans-commandant strong {
+  font: 600 23px/1.1 Grenze, Georgia, serif;
+}
+.ed-commandant {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  cursor: pointer;
+}
+.ed-commandant .ed-fond {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 18%;
+}
+.ed-commandant.non-possedee .ed-fond,
+.ed-bandeau.non-possedee {
+  filter: grayscale(1) brightness(0.7);
+}
+.ed-commandant-texte {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 5px;
+  padding: 12px 16px;
+  background: linear-gradient(180deg, rgb(10 18 21 / 0) 25%, rgb(10 18 21 / 0.94) 86%);
+}
+.ed-commandant-nom {
+  font: 600 22px/1.05 Grenze, Georgia, serif;
+}
+.ed-commandant .ed-plus-moins {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+}
+.ed .ed-commandant .deck-card-support {
+  position: static;
+  margin-left: 6px;
+}
+.ed-courbe {
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+  height: 68px;
+  padding: 10px 16px 0;
+}
+.ed .ed-courbe button {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #c3cecf;
+  font-size: 13px;
+  line-height: 1.1;
+}
+.ed-courbe i {
+  display: block;
+  border-radius: 3px 3px 0 0;
+  background: #5f8f87;
+}
+.ed-courbe button:hover i {
+  background: #8fc5bb;
+}
+.ed-courbe button[aria-pressed="true"] i {
+  background: #f0c05a;
+}
+.ed-outils {
+  flex: none;
+  display: flex;
+  gap: 8px;
+  padding: 10px 16px 6px;
+}
+.ed .ed-outils input,
+.ed .ed-outils select {
+  flex: 1;
+  height: 38px;
+  background-color: #22343a;
+}
+.ed-liste {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 10px 12px 16px;
+  scrollbar-width: thin;
+  scrollbar-color: #56696e transparent;
+}
+.ed .ed-liste h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 12px 0 5px;
+  font-size: 19px;
+}
+.ed-bandeau {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  margin-bottom: 3px;
+  padding: 0 8px 0 9px;
+  border-radius: 5px;
+  overflow: hidden;
+  background: #0c1518;
+  cursor: pointer;
+}
+.ed-bandeau:hover {
+  box-shadow: inset 0 0 0 2px #8fa0a3;
+}
+.ed-bandeau .ed-fond {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 70%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 30%;
+  opacity: 0.75;
+  mask-image: linear-gradient(90deg, transparent, #000 70%);
+}
+.ed-bandeau > span {
+  position: relative;
+}
+.ed-qte {
+  width: 20px;
+  flex: none;
+  color: #f0c05a;
+  font-weight: 800;
+  text-align: center;
+}
+.ed-nom {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+  text-shadow:
+    0 1px 3px #000,
+    0 0 6px #000;
+}
+.ed-bandeau.has-problem .ed-nom {
+  color: #ff9f8c;
+}
+.ed .ed-bandeau .deck-card-support {
+  position: static;
+}
+.ed-cout {
+  flex: none;
+  white-space: nowrap;
+}
+.ed-plus-moins {
+  display: none;
+  gap: 2px;
+}
+.ed-bandeau:hover .ed-plus-moins,
+.ed-bandeau:focus-within .ed-plus-moins,
+.ed-commandant:hover .ed-plus-moins {
+  display: flex;
+}
+.ed-bandeau:hover .ed-cout,
+.ed-bandeau:focus-within .ed-cout {
+  display: none;
+}
+.ed .ed-plus-moins button {
+  width: 32px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: #f3efe6;
+  color: #0f191d;
+  font-weight: 800;
+}
+.ed-pied {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  background: #0a1215;
+}
+.ed .ed-etat {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  line-height: 1.15;
+}
+.ed-etat strong {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  color: #ffd58a;
+}
+.ed-etat.pret strong {
+  color: #8fd6a8;
+}
+.ed-etat span {
+  color: #a9b8ba;
+}
+.ed .ed-or {
+  flex: none;
+  min-height: 52px;
+  padding: 0 22px 4px;
+  border: 0;
+  border-radius: 6px;
+  background: #f26b2c;
+  color: #1d0c03;
+  font: 700 24px/1 Grenze, Georgia, serif;
+  box-shadow: inset 0 -4px 0 #b5430f;
+}
+.ed .ed-or:hover:not(:disabled) {
+  background: #ff7d40;
+}
+.ed .ed-or:disabled {
+  opacity: 1;
+  padding-bottom: 0;
+  background: #22343a;
+  color: #a9b8ba;
+  box-shadow: none;
+}
+
+/* ---- Jauges de rôles ---- */
+.ed-jauges {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 4px 18px;
+}
+.ed .ed-jauge {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 8px;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  text-align: left;
+}
+.ed button.ed-jauge:hover {
+  background: #22343a;
+}
+.ed-barre {
+  position: relative;
+  grid-column: 1 / -1;
+  height: 8px;
+  border-radius: 4px;
+  background: #0a1215;
+}
+.ed-barre .zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 3px;
+  background: #3a535b;
+}
+.ed-barre .valeur {
+  position: absolute;
+  left: 0;
+  top: 2px;
+  bottom: 2px;
+  border-radius: 3px;
+  background: #8fd6a8;
+}
+.ed-jauge.low .valeur {
+  background: #ffb27d;
+}
+
+/* ---- Autres onglets ---- */
+.ed-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+  gap: 8px 44px;
+  align-items: start;
+}
+.ed .deck-curve {
+  height: 210px;
+  gap: 10px;
+}
+.ed .deck-curve-bar {
+  background: #5f8f87;
+}
+.ed .deck-colors-table {
+  border-collapse: collapse;
+}
+.ed .deck-colors-table th,
+.ed .deck-colors-table td {
+  padding: 6px 12px 6px 0;
+  border-top: 1px solid #2a3c42;
+}
+.ed .deck-stats h3 {
+  margin: 22px 0 10px;
+  font-size: 25px;
+}
+.ed .deck-cards-bar button {
+  margin-left: 0;
+}
+.builder-near {
+  align-items: start;
+}
+.ed-problemes {
+  max-width: 760px;
+}
+.ed .builder-notes {
+  width: 100%;
+  height: 100%;
+  min-height: 300px;
+  padding: 12px;
+  border: 0;
+  border-radius: 8px;
+  background: #0c1518;
+  resize: none;
+}
+
+/* ---- Fenêtres de l'éditeur ---- */
+.ed .modal {
+  background: #1a282d;
+}
+.builder-print {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  font-size: 12px;
+}
+.builder-print img {
+  width: 100%;
+  border-radius: 5px;
+}
+.builder-print.current {
+  border-color: #f0c05a;
+}
+.builder-basics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.ed .builder-basics input {
+  width: 72px;
+}
+
+/* ---- Petite fenêtre (1024 × 700) ---- */
+@media (max-width: 1230px) {
+  .ed-corps {
+    grid-template-columns: minmax(0, 1fr) 304px;
+  }
+  .ed-haut {
+    min-height: 56px;
+    padding: 6px 14px;
+    gap: 6px 8px;
+  }
+  .ed .builder-name {
+    flex-basis: 220px;
+    font-size: 24px;
+  }
+  .ed .long {
+    display: none;
+  }
+  .ed .court {
+    display: inline;
+  }
+  .ed .ed-b {
+    padding: 0 11px;
+  }
+  .ed .ed-icone {
+    padding: 0;
+  }
+  .ed-onglets {
+    padding: 8px 14px 0;
+    gap: 0;
+  }
+  .ed .ed-onglets button {
+    padding: 0 9px;
+    font-size: 16.5px;
+  }
+  .ed-filtres {
+    padding: 10px 14px 0;
+    gap: 8px 10px;
+  }
+  .ed-defile {
+    padding: 10px 14px 16px;
+  }
+  .ed .builder-results-grid {
+    grid-template-columns: repeat(auto-fill, minmax(134px, 1fr));
+    gap: 13px 11px;
+  }
+  .ed-outils {
+    padding: 8px 12px 4px;
+  }
+  .ed-liste {
+    padding-left: 12px;
+  }
+  .ed-pied {
+    padding: 9px 12px;
+    gap: 8px;
+  }
+  .ed .ed-or {
+    padding: 0 16px 4px;
+    font-size: 21px;
+  }
+}
+@media (max-height: 800px) {
+  .ed-commandants {
+    height: 112px;
+  }
+  .ed-courbe {
+    height: 54px;
+    padding-top: 6px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ed .deck-card {
+    transition: none;
+  }
+  .ed .deck-card:hover {
+    transform: none;
+  }
+}

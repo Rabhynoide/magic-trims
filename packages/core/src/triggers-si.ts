@@ -79,6 +79,7 @@ function relireSi(mot: string, suite: string, lire: Lire): TriggeredAbility[] | 
     const si = reste.slice(0, v);
     if (/[."]/.test(si)) return null;
     let corps = sujetDeLaCondition(evenement, si, reste.slice(v + 2));
+    if (corps !== null) corps = autantQueLaCondition(si, corps);
     if (corps === null || renvoieALaCondition(si, corps)) continue;
     // Lifeline : « return the first card » : celle de l'événement.
     corps = corps.replace(/\bthe first card\b/i, "that card");
@@ -100,11 +101,33 @@ function sujetDeLaCondition(evenement: string, si: string, corps: string): strin
   // Éminence (Inalla) : la condition ne dit que la zone de la source ; « exile it » parle du jeton créé.
   if (/^~ is (?:in the command zone|on the battlefield or in the command zone)\b/i.test(si)) return corps;
   const sujet = /^(~|(?:enchanted|equipped) (?:creature|permanent|land|artifact)|fortified land)(?='s | )/i.exec(si)?.[1] ?? (/^the beginning /.test(evenement) && /(?:^| )~(?='s | )/.test(si) ? "~" : undefined);
+  if (sujet === "~") corps = corps.replace(/^(?:he|she|it) phases out\b/i, "~ phases out").replace(/^its owner shuffles it into their library\b/i, "~'s owner shuffles ~ into their library").replace(/^it deals (?=[^.]+$|[^.]+\.$)/i, "~ deals ").replace(/ unless it came under your control this turn\b/i, " unless ~ came under your control this turn");
   if (!sujet || evenement.toLowerCase().startsWith(sujet.toLowerCase())) return corps;
   const pronom = /\b(?:it|that (?:creature|permanent|land|artifact))\b(?!'s)/i;
   if (!pronom.test(corps)) return corps;
+  // Fractal Tender : « create a 0/0 … token and put three +1/+1 counters on it » : le jeton, pas la source.
+  if (/\bcreates? [^.]*\btokens?\b/i.test(corps.slice(0, corps.search(pronom)))) return corps;
+  corps = corps.replace(/^it becomes\b/i, `${sujet} becomes`);
   const nomme = corps.replace(/\b((?:un)?tap|return|sacrifice|destroy|exile|transform|counters? on) (?:it|that (?:creature|permanent|land|artifact))\b/gi, `$1 ${sujet}`).replace(/\bequal to its (power|toughness)\b/gi, `equal to ${sujet}'s $1`);
   return pronom.test(nomme) ? null : nomme;
+}
+
+/** Les conditions dont « that much », « that many » reprend le nombre, et ce nombre tel que les effets le lisent. */
+const NOMBRE_DE_LA_CONDITION: [RegExp, string][] = [
+  [/^you sacrificed one or more permanents this turn$/i, "the number of permanents you've sacrificed this turn"],
+  [/^one or more creatures died this turn$/i, "the number of creatures that died this turn"],
+  [/^you(?:'ve)? gained life this turn$/i, "the amount of life you gained this turn"],
+];
+
+/** Sawblade Skinripper : « if you sacrificed one or more permanents this turn, ~ deals that much damage to any target » : le nombre est dit en toutes lettres. */
+function autantQueLaCondition(si: string, corps: string): string {
+  const nombre = NOMBRE_DE_LA_CONDITION.find(([re]) => re.test(si))?.[1];
+  if (!nombre || !/\bthat (?:many|much)\b/i.test(corps)) return corps;
+  return corps
+    .replace(/^(~ deals) that much (damage to [^.,]+)(?=\.?$)/i, `$1 $2 equal to ${nombre}`)
+    .replace(/\b(you gain) that much life\b/i, `$1 life equal to ${nombre}`)
+    .replace(/\band distribute that many (\S+ counters among [^.,]+)/i, `. Distribute X $1, where X is ${nombre}`)
+    .replace(/ \. /g, ". ");
 }
 
 /** L'effet parle d'un joueur, d'un objet ou d'un nombre introduits par la condition : sans elle, il serait lu de travers. */
@@ -116,6 +139,8 @@ function renvoieALaCondition(si: string, corps: string): boolean {
   // « if you control an Equipment, attach it » : « it » serait l'objet de la condition ; « that creature », « those creatures » de même.
   // Might Makes Right : « gain control of target creature … Untap that creature » : la cible, pas l'objet de la condition.
   if (/^[^"]*?\btarget (?:creature|permanent|artifact|land)\b/i.test(corps.split(/\b(?:that (?:creature|permanent|artifact|land|card)|those)\b/i)[0]!)) return false;
+  // Elanor Gardner : « search your library for a basic land card, put that card … » : la carte cherchée.
+  if (/^(?:you may )?search your library for an? [^"]*?\bcard, [^"]*?\bthat card\b/i.test(corps)) return false;
   return /^you (?:control|sacrificed)\b/i.test(si) && /\bthat (?:creature|permanent|artifact|land|card)\b|\bthose\b/i.test(corps);
 }
 
@@ -308,7 +333,8 @@ export function lireSi(texte: string, evenement: string, c: TriggerCondition): S
   // « ~ is not suspected » se lit « ~ isn't suspected » ; « ~ is an X » d'une source partie n'aurait plus de sens.
   const cond = parseStaticCondition(etat) ?? (etat === t ? null : parseStaticCondition(t));
   if (!cond || parleDesCibles(cond)) return null;
-  if (PARTI.has(c.on) && !sansSource(cond)) return null;
+  // « Whenever ~ dies, if ~ … » n'a plus de source à regarder ; « Whenever a creature dies, if ~ isn't a creature » (Sarcophagus) parle d'une source restée en jeu.
+  if (PARTI.has(c.on) && !sansSource(cond) && (soi || etat !== t || !/^~/.test(t))) return null;
   return [{ de: "etat", cond }];
 }
 

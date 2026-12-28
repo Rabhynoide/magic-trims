@@ -79,11 +79,11 @@ test("deck de Campagne : recherche limitée à la collection, carte absente refu
   await expect(resultat(page, "Marwyn, the Nurturer")).toHaveCount(0, { timeout: 800 });
   await expect(resultat(page, "Elvish Mystic")).toHaveCount(0);
   await expect(page.getByTestId("recherche-etat")).toContainText("1 carte de ta collection");
-  await page.getByTestId("recherche-collection").uncheck();
+  await page.getByTestId("collection-toutes").click();
   await expect(resultat(page, "Elvish Mystic").getByTestId("carte-absente")).toBeVisible();
   await resultat(page, "Elvish Mystic").click();
   await expect(page.getByTestId("carte-deck").filter({ hasText: "Elvish Mystic" })).toHaveCount(0);
-  await page.getByTestId("recherche-collection").check();
+  await page.getByTestId("collection-mienne").click();
 
   await resultat(page, "Llanowar Elves").click();
   await page.getByTestId("recherche-texte").fill("forest");

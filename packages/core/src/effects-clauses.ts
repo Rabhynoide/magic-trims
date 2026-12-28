@@ -51,6 +51,12 @@ export function splitPropositions(s: string): string[] | null {
   // Ajani Steadfast : « Put a +1/+1 counter on each creature you control and a loyalty counter on each other planeswalker you control » (verbe sous-entendu).
   const elided = /^put ((?:an?|\w+) \S+ counters? on each .+?) and ((?:an?|\w+) \S+ counters? on each .+)$/i.exec(text);
   if (elided) return [`Put ${elided[1]}.`, `Put ${elided[2]}.`];
+  // Sabertooth Mauler, Gwenna : « Put a +1/+1 counter on ~ and untap it » (le même objet).
+  const etDegager = /^(put (?:an?|\w+) \S+ counters? on ~),? and untap (?:it|~)$/i.exec(text);
+  if (etDegager) return [`${cap(etDegager[1]!)}.`, "Untap ~."];
+  // Fae Offering : « Create a Clue token, a Food token, and a Treasure token » (des jetons nommés, chacun sa phrase).
+  const jetons = /^(you )?create ((?:an? [A-Z][a-z]+ token(?:, |,? and )){1,4}an? [A-Z][a-z]+ token)$/i.exec(text);
+  if (jetons) return jetons[2]!.split(/,? and |, /).map((x) => `Create ${x}.`);
   // Trygon Prime : « Put a +1/+1 counter on it and a +1/+1 counter on up to one other target attacking creature » (la source, puis une cible).
   const selfAndTarget = /^put ((?:an?|\w+) \S+ counters?) on (?:it|~) and ((?:an?|\w+) \S+ counters? on (?:up to \w+ )?(?:other )?target .+)$/i.exec(text);
   if (selfAndTarget) return [`Put ${selfAndTarget[1]!} on ~.`, `Put ${selfAndTarget[2]!}.`];

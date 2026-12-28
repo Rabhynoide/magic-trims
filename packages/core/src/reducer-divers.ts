@@ -1,5 +1,6 @@
 import type { Effect } from "./effects.js";
 import { battlefield } from "./statics-acces.js";
+import { estABascule, estTransformable } from "./card-faces.js";
 import { V } from "./reducer-variables.js";
 import { executerRemplacement, sansCesPioches, statiquesActifs } from "./remplacements-actifs.js";
 import { editCardOf } from "./etat-copie.js";
@@ -151,8 +152,7 @@ export function dayNightBound(g: GameState, card: CardInstance, faceIndex = card
  * permanent « daybound » ou « nightbound »). Rend vrai si le permanent s'est transformé.
  */
 export function transformPermanent(g: GameState, card: CardInstance, dayNight = false): boolean {
-  const faces = g.cardData[card.cardId]?.faces;
-  if (card.zone !== "battlefield" || card.faceDown || !faces || faces.length !== 2 || faces[1]!.manaCost !== "") return false;
+  if (card.zone !== "battlefield" || card.faceDown || !estTransformable(g.cardData[card.cardId])) return false;
   if (!dayNight && dayNightBound(g, card)) return false;
   // Immerwolf : « Non-Human Werewolves you control can't transform ».
   if (objetInterdit(grantedTo(g, card).keywords, "transformer")) return false;
@@ -184,6 +184,16 @@ export function transformPermanent(g: GameState, card: CardInstance, dayNight = 
   return true;
 }
 
+
+/** 710.4 : un permanent à bascule bascule une seule fois, pour toujours ; ses marqueurs, ses Auras, sa couleur et son coût de mana restent (710.1c). */
+export function basculer(g: GameState, card: CardInstance): boolean {
+  if (card.zone !== "battlefield" || card.faceIndex !== 0 || !estABascule(g.cardData[card.cardId])) return false;
+  const avant = cardName(g, card);
+  card = editCardOf(g, card);
+  card.faceIndex = 1;
+  log(g, null, `${avant} bascule et devient ${cardName(g, card)}.`);
+  return true;
+}
 
 /** Le jour ou la nuit commence (726.2) : les permanents « daybound » ou « nightbound » de l'autre côté se transforment (702.145). */
 export function setDayNight(g: GameState, to: "day" | "night"): void {

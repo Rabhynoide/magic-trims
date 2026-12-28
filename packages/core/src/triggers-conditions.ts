@@ -210,6 +210,8 @@ export function conditionMatches(
       }
       if (!castExtrasMatch(g, c, event.cardId, source.controllerId)) return false;
       if (c.opponentsTurn && isActivePlayer(g, event.playerId)) return false;
+      // Erayo : le quatrième sort lancé ce tour, tous joueurs confondus.
+      if (c.rangDuTour !== undefined && g.turnOrder.reduce((n, id) => n + (g.players[id]!.castHistory?.turn === g.turn.number ? g.players[id]!.castHistory!.spells.length : 0), 0) !== c.rangDuTour) return false;
       if (c.nth !== undefined) {
         // Rang parmi les sorts du même genre lancés par ce joueur ce tour, jusqu'à celui-ci compris.
         const player = g.players[event.playerId];

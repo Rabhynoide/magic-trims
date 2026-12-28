@@ -138,7 +138,7 @@ export type EffectPart6 =
   /** Aminatou's Augury : « Until end of turn, for each nonland card type, you may cast a spell of that type from among the exiled cards without paying its mana cost. » */
   | { type: "castExiledPerType" }
   /** Sensei's Divining Top : « put this artifact on top of its owner's library » (le permanent source de la capacité). */
-  | { type: "selfToLibrary"; position: "top" | "bottom" }
+  | { type: "selfToLibrary"; position: "top" | "bottom" | /** Cerulean Sphinx : « ~'s owner shuffles it into their library ». */ "melangee" }
   /** Terminus : « Put all creatures on the bottom of their owners' libraries » (chaque propriétaire range ses cartes, 401.4). */
   /** `player` : Every Last Vestige Shall Rot, « each nonland permanent target player controls » (n° de la cible joueur). */
   | { type: "allToLibrary"; filter: PermanentFilter; position: "top" | "bottom"; player?: number }
