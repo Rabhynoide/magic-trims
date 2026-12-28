@@ -89,7 +89,7 @@ export function equipCostRules(g: GameState, playerId: PlayerId): { reduce: numb
   const out = { reduce: 0, firstFree: false, firstFreeYourTurnOnly: true, instant: false };
   for (const id of g.players[playerId]?.zones.battlefield ?? []) {
     for (const s of staticsOfKind(g, g.cards[id]!, "equipCost")) {
-      if (s.kind !== "equipCost") continue;
+      if (s.kind !== "equipCost" || (s.when && !staticConditionHolds(g, s.when, g.cards[id]!))) continue;
       out.reduce += s.reduce ?? 0;
       if (s.firstFree) {
         out.firstFree = true;

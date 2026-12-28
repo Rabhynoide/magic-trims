@@ -283,7 +283,7 @@ export function extraEnterCounters(g: GameState, card: CardInstance): { counter:
   const out: { counter: string; count: number }[] = [];
   for (const other of [...battlefield(g), ...emblems(g)]) {
     if (other.instanceId === card.instanceId) continue;
-    for (const s of staticsOfOrEmblem(g, other)) if (s.kind === "othersEnterWithCounters" && matchesFilter(g, card, s.filter, other)) out.push({ counter: s.counter, count: s.originSpent ? s.count * (card.originSpentCast?.[s.originSpent] ?? 0) : s.per ? s.count * countValue(g, s.per, other) : s.count });
+    for (const s of staticsOfOrEmblem(g, other)) if (s.kind === "othersEnterWithCounters" && (!s.when || staticConditionHolds(g, s.when, other)) && matchesFilter(g, card, s.filter, other)) out.push({ counter: s.counter, count: s.originSpent ? s.count * (card.originSpentCast?.[s.originSpent] ?? 0) : s.per ? s.count * countValue(g, s.per, other) : s.count });
   }
   return out;
 }

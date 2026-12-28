@@ -1,7 +1,7 @@
 {
  "lot": "cout-alternatif-1",
  "titre": "Coûts alternatifs conditionnels, lot 1",
- "moteur": 254,
+ "moteur": 288,
  "cartes": [
   {
    "carte": {
@@ -3419,7 +3419,7 @@
         ],
         "withKeyword": {
          "keywords": [
-          "Flying"
+          "flying"
          ]
         }
        }

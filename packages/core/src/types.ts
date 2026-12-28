@@ -63,7 +63,7 @@ export interface CardData {
 /** Un fait public du tour (`GameState.journalTour`, `statics-conditions-tour.ts`). */
 export interface FaitDuTour {
   /** Arrivé sur / parti du champ de bataille, sacrifié, carte partie d'un cimetière, mise en exil, défaussée, marqueur mis, crime (700.13), terrain joué, sort lancé pour son coût de distorsion. */
-  k: "arrive" | "part" | "sacrifie" | "cimetiere" | "exil" | "defausse" | "marqueur" | "crime" | "terrain" | "distorsion" | "contre" | "cherche" | "detruit" | "degats" | "bloque";
+  k: "arrive" | "part" | "sacrifie" | "cimetiere" | "exil" | "defausse" | "marqueur" | "crime" | "terrain" | "distorsion" | "contre" | "cherche" | "detruit" | "degats" | "bloque" | "regard" | "surveille" | "de";
   /** Le joueur : contrôleur du permanent, propriétaire de la carte, ou auteur de l'action. */
   p?: PlayerId;
   prop?: PlayerId;
@@ -80,6 +80,8 @@ export interface FaitDuTour {
   jeton?: true;
   cache?: true;
   vers?: Zone;
+  /** Le genre du marqueur mis (`marqueur`), le résultat du dé (`de`). */
+  genre?: string;
   /** Blocage (`bloque`) : `id` est le bloqueur, `face` l'attaquant bloqué, `combat` le numéro du combat dans le tour. */
   face?: FaitDuTour;
   combat?: number;
@@ -356,6 +358,10 @@ export interface CardInstance {
   /** Blessures infligées par cet objet pendant le tour `turn` (`moves` : le même objet, 400.7) : Chandra, Fire of Kaladesh (« if Chandra has dealt 3 or more damage this turn »). */
   /** A infligé des blessures depuis qu'il est cet objet (« hasn't dealt damage yet ») : sa valeur de `moves` à ce moment (400.7). */
   aBlesse?: number;
+  /** Pareil, blessures de combat seulement (Ruric Thar). */
+  aBlesseAuCombat?: number;
+  /** Lancé (« as long as it was cast ») : sa valeur de `moves` à son arrivée (400.7). */
+  lance?: number;
   /** Prévision (702.57b) : la carte est révélée dans la main pendant l'entretien ; les joueurs qui la voyaient déjà avant. */
   previsionCachee?: PlayerId[];
   damageDealtTurn?: { turn: number; moves: number; amount: number };
@@ -973,6 +979,8 @@ export interface PlayerState {
   poison: number;
   /** Bénédiction de la cité (702.131, « ascend ») : acquise pour le reste de la partie. */
   citysBlessing?: boolean;
+  /** Storied (Le Hobbit) : « you have an enduring story », acquise pour le reste de la partie. */
+  enduringStory?: boolean;
   /** L'Anneau (701.54) : nombre de tentations (ses capacités jusqu'au niveau 4) et le porteur de l'Anneau choisi. */
   ring?: { tempted: number; bearer?: CardInstanceId };
   /** Donjon en cours (309) : la carte de donjon (dans la zone de commandement, hors des zones affichées) et la salle du marqueur. */
@@ -1012,6 +1020,8 @@ export interface PlayerState {
   /** Rôder (702.76) : types de créature des sources de ce joueur qui ont infligé des blessures de combat à un joueur ce tour (« * » : changelin). */
   combatDamageTypes?: { turn: number; types: string[]; /** Course libre (702.173a) : l'une d'elles était un Assassin ou un commandant. */ freerunning?: boolean };
   /** Avengers Assemble! : types de créature des créatures de ce joueur qui ont attaqué / sont arrivées sous son contrôle ce tour (« * » : changelin). */
+  /** Les types de chaque créature déclarée attaquante ce tour (« * » : changelin) : « three or more Merfolk ». */
+  attaquantsTypes?: { turn: number; listes: string[][] };
   turnSeen?: { turn: number; attacked: string[]; entered: string[] };
   /** Aide (assist, 702.132) : un autre joueur accepte de payer jusqu'à `amount` mana générique d'un sort avec l'aide. */
   assistOffer?: { from: PlayerId; amount: number; turn: number };

@@ -14,6 +14,7 @@ import { isCreatureSubtype } from "./statics-couts.js";
 import { parseAbilityCostMod, parseAbilityCostModPair } from "./statics-lecture-couts-capacites.js";
 import { parseAltKeywordGrant } from "./statics-lecture-mots-cles-cout.js";
 import { parseStatiqueEnPlus } from "./statics-en-plus.js";
+import { parseTantQue } from "./statics-tant-que.js";
 import { RE_TANT_QUE_SI } from "./motifs-phrases.js";
 import type { Effect, SpellEffects } from "./effects-types.js";
 import { conditionManaDepense, origineDe } from "./lecteurs/mana-depense.js";
@@ -102,7 +103,7 @@ export function parseStaticPair(line: string): StaticAbility[] | null {
   const coutCapacites = parseAbilityCostModPair(l, (x) => parseStaticLine(x));
   if (coutCapacites) return coutCapacites;
   // Incarnations (Wonder) : « As long as this card is in your graveyard and you control an Island, creatures you control have flying. »
-  if ((m = /^as long as ~ is in your graveyard(?: and (.+?))?, (creatures you control (?:have|get) .+)$/i.exec(l))) {
+  if ((m = /^as long as ~ is in your graveyard(?: and (.+?))?, ((?:creatures|lands) you control (?:have|get) .+)$/i.exec(l))) {
     const st = parseStaticLine(m[1] ? `As long as ${m[1]}, ${m[2]!}` : m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1));
     if (st?.kind === "anthem") return [{ ...st, fromGraveyard: true }];
   }
@@ -395,6 +396,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if ((m = /^your maximum hand size is (\w+)$/i.exec(l)) && handWord(m[1]!) !== undefined) return { kind: "maxHandSize", who: "you", set: handWord(m[1]!)! };
   if (/^improvise$/i.test(l)) return { kind: "improvise" };
   if (/^ascend$/i.test(l)) return { kind: "ascend" };
+  if (/^storied$/i.test(l)) return { kind: "storied" };
   if (/^as (?:~|this \w+) enters, note your life total$/i.test(l)) return { kind: "noteLifeOnEnter" };
   // Omniscience, One with the Multiverse, Demon of Fate's Design : coûts alternatifs donnés (`grantedAltCosts`).
   if (/^you may cast spells from your hand without paying their mana costs$/i.test(l)) return { kind: "castAltGrant", cost: "free", zones: ["hand"] };
@@ -783,6 +785,10 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if ((m = /^you may cast (?:~|this spell) as though it had flash if (.+)$/i.exec(l)) || (m = /^(?:if|as long as) (.+?), you may cast (?:~|this spell) as though it had flash$/i.exec(l))) {
     const when = parseStaticCondition(m[1]!);
     return when ? { kind: "selfFlash", when } : null;
+  }
+  if ((m = /^~ has flash as long as (.+)$/i.exec(l)) && !/^(?:it|~)\b/i.test(m[1]!)) {
+    const when = parseStaticCondition(m[1]!);
+    if (when) return { kind: "selfFlash", when };
   }
   // « Cast ~ only during combat », « Cast this spell only if you've cast another spell this turn » (Angelic Favor, Illusory Angel).
   if ((m = /^cast (?:~|this spell) only (.+)$/i.exec(l))) return parseCastWhen(m[1]!);
@@ -2119,6 +2125,8 @@ export function parseStatics(oracleText: string, cardName: string): StaticAbilit
     const pair = parseStaticPair(stripped);
     if (pair) { result.push(...pair); continue; }
     const s = parseStaticLine(stripped);
+    const tantQue = s ? null : parseTantQue(stripped, (x) => parseStaticLine(x));
+    if (tantQue) { result.push(...tantQue); continue; }
     if (s) result.push(s);
     // Liste de mots-clés où le toxique (702.164) est un élément : « Trample, toxic 1 » (Contaminant Grafter), « Menace, toxic 1 » (Vishgraz).
     const toxicInList = !s ? /^(?:[a-z]+(?: [a-z]+)?, )+(?:and )?toxic (\d+)$/i.exec(stripped) : null;

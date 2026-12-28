@@ -1,7 +1,7 @@
 {
  "lot": "imblocables-1",
  "titre": "Ne peut pas être bloquée, étapes sautées, lot 1",
- "moteur": 287,
+ "moteur": 288,
  "cartes": [
   {
    "carte": {
@@ -7030,7 +7030,29 @@
         "unknown": []
        },
        "ifUntapped": false,
-       "optional": false
+       "optional": false,
+       "si": [
+        {
+         "de": "etat",
+         "cond": {
+          "kind": "not",
+          "cond": {
+           "kind": "count",
+           "count": {
+            "kind": "permanents",
+            "filter": {
+             "types": [
+              "creature"
+             ],
+             "named": "Keimi",
+             "whose": "you"
+            }
+           },
+           "min": 1
+          }
+         }
+        }
+       ]
       }
      ],
      "activated": [

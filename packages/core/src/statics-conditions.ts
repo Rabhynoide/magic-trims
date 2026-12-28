@@ -11,6 +11,7 @@ import { isPrime } from "./statics-divers.js";
 import { battlefield } from "./statics-acces.js";
 import { isSuspended } from "./statics-mots-cles.js";
 import { conditionTourHolds, parseConditionTour } from "./statics-conditions-tour.js";
+import { conditionEnPlusHolds, parseConditionEnPlus } from "./statics-conditions-en-plus.js";
 
 /** Les types de carte (205.2a) comptés par le délire. */
 export const CARD_TYPES = ["Artifact", "Battle", "Creature", "Enchantment", "Instant", "Kindred", "Land", "Planeswalker", "Sorcery"];
@@ -29,6 +30,10 @@ const pluralize = (np: string): string => /^(.+?)( with (?:power|toughness) \d+ 
  * « you have no cards in hand », « it's attacking » : la condition d'un « as long as », ou `null` si on ne la lit pas.
  */
 export function parseStaticCondition(text: string): StaticCondition | null {
+  return lireCondition(text) ?? parseConditionEnPlus(text.trim().replace(/\.$/, "").replace(/\s+/g, " "), parseStaticCondition);
+}
+
+function lireCondition(text: string): StaticCondition | null {
   const t = text.trim().replace(/\.$/, "").replace(/\s+/g, " ");
   let m: RegExpExecArray | null;
   // Littjara Kinseekers, Synchronized Eviction : « you control at least two creatures that share a creature type ».
@@ -102,6 +107,7 @@ export function parseStaticCondition(text: string): StaticCondition | null {
     const filter = parsePermanentSubject(`${m[1] === "another" ? "other " : ""}${pluralize(m[2]!)} you control`);
     if (filter) return { kind: "count", count: { kind: "permanents", filter: { ...filter, orSubtype: m[3]! } }, min: 1 };
   }
+  if (/^you have an enduring story$/i.test(t)) return { kind: "designation", which: "enduringStory" };
   if (/^you have the city's blessing$/i.test(t)) return { kind: "designation", which: "citysBlessing" };
   // Sanwell, Avenger Ace : « an artifact creature you control is attacking » = « you control an attacking artifact creature ».
   if ((m = /^an? (.+?) you control is attacking$/i.exec(t))) return parseStaticCondition(`you control an attacking ${m[1]!}`);
@@ -412,6 +418,7 @@ export function belowHalfStartingLife(g: GameState, id: PlayerId): boolean {
 export function staticConditionHolds(g: GameState, cond: StaticCondition, source: CardInstance, castTargets?: { kind: "card" | "player"; id: string }[]): boolean {
   if (cond.kind === "not") return !staticConditionHolds(g, cond.cond, source, castTargets);
   if (cond.kind === "journal" || cond.kind === "sortsLances" || cond.kind === "forceAttaque" || cond.kind === "handHas" || cond.kind === "plusQue" || cond.kind === "cimetiereSource" || cond.kind === "enTete" || cond.kind === "plusFortes" || cond.kind === "etatSource" || cond.kind === "hote") return conditionTourHolds(g, cond, source);
+  if (cond.kind === "couleurCommune" || cond.kind === "dessus" || cond.kind === "typesExiles" || cond.kind === "avecMarqueurs" || cond.kind === "transforme" || cond.kind === "attacheA" || cond.kind === "blessuresHorsCombat" || cond.kind === "attaquantsDuTour" || cond.kind === "lance" || cond.kind === "forceParite" || cond.kind === "sansBlessureDeCombat" || cond.kind === "bloquee" || cond.kind === "faceA") return conditionEnPlusHolds(g, cond, source);
   const within = (n: number) => (cond.kind === "self" || cond.kind === "selfSubtype" || cond.kind === "controlsPowerAboveBase" || cond.kind === "designation" || cond.kind === "controlsEachColor" || cond.kind === "creatureDied" || cond.kind === "coven" || cond.kind === "selfSuspended" || cond.kind === "castOther" || cond.kind === "targets" || cond.kind === "opponentControlsMore" || cond.kind === "opponentHasMore" || cond.kind === "opponentControlsNo" || cond.kind === "all" || cond.kind === "any" || cond.kind === "compare" || cond.kind === "premiersTours" || cond.kind === "attackedWith" ? true : (cond.min === undefined || n >= cond.min) && (cond.max === undefined || n <= cond.max));
   switch (cond.kind) {
     case "any":
@@ -514,6 +521,7 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
     }
     case "designation":
       if (cond.which === "completedDungeon") return (g.players[source.controllerId]?.completedDungeons?.length ?? 0) > 0;
+      if (cond.which === "enduringStory") return !!g.players[source.controllerId]?.enduringStory;
       if (cond.which === "initiative") return g.initiative === source.controllerId;
       if (cond.which === "opponentMonarch") return !!g.monarch && !areTeammates(g, g.monarch, source.controllerId);
       return cond.which === "citysBlessing" ? !!g.players[source.controllerId]?.citysBlessing : g.monarch === source.controllerId;

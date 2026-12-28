@@ -4,7 +4,7 @@ import { nextRandom, shuffleInPlace } from "./rng.js";
 import { lifeSharers, areTeammates, teamOf, turnDriverId } from "./modes.js";
 import { type TriggerEvent, type TriggerCondition } from "./triggers.js";
 import { fouillable, maxHandSizeOf, staticsOf, staticsOfData, isChangeling, typeLineHasCreatureType, rawStaticsOf } from "./statics.js";
-import { CARD_TYPES } from "./statics-conditions.js";
+import { CARD_TYPES, staticConditionHolds } from "./statics-conditions.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
 import { colorsOf, isCreature } from "./combat.js";
 import { noteFait } from "./statics-conditions-tour.js";
@@ -322,6 +322,9 @@ function noteEvenement(g: GameState, event: TriggerEvent): void {
   if (event.type === "discarded") return noteFait(g, { k: "defausse", p: event.playerId });
   if (event.type === "landPlayed") return noteFait(g, { k: "terrain", p: event.playerId });
   if (event.type === "leftGraveyard") return noteFait(g, { k: "cimetiere", p: event.playerId });
+  if (event.type === "scried") return noteFait(g, { k: "regard", p: event.playerId });
+  if (event.type === "surveilled") return noteFait(g, { k: "surveille", p: event.playerId });
+  if (event.type === "diceRolled") return noteFait(g, { k: "de", p: event.playerId, ...(event.amount !== undefined ? { genre: String(event.amount) } : {}) });
   if (event.type === "searched") return noteFait(g, { k: "cherche", p: event.playerId });
   // Summoning Trap : « a creature spell you cast this turn was countered by a spell or ability an opponent controlled ».
   if (event.type === "action" && event.action === "contre" && event.cardId && event.lanceur) {
@@ -341,7 +344,7 @@ function noteEvenement(g: GameState, event: TriggerEvent): void {
   if (event.type === "enters") noteFait(g, { k: "arrive", p: card.controllerId, ...descriptionFait(g, card) });
   else if (event.type === "putIntoExile") {
     if (!card.isToken) noteFait(g, { k: "exil", p: card.ownerId });
-  } else if (event.by) noteFait(g, { k: "marqueur", p: event.by, types: card.faceDown ? "Creature" : currentTypeLine(g, card) });
+  } else if (event.by) noteFait(g, { k: "marqueur", p: event.by, id: card.instanceId, genre: event.kind.toLowerCase(), types: card.faceDown ? "Creature" : currentTypeLine(g, card) });
 }
 
 /** Complète l'historique du tour d'un joueur (`turnCounts`), remis à zéro à chaque nouveau tour. */
@@ -369,6 +372,7 @@ function noteTurnSeen(g: GameState, card: CardInstance, key: "attacked" | "enter
   const types = isChangeling(g, card) ? ["*"] : subtypesOf(currentTypeLine(g, card));
   seen[key] = [...new Set([...seen[key], ...types])];
   p.turnSeen = seen;
+  if (key === "attacked") p.attaquantsTypes = { turn: g.turn.number, listes: [...(p.attaquantsTypes?.turn === g.turn.number ? p.attaquantsTypes.listes : []), types] };
 }
 
 
@@ -401,6 +405,7 @@ export function emitEnters(g: GameState, card: CardInstance, cast = false, x?: n
     setRoomDoors(g, card, [false, false]);
     card = g.cards[card.instanceId]!;
   }
+  if (cast) card.lance = card.moves ?? 0;
   emit(g, {
     type: "enters",
     cardId: card.instanceId,
@@ -562,7 +567,7 @@ export function extraTriggers(g: GameState, permanents: CardInstance[], source: 
   for (const doubler of permanents) {
     if (doubler.controllerId !== source.controllerId) continue;
     for (const st of staticsOf(g, doubler)) {
-      if (st.kind !== "triggerDoubler") continue;
+      if (st.kind !== "triggerDoubler" || (st.when && !staticConditionHolds(g, st.when, doubler))) continue;
       if (st.onlyChosen && doubler.chosenType !== st.onlyChosen) continue;
       // Hama Pashar : une capacité de salle d'un donjon dont son contrôleur est le propriétaire (309.4c).
       if (st.roomAbilities && event.type === "roomEntered" && event.cardId === source.instanceId && source.ownerId === doubler.controllerId) extra++;
@@ -622,7 +627,7 @@ function dyingExtraTriggers(g: GameState, permanents: CardInstance[], source: Ca
   let extra = 0;
   for (const d of permanents) {
     if (d.controllerId !== source.controllerId) continue;
-    for (const st of staticsOf(g, d)) if (st.kind === "triggerDoubler" && st.dying) extra++;
+    for (const st of staticsOf(g, d)) if (st.kind === "triggerDoubler" && st.dying && (!st.when || staticConditionHolds(g, st.when, d))) extra++;
   }
   for (const e of events) {
     if (e.type !== "leaves" || !e.dyingDoublers || batch === undefined || e.batch !== batch || e.controllerId !== source.controllerId || g.cards[e.cardId]?.zone === "battlefield") continue;

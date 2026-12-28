@@ -4,7 +4,8 @@ import { NUMBER_WORDS } from "./text.js";
 import type { CardData, CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
 import { battlefield, staticsOf, staticsOfKind, staticsOfData } from "./statics-acces.js";
 import { controls } from "./statics-mots-cles.js";
-import { staticConditionHolds } from "./statics-conditions.js";
+import { parseStaticCondition, staticConditionHolds } from "./statics-conditions.js";
+import type { StaticCondition } from "./statics-types.js";
 import { hasCreatureType, typeLineHasCreatureType } from "./statics-couts.js";
 import { cardTypeLine, plusGrandGroupeDuMemeType, typesDeCreature } from "./statics-comptage.js";
 import { RE_EPHEMERE_RITUEL, RE_ARTEFACT_LEGENDAIRE_SAGA } from "./motifs-types.js";
@@ -93,6 +94,12 @@ export function castOnlyFromGraveyard(data: CardData | undefined, faceIndex = 0)
 }
 
 
+/** « You may cast this card from your graveyard as long as … » : la condition (Marang River Prowler, Lightwheel Enhancements), ou `null`. */
+export function conditionDepuisCimetiere(oracle: string): StaticCondition | null {
+  const m = /^You may cast this card from your graveyard as long as (.+?)\.?$/m.exec(oracle);
+  return m ? parseStaticCondition(m[1]!) : null;
+}
+
 /**
  * The Eighth Doctor : la carte du cimetière peut-elle être jouée (terrain historique) ou lancée (sort de permanent historique) grâce à un
  * permanent du joueur, une fois pendant chacun de ses tours ? Rend ce permanent (qui consomme son usage du tour) et si la carte gagne
@@ -120,6 +127,8 @@ export function graveyardPlayOption(g: GameState, card: CardInstance, playerId: 
     const c = g.cards[id]!;
     return hasCreatureType(g, c, ownKind[1]!) || new RegExp(`\\b${ownKind[1]!}\\b`).test(cardTypeLine(g, c));
   })) return { sourceId: card.instanceId, exileIfLeaves: false, self: true };
+  const tantQue = conditionDepuisCimetiere(data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "");
+  if (tantQue && staticConditionHolds(g, tantQue, { ...card, controllerId: playerId })) return { sourceId: card.instanceId, exileIfLeaves: false, self: true };
   const typeLine = data?.faces?.[faceIndex]?.typeLine ?? data?.typeLine ?? "";
   // Forgotten Cellar, Yawgmoth's Will : permission du joueur pour tout le tour (sans limite de nombre ; terrains seulement si l'effet le dit).
   const turnWide = g.players[playerId]!.graveyardCastTurn;
