@@ -30,7 +30,7 @@ import { payMana } from "./reducer-pile.js";
 import { addCounters, avecPoseur, copiable, removeCounters, setCounter } from "./reducer-marqueurs.js";
 import { applySpellEffects } from "./reducer-effets.js";
 import { cartesMaitriseEau, cartesPreuves, creaturesAFletrir, exigerChoixMaitriseEau, exilerPreuves, fletrir, manaGenerique } from "./reducer-mots-cles-cout.js";
-import { filtreCimetiereX } from "./effects-match.js";
+import { filtreCimetiereX, halve } from "./effects-match.js";
 import { cartesLiees } from "./spell-exec/lancer-gratuit.js";
 import { RE_SUFFIXE_QUE_TU_CONTROLES } from "./motifs-phrases.js";
 
@@ -149,7 +149,7 @@ export function activateAbility(
     throw new ActionError(`${name} n'a pas assez de loyauté.`);
   }
   // War Room : autant de PV que de couleurs dans l'identité de couleur de ses commandants.
-  const lifeCost = cost.lifeCommanderColors ? commanderColorCount(g, actor.id) : cost.lifeX ? xPaid : cost.life;
+  const lifeCost = cost.lifeCommanderColors ? commanderColorCount(g, actor.id) : cost.lifeHalf ? cost.life + halve(actor.life, cost.lifeHalf) : cost.lifeX ? xPaid : cost.life;
   if (lifeCost > 0 && actor.life < lifeCost) throw new ActionError(`Tu n'as pas assez de points de vie.`);
   const energyCost = cost.energyX ? xPaid : (cost.energy ?? 0);
   if (energyCost && (actor.counters.energy ?? 0) < energyCost) throw new ActionError(`Tu n'as pas assez de marqueurs d'énergie (${energyCost} requis).`);
@@ -327,13 +327,14 @@ export function activateAbility(
   if (cost.removeCountersAmong) {
     const need = cost.removeCountersAmong.countX ? { ...cost.removeCountersAmong, count: xPaid } : cost.removeCountersAmong;
     const label = permanentLabel(need.filter).replace(RE_SUFFIXE_QUE_TU_CONTROLES, "");
-    const available = actor.zones.battlefield.map((id) => g.cards[id]!).filter((c) => c.controllerId === actor.id && !(need.other && c.instanceId === card.instanceId) && matchesPermanent(g, c, need.filter, actor.id))
+    const available = actor.zones.battlefield.map((id) => g.cards[id]!).filter((c) => c.controllerId === actor.id && (!need.soi || c.instanceId === card.instanceId) && !(need.other && c.instanceId === card.instanceId) && matchesPermanent(g, c, need.filter, actor.id))
       .reduce((n, c) => n + Object.entries(c.counters).filter(([k, v]) => v > 0 && (!need.kind || k === need.kind)).reduce((t, [, v]) => t + v, 0), 0);
     if (available < need.count) throw new ActionError(`Pas assez de marqueurs à retirer pour activer ${name} (${available} sur ${need.count}).`);
     if (counterPicks.length !== need.count) throw new ActionError(`Choisis ${plural(need.count, "marqueur")} à retirer (${label}${need.other ? ", autre que la source" : ""}).`);
     if (need.single && new Set(counterPicks.map((p) => p.id)).size > 1) throw new ActionError("Les marqueurs doivent être retirés d'un seul permanent.");
     for (const { id, kind } of counterPicks) {
       const c = getCard(g, id);
+      if (need.soi && c.instanceId !== card.instanceId) throw new ActionError(`Il faut retirer des marqueurs de ${name}.`);
       if (c.zone !== "battlefield" || c.controllerId !== actor.id || !matchesPermanent(g, c, need.filter, actor.id) || (need.other && c.instanceId === card.instanceId)) {
         throw new ActionError(`Il faut retirer des marqueurs de ${label} que tu contrôles${need.other ? " (autres que la source)" : ""}.`);
       }

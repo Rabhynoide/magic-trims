@@ -547,9 +547,11 @@ export function blockLimit(g: GameState, card: CardInstance): number {
   return n;
 }
 
-/** « ~ can't attack alone » (508.1c). */
-export function cantAttackAlone(g: GameState, card: CardInstance): boolean {
-  return staticsOfKind(g, card, "attackAlone").some((s) => s.kind === "attackAlone" && !(s.unlessCond && staticConditionHolds(g, s.unlessCond, card))) || grantedTo(g, card).keywords.includes(CANT_ATTACK_ALONE);
+/** « ~ can't attack alone », « … unless a black or green creature also attacks » (508.1c) : `autres` : les autres attaquantes déclarées. */
+export function cantAttackAlone(g: GameState, card: CardInstance, autres: CardInstance[] = []): boolean {
+  if (staticsOfKind(g, card, "attackAlone").some((s) => s.kind === "attackAlone" && s.avec && !autres.some((a) => s.avec!.some((f) => matchesFilter(g, a, f, card))))) return true;
+  if (autres.length > 0) return false;
+  return staticsOfKind(g, card, "attackAlone").some((s) => s.kind === "attackAlone" && !s.avec && !(s.unlessCond && staticConditionHolds(g, s.unlessCond, card))) || grantedTo(g, card).keywords.includes(CANT_ATTACK_ALONE);
 }
 
 /** « ~ can only attack alone » (508.1c) : aucune autre créature ne peut attaquer avec elle. */
@@ -633,7 +635,7 @@ export function cantAttackPlayer(g: GameState, card: CardInstance, defenderId: P
       if (s.kind === "cantAttackYouNamed" && g.cardData[card.cardId]?.name === s.name && !card.faceDown) return `${g.cardData[source.cardId]?.name ?? "Un permanent"} : les créatures nommées ${s.name} ne peuvent pas attaquer ${defender.name}.`;
       if (s.kind !== "cantAttackYou" || power > s.maxPower) continue;
       // « can't attack you » ne protège que le joueur : ses planeswalkers et ses batailles restent attaquables (508.1b).
-      if (permanent && !s.chosenPlayer) continue;
+      if (permanent && !s.chosenPlayer && !(s.planeswalkers && /\bPlaneswalker\b/.test(cardTypeLine(g, g.cards[permanent]!)))) continue;
       if (s.filter && !matchesFilter(g, card, { ...s.filter, whose: "all" }, source)) continue;
       if (s.monarch && monarchOf(g) !== defenderId) continue;
       const data = g.cardData[source.cardId];
@@ -642,7 +644,7 @@ export function cantAttackPlayer(g: GameState, card: CardInstance, defenderId: P
         if (!source.chosenPlayers?.includes(card.controllerId) || (permanent && !/\bPlaneswalker\b/.test(cardTypeLine(g, g.cards[permanent]!)))) continue;
         return `${data?.name ?? "Un effet"} : les créatures de ${g.players[card.controllerId]?.name ?? "ce joueur"} ne peuvent pas attaquer ${defender.name} ni ses planeswalkers.`;
       }
-      if (s.maxPower === CANT_ATTACK_YOU_ANY) return `${data?.name ?? "Un effet"} : les créatures ne peuvent pas attaquer ${defender.name}.`;
+      if (s.maxPower === CANT_ATTACK_YOU_ANY) return `${data?.name ?? "Un effet"} : ${s.filter?.enchantedByYou ? "cette créature ne peut" : "les créatures ne peuvent"} pas attaquer ${defender.name}.`;
       return `${data?.name ?? "Un permanent"} : les créatures de force ${s.maxPower} ou moins ne peuvent pas attaquer ${defender.name}.`;
     }
   }

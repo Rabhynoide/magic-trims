@@ -162,6 +162,18 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       }
       break;
     }
+    case "detruireExtreme": {
+      const toutes = allMatching(effect.filter);
+      const valeur = (k: CardInstance) => creatureStats(g, k)[effect.stat] * (effect.min ? 1 : -1);
+      const extreme = Math.min(...toutes.map(valeur));
+      const aEgalite = toutes.filter((k) => valeur(k) === extreme);
+      if (aEgalite.length === 0) break;
+      const conseil = aEgalite.find((k) => k.controllerId !== caster.id) ?? aEgalite[0]!;
+      const choix = aEgalite.length === 1 ? aEgalite[0]!.instanceId : askReplacementChoice(caster.id, `${sourceName} : créature à détruire (à égalité)`, aEgalite.map((k) => ({ id: k.instanceId, label: `${cardName(g, k)} (${g.players[k.controllerId]!.name})` })), conseil.instanceId);
+      const c = g.cards[choix];
+      if (c) destroy(c, effect.noRegen);
+      break;
+    }
     case "destroyEvent": {
       if (effect.target !== undefined) {
         const t = targets[effect.target];
@@ -176,7 +188,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       }
       // 603.7 : la destruction est une capacité retardée, faite au début de l'étape de fin de combat.
       if (c && c.zone === "battlefield" && effect.atEndOfCombat) (g.endOfCombatDestroy ??= []).push(c.instanceId);
-      else if (c && c.zone === "battlefield") destroy(c);
+      else if (c && c.zone === "battlefield") destroy(c, effect.noRegen);
       break;
     }
     case "sacrificeEvent": {
@@ -682,6 +694,8 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       if (self2?.zone === "battlefield") {
         const name = cardName(g, self2);
         const victim = self2.controllerId;
+        // Magmasaur : « sacrifice ~ and it deals damage equal to the number of +1/+1 counters on it » : dernière information connue (608.2h).
+        if (ability && !ability.sourceCounters) ability.sourceCounters = { ...self2.counters };
         sacrificePermanent(g, self2);
         state.paid = true;
         // « If you do » (Marit Lage's Slumber) : la suite marquée `ifPaid` a lieu.
@@ -886,6 +900,8 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
     }
     case "returnChoose": {
       const chosen = (source.choices?.[effects.indexOf(effect)] ?? []).filter((id) => g.cards[id]?.zone === "graveyard" && g.cards[id]!.ownerId === caster.id);
+      // Temporal Conqueror : « If you can't, … » : le retour est obligatoire, ne rien reprendre c'est ne pas pouvoir.
+      state.impossible = chosen.length === 0 ? [caster.id] : [];
       for (const id of chosen) {
         const name = cardName(g, g.cards[id]!);
         if (effect.to === "battlefield") {
@@ -919,9 +935,9 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       break;
     }
     case "sacrificeMany": {
-      state.sacrificeUnable = [];
+      state.impossible = [];
       for (const { player: p, seat } of sacrificeOrder(g, effect.who, caster, eventPlayer, targets, legal, source)) {
-        if (!p.zones.battlefield.some((id) => matchesPermanent(g, g.cards[id]!, effect.filter, p.id))) state.sacrificeUnable.push(p.id);
+        if (!p.zones.battlefield.some((id) => matchesPermanent(g, g.cards[id]!, effect.filter, p.id))) state.impossible.push(p.id);
         for (const id of source.choices?.[sacrificeKey(effects.indexOf(effect), seat)] ?? []) {
           const c = g.cards[id];
           if (!c || c.zone !== "battlefield" || c.controllerId !== p.id) continue;
@@ -1464,6 +1480,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         !!c && c.zone === "battlefield" && c.controllerId === caster.id && matchesPermanent(g, c, effect.filter, caster.id) && !(effect.another && c.instanceId === ability?.sourceId);
       if (!valid(chosen)) {
         // Rust Elemental : « If you can't, tap ~ and you lose 4 life. »
+        if (!caster.zones.battlefield.some((id) => valid(g.cards[id]))) state.impossible = [caster.id];
         if (effect.orElse && !caster.zones.battlefield.some((id) => valid(g.cards[id]))) applySpellEffects(g, source, effect.orElse, targets, legal);
         break;
       }

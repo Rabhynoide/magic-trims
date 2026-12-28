@@ -345,9 +345,11 @@ export interface ResolutionCost {
   /** Phyrexian Dreadnought : « sacrifice any number of creatures with total power 12 or greater ». */
   sacrifierForce?: { filter: PermanentFilter; min: number };
   /** Marqueurs retirés de la source (« remove two oil counters from it »). */
-  removeCounter?: { kind: string; count: number };
+  /** `kind` absent : n'importe quelle sorte, au choix (« remove a counter from it ») ; `all` : tous (Sarulf). */
+  removeCounter?: { kind?: string; count: number; all?: true };
   /** Sanctuary Warden : « you may remove a counter from a creature or planeswalker you control » : un marqueur de la sorte au choix, sur un permanent du filtre. */
-  removeCounterFrom?: { filter: PermanentFilter };
+  /** `kind` : cette sorte seulement ; `count` : un marqueur de chacun de N permanents (Dyadrine : « from each of two creatures you control »). */
+  removeCounterFrom?: { filter: PermanentFilter; kind?: string; count?: number };
   /** Sourbread Auntie (701.68a) : « you may blight 2 » : marqueurs -1/-1 sur une créature que tu contrôles. */
   blight?: number;
   /** Waterbending Lesson (701.67a) : « you may waterbend {2} » : du mana, ou des artefacts et créatures engagés pour le générique. */

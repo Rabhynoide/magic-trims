@@ -140,6 +140,7 @@ export function costLabel(cost: ActivationCost): string {
     cost.tap ? "engager" : "",
     cost.life > 0 ? `${cost.life} PV` : "",
     cost.lifeX ? "X PV" : "",
+    cost.lifeHalf ? `la moitié de tes PV, arrondie ${cost.lifeHalf === "up" ? "au supérieur" : "à l'inférieur"}` : "",
     cost.returnSelf ? "la renvoyer en main" : "",
     cost.revealCards ? `révéler X cartes de ta main (${permanentLabel(cost.revealCards.filter)})` : "",
     cost.sacrificeSelf ? "la sacrifier" : "",
@@ -157,7 +158,7 @@ export function costLabel(cost: ActivationCost): string {
     cost.exileTopLibrary ? (cost.exileTopLibrary > 1 ? `exiler les ${cost.exileTopLibrary} cartes du dessus de ta bibliothèque` : "exiler la carte du dessus de ta bibliothèque") : "",
     cost.exileTopGraveyard ? `exiler la carte${cost.exileTopGraveyard.type ? " de créature" : ""} du dessus de ton cimetière` : "",
     cost.discardToTop ? "mettre une carte de ta main sur ta bibliothèque" : cost.discardCards && cost.discardRandom ? `défausser ${cost.discardCards > 1 ? `${cost.discardCards} cartes` : "une carte"} au hasard` : cost.discardCards ? (cost.discardCards > 1 ? `défausser ${cost.discardCards} cartes` : `défausser une carte${cost.discardSubtype ? ` ${cost.discardSubtype}` : cost.discardType ? ` ${DISCARD_TYPES_FR[cost.discardType] ?? cost.discardType}` : cost.discardSameName ? " du même nom" : ""}`) : "",
-    cost.removeCountersAmong ? `retirer ${cost.removeCountersAmong.countX ? "X marqueurs" : cost.removeCountersAmong.count > 1 ? `${cost.removeCountersAmong.count} marqueurs` : "un marqueur"}${cost.removeCountersAmong.kind ? ` ${counterLabel(cost.removeCountersAmong.kind)}` : ""} de ${cost.removeCountersAmong.other ? "tes autres" : "tes"} ${permanentLabel(cost.removeCountersAmong.filter).replace(/ que tu contrôles$/, "")}` : "",
+    cost.removeCountersAmong ? `retirer ${cost.removeCountersAmong.countX ? "X marqueurs" : cost.removeCountersAmong.count > 1 ? `${cost.removeCountersAmong.count} marqueurs` : "un marqueur"}${cost.removeCountersAmong.kind ? ` ${counterLabel(cost.removeCountersAmong.kind)}` : ""}${cost.removeCountersAmong.soi ? "" : ` de ${cost.removeCountersAmong.other ? "tes autres" : "tes"} ${permanentLabel(cost.removeCountersAmong.filter).replace(/ que tu contrôles$/, "")}`}` : "",
     cost.tapOthers ? `${cost.tapOthers.untap ? "dégager" : "engager"} ${cost.tapOthers.countX ? "X" : cost.tapOthers.count} × ${cost.tapOthers.another ? "autre " : ""}${permanentLabel(cost.tapOthers.filter).replace(/ que tu contrôles$/, "").replace(/ (?:dégagé|engagé)\(e\)$/, "")}` : "",
   ].filter(Boolean);
   return parts.join(", ") || "gratuit";

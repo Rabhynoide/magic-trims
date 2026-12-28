@@ -88,6 +88,10 @@ describe("synonymes de phrase", () => {
     expect(rewriteSentence("You may exile target nonland permanent other than ~.")).toBe("You may exile another target nonland permanent.");
     expect(rewriteSentence("Exile up to one target creature other than ~.")).toBe("Exile up to one other target creature.");
   });
+  it("« all creatures except for ~ », « sacrifice a creature other than ~ »", () => {
+    expect(rewriteSentence("Destroy all creatures except for ~.")).toBe("Destroy all other creatures.");
+    expect(rewriteSentence("Sacrifice a creature other than ~.")).toBe("Sacrifice another creature.");
+  });
   it("une phrase sans synonyme n'est pas réécrite", () => {
     expect(rewriteSentence("Draw a card.")).toBeNull();
   });

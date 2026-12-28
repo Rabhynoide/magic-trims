@@ -533,7 +533,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
         enPlus(s, id, { group, timestamp, exists, affects: (w) => (hostOk(w) ? hostIds : []) });
         if (s.addTypes && s.addTypes.length > 0) {
           const add = s.addTypes;
-          out.push({ id: `${id}:types`, group, layer: 4, timestamp, exists, affects: (w) => (hostOk(w) ? hostIds : []), apply: (o) => ({ ...o, subtypes: [...new Set([...o.subtypes, ...add])] }) });
+          out.push({ id: `${id}:types`, group, layer: 4, timestamp, exists, affects: (w) => (hostOk(w) ? hostIds : []), apply: (o) => (s.remplaceTypesCreature ? { ...o, subtypes: [...o.subtypes.filter((x) => !isCreatureSubtype(x)), ...add], changeling: false, allCreatureTypes: false } : { ...o, subtypes: [...new Set([...o.subtypes, ...add])] }) });
         }
         if (s.everyCreatureType) out.push({ id: `${id}:tousTypes`, group, layer: 4, timestamp, exists, affects: (w) => (hostOk(w) ? hostIds : []), apply: (o) => ({ ...o, allCreatureTypes: true }) });
         if (s.loseAll) out.push({ id: `${id}:loseAll`, group, layer: 6, timestamp, exists, affects: (w) => (hostOk(w) ? hostIds : []), apply: (o) => ({ ...o, noPrinted: true, keywords: [], abilities: [] }) });

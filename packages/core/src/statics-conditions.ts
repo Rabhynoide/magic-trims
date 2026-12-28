@@ -576,6 +576,8 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
           const attacked = !!(combat.attackers[id] || combat.formerAttackers?.[id]);
           return attacked || (cond.state === "attackedOrBlockedThisCombat" && !!(combat.blockers[id] || combat.formerBlockers?.[id]));
         }
+        case "tourSupplementaire":
+          return !!g.turn.supplementaire;
         case "yourTurn":
           return isActivePlayer(g, source.controllerId);
         case "night":

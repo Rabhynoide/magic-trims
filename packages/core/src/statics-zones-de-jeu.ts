@@ -3,6 +3,7 @@ import type { AltPart } from "./effects-types-sorts.js";
 import { NUMBER_WORDS } from "./text.js";
 import type { CardData, CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
 import { battlefield, staticsOf, staticsOfKind, staticsOfData } from "./statics-acces.js";
+import { grantedAbilityTexts } from "./layers.js";
 import { controls } from "./statics-mots-cles.js";
 import { parseStaticCondition, staticConditionHolds } from "./statics-conditions.js";
 import type { StaticCondition } from "./statics-types.js";
@@ -28,7 +29,17 @@ export function playsTopRevealed(g: GameState, playerId: PlayerId): boolean {
 
 /** Le joueur peut-il regarder la carte du dessus de sa bibliothèque à tout moment (Realmwalker, Bolas's Citadel) ? */
 export function looksAtTop(g: GameState, playerId: PlayerId): boolean {
-  return controls(g, playerId, "lookTop") || g.players[playerId]?.playTopTurn?.turn === g.turn.number;
+  return controls(g, playerId, "lookTop") || g.players[playerId]?.playTopTurn?.turn === g.turn.number || regardeLeDessus(g, playerId);
+}
+
+/** Glowcap Lantern : une créature de ce joueur a reçu « You may look at the top card of your library any time » d'un permanent attaché (613.1f). */
+function regardeLeDessus(g: GameState, playerId: PlayerId): boolean {
+  return battlefield(g).some((o) => {
+    if (!o.attachedTo || g.cards[o.attachedTo]?.controllerId !== playerId) return false;
+    const dit = (t: string) => /^you may look at the top card of your library any time\.?$/i.test(t);
+    // Le texte du permanent attaché d'abord (rapide), puis ce que la créature a vraiment reçu (couche 6).
+    return staticsOfKind(g, o, "attached").some((s) => s.grantText?.some(dit)) && grantedAbilityTexts(g, g.cards[o.attachedTo]!).some(dit);
+  });
 }
 
 

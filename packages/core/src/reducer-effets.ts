@@ -178,6 +178,7 @@ function effetALieu(c: EffectContext, effects: Effect[], at: number): boolean {
       : caster.zones.graveyard.filter((id) => need.types[need.anyOf ? "some" : "every"]((t) => new RegExp(`\\b${t}\\b`, "i").test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? ""))).length;
     if (n < need.atLeast !== !!need.not) return false;
   }
+  if (effect.siImpossible && !c.state.impossible?.length) return false;
   if (effect.ifSelfNoCounters && (self?.counters[effect.ifSelfNoCounters] ?? 0) > 0) return false;
   if (effect.ifSelfDealtAtLeast !== undefined) {
     const d = self?.damageDealtTurn;
@@ -369,6 +370,8 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
         withDamageEvent(g, () => {
           const applique = () => {
             for (const family of EFFECT_FAMILIES) if (family(c, chosen)) break;
+            // Magmasaur : « If you don't, sacrifice ~ and it deals … » : le sacrifice ne vaut pas paiement, la suite du même « sinon » a lieu.
+            if (effect.ifPaid === false && effects[at + 1]?.ifPaid === false) c.state.optionalDone = false;
           };
           if (chosen.tantQue) appliquerTantQue(c, chosen.tantQue, applique);
           else applique();
@@ -648,7 +651,7 @@ export function villainFacingPlayers(g: GameState, card: CardInstance, facing: V
   else if (facing === "defending") {
     const d = defendingPlayerOf(g, card.ability?.sourceId, controller.id);
     players = live(d ? g.players[d] : undefined);
-  } else if (facing === "gift" || facing === "otherOpponents" || facing === "dealtThisWay" || facing === "attackedBySource" || facing === "eventController" || facing === "mostLifeOpponent" || facing === "droite" || (typeof facing === "object" && ("choix" in facing || "enTete" in facing || "votants" in facing || "sansVote" in facing))) players = [];
+  } else if (facing === "gift" || facing === "otherOpponents" || facing === "dealtThisWay" || facing === "impossibles" || facing === "adversairesImpossibles" || facing === "attackedBySource" || facing === "eventController" || facing === "mostLifeOpponent" || facing === "droite" || (typeof facing === "object" && ("choix" in facing || "enTete" in facing || "votants" in facing || "sansVote" in facing))) players = [];
   else if (facing === "attacking") players = live(g.players[g.turn.activePlayerId]);
   else if (facing === "owner") players = live(g.players[(card.ability ? g.cards[card.ability.sourceId] : card)?.ownerId ?? card.ownerId]);
   else if (facing === "enchanted") {

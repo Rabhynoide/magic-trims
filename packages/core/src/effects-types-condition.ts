@@ -89,6 +89,8 @@ export type Effect = EffectBase & {
   ifControls?: { filter: PermanentFilter; atLeast: number; another?: boolean; /** La phrase remplacée par « If you control …, instead … » : seulement sans ce permanent. */ not?: boolean };
   /** « if there are fifteen or more artifact cards in your graveyard » (Mirrodin Besieged). */
   ifGraveyard?: { types: string[]; atLeast: number; /** Délire : « N card types among cards in your graveyard » ; « N mana values among cards in your graveyard » : nombre de types ou de valeurs de mana différents (205.2a). */ distinct?: "cardTypes" | "manaValues"; /** Maîtrise des sorts : « instant and/or sorcery cards » : l'un ou l'autre type. */ anyOf?: boolean; /** La phrase remplacée par « If there are … in your graveyard, instead … » (seuil) : seulement sans le seuil. */ not?: boolean };
+  /** « If you can't, … », « If the player can't, … » : seulement si un joueur n'a pas pu faire l'action de l'effet précédent (`EffectState.impossible`). */
+  siImpossible?: true;
   /** Reckoner Bankbuster : « if there are no charge counters on this Vehicle, … » (la source n'a plus de marqueurs de ce genre). */
   ifSelfNoCounters?: string;
   /** Treasure Map : « Then if there are three or more landmark counters on it, … » (la source a au moins autant de marqueurs de ce genre). */
