@@ -17,6 +17,7 @@ import { parseStatiqueEnPlus } from "./statics-en-plus.js";
 import { parseLigneInterdit } from "./statics-interdits.js";
 import { lireRemplacement } from "./statics-remplacements.js";
 import { parseTantQue } from "./statics-tant-que.js";
+import { parseStatiqueHote } from "./statics-hote.js";
 import { RE_TANT_QUE_SI } from "./motifs-phrases.js";
 import type { Effect, SpellEffects } from "./effects-types.js";
 import { conditionManaDepense, origineDe } from "./lecteurs/mana-depense.js";
@@ -2094,7 +2095,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   const layered = parseLayered(l);
   if (layered) return layered;
   if (/^(?:equipped|enchanted) creature can attack as though it had haste$/i.test(l)) return { kind: "attackAsHaste" };
-  if (/^you control enchanted (?:creature|permanent|artifact|land|planeswalker)$/i.test(l)) return { kind: "controlAttached" };
+  if (/^you control enchanted (?:creature|permanent|artifact|land|planeswalker|enchantment|equipment|artifact creature)$/i.test(l)) return { kind: "controlAttached" };
   // Fealty to the Realm : « The monarch controls enchanted creature » (couche 2 : le contrôleur suit le monarque).
   if (/^the monarch controls enchanted (?:creature|permanent)$/i.test(l)) return { kind: "controlAttached", monarch: true };
   // Obligations de blocage (509.1c) : Lure (« All creatures able to block enchanted creature do so »), « ~ must be blocked if able ».
@@ -2278,7 +2279,7 @@ export function parseStatics(oracleText: string, cardName: string): StaticAbilit
     const pair = parseStaticPair(stripped);
     if (pair) { result.push(...pair); continue; }
     const s = parseStaticLine(stripped);
-    const tantQue = s ? null : parseTantQue(stripped, (x) => parseStaticLine(x));
+    const tantQue = s ? null : (parseTantQue(stripped, (x) => parseStaticLine(x)) ?? parseStatiqueHote(stripped, (x) => parseStaticLine(x)));
     if (tantQue) { result.push(...tantQue); continue; }
     if (s) result.push(s);
     // Liste de mots-clés où le toxique (702.164) est un élément : « Trample, toxic 1 » (Contaminant Grafter), « Menace, toxic 1 » (Vishgraz).

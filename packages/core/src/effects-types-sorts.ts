@@ -137,6 +137,8 @@ export type AdditionalCost = (
 
 
 export interface SpellEffects {
+  /** L'effet lit « enchanted creature » comme l'objet de l'événement : l'hôte de l'Aura est posé dans `eventCardId` (`hote-evenement.ts`). */
+  hote?: true;
   /** Gilded Drake : « This ability still resolves if its target becomes illegal. » (exception à 608.2b : la capacité se résout même sans cible légale). */
   resolvesIfTargetIllegal?: boolean;
   /** Open the Way : « X can't be greater than the number of players in the game. » (vérifié au lancement, 601.2b). */

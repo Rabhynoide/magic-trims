@@ -290,6 +290,13 @@ function isLayerStatic(s: StaticAbility): boolean {
 const BASIC_LAND_TYPES = ["Plains", "Island", "Swamp", "Mountain", "Forest"];
 const isLandSubtype = (t: string) => BASIC_LAND_TYPES.includes(t) || /^(Desert|Gate|Locus|Cave|Sphere|Town|Lair|Mine|Power-Plant|Tower|Urza's)$/.test(t);
 
+/** 205.1a : un sous-type reste quand les types de carte sont remplacés seulement s'il correspond à l'un des nouveaux types. */
+const sousTypeDe = (t: string, types: string[]): boolean =>
+  isLandSubtype(t) ? types.includes("Land")
+  : isCreatureSubtype(t) ? types.includes("Creature")
+  : /^(?:Aura|Background|Cartouche|Case|Class|Curse|Role|Room|Rune|Saga|Shard|Shrine)$/.test(t) ? types.includes("Enchantment")
+  : types.includes("Artifact");
+
 const stamp = (c: CardInstance) => c.timestamp ?? 0;
 const MAX_STAMP = Number.MAX_SAFE_INTEGER;
 
@@ -300,7 +307,8 @@ const evaluating = new Set<string>();
 type Eff = LayerEffect<CardState> & { donne?: string[] };
 
 /** « is goaded » : le mot-clé devient « goaded by <contrôleur de la source> » (701.15). */
-const sourceKeywords = (keywords: string[], src: CardInstance) => keywords.map((k) => (k === GOADED ? `${GOADED_BY}${src.controllerId}` : k === CANT_ATTACK_SOURCE_CONTROLLER ? `${CANT_ATTACK_PLAYER}${src.controllerId}` : k === CANT_ATTACK_SOURCE_CONTROLLER_ONLY ? `${CANT_ATTACK_ONLY_PLAYER}${src.controllerId}` : interditPour(k, src.controllerId)));
+const COULEURS_EN_TOUTES_LETTRES: Record<string, string> = { W: "white", U: "blue", B: "black", R: "red", G: "green" };
+const sourceKeywords = (keywords: string[], src: CardInstance) => keywords.map((k) => (k === "protection from the chosen color" ? (src.chosenType && COULEURS_EN_TOUTES_LETTRES[src.chosenType] ? `protection from ${COULEURS_EN_TOUTES_LETTRES[src.chosenType]}` : "") : k === GOADED ? `${GOADED_BY}${src.controllerId}` : k === CANT_ATTACK_SOURCE_CONTROLLER ? `${CANT_ATTACK_PLAYER}${src.controllerId}` : k === CANT_ATTACK_SOURCE_CONTROLLER_ONLY ? `${CANT_ATTACK_ONLY_PLAYER}${src.controllerId}` : interditPour(k, src.controllerId))).filter(Boolean);
 const addKeywords = (keywords: string[]) => (o: CardState): CardState => {
   // « can't have or gain » (Archetypes) : un mot-clé interdit ne revient pas, quel que soit l'horodatage.
   const add = lower(keywords).filter((k) => !o.forbid?.includes(k));
@@ -480,7 +488,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
   /** « … in addition to its other colors and types » : types de carte (couche 4) et couleurs (couche 5) d'un effet statique. */
   const enPlus = (s: StatiqueEnPlus, id: string, commun: Omit<Eff, "id" | "layer" | "apply">): void => {
     const { addCardTypes, addColors, setColors } = s;
-    if (addCardTypes?.length || s.legendary || s.tousTerrains) {
+    if (addCardTypes?.length || s.legendary || s.tousTerrains || s.addSupertypes) {
       out.push({
         ...commun,
         id: `${id}:cardTypes`,
@@ -488,7 +496,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
         apply: (o) => ({
           ...o,
           types: [...new Set([...o.types, ...(addCardTypes ?? [])])],
-          ...(s.legendary ? { supertypes: [...new Set([...o.supertypes, "Legendary"])] } : {}),
+          ...(s.legendary || s.addSupertypes ? { supertypes: [...new Set([...o.supertypes, ...(s.legendary ? ["Legendary"] : []), ...(s.addSupertypes ?? [])])] } : {}),
           ...(s.tousTerrains ? { subtypes: [...new Set([...o.subtypes, ...BASIC_LAND_TYPES])] } : {}),
         }),
       });
@@ -530,6 +538,31 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
             !(c.yourTurn && !isActivePlayer(g, src.controllerId));
           return c.not ? !ok : ok;
         };
+        const { terrains, remplaceTypes } = s;
+        if (terrains || remplaceTypes) {
+          const nouveaux = terrains === "choisi" ? (src.chosenType ? [src.chosenType] : undefined) : terrains;
+          out.push({
+            id: `${id}:remplace`,
+            group,
+            layer: 4,
+            timestamp,
+            exists,
+            affects: (w) => (hostOk(w) ? hostIds : []),
+            // Comme « Nonbasic lands are Mountains » : ce que fait l'effet dépend du type de l'hôte (613.8a).
+            what: (o) => [o.types, nouveaux],
+            apply: (o) => {
+              let etat = o;
+              if (remplaceTypes) etat = { ...etat, types: [...remplaceTypes], subtypes: etat.subtypes.filter((t) => sousTypeDe(t, remplaceTypes)), ...(remplaceTypes.includes("Creature") ? {} : { changeling: false, allCreatureTypes: false }) };
+              // 305.7 : ses types de terrain sont remplacés et les capacités de son texte disparaissent.
+              if (nouveaux && etat.types.includes("Land")) etat = { ...etat, subtypes: [...etat.subtypes.filter((t) => !isLandSubtype(t)), ...nouveaux], noPrinted: true };
+              return etat;
+            },
+          });
+        }
+        if (s.couleurChoisie && src.chosenType) {
+          const couleur = src.chosenType;
+          out.push({ id: `${id}:couleurChoisie`, group, layer: 5, timestamp, exists, affects: (w) => (hostOk(w) ? hostIds : []), apply: (o) => ({ ...o, colors: [couleur] }) });
+        }
         enPlus(s, id, { group, timestamp, exists, affects: (w) => (hostOk(w) ? hostIds : []) });
         if (s.addTypes && s.addTypes.length > 0) {
           const add = s.addTypes;

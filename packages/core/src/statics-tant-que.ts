@@ -109,7 +109,7 @@ const VERBE = "gets?|ha(?:s|ve)|is|are|loses?|can(?:'t)?|attacks|blocks|doesn't|
 const COUPE = new RegExp(`,? and (?:it )?(?=(?:${VERBE}) )|, (?:it )?(?=(?:${VERBE}) )`, "i");
 
 /** « gets +2/+2, has trample, and is black » : un texte par prédicat ; les capacités entre guillemets restent entières. */
-function predicats(texte: string): string[] {
+export function predicats(texte: string): string[] {
   const cites: string[] = [];
   const masque = texte.replace(/"[^"]*"/g, (q) => `§${cites.push(q) - 1}§`);
   // Timber Paladin : « has base power and toughness 10/10, vigilance, and trample ».

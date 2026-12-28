@@ -222,6 +222,12 @@ function laCreature(g: GameState, source: CardInstance | undefined): string | un
   return hote && !/\bCreature\b/.test(faceData(g, source).typeLine) ? hote : source.instanceId;
 }
 
+/** Le permanent auquel la source (ou celle de la capacité) est attachée, ou l'était en partant (608.2h). */
+function hoteDe(g: GameState, source: CardInstance | undefined): string | undefined {
+  const p = source?.ability ? g.cards[source.ability.sourceId] : source;
+  return p?.zone === "battlefield" ? p.attachedTo : p?.lastKnown?.attachedTo;
+}
+
 /**
  * « of the chosen type », « that shares a creature type with … » : les types comparés, fixés d'après `source` (le permanent, le sort ou la
  * capacité sur la pile). L'objet de comparaison parti du champ de bataille est lu sur sa dernière information connue (608.2h).
@@ -233,7 +239,7 @@ export function resoudreTypes(g: GameState, filter: PermanentFilter, source: Car
   }
   if (filter.objets) {
     const { objets, ...autres } = filter;
-    filter = { ...autres, ids: objets.flatMap((o) => (o === "choisis" || o === "blesses" ? undefined : o === "event" ? source?.ability?.eventCardId : laCreature(g, source?.ability ? g.cards[source.ability.sourceId] : source)) ?? []) };
+    filter = { ...autres, ids: objets.flatMap((o) => (o === "hote" ? hoteDe(g, source) : o === "choisis" || o === "blesses" ? undefined : o === "event" ? source?.ability?.eventCardId : laCreature(g, source?.ability ? g.cards[source.ability.sourceId] : source)) ?? []) };
   }
   // Tombstone Stairwell : les jetons que la source de la capacité a créés (la source peut avoir quitté le champ de bataille : son identifiant reste).
   if (filter.createdWithSource) {
@@ -245,6 +251,11 @@ export function resoudreTypes(g: GameState, filter: PermanentFilter, source: Car
     const { attacheA: _a, ...autres } = filter;
     const hote = source?.ability?.eventCardId;
     filter = { ...autres, ids: hote ? Object.values(g.cards).filter((c) => c.attachedTo === hote && c.zone === "battlefield").map((c) => c.instanceId) : [] };
+  }
+  if (filter.saufHote) {
+    const { saufHote: _s, ...autres } = filter;
+    const hote = hoteDe(g, source);
+    filter = hote ? { ...autres, saufIds: [hote] } : autres;
   }
   if (filter.anyOf?.some((f) => f.chosenType || f.partage || f.face)) filter = { ...filter, anyOf: filter.anyOf.map((f) => resoudreTypes(g, f, source, targets)) };
   if (filter.typesResolus || (!filter.chosenType && !filter.partage)) return filter;
@@ -279,7 +290,7 @@ export function matchesPermanent(...args: Parameters<typeof matchesPermanentIn>)
 }
 function matchesPermanentIn(g: GameState, card: CardInstance, filter: PermanentFilter, casterId: PlayerId): boolean {
   if (card.zone !== "battlefield") return false;
-  if (filter.face || filter.objets || filter.attacheA || (filter.ids && !filter.ids.includes(card.instanceId))) return false;
+  if (filter.face || filter.objets || filter.attacheA || filter.saufHote || filter.saufIds?.includes(card.instanceId) || (filter.ids && !filter.ids.includes(card.instanceId))) return false;
   if (filter.anyOf) {
     const { anyOf, types: _t, ...rest } = filter;
     return anyOf.some((f) => matchesPermanent(g, card, { ...rest, ...f, controller: f.controller ?? rest.controller }, casterId));
@@ -317,6 +328,7 @@ function matchesPermanentIn(g: GameState, card: CardInstance, filter: PermanentF
   if (filter.dealtDamageToYou && !(card.damagedPlayers?.turn === g.turn.number && card.damagedPlayers.players.includes(casterId))) return false;
   if (filter.equipped !== undefined && Object.values(g.cards).some((a) => a.attachedTo === card.instanceId && a.zone === "battlefield" && /\bEquipment\b/.test(cardTypeLine(g, a))) !== filter.equipped) return false;
   if (filter.enchanted !== undefined && Object.values(g.cards).some((a) => a.attachedTo === card.instanceId && a.zone === "battlefield" && /\bAura\b/.test(cardTypeLine(g, a))) !== filter.enchanted) return false;
+  if (filter.enchantedByYou && !Object.values(g.cards).some((a) => a.attachedTo === card.instanceId && a.zone === "battlefield" && a.controllerId === casterId && /\bAura\b/.test(cardTypeLine(g, a)))) return false;
   if (filter.attackingYou) {
     const target = g.combat?.attackTargets?.[card.instanceId];
     const attacked = g.combat?.attackers[card.instanceId];
@@ -613,7 +625,7 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
   }
   if (card.zone === "graveyard" && !spec.choice && graveyardsUntargetable(g)) return false;
   if (card.zone === "battlefield") {
-    if (spec.permanent && (spec.permanent.chosenType || spec.permanent.partage || spec.permanent.face || spec.permanent.anyOf?.some((f) => f.face))) spec = { ...spec, permanent: resoudreTypes(g, spec.permanent, sourceId ? g.cards[sourceId] : undefined) };
+    if (spec.permanent && (spec.permanent.chosenType || spec.permanent.partage || spec.permanent.face || spec.permanent.saufHote || spec.permanent.objets?.includes("hote") || spec.permanent.anyOf?.some((f) => f.face))) spec = { ...spec, permanent: resoudreTypes(g, spec.permanent, sourceId ? g.cards[sourceId] : undefined) };
     if (!spec.permanent || !matchesPermanent(g, card, spec.permanent.threshold ? withThresholdBounds(spec.permanent, thresholdValue(g, spec.permanent.threshold.amount, casterId, sourceId, xValue)) : spec.permanent, casterId)) return false;
     if (spec.crewedIt) {
       const src = sourceId ? g.cards[sourceId] : undefined;

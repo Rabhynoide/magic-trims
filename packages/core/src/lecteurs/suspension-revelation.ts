@@ -33,6 +33,14 @@ export function lireSuspensionRevelation(c: Lecture): boolean {
     result.effects.push({ type: "attachFoundToChosen", soi: true });
     return true;
   }
+  // Detainment Spell : « Attach this Aura to target creature » ; Kjeldoran Pride : « … other than enchanted creature ».
+  if ((m = /^attach (?:~|this aura) to target ((?:creature|land|permanent|artifact)(?: you control)?(?: other than enchanted creature)?)$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[1]!);
+    if (filter) {
+      result.effects.push({ type: "attach", target: target({ label: permanentLabel(filter), permanent: filter }) });
+      return true;
+    }
+  }
   if (/^attach ~ to another target creature you control$/i.test(s)) {
     const filter = { types: ["creature"], notTypes: [], controller: "you" as const };
     result.effects.push({ type: "attach", target: target({ label: "autre créature que vous contrôlez", permanent: filter, another: true }) });
