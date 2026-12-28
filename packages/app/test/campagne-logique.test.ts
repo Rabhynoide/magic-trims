@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import type { CarteCollection, DonneesBoosters } from "@magic-trims/core";
 import { apercuEditions, carteOuverte, cleCarte, compteParEdition, comparerNumeros, couleursDe, editionsHorsBoosters, ensembleCollection, entreesEdition, filtrer, pourcentage, SANS_FILTRE, type InfosCarte } from "../src/renderer/src/campagne/logique";
+import { messageErreur } from "../src/renderer/src/campagne/useCampagne";
 import { envoyer, nouvelIdentifiant, operationEnAttente, reponseDefinitive, type Operation, type Stockage } from "../src/renderer/src/campagne/operations";
 
 const donnees = JSON.parse(readFileSync(new URL("../../core/src/progression/donnees/editions.json", import.meta.url), "utf8")) as DonneesBoosters;
@@ -141,5 +142,12 @@ describe("carte d'un booster ouvert", () => {
     expect(carteOuverte(cartes, { edition: "DTK", numero: "", nom: "Swamp" })).toBe(cartes.get("dtk/256"));
     expect(carteOuverte(cartes, { edition: "DTK", numero: "", nom: "Mountain" })).toBeUndefined();
     expect(carteOuverte(null, { edition: "DTK", numero: "", nom: "Swamp" })).toBeUndefined();
+  });
+});
+
+describe("messages d'erreur du serveur du groupe", () => {
+  it("dit que le serveur est trop ancien quand il ne connaît pas l'adresse, et garde les autres messages", () => {
+    expect(messageErreur({ status: 404, error: "Adresse inconnue." })).toBe("Le serveur du groupe est trop ancien pour cette fonction : il doit être mis à jour.");
+    expect(messageErreur({ status: 404, error: "Deck inconnu." })).toBe("Deck inconnu.");
   });
 });

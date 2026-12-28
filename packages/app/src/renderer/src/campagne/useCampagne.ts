@@ -10,6 +10,8 @@ import { appelerServeur, envoyer, nouvelIdentifiant, operationEnAttente, oublier
 export function messageErreur(r: { error: string; status: number }): string {
   if (r.status === 401) return "Ta connexion au groupe a expiré : reconnecte-toi avec Discord dans « Compte et réglages ».";
   if (r.status === 0) return `Vérifie ta connexion puis réessaie. ${r.error}`;
+  // Réponse d'un serveur à une adresse qu'il ne connaît pas encore (à distinguer de « Deck inconnu. », etc.).
+  if (r.status === 404 && r.error === "Adresse inconnue.") return "Le serveur du groupe est trop ancien pour cette fonction : il doit être mis à jour.";
   return r.error;
 }
 

@@ -981,9 +981,22 @@ test("revanche : le bouton de l'écran de fin demande la revanche et attend les 
   await expect(bouton).toHaveAttribute("data-demandee", "oui");
   await expect(bouton).toContainText("en attente de Bruno");
   await page.screenshot({ path: "e2e-captures/revanche.png" });
-  // L'écran de fin fermé, le bouton reste accessible.
+  // L'écran de fin fermé, le bouton reste accessible, sans recouvrir « Quitter », même avec un long texte et le journal ouvert.
   await page.getByRole("button", { name: "Fermer" }).click();
-  await expect(page.getByTestId("revanche")).toBeVisible();
+  await page.setViewportSize({ width: 1024, height: 680 });
+  for (let i = 0; i < 2; i++) {
+    const revanche = page.getByTestId("revanche-barre");
+    await expect(revanche).toContainText("en attente de Bruno");
+    const haut = (await revanche.boundingBox())!;
+    const quitter = (await page.getByTestId("barre-fin").getByRole("button", { name: "Quitter" }).boundingBox())!;
+    expect(haut.y + haut.height).toBeLessThanOrEqual(quitter.y);
+    expect(quitter.y + quitter.height).toBeLessThanOrEqual(680);
+    if (i === 0) {
+      await page.screenshot({ path: "e2e-captures/revanche-barre.png" });
+      await page.getByRole("button", { name: "Journal" }).click();
+    }
+  }
+  await page.screenshot({ path: "e2e-captures/revanche-barre-journal.png" });
 });
 
 test("fin de partie : le récapitulatif dit qui a éliminé qui, les blessures, le plus gros tour et la carte MVP", async () => {
