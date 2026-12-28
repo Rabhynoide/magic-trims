@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Environ 140 cartes de plus sont gérées (25 839 au total) : effets actifs seulement sous condition, « tant que… » (les Runes, Bonds of Faith, Tenza, Tribal Golem), l'éminence de The Ur-Dragon depuis la zone de commandement, les Nains qui racontent une histoire durable (Thorin, Dáin), Necrotic Ooze et Cairn Wanderer qui prennent les capacités des cimetières. (PR 1111)
 - Blocages et cibles sont montrés par des traits courbes de couleur ; sur une table chargée, les créatures des adversaires restent visibles. (PR 1109)
 - Environ 95 cartes de plus sont gérées (25 699 au total) : créatures qui ne peuvent pas être bloquées selon ce que contrôle le défenseur (Tromokratis, Tanglewalker), cartes qui font sauter une étape ou un tour (Stasis, Fatigue, Eater of Days), prévision depuis la main (Writ of Passage) et capacités qui engagent une autre créature (Kumena). (PR 1109)
 - La main s’affiche en éventail au bas de la table, avec un halo doré sur les cartes jouables. (PR 1108)
