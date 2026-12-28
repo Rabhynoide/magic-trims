@@ -57,4 +57,40 @@ describe("Chrono de réflexion", () => {
     g.players[active]!.hasConceded = true;
     expect(timeoutAction(g, active)).toBeNull();
   });
+
+  // #1088 : The Swarmlord du bot se déclenche deux fois pendant le tour adverse ; le joueur actif a la priorité, le bot doit choisir l'ordre.
+  it("attend l'ordre des capacités déclenchées d'un joueur qui n'a pas la priorité, et garde l'ordre actuel", () => {
+    const g = structuredClone(newTestGame(3));
+    const active = g.turn.activePlayerId;
+    const other = g.turnOrder.find((id) => id !== active)!;
+    const ids = g.players[other]!.zones.hand.slice(0, 2);
+    g.stack = [...ids].reverse();
+    g.priority = { playerId: active, passed: [] };
+    g.triggerOrder = [{ playerId: other, ids }];
+    expect(timeoutAction(g, other)).toEqual({ type: "orderTriggers", ids });
+    expect(playersOnClock(g, human)).toEqual([other]);
+    const r = act(g, other, timeoutAction(g, other)!);
+    expect(r.triggerOrder).toBeUndefined();
+    expect(r.stack).toEqual(g.stack);
+    expect(timeoutAction(r, active)).toEqual({ type: "passPriority" });
+  });
+
+  it("demande le choix du commandant avant le mana en attente d'un autre joueur", () => {
+    const g = structuredClone(newTestGame(3));
+    const [a, b] = g.turnOrder as [string, string];
+    const cardId = g.players[b]!.zones.hand[0]!;
+    g.commanderChoices = [{ cardId, zone: "hand" } as never];
+    g.pendingMana = { playerId: a, count: 1, allowed: ["R"], sourceName: "Test" } as never;
+    expect(timeoutAction(g, a)).toBeNull();
+    expect(timeoutAction(g, b)).toEqual({ type: "commanderZone", cardId, accept: true });
+  });
+
+  it("après l'abandon du joueur actif, le joueur suivant fait avancer le tour", () => {
+    const g = structuredClone(newTestGame(3));
+    const [a, b, c] = g.turnOrder as [string, string, string];
+    g.players[a]!.hasConceded = true;
+    g.priority = null;
+    expect(timeoutAction(g, b)).toEqual({ type: "nextStep" });
+    expect(timeoutAction(g, c)).toBeNull();
+  });
 });
