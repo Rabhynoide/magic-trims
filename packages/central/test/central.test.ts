@@ -132,6 +132,19 @@ describe("serveur central", () => {
     expect(await alex.listDecks()).toEqual([]);
   });
 
+  it("un nom de deck trop long ou un deck refusé ne bloque pas la synchro des autres", async () => {
+    const { group, url } = await start();
+    const pc = (await join(url, group.id, "1", "Rémi", "PC fixe")).client;
+    const long = "Un titre d'Archidekt bien trop long pour le serveur, avec sa version et la date du jour";
+    const local = (id: string, name: string, text = ""): SyncLocalDeck => ({ id, name, text, deck: deck(name), updatedAt: 1000 });
+    const r = await syncAccountDecks(pc, { decks: [local("a", long), local("b", "Trop gros", "x".repeat(60_000)), local("c", "Zedruu"), local("d", " ")], deletions: [] });
+    expect(r.uploaded).toBe(3);
+    expect(r.refused).toEqual([{ name: "Trop gros", error: expect.stringContaining("trop long") }]);
+    expect((await pc.listMyDecks()).map((d) => d.id).sort()).toEqual(["a", "c", "d"]);
+    expect((await pc.getMyDeck("a")).name).toBe(long.slice(0, 60).trim());
+    expect((await pc.shareDeck({ id: "a", name: long, text: "", deck: deck("a") })).name).toBe(long.slice(0, 60).trim());
+  });
+
   it("synchronise les decks importés privés entre les appareils d'un compte", async () => {
     const { group, url } = await start();
     const pc = (await join(url, group.id, "1", "Rémi", "PC fixe")).client;

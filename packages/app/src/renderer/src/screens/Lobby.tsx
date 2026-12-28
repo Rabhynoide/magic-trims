@@ -1,5 +1,5 @@
 import { texteErreur } from "../erreurs";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import {
   cartesAbsentes,
   clesPossedees,
@@ -38,7 +38,10 @@ import { SchemePicker } from "../components/SchemePicker";
 import { DeckBrowser } from "../components/DeckBrowser";
 import { Modal } from "../components/Modal";
 import { BugReportButton } from "../components/BugReport";
-import { SleevePicker, SleeveThumb } from "../components/SleevePicker";
+import { SleevePicker } from "../components/SleevePicker";
+import { commanderCards } from "../commander-cards";
+import { Siege } from "../salon/Siege";
+import "../salon/salon.css";
 import { deckSleeve } from "../sleeves";
 import { useCommunity } from "../community";
 import { useCampagneDecks } from "../campagne-decks";
@@ -252,6 +255,15 @@ export function Lobby() {
     }
   };
 
+  // Commandants des autres joueurs : le salon n'en donne que le nom, l'appli cherche la carte (illustration, couleurs).
+  useSyncExternalStore(commanderCards.subscribe, () => commanderCards.version);
+  useSyncExternalStore(localizer.subscribe, () => localizer.version);
+  const cartesDe = (p: LobbyPlayer) => (p.deck?.commanders ?? []).map((nom) => commanderCards.get(`1 ${nom}`));
+  const nomDeckDe = (p: LobbyPlayer) => {
+    const nom = p.drawnDeck ?? (p.id === s.playerId ? selectedDeck?.name : undefined);
+    return nom === undefined ? {} : { nomDeck: nom };
+  };
+
   const playerCountOk = lobby.players.length >= mode.minPlayers && lobby.players.length <= mode.maxPlayers;
   const allDecks = lobby.players.every((p) => p.deck);
   const illegal = lobby.players.filter((p) => p.deck && !p.deck.legal);
@@ -279,28 +291,27 @@ export function Lobby() {
   );
 
   return (
-    <div className="lobby">
-      <header className="lobby-header">
-        <h1>{campagne ? "Salon de Campagne" : "Salon"}</h1>
-        <span>
-          <BugReportButton />
-          <button
-            className="link"
-            onClick={() => {
-              const question = questionQuitterSalon({ enLigne: s.onlineTableId !== null, hote: s.isHost });
-              if (question === null || confirm(question)) session.leave();
-            }}
-          >
-            Quitter
-          </button>
-        </span>
+    <div className="lobby salon">
+      <header className="salon-bandeau">
+        <span className="salon-marque">Magic Trims</span>
+        <h1>{campagne ? "Salon de Campagne" : s.isHost ? "Ta table" : `Table de ${lobby.players.find((p) => p.isHost)?.name ?? "l'hôte"}`}</h1>
+        <h2>
+          Joueurs ({lobby.players.length}/{lobby.maxPlayers})
+        </h2>
+        <span className="spacer" />
+        <BugReportButton />
+        <button
+          onClick={() => {
+            const question = questionQuitterSalon({ enLigne: s.onlineTableId !== null, hote: s.isHost });
+            if (question === null || confirm(question)) session.leave();
+          }}
+        >
+          Quitter la table
+        </button>
       </header>
 
-      <div className="lobby-grid">
-        <section className="panel">
-          <h2>
-            Joueurs ({lobby.players.length}/{lobby.maxPlayers})
-          </h2>
+      <div className="salon-corps">
+        <main className="salon-gauche">
           {outdated.length > 0 && (
             <p className="version-warning">
               {outdated.map((p) => p.name).join(", ")} {outdated.length > 1 ? "n'ont" : "n'a"} pas la même version du
@@ -308,119 +319,68 @@ export function Lobby() {
               tous à jour (bouton « Mettre à jour » en haut de l'écran, ou git pull).
             </p>
           )}
-          <ul className="player-list">
-            {lobby.players.map((p) => (
-              <li key={p.id} className={p.connected ? "" : "disconnected"}>
-                <div className="player-line">
-                  <strong>{p.name}</strong>
-                  {p.isHost && <span className="badge">hôte</span>}
-                  {p.isBot && (
-                    <span className="badge" title={p.botLevel ? BOT_LEVELS[p.botLevel].description : undefined}>
-                      {p.botLevel ? `bot ${BOT_LEVELS[p.botLevel].label.toLowerCase()}` : "bot"}
-                    </span>
-                  )}
-                  {p.isBot && p.pilotId && (
-                    <span
-                      className="badge"
-                      title="Table en ligne : le serveur ne fait pas réfléchir les bots. L'appli de ce joueur les fait jouer, avec seulement ce que le bot voit."
-                    >
-                      {p.pilotId === s.playerId ? "joué par ton appli" : `joué par l'appli de ${lobby.players.find((o) => o.id === p.pilotId)?.name ?? "?"}`}
-                    </span>
-                  )}
-                  {p.id === s.playerId && <span className="badge badge-me">toi</span>}
-                  {!p.isHost && !p.isBot && (
-                    <span
-                      className={`badge ${p.ready ? "badge-ok" : "badge-warn"}`}
-                      data-testid={`ready-${p.id}`}
-                    >
-                      {p.ready ? "✓ prêt" : "pas prêt"}
-                    </span>
-                  )}
-                  {!p.connected && <span className="badge badge-warn">déconnecté</span>}
-                  {versionDiffers(p) && (
-                    <span
-                      className="badge badge-warn"
-                      title={`Sa version : ${p.app ? formatAppVersion(p.app) : "ancienne (inconnue)"}\nHôte : ${formatAppVersion(hostApp!)}`}
-                    >
-                      autre version
-                    </span>
-                  )}
-                  {s.isHost && !p.isHost && (
-                    <button className="link danger" onClick={() => session.client?.kick(p.id)}>
-                      Exclure
-                    </button>
-                  )}
-                </div>
-                {p.deck ? (
-                  <div className="player-deck">
-                    <SleeveThumb sleeve={p.sleeve} testId={`sleeve-${p.id}`} title="Dos de ses cartes (sleeve)" />
-                    <span>
-                      {p.drawnDeck !== undefined && (
-                        <strong className="drawn-deck" data-testid={`deck-tire-${p.id}`}>
-                          🎲 {p.drawnDeck} ·{" "}
-                        </strong>
-                      )}
-                      {p.deck.commanders.join(" & ")} · {p.deck.cardCount} cartes
-                      {p.schemeCount > 0 && archenemies.includes(p) ? ` · ${p.schemeCount} machinations` : ""}
-                    </span>
-                    <span
-                      className={`badge ${p.deck.legal ? "badge-ok" : "badge-warn"}`}
-                      title={p.deck.issues.map((i) => i.message).join("\n")}
-                    >
-                      {p.deck.legal ? "légal" : `non légal (${p.deck.issues.length})`}
-                    </span>
-                    {p.deck.bracket !== undefined && (
-                      <span
-                        className={`badge bracket-badge b${p.deck.bracket}`}
-                        title="Tranche officielle de Commander estimée (Game Changers, destruction de terrains, tours supplémentaires). Les combos ne sont pas détectés : la tranche réelle peut être plus haute."
+          <div className="salon-places">
+            <ul className="player-list">
+              {lobby.players.map((p) => (
+                <Siege
+                  key={p.id}
+                  joueur={p}
+                  moi={p.id === s.playerId}
+                  cartes={cartesDe(p)}
+                  {...nomDeckDe(p)}
+                  sansDeck={random ? "Deck pas encore tiré" : "Choisit son deck…"}
+                  autreVersion={versionDiffers(p) ? formatAppVersion(hostApp!) : undefined}
+                  pilote={
+                    p.isBot && p.pilotId
+                      ? p.pilotId === s.playerId
+                        ? "Joué par ton appli"
+                        : `Joué par l'appli de ${lobby.players.find((o) => o.id === p.pilotId)?.name ?? "?"}`
+                      : undefined
+                  }
+                  {...(archenemies.includes(p) ? { machinations: p.schemeCount } : {})}
+                  onExclure={s.isHost && !p.isHost ? () => session.client?.kick(p.id) : undefined}
+                  equipe={
+                    !teamMode ? null : s.isHost ? (
+                      <select aria-label={`Équipe de ${p.name}`} value={teams.findIndex((t) => t.includes(p.id))} onChange={(e) => setTeam(p.id, Number(e.target.value))}>
+                        {[0, 1, 2].map((i) => (
+                          <option key={i} value={i}>
+                            Équipe {i + 1}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <span className="salon-detail">Équipe {teams.findIndex((t) => t.includes(p.id)) + 1}</span>
+                    )
+                  }
+                />
+              ))}
+            </ul>
+            {lobby.players.length < lobby.maxPlayers && (
+              <div className="salon-libre">
+                <strong>Place libre</strong>
+                {s.isHost ? (
+                  <>
+                    <label className="field">
+                      Niveau du bot
+                      <select
+                        value={botLevel}
+                        aria-label="Niveau du bot"
+                        title={BOT_LEVELS[botLevel].description}
+                        onChange={(e) => (setNiveauChoisi(true), setBotLevel(e.target.value as BotLevel))}
                       >
-                        Tranche {p.deck.bracket}
-                      </span>
-                    )}
-                  </div>
-                ) : (
-                  <div className="player-deck hint">{random ? "Deck pas encore tiré" : "Choisit son deck…"}</div>
-                )}
-                {teamMode && s.isHost && (
-                  <select
-                    aria-label={`Équipe de ${p.name}`}
-                    value={teams.findIndex((t) => t.includes(p.id))}
-                    onChange={(e) => setTeam(p.id, Number(e.target.value))}
-                  >
-                    {[0, 1, 2].map((i) => (
-                      <option key={i} value={i}>
-                        Équipe {i + 1}
-                      </option>
-                    ))}
-                  </select>
-                )}
-                {teamMode && !s.isHost && (
-                  <span className="hint">Équipe {teams.findIndex((t) => t.includes(p.id)) + 1}</span>
-                )}
-              </li>
-            ))}
-          </ul>
-
-          {s.isHost && lobby.players.length < lobby.maxPlayers && (
-            <div className="row">
-              <select
-                value={botLevel}
-                aria-label="Niveau du bot"
-                title={BOT_LEVELS[botLevel].description}
-                onChange={(e) => (setNiveauChoisi(true), setBotLevel(e.target.value as BotLevel))}
-              >
-                {(Object.keys(BOT_LEVELS) as BotLevel[]).map((l) => (
-                  <option key={l} value={l}>
-                    Bot {BOT_LEVELS[l].label.toLowerCase()}
-                    {etatCampagne ? ` · ${etatCampagne.gainsContreBot[l]} 🪙${l === conseille ? " · conseillé" : ""}` : ""}
-                  </option>
-                ))}
-              </select>
-              {campagne ? (
-                <button data-testid="ajouter-bot" disabled={addingBot} title="Il joue un préconstruit tiré au hasard" onClick={() => void addRandomBot()}>
-                  {addingBot ? "Ajout du bot…" : "Ajouter un bot"}
-                </button>
-              ) : (
+                        {(Object.keys(BOT_LEVELS) as BotLevel[]).map((l) => (
+                          <option key={l} value={l}>
+                            Bot {BOT_LEVELS[l].label.toLowerCase()}
+                            {etatCampagne ? ` · ${etatCampagne.gainsContreBot[l]} 🪙${l === conseille ? " · conseillé" : ""}` : ""}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    {campagne ? (
+                      <button data-testid="ajouter-bot" disabled={addingBot} title="Il joue un préconstruit tiré au hasard" onClick={() => void addRandomBot()}>
+                        {addingBot ? "Ajout du bot…" : "Ajouter un bot"}
+                      </button>
+                    ) : (
               <select
                 value=""
                 aria-label="Ajouter un bot"
@@ -444,18 +404,26 @@ export function Lobby() {
                   </option>
                 ))}
               </select>
-              )}
-            </div>
-          )}
-          {s.isHost && etatCampagne && conseille && (
-            <p className="hint" data-testid="bot-conseille">
-              Niveau conseillé : <strong>{BOT_LEVELS[conseille].label}</strong> (ton Elo {etatCampagne.elo.elo}
-              {etatCampagne.elo.provisoire ? ", provisoire" : ""} ; ce bot ≈ {etatCampagne.niveauxBot[conseille]}). C'est un conseil : tu peux choisir n'importe quel niveau. Une victoire contre des bots rapporte plus
-              quand leur niveau est plus fort.
-            </p>
-          )}
+                    )}
+                    {etatCampagne && conseille && (
+                      <span data-testid="bot-conseille">
+                        Niveau conseillé : <strong>{BOT_LEVELS[conseille].label}</strong> (ton Elo {etatCampagne.elo.elo}
+                        {etatCampagne.elo.provisoire ? ", provisoire" : ""} ; ce bot ≈ {etatCampagne.niveauxBot[conseille]}). C'est un conseil : tu peux choisir n'importe quel niveau. Une
+                        victoire contre des bots rapporte plus quand leur niveau est plus fort.
+                      </span>
+                    )}
+                    <span>Un ami peut aussi rejoindre depuis l'accueil.</span>
+                  </>
+                ) : (
+                  <span>Un ami peut encore rejoindre la table.</span>
+                )}
+              </div>
+            )}
+          </div>
 
-          <h3>Mon deck</h3>
+          <div className="salon-bas">
+            <section className="salon-carte" aria-label="Mon deck">
+              <h2>Mon deck</h2>
           {random && (
             <p className="hint" data-testid="mon-deck-tire">
               {me?.drawnDeck !== undefined ? `Deck tiré au sort : ${me.drawnDeck}.` : "Les decks de cette table sont tirés au sort par l'hôte."}
@@ -508,10 +476,17 @@ export function Lobby() {
               }}
             />
           )}
-        </section>
+            </section>
+            <section className="salon-carte" aria-label="Discussion">
+              <h2>Discussion</h2>
+              <Chat />
+            </section>
+          </div>
+        </main>
 
-        <section className="panel">
-          <h2>Partie</h2>
+        <aside className="salon-reglages" aria-label="Réglages de la partie">
+          <h2>Réglages</h2>
+          <div className="salon-defile">
           <label className="field">
             Mode de jeu
             <select
@@ -699,25 +674,23 @@ export function Lobby() {
             Variante Planechase {lobby.planeCount > 0 ? `(${lobby.planeCount} plans)` : ""}
           </label>
 
+          </div>
+          <div className="salon-lancement">
           {s.isHost ? (
-            <div className="lancement">
-              <button className="primary big" disabled={!canStart} onClick={() => session.client?.start()}>
+              <button className="salon-principal" disabled={!canStart} onClick={() => session.client?.start()}>
                 Lancer la partie
               </button>
-            </div>
           ) : (
             <>
-              <div className="lancement">
-                <button
-                  className={me?.ready ? "big" : "primary big"}
-                  data-testid="ready-button"
-                  disabled={!me?.deck}
-                  title={me?.deck ? undefined : "Choisis d'abord ton deck."}
-                  onClick={() => session.client?.setReady(!me?.ready)}
-                >
-                  {me?.ready ? "Je ne suis plus prêt" : "Je suis prêt"}
-                </button>
-              </div>
+              <button
+                className={`salon-principal${me?.ready ? " annuler" : ""}`}
+                data-testid="ready-button"
+                disabled={!me?.deck}
+                title={me?.deck ? undefined : "Choisis d'abord ton deck."}
+                onClick={() => session.client?.setReady(!me?.ready)}
+              >
+                {me?.ready ? "Je ne suis plus prêt" : "Je suis prêt"}
+              </button>
               <p className="hint">L'hôte lancera la partie quand tout le monde sera prêt.</p>
             </>
           )}
@@ -746,12 +719,8 @@ export function Lobby() {
           {blockedByLegality && (
             <p className="issue issue-warning">Decks non légaux : {illegal.map((p) => p.name).join(", ")}.</p>
           )}
-        </section>
-
-        <section className="panel chat-panel">
-          <h2>Discussion</h2>
-          <Chat />
-        </section>
+          </div>
+        </aside>
       </div>
 
       {picking && (

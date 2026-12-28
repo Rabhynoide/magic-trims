@@ -240,6 +240,14 @@ export function tableSocketUrl(centralUrl: string, tableId: string): string {
   return `${centralUrl.replace(/^http/i, "ws").replace(/\/+$/, "")}/tables/${tableId}`;
 }
 
+/** Longueur maximale d'un nom de deck sur le serveur (`central/src/handler.ts`). */
+const NOM_DECK_MAX = 60;
+
+/** Nom de deck accepté par le serveur : le titre d'un deck importé (Archidekt, deux commandants) peut être plus long. */
+export function nomDeDeckEnvoye(nom: string): string {
+  return nom.trim().slice(0, NOM_DECK_MAX).trim() || "Deck sans nom";
+}
+
 /** Petit client HTTP du serveur central. Chaque appel échoue vite et proprement s'il est injoignable. */
 export class CentralClient {
   readonly url: string;
@@ -307,7 +315,7 @@ export class CentralClient {
 
   /** Envoie un deck privé ; `applied` est faux si le serveur en avait une version plus récente. */
   putMyDeck(deck: ShareDeckInput & { updatedAt: number }): Promise<{ applied: boolean; updatedAt: number }> {
-    return this.request("PUT", `/api/my-decks/${encodeURIComponent(deck.id)}`, deck, 30_000);
+    return this.request("PUT", `/api/my-decks/${encodeURIComponent(deck.id)}`, { ...deck, name: nomDeDeckEnvoye(deck.name) }, 30_000);
   }
 
   /** Propage la suppression d'un deck privé (la plus récente des deux dates gagne). */
@@ -326,7 +334,7 @@ export class CentralClient {
 
   /** Enregistre un deck de Campagne ; refusé (422) si une carte n'est pas dans la collection. */
   putCampagneDeck(deck: ShareDeckInput & { updatedAt: number }): Promise<{ applied: boolean; updatedAt: number }> {
-    return this.request("PUT", `/api/campagne/decks/${encodeURIComponent(deck.id)}`, deck, 30_000);
+    return this.request("PUT", `/api/campagne/decks/${encodeURIComponent(deck.id)}`, { ...deck, name: nomDeDeckEnvoye(deck.name) }, 30_000);
   }
 
   deleteCampagneDeck(id: string, updatedAt: number): Promise<{ applied: boolean; updatedAt: number }> {
@@ -336,7 +344,7 @@ export class CentralClient {
   /** Partage un deck (ou met à jour un deck déjà partagé par ce joueur). */
   shareDeck(deck: ShareDeckInput): Promise<SharedDeck> {
     return this.request("PUT", `/api/decks/${encodeURIComponent(deck.id)}`, {
-      name: deck.name,
+      name: nomDeDeckEnvoye(deck.name),
       text: deck.text,
       deck: deck.deck,
     });
