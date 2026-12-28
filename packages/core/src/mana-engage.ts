@@ -98,7 +98,8 @@ export function manaTapEffect(line: string): ManaTapEffect | null {
   }
   if (/^\{/.test(pour)) base.produces = pour.charAt(1).toUpperCase() as ManaType;
   else if (/chosen/i.test(pour)) base.produces = "choisie";
-  const effet = (add: ManaTapEffect["add"]) => ({ ...base, add }) as ManaTapEffect;
+  // Fertile Ground, Wild Growth : le bonus simple d'une Aura est déjà lu par la statique `auraManaBonus`, il ne doit pas compter deux fois.
+  const effet = (add: ManaTapEffect["add"]) => (base.attache && (add.kind === "mana" || add.kind === "anyColor") ? null : ({ ...base, add } as ManaTapEffect));
   if (new RegExp(`^${MANA_DE}$`, "i").test(ajout)) return effet({ kind: "sameType" });
   if ((m = /^(?:(?:an|one) additional )?\{([WUBRGC])\}$/i.exec(ajout))) return effet({ kind: "mana", mana: m[1]!.toUpperCase() as ManaType });
   if (/^(?:an additional one|one additional|an additional|one) mana of any color$/i.test(ajout)) return effet({ kind: "anyColor" });
