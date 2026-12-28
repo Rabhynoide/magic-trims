@@ -2261,11 +2261,40 @@ body:has(.toolbar) .toasts {
     opacity: 0.6;
   }
 }
-.combat-arrows line.combat-attack {
-  stroke: #ffb02e;
+.stack-arrows .trait {
+  color: #f3efe6;
+  animation: trait-apparait 0.2s ease-out;
 }
-.combat-arrows line.combat-blocked {
-  stroke: #4aa8ff;
+.stack-arrows .trait.combat-attack {
+  color: #ee5a52;
+}
+.stack-arrows .trait.combat-blocked {
+  color: #6cb8f5;
+}
+.stack-arrows .trait path {
+  fill: none;
+  stroke-linecap: round;
+}
+.stack-arrows .trait-fond {
+  stroke: rgba(10, 18, 21, 0.65);
+  stroke-width: 8;
+}
+.stack-arrows .trait-ligne {
+  stroke: currentColor;
+  stroke-width: 4;
+}
+.stack-arrows .combat-attack .trait-ligne {
+  stroke-dasharray: 10 8;
+}
+.stack-arrows .trait circle {
+  fill: currentColor;
+  stroke: #0a1215;
+  stroke-width: 3;
+}
+@keyframes trait-apparait {
+  from {
+    opacity: 0;
+  }
 }
 
 /* ---------- Cartes d'un deck (clic sur son nom dans la liste des decks) ---------- */

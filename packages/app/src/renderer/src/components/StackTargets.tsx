@@ -56,18 +56,48 @@ export function StackTargetsProvider(props: { view: GameView; children: ReactNod
   );
 }
 
-interface Arrow {
+interface Trait {
   key: string;
-  x1: number;
-  y1: number;
-  x2: number;
-  y2: number;
+  d: string;
+  /** Point d'arrivée, marqué d'une pastille. */
+  x: number;
+  y: number;
 }
 
-function center(el: Element): { x: number; y: number } {
-  const r = el.getBoundingClientRect();
-  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+/** Courbe d'un élément à un autre, du bord de l'un au bord de l'autre pour ne pas couvrir leurs cartes. */
+function courbe(key: string, depuis: Element, vers: Element): Trait {
+  const a = depuis.getBoundingClientRect();
+  const b = vers.getBoundingClientRect();
+  const ax = a.left + a.width / 2;
+  const ay = a.top + a.height / 2;
+  const bx = b.left + b.width / 2;
+  const by = b.top + b.height / 2;
+  // Éléments l'un au-dessus de l'autre : la courbe part et arrive à la verticale, sinon à l'horizontale.
+  if (b.top >= a.bottom || a.top >= b.bottom) {
+    const y1 = by > ay ? a.bottom - 4 : a.top + 4;
+    const y2 = by > ay ? b.top + 4 : b.bottom - 4;
+    const m = (y2 - y1) / 2;
+    return { key, x: bx, y: y2, d: `M${ax} ${y1} C${ax} ${y1 + m} ${bx} ${y2 - m} ${bx} ${y2}` };
+  }
+  const x1 = bx > ax ? a.right - 4 : a.left + 4;
+  const x2 = bx > ax ? b.left + 4 : b.right - 4;
+  const m = (x2 - x1) / 2;
+  return { key, x: x2, y: by, d: `M${x1} ${ay} C${x1 + m} ${ay} ${x2 - m} ${by} ${x2} ${by}` };
 }
+
+/** Un trait : liseré sombre (lisible sur n'importe quel fond, sans filtre), couleur, pastille à l'arrivée. */
+function Courbe(props: { trait: Trait; genre: string }) {
+  const { trait } = props;
+  return (
+    <g className={`trait ${props.genre}`}>
+      <path className="trait-fond" d={trait.d} />
+      <path className="trait-ligne" d={trait.d} />
+      <circle cx={trait.x} cy={trait.y} r={8} />
+    </g>
+  );
+}
+
+const signature = (traits: Trait[]): string => traits.map((t) => `${t.key}:${t.d.replace(/\.\d+/g, "")}`).join("|");
 
 function findTargetEl(t: { kind: "card" | "player"; id: string }): Element | null {
   const sel = t.kind === "card" ? `[data-instance-id="${CSS.escape(t.id)}"]` : `[data-player-id="${CSS.escape(t.id)}"]`;
@@ -77,7 +107,7 @@ function findTargetEl(t: { kind: "card" | "player"; id: string }): Element | nul
 /** Flèches de chaque objet de la pile vers ses cibles (recalculées à chaque image, la table défile et se redimensionne). */
 function StackArrows(props: { view: GameView; hovered: string | null }) {
   const items = stackItemsWithTargets(props.view).filter((i) => !props.hovered || i.id === props.hovered);
-  const [arrows, setArrows] = useState<Arrow[]>([]);
+  const [arrows, setArrows] = useState<Trait[]>([]);
   const itemsKey = JSON.stringify(items);
   useEffect(() => {
     if (items.length === 0) {
@@ -87,19 +117,17 @@ function StackArrows(props: { view: GameView; hovered: string | null }) {
     let frame = 0;
     let last = "";
     const tick = () => {
-      const next: Arrow[] = [];
+      const next: Trait[] = [];
       for (const item of items) {
         const from = document.querySelector(`.center-stack-item [data-instance-id="${CSS.escape(item.id)}"]`);
         if (!from) continue;
-        const a = center(from);
         item.targets.forEach((t, i) => {
           const el = findTargetEl(t);
           if (!el || el === from || from.contains(el)) return;
-          const b = center(el);
-          next.push({ key: `${item.id}-${i}`, x1: a.x, y1: a.y, x2: b.x, y2: b.y });
+          next.push(courbe(`${item.id}-${i}`, from, el));
         });
       }
-      const sig = next.map((n) => `${n.key}:${Math.round(n.x1)},${Math.round(n.y1)},${Math.round(n.x2)},${Math.round(n.y2)}`).join("|");
+      const sig = signature(next);
       if (sig !== last) {
         last = sig;
         setArrows(next);
@@ -113,19 +141,14 @@ function StackArrows(props: { view: GameView; hovered: string | null }) {
   if (arrows.length === 0) return null;
   return (
     <svg className="stack-arrows" aria-hidden="true">
-      <defs>
-        <marker id="stack-arrow-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-          <path d="M 0 0 L 10 5 L 0 10 z" fill="#ff5a4a" />
-        </marker>
-      </defs>
       {arrows.map((a) => (
-        <line key={a.key} x1={a.x1} y1={a.y1} x2={a.x2} y2={a.y2} markerEnd="url(#stack-arrow-head)" />
+        <Courbe key={a.key} trait={a} genre="vise" />
       ))}
     </svg>
   );
 }
 
-/** Flèches du combat : attaquant → joueur attaqué ; un attaquant bloqué voit sa flèche interceptée par ses bloqueurs. */
+/** Traits du combat : attaquant → joueur ou permanent attaqué ; un attaquant bloqué perd ce trait, ses bloqueurs viennent à lui. */
 function combatArrowSpecs(view: GameView): { key: string; from: string; to: { kind: "card" | "player"; id: string }; blocked: boolean }[] {
   const combat = view.combat;
   if (!combat) return [];
@@ -137,7 +160,7 @@ function combatArrowSpecs(view: GameView): { key: string; from: string; to: { ki
   for (const [attacker, defender] of Object.entries(combat.attackers)) {
     const blockers = blockersOf.get(attacker);
     if (blockers && blockers.length > 0) {
-      for (const b of blockers) specs.push({ key: `${attacker}>${b}`, from: attacker, to: { kind: "card", id: b }, blocked: true });
+      for (const b of blockers) specs.push({ key: `${b}>${attacker}`, from: b, to: { kind: "card", id: attacker }, blocked: true });
     } else if (!combat.blocked.includes(attacker)) {
       const permanent = combat.attackTargets?.[attacker];
       specs.push({
@@ -153,7 +176,7 @@ function combatArrowSpecs(view: GameView): { key: string; from: string; to: { ki
 
 function CombatArrows(props: { view: GameView }) {
   const specs = combatArrowSpecs(props.view);
-  const [arrows, setArrows] = useState<(Arrow & { blocked: boolean })[]>([]);
+  const [arrows, setArrows] = useState<(Trait & { blocked: boolean })[]>([]);
   const specsKey = JSON.stringify(specs);
   useEffect(() => {
     if (specs.length === 0) {
@@ -163,16 +186,14 @@ function CombatArrows(props: { view: GameView }) {
     let frame = 0;
     let last = "";
     const tick = () => {
-      const next: (Arrow & { blocked: boolean })[] = [];
+      const next: (Trait & { blocked: boolean })[] = [];
       for (const s of specs) {
         const from = document.querySelector(`[data-instance-id="${CSS.escape(s.from)}"]`);
         const to = findTargetEl(s.to);
         if (!from || !to || from === to || from.contains(to)) continue;
-        const a = center(from);
-        const b = center(to);
-        next.push({ key: s.key, x1: a.x, y1: a.y, x2: b.x, y2: b.y, blocked: s.blocked });
+        next.push({ ...courbe(s.key, from, to), blocked: s.blocked });
       }
-      const sig = next.map((n) => `${n.key}:${Math.round(n.x1)},${Math.round(n.y1)},${Math.round(n.x2)},${Math.round(n.y2)}`).join("|");
+      const sig = signature(next);
       if (sig !== last) {
         last = sig;
         setArrows(next);
@@ -186,24 +207,8 @@ function CombatArrows(props: { view: GameView }) {
   if (arrows.length === 0) return null;
   return (
     <svg className="stack-arrows combat-arrows" aria-hidden="true">
-      <defs>
-        <marker id="combat-arrow-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-          <path d="M 0 0 L 10 5 L 0 10 z" fill="#ffb02e" />
-        </marker>
-        <marker id="combat-block-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-          <path d="M 0 0 L 10 5 L 0 10 z" fill="#4aa8ff" />
-        </marker>
-      </defs>
       {arrows.map((a) => (
-        <line
-          key={a.key}
-          className={a.blocked ? "combat-blocked" : "combat-attack"}
-          x1={a.x1}
-          y1={a.y1}
-          x2={a.x2}
-          y2={a.y2}
-          markerEnd={a.blocked ? "url(#combat-block-head)" : "url(#combat-arrow-head)"}
-        />
+        <Courbe key={a.key} trait={a} genre={a.blocked ? "combat-blocked" : "combat-attack"} />
       ))}
     </svg>
   );
