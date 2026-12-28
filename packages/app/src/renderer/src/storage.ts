@@ -199,7 +199,7 @@ export const storage = {
   getManualMana: () => read<boolean>(KEYS.manualMana, true),
   setManualMana: (on: boolean) => void write(KEYS.manualMana, on),
   /** Colonne du journal ouverte ou fermée à droite de la table. */
-  getLogOpen: () => read<boolean>(KEYS.logOpen, true),
+  getLogOpen: () => read<boolean>(KEYS.logOpen, false),
   setLogOpen: (on: boolean) => void write(KEYS.logOpen, on),
   /** Largeur de la colonne du journal choisie à la souris (px), ou null : largeur relative par défaut. */
   getLogWidth: () => read<number | null>(KEYS.logWidth, null),
