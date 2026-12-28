@@ -244,6 +244,6 @@ describe("Autres phrases du lot", () => {
     g = act(g, "p1", { type: "castSpell", cardId: rien });
     g = act(g, "p1", { type: "passPriority" });
     g = act(g, "p2", { type: "castSpell", cardId: trait, targets: [{ kind: "card", id: ours }] });
-    expect(g.stack.some((x) => g.cards[x]!.ability?.controllerId === "p1" || g.cards[x]!.ability?.sourceId === ours)).toBe(true);
+    expect(g.stack.some((x) => g.cards[x]!.ability?.sourceId === ours)).toBe(true);
   });
 });
