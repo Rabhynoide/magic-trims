@@ -85,10 +85,16 @@ export function CampagneImport(props: {
 
   return (
     <Modal title="Importer une liste de deck" onClose={props.onClose} wide>
-      <p className="hint">
-        Colle une liste (Moxfield : Export → Copy for Moxfield) ou le lien d'un deck Archidekt ou deckstats. Le commandant doit être dans une section « Commander ».
-        Toute la liste entre dans le deck. Les cartes que tu n'as pas encore sont grisées et listées avec l'endroit où les trouver : le deck se jouera quand tu les auras toutes.
-      </p>
+      <div className="import-aide">
+        <div>
+          <h3>Ta liste</h3>
+          <p>Moxfield (Export → Copy for Moxfield) ou le lien d'un deck Archidekt ou deckstats. Le commandant doit être dans une section « Commander ».</p>
+        </div>
+        <div>
+          <h3>Les cartes que tu n'as pas</h3>
+          <p>Toute la liste entre dans le deck. Les manquantes sont grisées, avec l'endroit où les trouver : le deck se jouera quand tu les auras toutes.</p>
+        </div>
+      </div>
       <textarea
         className="deck-text"
         data-testid="import-campagne-texte"

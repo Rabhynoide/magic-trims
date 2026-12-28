@@ -11,6 +11,7 @@ import "@fontsource/alegreya-sans/700.css";
 import "@fontsource/alegreya-sans/800.css";
 import "./styles.css";
 import "./accueil/accueil.css";
+import "./components/fenetres.css";
 
 
 // Le jeton du groupe est chiffré : on le déchiffre (asynchrone) avant d'afficher l'interface.
