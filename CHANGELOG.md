@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- **Gros combats plus rapides** : avec des centaines de créatures en jeu, déclarer les bloqueurs et infliger les blessures de combat ne fige plus la partie pendant plusieurs secondes ; les règles et les parties enregistrées ne changent pas (PR 1172).
+- Brisela et les autres cartes qui s'assemblent : exilée puis rendue (Cloudshift, Banisher Priest…), elle rend bien ses deux cartes ; assemblée avec ton commandant, elle compte comme ton commandant. Même correction pour les créatures mutées. Une copie ou un jeton ne s'assemble plus. (PR 1171)
 - Mac : si le fichier .dmg manque à la dernière version, il est reconstruit automatiquement dans les heures qui suivent (PR 1170)
 - 92 cartes Commander de plus sont gérées (27 051 en tout) : textes « you may pay … » (Harnessed Lightning, Intrepid Adversary, les dragons d'Invasion comme Crosis), coûts de lancement offerts par un permanent (Jodah, Fist of Suns, Nissa), les Licides, et les sorts où chacun peut payer (Minds Aglow, Collective Voyage) (PR 1168)
 - Table : à 3 joueurs et plus, un clic sur le portrait d'un adversaire agrandit son champ de bataille (non vérifié à l'écran Windows) (PR 1166)
