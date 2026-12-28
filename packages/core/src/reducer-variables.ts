@@ -29,6 +29,8 @@ export const V: {
   premiersJetons: boolean;
   /** Le gain de points de vie en cours vient du lien de vie (702.15b). */
   lienDeVie: boolean;
+  /** Gains par lien de vie à donner à la fin de l'effet en cours, par source (`withLiensDeVie`). */
+  liensDeVie: Map<string, { playerId: PlayerId; amount: number }> | null;
 } = {
   dryState: null,
   countersActor: undefined,
@@ -44,4 +46,5 @@ export const V: {
   piochesRemplacees: undefined,
   premiersJetons: false,
   lienDeVie: false,
+  liensDeVie: null,
 };

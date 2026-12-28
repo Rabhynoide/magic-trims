@@ -14,7 +14,7 @@ import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, 
 import { countThisWay, debutDesCibles, makeEffectContext, type EffectContext, type MoveRecord } from "./spell-exec/context.js";
 import { V } from "./reducer-variables.js";
 import { currentTypeLine } from "./reducer-mana.js";
-import { EFFECT_FAMILIES, opponentsOf } from "./reducer-degats.js";
+import { EFFECT_FAMILIES, opponentsOf, withLiensDeVie } from "./reducer-degats.js";
 import { cleActivation, noteAbilityResolution } from "./reducer-sorts.js";
 import type { TriggeredAbility } from "./triggers-lancer.js";
 import { cardName, defendingPlayerOf, drawFirstCount, log, plural } from "./reducer-divers.js";
@@ -382,7 +382,7 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
       V.moveJournal = journal;
       try {
         // 615.8 : les blessures d'un même effet sont simultanées (« deals 2 damage to each creature »).
-        withDamageEvent(g, () => {
+        withLiensDeVie(g, () => withDamageEvent(g, () => {
           const applique = () => {
             for (const family of EFFECT_FAMILIES) if (family(c, chosen)) break;
             // Magmasaur : « If you don't, sacrifice ~ and it deals … » : le sacrifice ne vaut pas paiement, la suite du même « sinon » a lieu.
@@ -390,7 +390,7 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
           };
           if (chosen.tantQue) appliquerTantQue(c, chosen.tantQue, applique);
           else applique();
-        });
+        }));
       } finally {
         V.moveJournal = outer;
         outer?.push(...journal);

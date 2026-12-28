@@ -8,7 +8,7 @@ import { askReplacementChoice } from "../replacement.js";
 import { blockedBy, colorsOf, creatureStats, hasKeyword, isCreature } from "../combat.js";
 import { depuis, rangsDepuis, type Effect, type Target, matchesPermanent } from "../effects.js";
 import { areTeammates, lifeSharers, teamOf } from "../modes.js";
-import { addCounters, emitMilled, WORD_OPTION, NO_CREATURE_VOTE, annoncerDes, secretNumberKey, drawCards, sacrificePermanent, cardName, currentTypeLine, moveCardTo, millTop, plural, changeLife, clashResultKey, emit, gameLosers, takeInitiative, ventureInto, voteKey, voteParticipants, creatureDamage, dealDamage, leaveGame, lifelinkGain, log, logGameEnd, names, opponentsOf, targetName, setDayNight, transformPermanent } from "../reducer.js";
+import { addCounters, emitMilled, WORD_OPTION, NO_CREATURE_VOTE, annoncerDes, secretNumberKey, drawCards, sacrificePermanent, cardName, currentTypeLine, moveCardTo, millTop, plural, changeLife, clashResultKey, emit, gameLosers, takeInitiative, ventureInto, voteKey, voteParticipants, creatureDamage, dealDamage, leaveGame, log, logGameEnd, names, opponentsOf, targetName, setDayNight, transformPermanent } from "../reducer.js";
 import { nextRandom } from "../rng.js";
 import { tapCard } from "../reducer-permanents.js";
 import { chooseOpponent } from "../reducer-machinations.js";
@@ -981,10 +981,8 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       (state.battus ??= []).push(a.instanceId, b.instanceId);
       for (const k of [a, b]) emit(g, { type: "action", action: "bat", playerId: k.controllerId, cardId: k.instanceId });
       // Les deux créatures s'infligent leurs blessures en même temps (701.12).
-      const doneA = creatureDamage(g, a, { kind: "card", id: b.instanceId }, pa);
-      const doneB = creatureDamage(g, b, { kind: "card", id: a.instanceId }, pb);
-      lifelinkGain(g, a, doneA);
-      lifelinkGain(g, b, doneB);
+      creatureDamage(g, a, { kind: "card", id: b.instanceId }, pa);
+      creatureDamage(g, b, { kind: "card", id: a.instanceId }, pb);
       break;
     }
     case "tokensFightDifferent": {
@@ -1003,10 +1001,8 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
         if (a.zone !== "battlefield" || b.zone !== "battlefield") continue;
         V.lot++;
         log(g, null, `${cardName(g, a)} et ${cardName(g, b)} se battent.`);
-        const doneA = creatureDamage(g, a, { kind: "card", id: b.instanceId }, Math.max(0, creatureStats(g, a).power));
-        const doneB = creatureDamage(g, b, { kind: "card", id: a.instanceId }, Math.max(0, creatureStats(g, b).power));
-        lifelinkGain(g, a, doneA);
-        lifelinkGain(g, b, doneB);
+        creatureDamage(g, a, { kind: "card", id: b.instanceId }, Math.max(0, creatureStats(g, a).power));
+        creatureDamage(g, b, { kind: "card", id: a.instanceId }, Math.max(0, creatureStats(g, b).power));
       }
       break;
     }
@@ -1016,16 +1012,14 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       if (!a || a.zone !== "battlefield" || !isCreature(g, a)) break;
       const power = Math.max(0, creatureStats(g, a).power);
       log(g, null, `${cardName(g, a)} inflige ${power} blessures à ${effect.noCreatures ? "chaque adversaire" : effect.opponents ? "chaque autre créature et chaque adversaire" : "chaque autre créature"}.`);
-      let total = 0;
       // 120.3 : blessures simultanées aux créatures et aux joueurs.
       if (!effect.noCreatures) {
         for (const c of allMatching({ types: ["creature"], notTypes: [] })) {
           if (c.instanceId === a.instanceId) continue;
-          total += creatureDamage(g, a, { kind: "card", id: c.instanceId }, power);
+          creatureDamage(g, a, { kind: "card", id: c.instanceId }, power);
         }
       }
-      if (effect.opponents) for (const foe of opponentsOf(g, caster.id)) total += creatureDamage(g, a, { kind: "player", id: foe.id }, power);
-      lifelinkGain(g, a, total);
+      if (effect.opponents) for (const foe of opponentsOf(g, caster.id)) creatureDamage(g, a, { kind: "player", id: foe.id }, power);
       break;
     }
     case "bite": {
@@ -1048,15 +1042,14 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
         toVictim = Math.min(power, lethal);
         excess = power - toVictim;
       }
-      let dealtTotal = creatureDamage(g, a, bt, toVictim);
-      if (b && excess > 0 && !g.players[b.controllerId]?.hasConceded) dealtTotal += creatureDamage(g, a, { kind: "player", id: b.controllerId }, excess);
-      lifelinkGain(g, a, dealtTotal);
+      creatureDamage(g, a, bt, toVictim);
+      if (b && excess > 0 && !g.players[b.controllerId]?.hasConceded) creatureDamage(g, a, { kind: "player", id: b.controllerId }, excess);
       break;
     }
     case "biteController": {
       const a = legal[effect.a] ? card(effect.a) : undefined;
       if (!a || a.zone !== "battlefield" || !isCreature(g, a) || g.players[a.controllerId]?.hasConceded) break;
-      lifelinkGain(g, a, creatureDamage(g, a, { kind: "player", id: a.controllerId }, Math.max(0, creatureStats(g, a).power)));
+      creatureDamage(g, a, { kind: "player", id: a.controllerId }, Math.max(0, creatureStats(g, a).power));
       break;
     }
     case "biteSelf": {
@@ -1070,7 +1063,7 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
             if (!a || a.zone !== "battlefield" || !isCreature(g, a)) continue;
             const power = Math.max(0, creatureStats(g, a).power);
             if (power === 0) log(g, null, `${cardName(g, a)} inflige des blessures égales à sa force (0) à ${cardName(g, victim)}.`);
-            lifelinkGain(g, a, creatureDamage(g, a, { kind: "card", id: victim.instanceId }, power));
+            creatureDamage(g, a, { kind: "card", id: victim.instanceId }, power);
           }
         });
         break;
@@ -1084,7 +1077,7 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       const power = stat === "manaValue" ? (c.debut.valeurs[effect.a] ?? 0) : Math.max(0, creatureStats(g, a)[stat]);
       const to: Target = effect.toYou ? { kind: "player", id: caster.id } : { kind: "card", id: victim!.instanceId };
       if (power === 0) log(g, null, `${cardName(g, a)} inflige des blessures égales à ${stat === "manaValue" ? "sa valeur de mana" : stat === "toughness" ? "son endurance" : "sa force"} (0) à ${effect.toYou ? caster.name : cardName(g, victim!)}.`);
-      lifelinkGain(g, a, creatureDamage(g, a, to, power));
+      creatureDamage(g, a, to, power);
       break;
     }
     case "damageControllerOf": {
@@ -1100,9 +1093,7 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
         withDamageEvent(g, () => {
           for (const a of caster.zones.battlefield.map((id) => g.cards[id]!).filter((p) => matchesPermanent(g, p, { ...effect.filter, controller: "you" }, caster.id))) {
             if (!victimCard || victimCard.zone !== "battlefield") break;
-            const done = creatureDamage(g, a, { kind: "card", id: victimCard.instanceId }, effect.amount);
-            lifelinkGain(g, a, done);
-            state.dealt += done;
+            state.dealt += creatureDamage(g, a, { kind: "card", id: victimCard.instanceId }, effect.amount);
           }
         });
         break;
@@ -1111,9 +1102,7 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       if (!victim || victim.hasConceded) break;
       withDamageEvent(g, () => {
         for (const a of caster.zones.battlefield.map((id) => g.cards[id]!).filter((p) => matchesPermanent(g, p, { ...effect.filter, controller: "you" }, caster.id))) {
-          const done = creatureDamage(g, a, { kind: "player", id: victim.id }, effect.amount);
-          lifelinkGain(g, a, done);
-          state.dealt += done;
+          state.dealt += creatureDamage(g, a, { kind: "player", id: victim.id }, effect.amount);
         }
       });
       break;
@@ -1144,7 +1133,7 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
         const n = Math.max(0, amountOf(effect.self));
         if (!self || self.zone !== "battlefield" || n <= 0) break;
         log(g, null, `${cardName(g, self)} s'inflige ${plural(n, "blessure", "blessures")}.`);
-        lifelinkGain(g, self, creatureDamage(g, self, { kind: "card", id: self.instanceId }, n));
+        creatureDamage(g, self, { kind: "card", id: self.instanceId }, n);
         break;
       }
       if (effect.each) list.push(...allMatching(effect.each));
@@ -1156,7 +1145,7 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       const hits = list.filter((c) => c.zone === "battlefield" && isCreature(g, c)).map((c) => ({ c, n: Math.max(0, creatureStats(g, c).power) }));
       for (const { c, n } of hits) {
         log(g, null, `${cardName(g, c)} s'inflige des blessures égales à sa force (${n}).`);
-        lifelinkGain(g, c, creatureDamage(g, c, { kind: "card", id: c.instanceId }, n));
+        creatureDamage(g, c, { kind: "card", id: c.instanceId }, n);
       }
       break;
     }

@@ -834,6 +834,9 @@ export interface CardInstance {
   ability?: StackAbility;
 }
 
+/** Mots-clés d'une source qui changent le résultat de ses blessures (120.3). */
+export type MotCleDeBlessures = "Lifelink" | "Deathtouch" | "Infect" | "Wither";
+
 /** Caractéristiques d'un permanent au moment où il a quitté le champ de bataille (608.2h, 113.7a). */
 export interface LastKnown {
   moves: number;
@@ -849,6 +852,8 @@ export interface LastKnown {
   blessures?: number;
   /** Sa force et son endurance, si c'était une créature. */
   stats?: { power: number; toughness: number };
+  /** Ses mots-clés qui changent le résultat de ses blessures (702.2e, 702.15c, 702.80b, 702.90d), s'il y en avait. */
+  motsCles?: MotCleDeBlessures[];
   /** Ses types de créature (« * » : tous), si c'était une créature. */
   typesCreature?: string[];
 }

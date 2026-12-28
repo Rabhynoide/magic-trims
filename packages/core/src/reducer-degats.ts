@@ -12,8 +12,8 @@ import { matchesPermanent, parseToken, type Effect, type Target } from "./effect
 import { activeDamageRedirects, redirectApplies, staticConditionHolds, cantGainLife, playersCantGetCounters, lifeLossMultiplier, modifyDamage, staticsOf, type DamageSource, grantedTo } from "./statics.js";
 import type { ReplaceWho } from "./life-draw-replace.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
-import { colorsOf, creatureStats, hasUmbraArmor, hasKeyword, isCreature } from "./combat.js";
-import { type CardInstance, type GameState, type PlayerId, type PlayerState } from "./types.js";
+import { colorsOf, creatureStats, hasUmbraArmor, hasKeyword, isCreature, motsClesDeBlessures } from "./combat.js";
+import { type CardInstance, type GameState, type MotCleDeBlessures, type PlayerId, type PlayerState } from "./types.js";
 import { applyRetraitEffect } from "./spell-exec/retrait.js";
 import { applyDessusEffect } from "./spell-exec/dessus.js";
 import { applyFouilleEffect } from "./spell-exec/fouille.js";
@@ -133,8 +133,55 @@ export function dealDamage(g: GameState, sourceName: string, t: Target, raw: num
 }
 
 
+/**
+ * Les mots-clés de la source qui changent le résultat de ses blessures (120.3, 702.2b, 702.15b) : ceux du permanent, sa dernière
+ * information connue s'il est parti (702.2e, 702.15c), ou ceux de l'objet dans une autre zone (702.2d, 702.15d).
+ */
+function motsClesDeLaSource(g: GameState, from: DamageSource): { controllerId: PlayerId; mots: MotCleDeBlessures[] } {
+  if (from.lastKnown) return { controllerId: from.lastKnown.controllerId, mots: from.lastKnown.motsCles ?? [] };
+  const src = from.sourceId ? g.cards[from.sourceId] : undefined;
+  if (!src) return { controllerId: from.controllerId, mots: [] };
+  return { controllerId: src.zone === "battlefield" ? src.controllerId : from.controllerId, mots: motsClesDeBlessures(g, src) };
+}
+
+
+/** Inflige les blessures, puis ce que le contact mortel et le lien de vie de la source y ajoutent, hors combat (sort, capacité, combat singulier). */
 function dealRoutedDamage(g: GameState, sourceName: string, t: Target, raw: number, from: DamageSource, skip?: ReadonlySet<string>): number {
   if (raw <= 0) return 0;
+  const source = motsClesDeLaSource(g, from);
+  const done = infliger(g, sourceName, t, raw, from, source.mots, skip);
+  if (done <= 0) return done;
+  const victim = t.kind === "card" ? g.cards[t.id] : undefined;
+  if (source.mots.includes("Deathtouch") && victim?.zone === "battlefield" && isCreature(g, victim)) editCardOf(g, victim).deathtouched = true;
+  if (source.mots.includes("Lifelink")) {
+    const cle = `${from.sourceId ?? ""}|${source.controllerId}`;
+    if (V.liensDeVie) V.liensDeVie.set(cle, { playerId: source.controllerId, amount: (V.liensDeVie.get(cle)?.amount ?? 0) + done });
+    else gainDuLien(g, source.controllerId, done);
+  }
+  return done;
+}
+
+
+/**
+ * Les blessures qu'une même source inflige pendant `run` (un effet : plusieurs créatures et joueurs à la fois) ne font qu'un gain par
+ * lien de vie ; chaque source a le sien (702.15e).
+ */
+export function withLiensDeVie<T>(g: GameState, run: () => T): T {
+  const avant = V.liensDeVie;
+  const gains: NonNullable<typeof V.liensDeVie> = new Map();
+  V.liensDeVie = gains;
+  try {
+    const out = run();
+    V.liensDeVie = null;
+    for (const { playerId, amount } of gains.values()) gainDuLien(g, playerId, amount);
+    return out;
+  } finally {
+    V.liensDeVie = avant;
+  }
+}
+
+
+function infliger(g: GameState, sourceName: string, t: Target, raw: number, from: DamageSource, mots: MotCleDeBlessures[], skip?: ReadonlySet<string>): number {
   const target = t.kind === "player" ? { player: t.id } : { card: g.cards[t.id] };
   const applied: string[] = [];
   const amount = modifyDamage(g, from, target, raw, { ...(skip ? { skip } : {}), applied });
@@ -171,8 +218,8 @@ function dealRoutedDamage(g: GameState, sourceName: string, t: Target, raw: numb
     dealer.damageDealtTurn = { turn: g.turn.number, moves: dealer.moves ?? 0, amount: (same ? prev.amount : 0) + amount };
   }
   const onBattlefield = dealer?.zone === "battlefield" && !dealer.faceDown;
-  const infect = onBattlefield && hasKeyword(g, dealer!, "Infect");
-  const wither = infect || (onBattlefield && hasKeyword(g, dealer!, "Wither"));
+  const infect = mots.includes("Infect");
+  const wither = infect || mots.includes("Wither");
   if (t.kind === "player") {
     if (infect) {
       const sharers = poisonSharers(g, t.id).filter((p) => !p.hasConceded);
@@ -217,7 +264,7 @@ function dealRoutedDamage(g: GameState, sourceName: string, t: Target, raw: numb
   const lethal: number[] = [];
   if (isCreature(g, card)) {
     const left = Math.max(0, creatureStats(g, card).toughness - (card.damage ?? 0));
-    lethal.push(onBattlefield && hasKeyword(g, dealer!, "Deathtouch") ? Math.min(1, left) : left);
+    lethal.push(mots.includes("Deathtouch") ? Math.min(1, left) : left);
   }
   if (card.hasLoyalty) lethal.push(card.counters["loyalty"] ?? 0);
   if (card.hasDefense) lethal.push(card.counters["défense"] ?? 0);
@@ -239,24 +286,20 @@ function dealRoutedDamage(g: GameState, sourceName: string, t: Target, raw: numb
 }
 
 
-/** Les blessures d'une créature (fight, morsure) : contact mortel retenu sur la créature blessée ; renvoie le montant infligé. */
+/** Les blessures d'une créature (combat singulier, morsure) ; renvoie le montant infligé. */
 export function creatureDamage(g: GameState, from: CardInstance, to: Target, power: number): number {
-  const source: DamageSource = { controllerId: from.controllerId, spell: false, combat: false, colors: g.cardData[from.cardId]?.colors ?? [], sourceId: from.instanceId };
-  const done = dealDamage(g, cardName(g, from), to, power, source);
-  const victim = to.kind === "card" ? g.cards[to.id] : undefined;
-  if (done > 0 && victim && hasKeyword(g, from, "Deathtouch")) victim.deathtouched = true;
-  return done;
+  return dealDamage(g, cardName(g, from), to, power, { controllerId: from.controllerId, spell: false, combat: false, colors: g.cardData[from.cardId]?.colors ?? [], sourceId: from.instanceId });
 }
 
 
 /** Lien de vie : le contrôleur de la source gagne autant de points de vie que de blessures infligées. */
-export function lifelinkGain(g: GameState, from: CardInstance, dealt: number): void {
-  if (dealt <= 0 || !hasKeyword(g, from, "Lifelink")) return;
+function gainDuLien(g: GameState, playerId: PlayerId, amount: number): void {
+  if (!g.players[playerId] || g.players[playerId]!.hasConceded) return;
   // 702.15b : un gain dû aux blessures elles-mêmes, pas à un sort ou une capacité (Rain of Gore).
   const avant = V.lienDeVie;
   V.lienDeVie = true;
   try {
-    changeLife(g, from.controllerId, dealt);
+    changeLife(g, playerId, amount);
   } finally {
     V.lienDeVie = avant;
   }

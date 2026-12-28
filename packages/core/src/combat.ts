@@ -8,7 +8,7 @@ import { CANT_BE_BLOCKED, type BlockerMatch, blockTaxFor, combatTaxOn, hasCreatu
 import { BLOCKS_LANDWALK, BLOCKS_SHADOW, CANT_ATTACK_ALONE, CANT_BE_BLOCKED_BY_PLAYER_PREFIX, lireRestriction } from "./restrictions-combat.js";
 import { CANT_BE_BLOCKED_BY_COLOR_PREFIX, CANT_ATTACK, CANT_BLOCK, CANT_BLOCK_PREFIX, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_TYPE_PREFIX, CANT_BE_BLOCKED_POWER_LE_2, DETAINED } from "./text.js";
 import { areTeammates } from "./modes.js";
-import type { CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
+import type { CardInstance, CardInstanceId, GameState, MotCleDeBlessures, PlayerId } from "./types.js";
 
 export interface CombatState {
   /** Les attaquants ont été déclarés (même aucun). */
@@ -345,6 +345,17 @@ export function hasUmbraArmor(g: GameState, card: CardInstance): boolean {
 /** Le texte de règles du permanent tel que les couches le laissent ; vide face cachée (708.2). */
 export function printedRulesText(g: GameState, card: CardInstance): string {
   return card.faceDown ? "" : faceOf(g, card).oracleText;
+}
+
+/**
+ * Les mots-clés de l'objet qui changent le résultat de ses blessures. Hors du champ de bataille (sort sur la pile), seuls comptent les
+ * lignes de mots-clés et ce qu'on lui a donné : la liste de Scryfall cite aussi ceux que la carte donne à d'autres.
+ */
+export function motsClesDeBlessures(g: GameState, card: CardInstance): MotCleDeBlessures[] {
+  const mots: MotCleDeBlessures[] = ["Lifelink", "Deathtouch", "Infect", "Wither"];
+  if (card.zone === "battlefield") return mots.filter((m) => hasKeyword(g, card, m));
+  const donnes = withReadOnlyLayers(g, () => grantedTo(g, card).keywords);
+  return mots.filter((m) => donnes.includes(m.toLowerCase()) || (!card.faceDown && textHasKeyword(faceOf(g, card).oracleText, m)));
 }
 
 function textHasKeyword(text: string, keyword: string): boolean {
