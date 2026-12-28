@@ -176,6 +176,10 @@ export type Effect = EffectBase & {
   ifDesignation?: { which: "monarch" | "initiative" | "completedDungeon" | "citysBlessing" | "enduringStory"; not?: boolean };
   /** « … if an opponent was dealt 7 or more damage this turn » (Spinerock Knoll) : condition lue par `parseStaticCondition`, vérifiée à la résolution. */
   ifCond?: StaticCondition;
+  /** « If C, A. Otherwise, B » (Cosmos Elixir) : le nom de la vérification de `ifCond`, faite une seule fois par résolution pour tous les effets qui la partagent (608.2c). */
+  condNote?: string;
+  /** Avec `condNote` : l'effet a lieu si la condition n'était pas remplie (« Otherwise », phrase remplacée par « … instead »). */
+  condNon?: true;
   /** Furnace Punisher : « … deals 2 damage to that player unless they control two or more basic lands » : une condition sur le joueur de l'événement (lue avec « you »), vérifiée à la résolution. */
   ifJoueur?: StaticCondition;
   /** Lily Bowen : « … if its power is 16 or less » (`max`) / « Otherwise, … » (`over`) : la force de la source de la capacité à la résolution. */

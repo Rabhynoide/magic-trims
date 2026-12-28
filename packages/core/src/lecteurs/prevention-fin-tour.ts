@@ -128,6 +128,11 @@ export function lirePreventionFinTour(c: Lecture): boolean {
       return true;
     }
   }
+  // Deglamer, Unravel the Aether : « Choose target artifact or enchantment. Its owner shuffles it into their library. »
+  if (/^its owner shuffles it into their library$/i.test(s) && !/\bthen \w+s\b/i.test(sentence) && result.effects.length === 0 && result.targets.length === 1 && result.targets[0]!.permanent) {
+    result.effects.push({ type: "shuffleIntoLibrary", target: 0 });
+    return true;
+  }
   if (/^reveals the top card of their library$/i.test(s) && prev?.type === "shuffleIntoLibrary" && !prev.revealPermanent) {
     c.revealing = prev;
     return true;
@@ -270,6 +275,21 @@ export function lirePreventionFinTour(c: Lecture): boolean {
       const filter = parseGraveyardTarget(`target ${m[1]!} from your graveyard`)!;
       result.effects.push({ type: "sacrificeSharedReturn", target: target({ label: graveyardLabel(filter), graveyard: filter }), exileIfLeaves: !!then[1] });
       followUps.push(/^you may sacrifice a permanent that shares a card type with the chosen card$/i, /^if you do, return the chosen card from your graveyard to the battlefield.*$/i);
+      return true;
+    }
+  }
+  // Meren, Bortuk : « Choose target creature card in your graveyard. If that card's mana value is less than or equal to Q, return it to the battlefield. Otherwise, put it into your hand. »
+  // Thunderkin Awakener : « choose target … card in your graveyard with …. Return that card to the battlefield tapped and attacking. »
+  if ((m = /^choose target (.+? card) in your graveyard( with [^.]+)?$/i.exec(s)) && result.targets.length === 0) {
+    const filtre = parseGraveyardTarget(`target ${m[1]!}${m[2] ?? ""} from your graveyard`);
+    const i = sentences.indexOf(sentence);
+    const suite = (sentences[i + 1] ?? "").replace(/\.$/, "");
+    const seuil = /^if (?:that card|it)'s mana value is less than or equal to (.+?), return (?:it|that card) to the battlefield$/i.exec(suite)?.[1] ?? /^return (?:it|that card) to the battlefield if its mana value is less than or equal to (.+)$/i.exec(suite)?.[1];
+    const max = seuil && /^otherwise, put (?:it|that card) into your hand\.?$/i.test(sentences[i + 2] ?? "") ? quantityOf(seuil, -1) : null;
+    const simple = /^return (?:it|that card) to the battlefield( tapped)?( and attacking)?$/i.exec(suite);
+    if (filtre && (max || simple)) {
+      result.effects.push({ type: "fromGraveyard", target: target({ label: graveyardLabel(filtre), graveyard: filtre }), to: "battlefield", ...(max ? { siValeurMax: max } : {}), ...(simple?.[1] ? { tapped: true } : {}), ...(simple?.[2] ? { attacking: true } : {}) });
+      followUps.push(...(max ? [/^(?:if (?:that card|it)'s mana value is|return (?:it|that card) to the battlefield if) .+$/i, /^otherwise, put (?:it|that card) into your hand$/i] : [/^return (?:it|that card) to the battlefield(?: tapped)?(?: and attacking)?$/i]));
       return true;
     }
   }

@@ -1196,9 +1196,9 @@ export type ConditionTour =
    * « a permanent you controlled left the battlefield this turn » (`part`, `vers` : la zone d'arrivée), « a card left your graveyard » (`cimetiere`),
    * « you sacrificed a Food » (`sacrifie`), « you put a counter on a creature » (`marqueur`)… `autre` : « another » (pas la source).
    */
-  | { kind: "journal"; fait: FaitDuTour["k"]; filtre?: PermanentFilter; qui?: "you" | "opponent"; proprietaire?: "you"; vers?: Zone; autre?: true; /** Le genre du marqueur, ou le résultat du dé. */ genre?: string; /** « on ~ » : la source elle-même. */ source?: true; /** Churning Reservoir : le permanent parti portait un marqueur de ce genre. */ avecMarqueur?: string; /** Summoning Trap, Cobra Trap : l'auteur du fait (le sort contré, le permanent détruit) est un adversaire. */ par?: "opponent"; min?: number; max?: number }
+  | { kind: "journal"; fait: FaitDuTour["k"]; filtre?: PermanentFilter; qui?: "you" | "opponent"; proprietaire?: "you"; vers?: Zone; autre?: true; /** Le genre du marqueur, ou le résultat du dé. */ genre?: string; /** « on ~ » : la source elle-même. */ source?: true; /** Churning Reservoir : le permanent parti portait un marqueur de ce genre. */ avecMarqueur?: string; /** Fairgrounds Trumpeter : le contrôleur du permanent marqué. */ chez?: "you"; /** Intermediate Chirography : le permanent parti était modifié. */ modifie?: true; /** Summoning Trap, Cobra Trap : l'auteur du fait (le sort contré, le permanent détruit) est un adversaire. */ par?: "opponent"; min?: number; max?: number }
   /** « you've cast three or more instant and sorcery spells this turn », « you haven't cast a spell from your hand this turn », « an opponent cast a blue and/or black spell this turn ». */
-  | { kind: "sortsLances"; qui: "you" | "opponent"; types?: string[]; deLaMain?: true; minMv?: number; couleurs?: string[]; min?: number; max?: number; /** Ertai's Scorn : « an opponent cast two or more spells » : un seul adversaire doit atteindre le seuil. */ parJoueur?: true }
+  | { kind: "sortsLances"; /** « another … spell » : pas le sort de la source. */ autre?: true; qui: "you" | "opponent"; types?: string[]; deLaMain?: true; minMv?: number; couleurs?: string[]; min?: number; max?: number; /** Ertai's Scorn : « an opponent cast two or more spells » : un seul adversaire doit atteindre le seuil. */ parJoueur?: true }
   /** Land Grant : « you have no land cards in hand » (sous un `not`) : une carte de ce type dans la main du contrôleur. */
   | { kind: "handHas"; cardType: string }
   /** Meute (Battle Cry Goblin) : « you attacked with creatures with total power 6 or greater this combat ». */
@@ -1248,6 +1248,30 @@ export type ConditionEnPlus =
   | { kind: "faceA"; face: string[] };
 
 /** Conditions de `conditions-activation.ts` : « Activate only if … » (602.5b). */
+export type ConditionFinDeTour =
+  /** « ~ wasn't kicked », « ~ was dealt damage this turn », « ~ regenerated this turn ». */
+  | { kind: "sourceCeTour"; quoi: "kicke" | "blessee" | "regeneree" }
+  /** Wolverine : « ~ dealt damage to another creature this turn » ; Thirsting Axe : le permanent auquel la source est attachée. */
+  | { kind: "aBlesse"; qui: "soi" | "hote"; combat?: true; autre?: true }
+  /** Dragon Cultist : une même source que vous contrôliez a infligé au moins N blessures ce tour. */
+  | { kind: "sourceABlesse"; min: number }
+  /** Rith, Liberated Primeval : une créature ou un planeswalker adverse a reçu des blessures en excès (120.10). */
+  | { kind: "excesAdverse" }
+  /** Ludevic : « a player other than you lost life this turn ». */
+  | { kind: "autrePerteDeVie" }
+  /** « you've cast a spell from a graveyard this turn ». */
+  | { kind: "sortDepuis"; zone: "graveyard" | "exile" }
+  /** Spider-Man 2099, Visions of Phyrexia : terrain joué ou sort lancé d'ailleurs que de la main, ou depuis cette zone. */
+  | { kind: "jouee"; horsMain?: true; depuis?: "exile" }
+  /** Dimir Strandcatcher : cartes mises dans votre cimetière ce tour, sans celles qui venaient du champ de bataille. */
+  | { kind: "cimetiereHorsJeu"; min: number }
+  /** Sothera : « a player controls no creatures ». */
+  | { kind: "joueurSans"; filtre: PermanentFilter }
+  /** Quicksilver Fountain : « all lands on the battlefield are Islands ». */
+  | { kind: "terrainsTous"; sousType: string }
+  /** High Score : vous contrôlez une créature dont aucune autre ne dépasse la force. */
+  | { kind: "laPlusForte" };
+
 export type ConditionActivation =
   /** Arcum's Sleigh : « defending player controls a snow land » (802.2a) ; Groundling Pouncer : « an opponent controls a creature with flying » ; `aucun` : « controls no … ». */
   | { kind: "autreControle"; qui: "defenseur" | "adversaire"; filtre: PermanentFilter; aucun?: true }
@@ -1275,6 +1299,7 @@ export type StaticCondition =
   | ConditionTour
   | ConditionEnPlus
   | ConditionActivation
+  | ConditionFinDeTour
   /** « you don't control another Dinosaur », « no Zombies are on the battlefield » : la condition niée. */
   | { kind: "not"; cond: StaticCondition }
   | { kind: "count"; count: CountSpec; min?: number; max?: number; /** Zimone, All-Questioning : « you control a prime number of lands ». */ prime?: boolean }

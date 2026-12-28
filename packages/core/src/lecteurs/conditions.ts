@@ -419,6 +419,9 @@ export function lireConditions(c: Lecture): boolean {
       return true;
     }
   }
+  // Noosegraf Mob, Dawn of a New Age : « remove a +1/+1 counter from ~. If you do, … » : la suite n'a lieu que si un marqueur a été retiré (118.12).
+  const retire = result.effects.at(-1);
+  if (/^if you do, /i.test(s) && retire?.type === "counterSelf" && retire.count === -1) result.effects.splice(-1, 1, { type: "retirerMarqueurs", de: "source", nombre: 1, sorte: retire.kind });
   // « If you do, … », « If you pay, … » après « you may pay … {E} » ou « you may tap X … ».
   // Cartographer's Hawk : « Return it to its owner's hand. If you do, … » (seulement si la créature est revenue en main).
   // Formidable Speaker : « you may discard a card. If you do, search your library … » (seulement si une carte a été défaussée).

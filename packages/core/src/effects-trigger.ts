@@ -639,6 +639,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^put that card into your hand at the beginning of your next end step$/i.test(s)) return [{ type: "delayedToHand" }];
   if (/^each opponent mills cards equal to the number of cards in their hand$/i.test(s)) return [{ type: "mill", who: "opponents", count: "theirHand" }];
   if (RE_LA_TENTATION_DE_LANNEAU.test(s)) return [{ type: "ringTempts" }];
+  if ((m = /^(you may )?flip (?:~|it)$/i.exec(s))) return [{ type: "basculer", ...(m[1] ? { optional: true as const } : {}) }];
+  if (/^return it to the battlefield flipped$/i.test(s)) return [{ type: "returnEventCard", tapped: false, owner: false, bascule: true }];
   if (/^transform (?:~|it|him|her)$/i.test(s)) return [{ type: "transformSelf" }];
   if (/^you may transform (?:~|it)$/i.test(s)) return [{ type: "transformSelf", optional: true }];
   if ((m = /^it becomes (day|night)$/i.exec(s))) return [{ type: "setDayNight", to: m[1]!.toLowerCase() as "day" | "night" }];

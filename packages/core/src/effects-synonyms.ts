@@ -229,6 +229,9 @@ export const LINE_SYNONYMS: Synonym[] = [
 ];
 
 export const SENTENCE_SYNONYMS: Synonym[] = [
+  // « another » : une pioche de plus, après celle d'avant.
+  { id: "encore-une-carte", example: "Draw another card if you've completed a dungeon.", from: /\bdraw another card\b/i, to: "draw a card" },
+  { id: "chacune-sauf-elle", example: "Put a +1/+1 counter on each creature you control other than this creature.", from: /\beach creature you control other than (?:~|this creature)(?=\.?$)/i, to: "each other creature you control" },
   {
     // Venomous Vines : « target enchanted permanent » : un permanent qui porte une Aura, pas l'hôte de la source.
     id: "cible-enchantee",

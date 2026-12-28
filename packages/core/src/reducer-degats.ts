@@ -367,6 +367,7 @@ export function replaceDestruction(g: GameState, card: CardInstance, noRegen = f
       commit: () => {
         card = editCardOf(g, card);
         delete card.regenerationShield;
+        card.regeneree = { turn: g.turn.number, n: (card.regeneree?.turn === g.turn.number ? card.regeneree.n : 0) + 1 };
         delete card.damage;
         delete card.deathtouched;
         tapCard(g, card);

@@ -10,6 +10,7 @@
  * Chaque genre a ici sa lecture, sa vérification (`evenementTient`), son regroupement (`cleDuLot` : 603.2c, « one or more » ou
  * blessures simultanées) et ce que l'effet désigne ensuite (`referentsEvenement` : « that creature », « that player », « that many »).
  */
+import { parseConditionActivation } from "./conditions-activation.js";
 import { colorsOf } from "./combat.js";
 import { parsePermanentFilter } from "./effects-filters.js";
 import { matchesCardInHand, matchesPermanent, permanentMatches } from "./effects-match.js";
@@ -148,6 +149,13 @@ export function lireEvenement(t: string, lire: (t: string) => TriggerCondition |
   if (/^(?:there are no .+ on the battlefield|no .+ are on the battlefield|you control an? .+)$/i.test(t)) {
     const etat = parseStaticCondition(t);
     if (etat?.kind === "count" || (etat?.kind === "not" && etat.cond.kind === "count")) return { on: "stateHolds", condition: etat };
+  }
+  // Erayo, Soratami Ascendant : « Whenever the fourth spell of a turn is cast » (tous joueurs confondus).
+  if ((m = /^the (second|third|fourth|fifth) spell of a turn is cast$/i.exec(t))) return { on: "cast", whose: "any", types: [], notTypes: [], rangDuTour: { second: 2, third: 3, fourth: 4, fifth: 5 }[m[1]!.toLowerCase()]! };
+  // Student of Elements : « When ~ has flying, flip it. »
+  if (/^~ has flying$/i.test(t)) {
+    const etat = parseConditionActivation(t);
+    if (etat) return { on: "stateHolds", condition: etat };
   }
   if (/^you're dealt combat damage$/i.test(t)) return evt({ ev: "blessures", joueur: "you", combat: true, lot: "tout" });
   // Eye of the Storm : « a player casts an instant or sorcery card » (les copies lancées ne sont pas des cartes).

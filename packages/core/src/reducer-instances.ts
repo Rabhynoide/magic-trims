@@ -6,7 +6,7 @@ import { type TriggerEvent, type TriggerCondition } from "./triggers.js";
 import { fouillable, maxHandSizeOf, staticsOf, staticsOfData, isChangeling, typeLineHasCreatureType, rawStaticsOf } from "./statics.js";
 import { CARD_TYPES, staticConditionHolds } from "./statics-conditions.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
-import { colorsOf, isCreature } from "./combat.js";
+import { colorsOf, creatureStats, hasKeyword, isCreature } from "./combat.js";
 import { noteFait } from "./statics-conditions-tour.js";
 import { type CardInstance, type CardInstanceId, type FaitDuTour, type GameState, type PlayerId, type PlayerState, type Zone } from "./types.js";
 import { removeFromZone, zoneList } from "./reducer-zones.js";
@@ -321,8 +321,11 @@ export function descriptionFait(g: GameState, card: CardInstance): Pick<FaitDuTo
 function noteEvenement(g: GameState, event: TriggerEvent): void {
   if (event.type === "crime") return noteFait(g, { k: "crime", p: event.playerId });
   if (event.type === "discarded") return noteFait(g, { k: "defausse", p: event.playerId });
-  if (event.type === "landPlayed") return noteFait(g, { k: "terrain", p: event.playerId });
-  if (event.type === "leftGraveyard") return noteFait(g, { k: "cimetiere", p: event.playerId });
+  if (event.type === "landPlayed") return noteFait(g, { k: "terrain", p: event.playerId, ...(event.zone ? { genre: event.zone } : {}) });
+  if (event.type === "leftGraveyard") return noteFait(g, { k: "cimetiere", p: event.playerId, types: event.typeLine });
+  if (event.type === "cycled") return noteFait(g, { k: "recycle", p: event.playerId });
+  if (event.type === "activated") return event.duCimetiere ? noteFait(g, { k: "activeCimetiere", p: event.playerId }) : undefined;
+  if (event.type === "damageDealt") return noteBlessures(g, event);
   if (event.type === "scried") return noteFait(g, { k: "regard", p: event.playerId });
   if (event.type === "surveilled") return noteFait(g, { k: "surveille", p: event.playerId });
   if (event.type === "diceRolled") return noteFait(g, { k: "de", p: event.playerId, ...(event.amount !== undefined ? { genre: String(event.amount) } : {}) });
@@ -349,7 +352,35 @@ function noteEvenement(g: GameState, event: TriggerEvent): void {
   if (event.type === "enters") noteFait(g, { k: "arrive", p: card.controllerId, ...descriptionFait(g, card) });
   else if (event.type === "putIntoExile") {
     if (!card.isToken) noteFait(g, { k: "exil", p: card.ownerId });
-  } else if (event.by) noteFait(g, { k: "marqueur", p: event.by, id: card.instanceId, genre: event.kind.toLowerCase(), types: card.faceDown ? "Creature" : currentTypeLine(g, card) });
+  } else noteFait(g, { k: "marqueur", ...(event.by ? { p: event.by } : {}), chez: card.controllerId, id: card.instanceId, genre: event.kind.toLowerCase(), types: card.faceDown ? "Creature" : currentTypeLine(g, card) });
+}
+
+/** Les blessures d'une source à un même destinataire, additionnées sur le tour ; l'événement précède leur effet : l'objet blessé est encore tel qu'il était. */
+function noteBlessures(g: GameState, event: Extract<TriggerEvent, { type: "damageDealt" }>): void {
+  const cible = event.targetId ? g.cards[event.targetId] : undefined;
+  const source = g.cards[event.cardId];
+  if (!source || (event.targetId && !cible)) return;
+  const exces = !!cible && (isCreature(g, cible) ? (event.excess ?? 0) > 0 || blessuresEnExces(g, source, cible, event.amount) : !!cible.hasLoyalty && event.amount > (cible.counters.loyalty ?? 0));
+  const fait: FaitDuTour = {
+    k: "blesse",
+    p: event.controllerId,
+    id: event.cardId,
+    objet: source.moves ?? 0,
+    genre: event.combat ? "combat" : "autre",
+    montant: event.amount,
+    ...(cible ? { face: { k: "blesse", p: cible.controllerId, id: cible.instanceId, types: cible.faceDown ? "Creature" : currentTypeLine(g, cible) } } : {}),
+    ...(exces ? { exces: true as const } : {}),
+  };
+  const deja = g.journalTour?.turn === g.turn.number ? g.journalTour.faits.find((f) => f.k === "blesse" && f.id === fait.id && f.objet === fait.objet && f.p === fait.p && f.genre === fait.genre && f.face?.id === fait.face?.id && f.face?.types === fait.face?.types && f.face?.p === fait.face?.p) : undefined;
+  if (!deja) return noteFait(g, fait);
+  deja.montant = (deja.montant ?? 0) + event.amount;
+  if (exces) deja.exces = true;
+}
+
+/** 120.4a : plus que les blessures mortelles (une seule suffit avec le contact mortel, 702.2c), compte tenu de celles déjà marquées. */
+function blessuresEnExces(g: GameState, source: CardInstance, cible: CardInstance, montant: number): boolean {
+  const reste = Math.max(0, creatureStats(g, cible).toughness - (cible.damage ?? 0));
+  return montant > (source.zone === "battlefield" && hasKeyword(g, source, "Deathtouch") ? Math.min(1, reste) : reste);
 }
 
 /** Complète l'historique du tour d'un joueur (`turnCounts`), remis à zéro à chaque nouveau tour. */

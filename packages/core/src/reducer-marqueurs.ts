@@ -1,3 +1,4 @@
+import { estABascule } from "./card-faces.js";
 import { remplacementsDeMarqueurs, statiquesActifs } from "./remplacements-actifs.js";
 import { accorderSalles, isRoomData } from "./reducer-sorts.js";
 import { editCardOf, liveCard } from "./etat-copie.js";
@@ -614,7 +615,8 @@ export function copiable(g: GameState, card: CardInstance): { dataId: string; fa
   // 709.5 : les deux moitiés d'une Salle sont copiables, pas ses portes déverrouillées.
   const salle = g.cardData[card.cardId]?.salle;
   if (salle) return { dataId: salle, faceIndex: 0 };
-  return { dataId: card.cardId.replace(/#niveau:\d+$/, ""), faceIndex: card.faceIndex };
+  // 110.5, 710.2 : « basculé » est un état du permanent, pas une valeur copiable : la copie arrive non basculée.
+  return { dataId: card.cardId.replace(/#niveau:\d+$/, ""), faceIndex: estABascule(g.cardData[card.cardId]) ? 0 : card.faceIndex };
 }
 
 
