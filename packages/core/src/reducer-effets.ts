@@ -153,7 +153,10 @@ function effetALieu(c: EffectContext, effects: Effect[], at: number): boolean {
     const has = hasDesignation(g, caster, d.which);
     if (has === !!d.not) return false;
   }
+  if (effect.ifExces && V.excessDamage <= 0) return false;
   const cibleEst = (is: NonNullable<Effect["ifTargetIs"]>): boolean => {
+    // Une cible partie (ou un jeton disparu) compte telle qu'elle était au début de la résolution ; une cible illégale n'est pas touchée (608.2b).
+    if (is.controlee) return !!c.legal[is.target] && c.debut.controleurs[is.target] === caster.id;
     const back = card(is.target);
     if (is.tapped && !(back?.zone === "battlefield" && back.tapped)) return false;
     if (back && is.color && !colorsOf(g, back).includes(is.color)) return false;

@@ -843,6 +843,8 @@ export interface LastKnown {
   attachedTo?: CardInstanceId;
   /** Ses valeurs copiables, si elles différaient de celles de la carte (copie, autre face) : « a copy of that creature » après son départ (Supplant Form, 707.2). */
   copie?: { dataId: string; faceIndex: number };
+  /** Les blessures marquées sur elle (Tangled Colony : « the amount of damage dealt to it this turn »). */
+  blessures?: number;
   /** Sa force et son endurance, si c'était une créature. */
   stats?: { power: number; toughness: number };
   /** Ses types de créature (« * » : tous), si c'était une créature. */

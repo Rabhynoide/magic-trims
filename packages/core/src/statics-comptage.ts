@@ -184,7 +184,7 @@ export function matchesFilterState(g: GameState, card: CardInstance, st: CardSta
  * `grantedTo`, que la lecture d'un filtre ne doit pas rappeler (boucle) ; l'ordre des couches n'est donc pas celui de 613.8 pour
  * un mot-clé donné par un autre seigneur (approximation connue).
  */
-function stateHasKeyword(g: GameState, card: CardInstance, st: CardState, keyword: string): boolean {
+export function stateHasKeyword(g: GameState, card: CardInstance, st: CardState, keyword: string): boolean {
   // Toxique (702.164) : « creatures with toxic » = n'importe quel toxique N, imprimé ou donné.
   const matches = (k: string) => k === keyword || (keyword === "toxic" && /^toxic \d+$/.test(k));
   if (st.keywords.some(matches)) return true;
@@ -338,7 +338,7 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
       return basics.filter((t) => battlefield(g).some((c) => c.controllerId === source.controllerId && stateTypeLine(stateOf(g, c)).includes("Land") && stateOf(g, c).subtypes.includes(t))).length;
     }
     case "opponents":
-      return g.turnOrder.filter((id) => id !== source.controllerId && !g.players[id]!.hasConceded && !areTeammates(g, id, source.controllerId) && (!spec.belowHalfStarting || belowHalfStartingLife(g, id)) && (!spec.attacked || (g.players[source.controllerId]!.attackedPlayersTurn?.turn === g.turn.number && g.players[source.controllerId]!.attackedPlayersTurn!.ids.includes(id))) && (!spec.attackedThisCombat || Object.entries(g.combat?.attackers ?? {}).some(([a, p]) => p === id && !g.combat?.attackTargets?.[a] && g.cards[a]?.controllerId === source.controllerId)) && thisTurn(g, g.players[id]!.drawsThisTurn) >= (spec.drewAtLeast ?? 0) && thisTurn(g, g.players[id]!.landsEnteredThisTurn) >= (spec.landsAtLeast ?? 0)).length;
+      return g.turnOrder.filter((id) => id !== source.controllerId && !g.players[id]!.hasConceded && !areTeammates(g, id, source.controllerId) && (!spec.poisonAtLeast || g.players[id]!.poison >= spec.poisonAtLeast) && (!spec.belowHalfStarting || belowHalfStartingLife(g, id)) && (!spec.attacked || (g.players[source.controllerId]!.attackedPlayersTurn?.turn === g.turn.number && g.players[source.controllerId]!.attackedPlayersTurn!.ids.includes(id))) && (!spec.attackedThisCombat || Object.entries(g.combat?.attackers ?? {}).some(([a, p]) => p === id && !g.combat?.attackTargets?.[a] && g.cards[a]?.controllerId === source.controllerId)) && thisTurn(g, g.players[id]!.drawsThisTurn) >= (spec.drewAtLeast ?? 0) && thisTurn(g, g.players[id]!.landsEnteredThisTurn) >= (spec.landsAtLeast ?? 0)).length;
     case "joueurs":
       return g.turnOrder.filter((id) => !g.players[id]!.hasConceded).length;
     case "party":

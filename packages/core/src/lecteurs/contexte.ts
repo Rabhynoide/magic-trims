@@ -60,6 +60,8 @@ interface EtatLecture {
   /** Adamant, Opus, « if {W} was spent to cast ~ » (`ifManaSpent`). */
   pendingManaSpent: { from: number; cond: NonNullable<Effect["ifManaSpent"]> } | null;
   pendingCastAlt: { from: number; kind: CastAltKind; /** « … cost was paid this turn ». */ ceTour?: boolean } | null;
+  /** « If excess damage was dealt this way, … » : l'effet lu à partir de `from` (`ifExces`). */
+  pendingExces: { from: number } | null;
   pendingFlip: { from: number; result: "win" | "lose"; /** Fiery Gambit : « If you win two or more flips » (au moins N tirages gagnés, aucun perdu). */ minWins?: number } | null;
   pendingPrevented: { from: number; prevention: Extract<Effect, { type: "preventDamage" }>; from_?: ChosenSource } | null;
   pendingClash: { from: number; result: "win" | "lose" } | null;
@@ -122,6 +124,7 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
     pendingFromGraveyard: null,
     pendingManaSpent: null,
     pendingCastAlt: null,
+    pendingExces: null,
     pendingFlip: null,
     pendingPrevented: null,
     pendingClash: null,
@@ -478,6 +481,8 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
       if (c.pendingCastAlt.ceTour) e.ifCastAltThisTurn = true;
     }
     c.pendingCastAlt = null;
+    if (c.pendingExces) for (const e of result.effects.slice(c.pendingExces.from)) e.ifExces = true;
+    c.pendingExces = null;
     if (c.pendingFlip) for (const e of result.effects.slice(c.pendingFlip.from)) { if (c.pendingFlip.minWins !== undefined) e.ifFlipsWon = c.pendingFlip.minWins; else e.ifFlip = c.pendingFlip.result; }
     c.pendingFlip = null;
     if (c.pendingClash) for (const e of result.effects.slice(c.pendingClash.from)) e.ifClash = c.pendingClash.result;
@@ -521,7 +526,7 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
     result.targets.splice(0, result.targets.length, ...structuredClone(snap.targets));
     followUps.splice(0, followUps.length, ...snap.followUps);
     result.unknown.length = snap.unknown;
-    c.pendingIf = c.pendingGraveyard = c.pendingTargetIs = c.pendingNoCounters = c.pendingSelfCounters = c.pendingXAtLeast = c.pendingCastAlt = c.pendingFlip = c.pendingClash = c.pendingVote = c.pendingPerVote = c.pendingThisWay = null;
+    c.pendingIf = c.pendingGraveyard = c.pendingTargetIs = c.pendingNoCounters = c.pendingSelfCounters = c.pendingXAtLeast = c.pendingCastAlt = c.pendingExces = c.pendingFlip = c.pendingClash = c.pendingVote = c.pendingPerVote = c.pendingThisWay = null;
     c.pendingPrevented = null;
     c.pendingMainPhaseInstead = null;
     c.pendingMainPhase = c.pendingCond = c.pendingKicked = c.pendingDesignation = c.pendingGift = c.pendingExtra = c.pendingPaid = c.pendingFromHand = c.pendingFromExile = c.pendingFromGraveyard = c.pendingManaSpent = null;

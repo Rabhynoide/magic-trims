@@ -1384,8 +1384,10 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         if (!c) continue;
         const owner = g.players[c.ownerId]!;
         const name = cardName(g, c);
-        moveCardTo(g, c.instanceId, "library", effect.position);
-        log(g, null, typeof effect.position === "number" ? `${name} est mis en ${effect.position + 1}e position depuis le dessus de la bibliothèque de ${owner.name}.` : `${name} est mis${effect.position === "top" ? " au-dessus" : " au-dessous"} de la bibliothèque de ${owner.name}.`);
+        // 401.7 : s'il y a moins de X cartes, il va au-dessous.
+        const position = typeof effect.position === "object" ? Math.min(Math.max(0, amountOf(effect.position.sous)), owner.zones.library.length) : effect.position;
+        moveCardTo(g, c.instanceId, "library", position);
+        log(g, null, typeof position === "number" ? `${name} est mis en ${position + 1}e position depuis le dessus de la bibliothèque de ${owner.name}.` : `${name} est mis${effect.position === "top" ? " au-dessus" : " au-dessous"} de la bibliothèque de ${owner.name}.`);
       }
       break;
     }

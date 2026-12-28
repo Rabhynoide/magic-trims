@@ -23,7 +23,7 @@ const non = (cond: StaticCondition | null): StaticCondition | null => (cond ? { 
 
 /** Précisions d'un filtre que le journal garde (ligne de type, jeton, face cachée) ; les autres demanderaient l'état d'alors. */
 const PRECISIONS = new Set(["types", "notTypes", "alsoTypes", "subtype", "anySubtype", "notSubtype", "notSubtypes", "legendary", "nontoken", "token", "historic", "basic", "snow", "anyOf", "faceDown", "colors"]);
-function filtreDuJournal(text: string): PermanentFilter | null {
+export function filtreDuJournal(text: string): PermanentFilter | null {
   if (/^permanents?$/i.test(text.trim())) return { types: [], notTypes: [] };
   const f = filterHooks.parse?.(text.trim()) ?? null;
   const ok = (x: PermanentFilter): boolean => Object.keys(x).every((k) => PRECISIONS.has(k)) && (x.anyOf ?? []).every(ok);

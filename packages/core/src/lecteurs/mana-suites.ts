@@ -105,6 +105,22 @@ export function lireManaSuites(c: Lecture): boolean {
     result.effects.push({ type: "eventSpellEntersCounter", kind: m[2]!, count: amount(m[1]!) as number });
     return true;
   }
+  // Brigid : « Add X {G} or X {W}, where X is … » : une seule des deux couleurs, choisie à la résolution.
+  if ((m = /^add X \{([WUBRG])\} or X \{([WUBRG])\}, where X is (.+)$/i.exec(s))) {
+    const n = quantityOf(m[3]!, -1);
+    if (n !== null) {
+      result.effects.push({ type: "manaCombo", count: n, allowed: [m[1]!.toUpperCase(), m[2]!.toUpperCase()], sameColor: true });
+      return true;
+    }
+  }
+  // Wildgrowth Archaic, Communal Brewing : « that creature enters with X additional +1/+1 counters on it, where X is … » (« spent to cast it » : ce sort).
+  if ((m = /^that creature enters with X additional (\+1\/\+1) counters on it, where X is (.+)$/i.exec(s))) {
+    const n = quantityOf(m[2]!.replace(/\bspent to cast it$/i, "spent to cast that spell"), -1);
+    if (n !== null) {
+      result.effects.push({ type: "eventSpellEntersCounter", kind: m[1]!, count: n });
+      return true;
+    }
+  }
   // Biophagus : « Add one mana of any color. If this mana is spent to cast a creature spell, that creature enters with an additional +1/+1 counter on it. »
   if (/^if (?:this|that) mana is spent (?:to cast|on) a creature spell, (?:that creature|it) enters with an additional \+1\/\+1 counter on it$/i.test(s) && (result.effects.at(-1)?.type === "manaAny" || result.effects.at(-1)?.type === "mana")) {
     result.effects.push({ type: "manaRider", rider: "creatureCounter" });

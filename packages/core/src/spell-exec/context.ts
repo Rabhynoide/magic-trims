@@ -267,7 +267,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
       }, devotionBonus(g, caster.id));
   const devotion = () => devotionTo("B");
   // `who` : le joueur touché, pour les quantités propres à chaque joueur (« for each creature they control »).
-  const amountOf = (a: Parameters<typeof resolveAmount>[0], who: PlayerState = caster) =>
+  const amountOf = (a: Parameters<typeof resolveAmount>[0], who: PlayerState = caster): number =>
     resolveAmount(a, x, state.sacrificedCount ?? eventAmount, {
       perPlayer: (pc) =>
         "thisWay" in pc
@@ -293,6 +293,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         return who ? who.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, { ...filter, controller: "you" }, who.id)).length : 0;
       },
       quantity: (q) => {
+        if ("moins" in q) return Math.max(0, amountOf(q.moins[0]) - amountOf(q.moins[1]));
         if ("votes" in q) return state.votes?.[q.votes === "@you" ? caster.id : q.votes] ?? 0;
         if ("counters" in q) return (self?.zone !== "battlefield" && ability?.sourceCounters ? ability.sourceCounters : self?.counters)?.[q.counters] ?? 0;
         if ("dieRoll" in q) return state.dieRoll ?? 0;
@@ -381,6 +382,10 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         if ("opponentsMoreCards" in q) return opponentsOf(g, caster.id).filter((p) => p.zones.hand.length > caster.zones.hand.length).length;
         if ("excessDamage" in q) return V.excessDamage;
         if ("revealedCount" in q) return state.revealedCount ?? 0;
+        if ("blessuresRecues" in q) {
+          const subie = (ability ? g.cards[ability.sourceId] : undefined) ?? source;
+          return (subie.zone === "battlefield" ? subie.damage : subie.lastKnown?.blessures) ?? 0;
+        }
         if ("timesMutated" in q) return ((ability ? g.cards[ability.sourceId] : undefined) ?? source).timesMutated ?? 0;
         if ("devoured" in q) {
           const eaten = ((ability ? g.cards[ability.sourceId] : undefined) ?? source).devoured ?? [];
@@ -403,7 +408,9 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
               : typeof ref === "number"
                 ? [infosAtStart[ref]]
                 : [event?.zone === "battlefield" ? objectInfo(g, event) : event && ability?.eventStats ? { ...objectInfo(g, event), ...ability.eventStats } : army ? objectInfo(g, army) : undefined];
-          const of = (i: ObjectInfo) => (value === "sum" ? i.power + i.toughness : value === "difference" ? Math.abs(i.power - i.toughness) : i[value]);
+          const of = (i: ObjectInfo) => (value === "sum" ? i.power + i.toughness : value === "difference" ? Math.abs(i.power - i.toughness) : value === "totalManaValue" || value === "totalPower" ? 0 : i[value]);
+          if (value === "totalManaValue") return infos.reduce((n, i) => n + (i?.manaValue ?? 0), 0);
+          if (value === "totalPower") return infos.reduce((n, i) => n + Math.max(0, i?.power ?? 0), 0);
           return Math.max(0, ...infos.map((i) => (i ? of(i) : 0)));
         }
         // Vicious Betrayal : « for each creature sacrificed this way » compte les permanents sacrifiés pour le coût (« sacrifice any number of creatures »).
@@ -463,7 +470,8 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         if ("handDifference" in q) return Math.max(0, (player(q.handDifference)?.zones.hand.length ?? 0) - caster.zones.hand.length);
         if ("manaValueOf" in q) return manaValueAtStart[q.manaValueOf] ?? 0;
         if ("eventSpell" in q) {
-          const record = ability?.eventCardId ? caster.castHistory?.spells.find((r) => r.cardId === ability.eventCardId) : undefined;
+          // Dovescape, Pure Reflection : le sort peut avoir été lancé par n'importe quel joueur.
+          const record = ability?.eventCardId ? [caster, ...Object.values(g.players)].flatMap((p) => p.castHistory?.spells ?? []).find((r) => r.cardId === ability.eventCardId) : undefined;
           if (!record) return 0;
           if (q.eventSpell === "colorsSpent") return record.colorsSpent ?? 0;
           if (q.eventSpell === "manaSpent") return record.manaSpent ?? 0;

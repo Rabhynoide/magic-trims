@@ -6,6 +6,7 @@ import { type Unless } from "./effects-types-condition.js";
 import { knownKeyword, parsePermanentFilterText, parseSpellEffects, type Effect, type PermanentFilter, type SpellEffects } from "./effects.js";
 import { keywordList, NUMBER_WORDS } from "./text.js";
 import { resolutionCostOf } from "./activated.js";
+import { reecrireOuXEst } from "./lecteurs/ou-x-est.js";
 import { RE_COUT_PUIS_COPIE, RE_ENGAGER_OU_RENDRE } from "./lecteurs/outils.js";
 import { porteSonMay as porteLeSien, RE_EXIL_DE_MAIN } from "./lecteurs/permission-exil.js";
 import { splitSentencesOutsideQuotes } from "./lecteurs/outils.js";
@@ -104,6 +105,12 @@ export function parseTriggerBody(text: string): ReturnType<typeof lireCorps> {
   if ((!lu || lu.effects.unknown.length > 0) && /\bunless\b/i.test(text)) {
     const relu = parseSpellEffects(text.charAt(0).toUpperCase() + text.slice(1), "~");
     if (relu.unknown.length === 0 && relu.effects.length > 0) return { effects: relu, optional: false };
+  }
+  // « …, where X is Q » (lecteurs/ou-x-est.ts) : le corps réécrit, gardé seulement s'il est lu entier.
+  if (!lu || lu.effects.unknown.length > 0) {
+    const reecrit = reecrireOuXEst(text);
+    const relu = reecrit === null ? null : parseTriggerBody(reecrit);
+    if (relu && relu.effects.unknown.length === 0) return relu;
   }
   const brique = !!lu && lu.optional && lu.effects.effects.some((e) => e.type === "topLook" || e.type === "topSearch");
   if (lu && lu.effects.unknown.length === 0 && !brique) return lu;
@@ -477,6 +484,18 @@ function lireCorps(text: string): { effects: SpellEffects; optional: boolean; pa
   if (mayDrawDiscard && /^(?:X cards, where X is |(?:a|two|three) cards?(?: for each .+)?$)/i.test(mayDrawDiscard[1]!)) {
     const parsed = parseSpellEffects(`Draw ${mayDrawDiscard[1]!}. Discard ${mayDrawDiscard[2]!} cards.`, "~");
     if (parsed.unknown.length === 0) return { effects: parsed, optional: true };
+  }
+  // Les sanctums, Bebop : « you may draw X cards, where X is Q. If you do, discard a card / you lose X life. » (accepter = piocher, puis la suite ; X est fixé une fois, 608.2h).
+  const mayDrawX = /^you may draw X cards, where X is ([^.]+)\. If you do, (?:(discard an? card)|you lose X life)\.?$/i.exec(text);
+  if (mayDrawX) {
+    const q = mayDrawX[1]!;
+    const parsed = parseSpellEffects(mayDrawX[2] ? `Draw X cards, where X is ${q}. ${cap(mayDrawX[2])}.` : `Draw X cards, where X is ${q}. You lose X life, where X is ${q}.`, "~");
+    if (parsed.unknown.length === 0) return { effects: parsed, optional: true };
+  }
+  // Tymna, Tivash : « you may pay life equal to Q. If you do, … » : payé pendant la résolution (`mayPayCost`, 608.2d).
+  if (/^you may pay life equal to [^.]+\. If you do, /i.test(text)) {
+    const parsed = parseSpellEffects(cap(text), "~");
+    if (parsed.unknown.length === 0 && parsed.effects[0]?.type === "mayPayCost") return { effects: parsed, optional: false };
   }
   // Duelist's Heritage : « you may have target attacking creature gain double strike until end of turn » (accepter = l'effet a lieu).
   // Sunfrill Imitator : « you may have it become a copy of another target Dinosaur you control, except … » (accepter = la copie a lieu).

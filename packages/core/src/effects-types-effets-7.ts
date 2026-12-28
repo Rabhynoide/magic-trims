@@ -21,7 +21,7 @@ export type EffectPart7 =
   /** Captain Marvel, Apex Avenger : « put the same number and kind of counters on ~ » (ceux de l'événement). */
   | { type: "counterSelfEvent" }
   /** Boreal Outrider : « that creature enters with an additional +1/+1 counter on it » (le sort de l'événement, 614.1c). */
-  | { type: "eventSpellEntersCounter"; kind: string; count: number }
+  | { type: "eventSpellEntersCounter"; kind: string; /** Wildgrowth Archaic : « X additional +1/+1 counters …, where X is … ». */ count: Amount }
   | { type: "returnSelfAttached"; /** La capacité fonctionne depuis le cimetière (Auras Dragon). */ fromGraveyard?: boolean }
   /** « Until end of turn, that creature gains "When this creature dies, …" » : une capacité déclenchée donnée. */
   | { type: "grantTrigger"; target: number; text: string; /** Kaya the Inexorable : « It gains "When … " » sans durée : pour toujours (611.2a). */ forever?: boolean; /** Rabid Attack : « any number of target creatures each … gain "…" » : chaque cible à partir de `target`. */ each?: boolean }

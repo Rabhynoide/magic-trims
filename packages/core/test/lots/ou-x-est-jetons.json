@@ -1,0 +1,1364 @@
+{
+ "lot": "ou-x-est-jetons",
+ "titre": "« where X is … » : jetons dont le nombre ou la taille n'était pas compté",
+ "moteur": 295,
+ "cartes": [
+  {
+   "carte": {
+    "id": "18b8abf0-e8c3-4c19-bdf1-18aabe75a3de",
+    "oracleId": "39144f72-789e-457a-a7e7-862f90c34e15",
+    "name": "Felisa, Fang of Silverquill",
+    "manaCost": "{2}{W}{B}",
+    "manaValue": 4,
+    "typeLine": "Legendary Creature — Vampire Wizard",
+    "oracleText": "Flying\nMentor (Whenever this creature attacks, put a +1/+1 counter on target attacking creature with lesser power.)\nWhenever a nontoken creature you control dies, if it had counters on it, create X tapped 2/1 white and black Inkling creature tokens with flying, where X is the number of counters it had on it.",
+    "colors": [
+     "B",
+     "W"
+    ],
+    "colorIdentity": [
+     "B",
+     "W"
+    ],
+    "keywords": [
+     "Flying",
+     "Mentor"
+    ],
+    "commanderLegality": "legal",
+    "set": "clb",
+    "collectorNumber": "845",
+    "artist": "Sara Winters",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature attacks, put a +1/+1 counter on target attacking creature with lesser power.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature attaquant(e)",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "lesserPowerThanSource": true,
+           "state": "attacking"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "counterTarget",
+          "target": 0,
+          "kind": "+1/+1",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Whenever a nontoken creature you control dies, if it had counters on it, create X tapped 2/1 white and black Inkling creature tokens with flying, where X is the number of counters it had on it.",
+       "condition": {
+        "on": "dies",
+        "self": false,
+        "others": true,
+        "whose": "you",
+        "nontoken": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "token",
+          "count": {
+           "q": {
+            "eventCounters": "*"
+           }
+          },
+          "token": {
+           "power": "2",
+           "toughness": "1",
+           "colors": [
+            "W",
+            "B"
+           ],
+           "subtypes": [
+            "Inkling"
+           ],
+           "keywords": [
+            "Flying"
+           ],
+           "artifact": false
+          },
+          "tapped": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "ifHadCounters": true
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "c8be7edf-807a-4a7b-ab48-78f309997210",
+    "oracleId": "b1461f2a-2f12-49ae-8821-d934dddcb567",
+    "name": "Notorious Throng",
+    "manaCost": "{3}{U}",
+    "manaValue": 4,
+    "typeLine": "Kindred Sorcery — Rogue",
+    "oracleText": "Prowl {5}{U} (You may cast this for its prowl cost if you dealt combat damage to a player this turn with a Rogue.)\nCreate X 1/1 black Faerie Rogue creature tokens with flying, where X is the damage dealt to your opponents this turn. If this spell's prowl cost was paid, take an extra turn after this one.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Prowl"
+    ],
+    "commanderLegality": "legal",
+    "set": "znc",
+    "collectorNumber": "33",
+    "artist": "Thomas Denmark",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "token",
+       "count": {
+        "q": {
+         "count": {
+          "kind": "turnCount",
+          "what": "damageTaken",
+          "adversaires": true
+         }
+        }
+       },
+       "token": {
+        "power": "1",
+        "toughness": "1",
+        "colors": [
+         "B"
+        ],
+        "subtypes": [
+         "Faerie",
+         "Rogue"
+        ],
+        "keywords": [
+         "Flying"
+        ],
+        "artifact": false
+       },
+       "tapped": false
+      },
+      {
+       "type": "extraTurn",
+       "who": "you",
+       "ifCastAlt": "prowl"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d39e00aa-9af9-4e53-8540-3fb56009c9b4",
+    "oracleId": "178a79e2-64fd-4777-95fe-98b7834a642a",
+    "name": "Quartzwood Crasher",
+    "manaCost": "{2}{R}{R}{G}",
+    "manaValue": 5,
+    "typeLine": "Creature — Dinosaur Beast",
+    "oracleText": "Trample\nWhenever one or more creatures you control with trample deal combat damage to a player, create an X/X green Dinosaur Beast creature token with trample, where X is the amount of damage those creatures dealt to that player.",
+    "colors": [
+     "G",
+     "R"
+    ],
+    "colorIdentity": [
+     "G",
+     "R"
+    ],
+    "keywords": [
+     "Trample"
+    ],
+    "commanderLegality": "legal",
+    "set": "lcc",
+    "collectorNumber": "281",
+    "artist": "Antonio José Manzanedo",
+    "duelLegality": "legal",
+    "power": "6",
+    "toughness": "6"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever one or more creatures you control with trample deal combat damage to a player, create an X/X green Dinosaur Beast creature token with trample, where X is the amount of damage those creatures dealt to that player.",
+       "condition": {
+        "on": "combatDamage",
+        "self": false,
+        "creature": "any",
+        "player": "any",
+        "batched": true,
+        "filter": {
+         "types": [
+          "creature"
+         ],
+         "notTypes": [],
+         "controller": "you",
+         "withKeyword": "trample"
+        }
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "token",
+          "count": 1,
+          "token": {
+           "power": "X",
+           "toughness": "X",
+           "colors": [
+            "G"
+           ],
+           "subtypes": [
+            "Dinosaur",
+            "Beast"
+           ],
+           "keywords": [
+            "Trample"
+           ],
+           "artifact": false
+          },
+          "tapped": false,
+          "sizeX": "event"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "3074a8e8-765c-4f32-9bc1-a3f865448ef9",
+    "oracleId": "3e1a6337-bb29-450f-bf29-ff71b357a983",
+    "name": "Reign of the Pit",
+    "manaCost": "{4}{B}{B}",
+    "manaValue": 6,
+    "typeLine": "Sorcery",
+    "oracleText": "Each player sacrifices a creature of their choice. Create an X/X black Demon creature token with flying, where X is the total power of the creatures sacrificed this way.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "ncc",
+    "collectorNumber": "258",
+    "artist": "Evan Shipard",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "sacrificeMany",
+       "who": "all",
+       "count": 1,
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       }
+      },
+      {
+       "type": "token",
+       "count": 1,
+       "token": {
+        "power": "X",
+        "toughness": "X",
+        "colors": [
+         "B"
+        ],
+        "subtypes": [
+         "Demon"
+        ],
+        "keywords": [
+         "Flying"
+        ],
+        "artifact": false
+       },
+       "tapped": false,
+       "sizeX": {
+        "q": {
+         "objet": {
+          "ref": "moved",
+          "way": {
+           "from": "battlefield",
+           "to": "graveyard",
+           "types": [
+            "Creature"
+           ]
+          },
+          "value": "totalPower"
+         }
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "a5b3dbb2-c090-4118-9e47-56c16202572c",
+    "oracleId": "348c67ef-9ccc-4651-9038-efdf1ad1b36a",
+    "name": "Rootha, Mastering the Moment",
+    "manaCost": "{2}{U}{R}",
+    "manaValue": 4,
+    "typeLine": "Legendary Creature — Orc Sorcerer",
+    "oracleText": "At the beginning of combat on your turn, if you've cast an instant or sorcery spell this turn, create an X/X blue and red Elemental creature token with flying and haste, where X is the greatest mana value among instant and sorcery spells you've cast this turn.",
+    "colors": [
+     "R",
+     "U"
+    ],
+    "colorIdentity": [
+     "R",
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "soc",
+    "collectorNumber": "8",
+    "artist": "Lie Setiawan",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of combat on your turn, if you've cast an instant or sorcery spell this turn, create an X/X blue and red Elemental creature token with flying and haste, where X is the greatest mana value among instant and sorcery spells you've cast this turn.",
+       "condition": {
+        "on": "step",
+        "step": "beginCombat",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "token",
+          "count": 1,
+          "token": {
+           "power": "X",
+           "toughness": "X",
+           "colors": [
+            "U",
+            "R"
+           ],
+           "subtypes": [
+            "Elemental"
+           ],
+           "keywords": [
+            "Flying",
+            "Haste"
+           ],
+           "artifact": false
+          },
+          "tapped": false,
+          "sizeX": {
+           "q": {
+            "count": {
+             "kind": "spellsCast",
+             "whose": "you",
+             "types": [
+              "instant",
+              "sorcery"
+             ],
+             "greatestMv": true
+            }
+           }
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "ifState": {
+        "condition": {
+         "kind": "sortsLances",
+         "qui": "you",
+         "types": [
+          "instant",
+          "sorcery"
+         ],
+         "min": 1
+        }
+       }
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "b87d368f-e1e0-41ab-9da0-f07c01c8ae38",
+    "oracleId": "86c9e08a-397a-4c24-8f4c-48a648889399",
+    "name": "Scour the Desert",
+    "manaCost": "{3}{W}{W}",
+    "manaValue": 5,
+    "typeLine": "Sorcery",
+    "oracleText": "Exile target creature card from your graveyard. Create X 1/1 white Bird creature tokens with flying, where X is the exiled card's toughness.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mh2",
+    "collectorNumber": "28",
+    "artist": "Tyler Walpole",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "carte de créature de ton cimetière",
+       "graveyard": {
+        "types": [
+         "creature"
+        ],
+        "whose": "you"
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "exileGraveyardCard",
+       "target": 0
+      },
+      {
+       "type": "token",
+       "count": {
+        "q": {
+         "objet": {
+          "ref": 0,
+          "value": "toughness"
+         }
+        }
+       },
+       "token": {
+        "power": "1",
+        "toughness": "1",
+        "colors": [
+         "W"
+        ],
+        "subtypes": [
+         "Bird"
+        ],
+        "keywords": [
+         "Flying"
+        ],
+        "artifact": false
+       },
+       "tapped": false
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "dcd32c85-3cc5-4987-8156-4def6d0004d6",
+    "oracleId": "a3538a5e-3d08-4c61-bcb4-ef1f5e5b659d",
+    "name": "Soul's Might",
+    "manaCost": "{4}{G}",
+    "manaValue": 5,
+    "typeLine": "Sorcery",
+    "oracleText": "Put X +1/+1 counters on target creature, where X is that creature's power.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "cmr",
+    "collectorNumber": "257",
+    "artist": "Kev Walker",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "counterTarget",
+       "target": 0,
+       "kind": "+1/+1",
+       "count": 0,
+       "x": {
+        "q": {
+         "stat": "power",
+         "of": 0
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "a4ce6c30-a301-4a8a-ac3a-abacaf358a56",
+    "oracleId": "da394a25-79c9-4b75-9ce6-741f64ae6913",
+    "name": "Stitcher Geralf",
+    "manaCost": "{3}{U}{U}",
+    "manaValue": 5,
+    "typeLine": "Legendary Creature — Human Wizard",
+    "oracleText": "{2}{U}, {T}: Each player mills three cards. Exile up to two creature cards put into graveyards this way. Create an X/X blue Zombie creature token, where X is the total power of the cards exiled this way.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Mill"
+    ],
+    "commanderLegality": "legal",
+    "set": "cmm",
+    "collectorNumber": "121",
+    "artist": "Karla Ortiz",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{2}{U}, {T}: Each player mills three cards. Exile up to two creature cards put into graveyards this way. Create an X/X blue Zombie creature token, where X is the total power of the cards exiled this way.",
+       "costText": "{2}{U}, {T}",
+       "cost": {
+        "mana": "{2}{U}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "mill",
+          "who": "all",
+          "count": 3
+         },
+         {
+          "type": "exileFromThisWay",
+          "count": 2,
+          "types": [
+           "creature"
+          ]
+         },
+         {
+          "type": "token",
+          "count": 1,
+          "token": {
+           "power": "X",
+           "toughness": "X",
+           "colors": [
+            "U"
+           ],
+           "subtypes": [
+            "Zombie"
+           ],
+           "keywords": [],
+           "artifact": false
+          },
+          "tapped": false,
+          "sizeX": {
+           "q": {
+            "objet": {
+             "ref": "moved",
+             "way": {
+              "to": "exile"
+             },
+             "value": "totalPower"
+            }
+           }
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "77111ce8-6469-4bf7-882a-4ded1e5d7cad",
+    "oracleId": "3f01c327-ba50-4fc3-a930-fa1fb02e34b9",
+    "name": "Tangled Colony",
+    "manaCost": "{1}{B}",
+    "manaValue": 2,
+    "typeLine": "Creature — Rat",
+    "oracleText": "This creature can't block.\nWhen this creature dies, create X 1/1 black Rat creature tokens with \"This token can't block,\" where X is the amount of damage dealt to it this turn.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "woe",
+    "collectorNumber": "113",
+    "artist": "Filip Burburan",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature dies, create X 1/1 black Rat creature tokens with \"This token can't block,\" where X is the amount of damage dealt to it this turn.",
+       "condition": {
+        "on": "dies",
+        "self": true,
+        "others": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "token",
+          "count": {
+           "q": {
+            "blessuresRecues": true
+           }
+          },
+          "token": {
+           "power": "1",
+           "toughness": "1",
+           "colors": [
+            "B"
+           ],
+           "subtypes": [
+            "Rat"
+           ],
+           "keywords": [],
+           "abilities": [
+            "This token can't block."
+           ],
+           "artifact": false
+          },
+          "tapped": false
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "restriction",
+       "block": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "8f43ed93-008d-44db-8204-ef2cc3b7cf8a",
+    "oracleId": "9ffce1d5-e29c-4dab-8b97-6b32655785d4",
+    "name": "Tend the Pests",
+    "manaCost": "{B}{G}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "As an additional cost to cast this spell, sacrifice a creature.\nCreate X 1/1 black and green Pest creature tokens with \"When this token dies, you gain 1 life,\" where X is the sacrificed creature's power.",
+    "colors": [
+     "B",
+     "G"
+    ],
+    "colorIdentity": [
+     "B",
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "stx",
+    "collectorNumber": "242",
+    "artist": "David Auden Nash",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "token",
+       "count": {
+        "q": {
+         "sacrificed": "power"
+        }
+       },
+       "token": {
+        "power": "1",
+        "toughness": "1",
+        "colors": [
+         "B",
+         "G"
+        ],
+        "subtypes": [
+         "Pest"
+        ],
+        "keywords": [],
+        "abilities": [
+         "When this token dies, you gain 1 life."
+        ],
+        "artifact": false
+       },
+       "tapped": false
+      }
+     ],
+     "unknown": [],
+     "sacrifice": {
+      "types": [
+       "creature"
+      ],
+      "notTypes": [],
+      "controller": "you"
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "f8cd8b55-2927-4e53-be1e-cc33c35f85b7",
+    "oracleId": "77cf4fb1-593f-4240-96d9-6ae9084baeac",
+    "name": "Thalisse, Reverent Medium",
+    "manaCost": "{3}{W}{B}",
+    "manaValue": 5,
+    "typeLine": "Legendary Creature — Human Cleric",
+    "oracleText": "At the beginning of each end step, create X 1/1 white Spirit creature tokens with flying, where X is the number of tokens you created this turn.",
+    "colors": [
+     "B",
+     "W"
+    ],
+    "colorIdentity": [
+     "B",
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "tdc",
+    "collectorNumber": "306",
+    "artist": "Heonhwa",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of each end step, create X 1/1 white Spirit creature tokens with flying, where X is the number of tokens you created this turn.",
+       "condition": {
+        "on": "step",
+        "step": "end",
+        "whose": "any"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "token",
+          "count": {
+           "q": {
+            "count": {
+             "kind": "arrivesCeTour",
+             "filtre": {
+              "types": [],
+              "notTypes": [],
+              "token": true
+             }
+            }
+           }
+          },
+          "token": {
+           "power": "1",
+           "toughness": "1",
+           "colors": [
+            "W"
+           ],
+           "subtypes": [
+            "Spirit"
+           ],
+           "keywords": [
+            "Flying"
+           ],
+           "artifact": false
+          },
+          "tapped": false
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "caef93cc-70d0-4cce-9aaa-13c0931b2ef7",
+    "oracleId": "b69bbb8d-7f8c-45d6-983a-759b5fce6ebd",
+    "name": "The Mycotyrant",
+    "manaCost": "{1}{B}{G}",
+    "manaValue": 3,
+    "typeLine": "Legendary Creature — Elder Fungus",
+    "oracleText": "Trample\nThe Mycotyrant's power and toughness are each equal to the number of creatures you control that are Fungi and/or Saprolings.\nAt the beginning of your end step, create X 1/1 black Fungus creature tokens with \"This token can't block,\" where X is the number of times you descended this turn. (You descend each time a permanent card is put into your graveyard from anywhere.)",
+    "colors": [
+     "B",
+     "G"
+    ],
+    "colorIdentity": [
+     "B",
+     "G"
+    ],
+    "keywords": [
+     "Trample"
+    ],
+    "commanderLegality": "legal",
+    "set": "lci",
+    "collectorNumber": "235",
+    "artist": "Chase Stone",
+    "duelLegality": "legal",
+    "power": "*",
+    "toughness": "*"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of your end step, create X 1/1 black Fungus creature tokens with \"This token can't block,\" where X is the number of times you descended this turn.",
+       "condition": {
+        "on": "step",
+        "step": "end",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "token",
+          "count": {
+           "q": {
+            "count": {
+             "kind": "turnCount",
+             "what": "descended"
+            }
+           }
+          },
+          "token": {
+           "power": "1",
+           "toughness": "1",
+           "colors": [
+            "B"
+           ],
+           "subtypes": [
+            "Fungus"
+           ],
+           "keywords": [],
+           "abilities": [
+            "This token can't block."
+           ],
+           "artifact": false
+          },
+          "tapped": false
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "ptEquals",
+       "count": {
+        "kind": "permanents",
+        "filter": {
+         "types": [
+          "creature"
+         ],
+         "whose": "you",
+         "anyOf": [
+          {
+           "types": [],
+           "subtype": "Fungus",
+           "whose": "all"
+          },
+          {
+           "types": [],
+           "subtype": "Saproling",
+           "whose": "all"
+          }
+         ]
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "f00ed9b5-a8dc-4774-af85-ea6be45ac9f3",
+    "oracleId": "1c1caf0f-9ee8-4eaa-b8e7-309ba9be9282",
+    "name": "Tribble Cluster",
+    "manaCost": "{2}{W}",
+    "manaValue": 3,
+    "typeLine": "Creature — Tribble",
+    "oracleText": "At the beginning of combat on your turn, put a +1/+1 counter on this creature.\nWhen this creature dies, create X 1/1 white Tribble creature tokens with \"This token can't block,\" where X is this creature's power.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "trc",
+    "collectorNumber": "32",
+    "artist": "Leesha Hannigan",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of combat on your turn, put a +1/+1 counter on this creature.",
+       "condition": {
+        "on": "step",
+        "step": "beginCombat",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterSelf",
+          "kind": "+1/+1",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "When this creature dies, create X 1/1 white Tribble creature tokens with \"This token can't block,\" where X is this creature's power.",
+       "condition": {
+        "on": "dies",
+        "self": true,
+        "others": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "token",
+          "count": {
+           "q": {
+            "stat": "power",
+            "of": "self"
+           }
+          },
+          "token": {
+           "power": "1",
+           "toughness": "1",
+           "colors": [
+            "W"
+           ],
+           "subtypes": [
+            "Tribble"
+           ],
+           "keywords": [],
+           "abilities": [
+            "This token can't block."
+           ],
+           "artifact": false
+          },
+          "tapped": false
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "68f9f9d8-9ea0-4608-a79c-a09a87918186",
+    "oracleId": "7c4b2203-a937-4d91-8e39-2283fe686b45",
+    "name": "Urabrask's Forge",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "typeLine": "Artifact",
+    "oracleText": "At the beginning of combat on your turn, put an oil counter on this artifact, then create an X/1 red Phyrexian Horror creature token with trample and haste, where X is the number of oil counters on this artifact. Sacrifice that token at the beginning of the next end step.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "one",
+    "collectorNumber": "153",
+    "artist": "Lie Setiawan",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of combat on your turn, put an oil counter on this artifact, then create an X/1 red Phyrexian Horror creature token with trample and haste, where X is the number of oil counters on this artifact. Sacrifice that token at the beginning of the next end step.",
+       "condition": {
+        "on": "step",
+        "step": "beginCombat",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterSelf",
+          "kind": "oil",
+          "count": 1
+         },
+         {
+          "type": "token",
+          "count": 1,
+          "token": {
+           "power": "X",
+           "toughness": "1",
+           "colors": [
+            "R"
+           ],
+           "subtypes": [
+            "Phyrexian",
+            "Horror"
+           ],
+           "keywords": [
+            "Trample",
+            "Haste"
+           ],
+           "artifact": false
+          },
+          "tapped": false,
+          "sizeX": {
+           "q": {
+            "counters": "oil"
+           }
+          }
+         },
+         {
+          "type": "delayedAtEnd",
+          "action": "sacrifice"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "6506277d-f031-4db5-9d16-bf2389094785",
+    "oracleId": "1216900e-93e3-41a4-b354-9c81938639c2",
+    "name": "Vren, the Relentless",
+    "manaCost": "{2}{U}{B}",
+    "manaValue": 4,
+    "typeLine": "Legendary Creature — Rat Rogue",
+    "oracleText": "Ward {2}\nIf a creature an opponent controls would die, exile it instead.\nAt the beginning of each end step, create X 1/1 black Rat creature tokens with \"This token gets +1/+1 for each other Rat you control,\" where X is the number of creatures that were exiled under your opponents' control this turn.",
+    "colors": [
+     "B",
+     "U"
+    ],
+    "colorIdentity": [
+     "B",
+     "U"
+    ],
+    "keywords": [
+     "Ward"
+    ],
+    "commanderLegality": "legal",
+    "set": "blb",
+    "collectorNumber": "239",
+    "artist": "Kevin Sidharta",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Ward {2}",
+       "condition": {
+        "on": "targeted"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterTriggering"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "unless": {
+        "payer": "event",
+        "mana": "{2}"
+       }
+      },
+      {
+       "text": "At the beginning of each end step, create X 1/1 black Rat creature tokens with \"This token gets +1/+1 for each other Rat you control,\" where X is the number of creatures that were exiled under your opponents' control this turn.",
+       "condition": {
+        "on": "step",
+        "step": "end",
+        "whose": "any"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "token",
+          "count": {
+           "q": {
+            "count": {
+             "kind": "exilesCeTour",
+             "filtre": {
+              "types": [
+               "creature"
+              ],
+              "notTypes": []
+             }
+            }
+           }
+          },
+          "token": {
+           "power": "1",
+           "toughness": "1",
+           "colors": [
+            "B"
+           ],
+           "subtypes": [
+            "Rat"
+           ],
+           "keywords": [],
+           "abilities": [
+            "This token gets +1/+1 for each other Rat you control."
+           ],
+           "artifact": false
+          },
+          "tapped": false
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "graveyardReplace",
+       "rep": {
+        "filter": {
+         "types": [
+          "creature"
+         ],
+         "notTypes": [],
+         "controller": "opponent"
+        },
+        "dies": true,
+        "to": "exile"
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  }
+ ]
+}

@@ -70,6 +70,14 @@ export function lireDegats(c: Lecture): boolean {
     result.effects.push({ type: "damage", target: target({ label: permanentLabel(filter), permanent: filter, eventPlayer: true }), amount: "event" });
     return true;
   }
+  // Psionic Entity, Goblin Bangchuckers, Sunflare Shaman : « ~ deals 3 damage to itself », « ~ deals X damage to itself, where X is … ».
+  if ((m = new RegExp(`^~ deals ${NUM} damage to (?:itself|himself|herself)(?:, where X is (.+))?$`, "i").exec(s)) && /^x$/i.test(m[1]!) === !!m[2]) {
+    const n = m[2] ? quantityOf(m[2], -1) : amount(m[1]!);
+    if (n !== null) {
+      result.effects.push({ type: "damageSelf", self: n });
+      return true;
+    }
+  }
   if (/^target creature deals damage to itself equal to its power$/i.test(s)) {
     // Repentance, Justice Strike : la créature ciblée est la source de ses propres blessures.
     result.effects.push({ type: "damageSelf", target: target({ label: "créature", permanent: { types: ["creature"], notTypes: [] } }) });

@@ -499,7 +499,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
     case "eventSpellEntersCounter": {
       const spell = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
       if (!spell || spell.zone !== "stack") break;
-      editCardOf(g, spell).enterExtraCounters = [...(spell.enterExtraCounters ?? []), { kind: effect.kind, n: effect.count }];
+      editCardOf(g, spell).enterExtraCounters = [...(spell.enterExtraCounters ?? []), { kind: effect.kind, n: Math.max(0, amountOf(effect.count)) }];
       break;
     }
     case "counterSelfEvent": {
@@ -832,7 +832,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
     case "incubate": {
       // 701.53a : une action par fois ; la valeur de X se lit à chaque fois.
       const n = Math.max(0, amountOf(effect.counters));
-      for (let i = 0; i < (effect.times ?? 1); i++) createIncubators(g, caster, n);
+      for (const p of whoOf(effect.who ?? "you")) for (let i = 0; i < (effect.times ?? 1); i++) createIncubators(g, p, n);
       break;
     }
     case "bolster": {
@@ -873,15 +873,30 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       }
       break;
     }
+    case "empower": {
+      const n = Math.max(0, amountOf(effect.count));
+      const jetons = () => caster.zones.battlefield.map((id) => g.cards[id]!).filter((c) => c.isToken && new RegExp(`\\b${effect.subtype}\\b`).test(currentTypeLine(g, c).split("—")[1] ?? ""));
+      if (jetons().length === 0) makeTokens({ power: "", toughness: "", colors: ["U"], subtypes: [effect.subtype], keywords: [], abilities: ["−1: Surveil 1.", "−3: Draw a card."], artifact: false, notCreature: true, planeswalker: true }, [caster], 1, false);
+      const options = jetons();
+      if (options.length === 0) break;
+      const pick = options.length === 1 ? options[0]!.instanceId : askReplacementChoice(caster.id, `${sourceName} : quel jeton ${effect.subtype} reçoit les marqueurs « loyauté » ?`, options.map((c) => ({ id: c.instanceId, label: `${cardName(g, c)} (loyauté ${c.counters["loyalty"] ?? 0})` })), options[0]!.instanceId);
+      const put = addCounters(g, editCardOf(g, g.cards[pick]!), "loyalty", n);
+      log(g, null, `${caster.name} habilite ${effect.subtype} ${n} : ${cardName(g, g.cards[pick]!)} reçoit ${plural(put, "marqueur « loyauté »", "marqueurs « loyauté »")}.`);
+      break;
+    }
     case "amass": {
+      const [joueur] = whoOf(effect.who ?? "you");
+      if (!joueur) break;
       // 701.47a : sans Armée, on en crée une 0/0 noire ; on choisit une Armée, on y met les marqueurs, elle devient du sous-type donné.
-      const armies = () => caster.zones.battlefield.map((id) => g.cards[id]!).filter((c) => isCreature(g, c) && /\bArmy\b/.test(currentTypeLine(g, c)));
+      const armies = () => joueur.zones.battlefield.map((id) => g.cards[id]!).filter((c) => isCreature(g, c) && /\bArmy\b/.test(currentTypeLine(g, c)));
       if (armies().length === 0) {
         const spec = parseToken("0/0 black Army creature tokens");
-        if (spec) makeTokens(spec, [caster], 1, false);
+        if (spec) makeTokens(spec, [joueur], 1, false);
       }
       const options = armies();
-      const picked = (source.choices?.[effects.indexOf(effect)] ?? []).map((id) => g.cards[id]).find((c) => c && options.some((o) => o.instanceId === c.instanceId));
+      // Un autre joueur que le contrôleur choisit pendant la résolution.
+      const autre = joueur.id !== caster.id && options.length > 1 ? askReplacementChoice(joueur.id, `${sourceName} : choisis l'Armée qui reçoit les marqueurs +1/+1`, options.map((c) => ({ id: c.instanceId, label: cardName(g, c) })), options[0]!.instanceId) : undefined;
+      const picked = autre ? g.cards[autre] : (source.choices?.[effects.indexOf(effect)] ?? []).map((id) => g.cards[id]).find((c) => c && options.some((o) => o.instanceId === c.instanceId));
       const army = picked ?? options[0];
       if (!army) break;
       state.amassed = army.instanceId;
@@ -890,7 +905,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       if (!new RegExp(`\\b${effect.subtype}\\b`).test(currentTypeLine(g, army))) {
         addContinuousEffect(g, { layer: 4, duration: { type: "forever" }, affected: [army.instanceId], mod: { kind: "addSubtypes", subtypes: [effect.subtype] } });
       }
-      log(g, null, `${caster.name} amasse ${effect.subtype} ${nombre} : ${cardName(g, army)} reçoit ${plural(nombre, "marqueur +1/+1", "marqueurs +1/+1")}.`);
+      log(g, null, `${joueur.name} amasse ${effect.subtype} ${nombre} : ${cardName(g, army)} reçoit ${plural(nombre, "marqueur +1/+1", "marqueurs +1/+1")}.`);
       break;
     }
     case "fabricate": {

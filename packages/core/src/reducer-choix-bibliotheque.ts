@@ -335,7 +335,7 @@ export function choixBibliotheque(c: ContexteChoix, effect: Effect, index: numbe
     return true;
   }
   // Amass : s'il y a plusieurs Armées, on choisit laquelle reçoit les marqueurs.
-  if (effect.type === "amass") {
+  if (effect.type === "amass" && effect.who === undefined) {
     const armies = controller.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!) && /\bArmy\b/.test(currentTypeLine(g, g.cards[id]!)));
     if (armies.length < 2) {
       card.choices = { ...(card.choices ?? {}), [index]: armies };

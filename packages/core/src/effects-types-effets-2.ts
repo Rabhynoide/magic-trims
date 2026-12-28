@@ -155,7 +155,7 @@ export type EffectPart2 =
    */
   | { type: "damageDivided"; from: number; amount: Amount; /** Shatterskull Smashing : « If X is 6 or more, ~ deals twice X damage divided as you choose among them instead » (chaque emplacement vaut 2 blessures). */ doubleIfXAtLeast?: number }
   /** Repentance, Solar Blaze : « target creature deals damage to itself equal to its power » (`target`), « each (tapped) creature deals damage to itself equal to its power » (`each`) ; la créature est la source (contact mortel, lien de vie). */
-  | { type: "damageSelf"; target?: number; each?: PermanentFilter }
+  | { type: "damageSelf"; /** Psionic Entity : « ~ deals 3 damage to itself » : la source de la capacité, ce nombre de blessures. */ self?: Amount; target?: number; each?: PermanentFilter }
   /** Rakdos Charm : « Each creature deals 1 damage to its controller » (chaque créature est la source de ses propres blessures, 120.3). */
   | { type: "damageEachCreatureToController"; amount: Amount }
   /** Âme liée (702.95) : apparier la source avec une autre créature non appariée qu'on contrôle (`event` : celle qui vient d'arriver). */

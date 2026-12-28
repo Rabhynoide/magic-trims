@@ -372,6 +372,9 @@ export function thresholdValue(g: GameState, amount: Amount, casterId: PlayerId,
   const q = amount.q;
   let v = 0;
   if ("eventAmount" in q) v = eventAmount;
+  else if ("kicks" in q) v = porteur?.kickCount ?? (porteur?.kicked ? 1 : 0);
+  else if ("timesMutated" in q) v = porteur?.timesMutated ?? 0;
+  else if ("opponentsCount" in q) v = g.turnOrder.filter((id) => id !== casterId && !g.players[id]!.hasConceded && !areTeammates(g, id, casterId)).length;
   else if ("colorsSpent" in q) v = porteur?.colorsSpent ?? 0;
   // Astelli Reclaimer, Blood on the Snow : le mana dépensé pour lancer la source (107.4), lu sur la carte.
   else if ("manaSpentOnSource" in q) v = porteur?.manaSpentCast?.length ?? 0;

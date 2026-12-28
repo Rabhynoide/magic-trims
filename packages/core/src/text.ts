@@ -382,6 +382,17 @@ export function keywordReminderLines(line: string): string[] | null {
     const k = n(m[1]!);
     return [k === 1 ? "Whenever this creature attacks, create a 1/1 red Warrior creature token that's tapped and attacking. Sacrifice it at the beginning of the next end step." : `Whenever this creature attacks, create ${words(k)} 1/1 red Warrior creature tokens that are tapped and attacking. Sacrifice them at the beginning of the next end step.`];
   }
+  // Avenger of the Fallen : « Mobilize X, where X is … » (X lu à la résolution) ; Fumiko : « ~ has bushido X, where X is … » (702.45a) ; Kodama : « ~ has soulshift X, … » (702.46a).
+  if ((m = /^(?:[A-Z][\w'’-]*(?: [\w'’-]+)* has )?(mobilize|bushido|soulshift) X, where X is ([^.,"]+)$/i.exec(l)) && !/^(?:enchanted|equipped|each|this) | you control has /i.test(l)) {
+    const mot = m[1]!.toLowerCase();
+    if (mot === "mobilize") return [`Whenever this creature attacks, create X 1/1 red Warrior creature tokens that are tapped and attacking, where X is ${m[2]!}. Sacrifice them at the beginning of the next end step.`];
+    if (mot === "bushido") return [`Whenever this creature blocks or becomes blocked, it gets +X/+X until end of turn, where X is ${m[2]!}.`];
+    return [`When this creature dies, you may return target Spirit card with mana value X or less from your graveyard to your hand, where X is ${m[2]!}.`];
+  }
+  // Infantry Shield : « Equipped creature has menace and mobilize X, where X is its power » : une capacité donnée entre guillemets.
+  if ((m = /^((?:equipped|enchanted) creature has [\w ,]+?),? and mobilize X, where X is its power$/i.exec(l))) {
+    return [`${m[1]!} and "Whenever this creature attacks, create X 1/1 red Warrior creature tokens that are tapped and attacking, where X is this creature's power. Sacrifice them at the beginning of the next end step."`];
+  }
   // Renfort (702.165a) : les capacités qui suivent la ligne sont données à une autre créature ciblée (effet `backupGrant`).
   if ((m = /^backup (\w+)$/i.exec(l)) && Number.isInteger(n(m[1]!)) && n(m[1]!) > 0) {
     return [`When this creature enters, put ${counters(n(m[1]!), "+1/+1")} on target creature. If that's another creature, it gains the following abilities until end of turn.`];
@@ -421,7 +432,7 @@ export function stripAbilityWord(line: string): string {
   // Converge (Prismatic Ending, Arcane Omens…) : mot de capacité devant n'importe quel effet (« Target … », « Return up to X … », « Gain control … »).
   const converge = /^\s*(?:Converge|Fathomless descent|Domain) — (?=\S)/.exec(line);
   if (converge) return line.slice(converge[0].length);
-  const m = /^\s*(?!Revolt — (?!When|Whenever|At)\b)(?![IVX]+ — )(?!(?:Exhaust|Power-up|Boast|Forecast|Max [Ss]peed) — (?:\{|Sacrifice|Exile|Discard|Pay|Tap|Remove))(?:[A-Z][A-Za-zÀ-ſ0-9'.!-]*|~)(?: (?:[A-Za-zÀ-ſ'.!-]+|~))*(?: \d+)? — (?=(?:When|Whenever|At|If|As long as|Artifacts?|Creatures?|Other|Each|You may|Search your|Whenever)\b|~ |(?:\{[^}]+\}|Sacrifice|Exile|Discard|Pay|Tap|Remove)[^.:"—]{0,80}: )/.exec(line);
+  const m = /^\s*(?!Revolt — (?!When|Whenever|At)\b)(?![IVX]+(?:, [IVX]+)* — )(?!(?:At|If|When|Whenever)\b[^—]*,)(?!(?:Exhaust|Power-up|Boast|Forecast|Max [Ss]peed) — (?:\{|Sacrifice|Exile|Discard|Pay|Tap|Remove))(?:[A-Z][A-Za-zÀ-ſ0-9'.!-]*|~)(?:,? (?:[A-Za-zÀ-ſ'.!-]+|~))*(?: \d+)? — (?=(?:When|Whenever|At|If|As long as|Artifacts?|Creatures?|Other|Each|You may|Search your|Equipped creature|Enchanted creature|Whenever)\b|~ |(?:\{[^}]+\}|Sacrifice|Exile|Discard|Pay|Tap|Remove)[^.:"—]{0,80}: )/.exec(line);
   return m ? line.slice(m[0].length) : line;
 }
 

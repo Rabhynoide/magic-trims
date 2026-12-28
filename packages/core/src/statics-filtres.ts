@@ -5,7 +5,7 @@ import { type BlockerMatch, type CountSpec, type PermFilter, type StaticAbility 
 import { numberOf, parseStaticCondition } from "./statics-conditions.js";
 import { typeLineHasCreatureType } from "./statics-couts.js";
 import { RE_CARTES_EN_MAIN, RE_CREATURES_DU_GROUPE, RE_SUR_LE_CHAMP, RE_CARTES_PIOCHEES_CE_TOUR, RE_LE_NOMBRE_DE } from "./motifs-quantites.js";
-import { parseDecompte, parseNombre, parseValeur } from "./statics-decomptes.js";
+import { parseDecompte, parseNombre, parseValeur, parseChez } from "./statics-decomptes.js";
 import { RE_SEPARATEUR_LISTE } from "./motifs-phrases.js";
 
 export const COLOR_WORDS: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
@@ -420,7 +420,8 @@ function parseCountDeBase(text: string): CountSpec | null {
   // Benediction of Moons : « for each player » (les joueurs encore en jeu).
   if (/^players?$/i.test(t)) return { kind: "joueurs" };
   // Melee (702.121a) : « opponent you attacked with a creature this combat » (combat en cours seulement).
-  if (/^opponents? you attacked(?: with a creature)? this combat$/i.test(t)) return { kind: "opponents", attackedThisCombat: true };
+  // Custodi Soulcaller : « players you attacked this combat » (on n'attaque que ses adversaires).
+  if (/^(?:opponents?|players?) you attacked(?: with a creature)? this combat$/i.test(t)) return { kind: "opponents", attackedThisCombat: true };
   if (/^opponents? you attacked(?: this turn)?$/i.test(t)) return { kind: "opponents", attacked: true };
   if ((m = /^opponents? who (drew (\w+) or more cards|had (\w+) or more lands enter the battlefield under their control) this turn$/i.exec(t))) {
     const n = numberOf((m[2] ?? m[3])!);
@@ -605,9 +606,13 @@ export function grant(text: string, allowLose = false, allowBase = allowLose): {
   // « …, where X is the number of … » : à la fin de la phrase.
   const where = /^(.*), where X is (.+)$/i.exec(rest);
   if (where) {
-    if (!/[+-]X\//i.test(where[1]!)) return null;
-    const c = parseNombre(where[2]!);
-    if (!c) return null;
+    if (!/[+-]X\b/i.test(where[1]!)) return null;
+    // Hedron Matrix : « Equipped creature gets +X/+X, where X is its mana value » (l'hôte ; 202.3).
+    const c: CountSpec | null = allowLose && /^its mana value$/i.test(where[2]!) ? { kind: "valeurDe", objet: "hote", stat: "manaValue" }
+      // Death's Approach : « … in its controller's graveyard » : le contrôleur de la créature enchantée.
+      : allowLose && /\bits controller's\b/i.test(where[2]!) ? parseChez(where[2]!, "controleurHote") : parseNombre(where[2]!);
+    // Un bonus de force égal à une force se lirait lui-même (couche 7c) : pas lu.
+    if (!c || (c.kind === "valeurDe" && c.objet !== "exilee" && c.stat !== "manaValue")) return null;
     perCount = c;
     rest = where[1]!;
   }
