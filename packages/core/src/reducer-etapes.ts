@@ -1,3 +1,4 @@
+import { statiquesActifs } from "./remplacements-actifs.js";
 import { avancerInterdictions } from "./statics-interdits.js";
 import { editCardOf, editCard, liveCard } from "./etat-copie.js";
 import { isActivePlayer, isArchenemy } from "./modes.js";
@@ -350,6 +351,12 @@ export function enterStep(g: GameState, step: TurnStep): void {
         for (const k of Object.keys(pool) as ManaType[]) pool[k] = Math.min(pool[k], kept[k]);
       }
     }
+    // Horizon Stone, Kruphix : « If you would lose unspent mana, that mana becomes colorless instead » (106.4, 614.1a).
+    const perdu = (Object.keys(kept) as ManaType[]).reduce((n, k) => n + p.manaPool[k] - kept[k], 0);
+    if (perdu > 0 && statiquesActifs(g, p.id, "manaDevientIncolore").length > 0) {
+      kept.C += perdu;
+      log(g, null, `${p.name} garde ${perdu} mana, devenu incolore.`);
+    }
     p.manaPool = kept;
     // Karn, Legacy Reforged : le mana réservé qui « reste jusqu'à la fin du tour » survit aux étapes.
     const keptRestricted = (p.restrictedMana ?? []).filter((r) => r.persistTurn === g.turn.number);
@@ -418,11 +425,12 @@ export function enterStep(g: GameState, step: TurnStep): void {
       // Les blessures et les effets « jusqu'à la fin du tour » disparaissent (règle 514.2).
       for (let card of Object.values(g.cards)) {
         // Copie à l'écriture : seulement les cartes qui ont quelque chose à effacer.
-        if (card.damage === undefined && card.deathtouched === undefined && card.damagedBy === undefined && card.blockRequirements === undefined && card.regenerationShield === undefined && card.ptBoost === undefined && card.ptBoostFrom === undefined && card.ptSwitches === undefined && card.crewed === undefined && card.crewedBy === undefined && card.saddled === undefined && card.saddledBy === undefined && !card.tempCopyRevert && !(card.animated && !card.animated.forever && !card.animated.untilTurnOf)) continue;
+        if (card.damage === undefined && card.deathtouched === undefined && card.damagedBy === undefined && card.blesseePar === undefined && card.blockRequirements === undefined && card.regenerationShield === undefined && card.ptBoost === undefined && card.ptBoostFrom === undefined && card.ptSwitches === undefined && card.crewed === undefined && card.crewedBy === undefined && card.saddled === undefined && card.saddledBy === undefined && !card.tempCopyRevert && !(card.animated && !card.animated.forever && !card.animated.untilTurnOf)) continue;
         card = editCardOf(g, card);
         delete card.damage;
         delete card.deathtouched;
         delete card.damagedBy;
+        delete card.blesseePar;
         delete card.blockRequirements;
         delete card.regenerationShield;
         { delete card.ptBoost; delete card.ptBoostFrom; }
@@ -447,6 +455,8 @@ export function enterStep(g: GameState, step: TurnStep): void {
       delete g.graveyardReplaces;
       delete g.enterControls;
       delete g.drawShields;
+      delete g.statiquesTour;
+      delete g.detruitesAuLieu;
       delete g.damageUnpreventableTurn;
       delete g.sansRegleLegendesTour;
       delete g.damageRedirects;

@@ -8,7 +8,7 @@ Gravité : **G** = peut fausser une partie réelle ; **d** = détail (cas rare o
 
 | # | Famille | Écarts | Gravité | Coût | Priorité |
 |---|---|---|---|---|---|
-| 1 | Remplacements, prévention, redirections, dernière information | 4 | G | L | 1 |
+| 1 | Remplacements, prévention, redirections, dernière information | 8 | G | L | 1 |
 | 2 | Choix et cibles faits au mauvais moment | 5 | d | S | 4 |
 | 3 | Mots-clés et coûts alternatifs partiels | 9 | d | L | 3 |
 | 4 | Déclencheurs retardés, conditions « si », marqueurs | 12 | G/d | M | 2 |
@@ -27,6 +27,10 @@ Cause commune : les remplacements 614/615 sont appliqués par motifs directs, sa
 - 615 prévention, formes non lues (les statiques générales « If … would deal damage to …, prevent … » avec leur suite, « of the chosen color », « When damage is prevented this way », Serra's Hymn, Spirit of Resistance : lues, PR 927) : Pollen Remedy kické (« prevent the next 6 damage this way instead », nombre d'emplacements qui dépend du kicker), Magma Pummeler (« When one or more counters are removed this way »), Immortal Coil (cartes à exiler au choix), Battletide Alchemist (« you may prevent X of that damage »), Judgment of Alexander, « Any player may activate » (Glittering Lion, Samite Sanctuary), paiement pendant le remplacement (Heroism, Rhystic Circle). d, S. Autres formes de la famille lues par la PR 949.
 - 615.7 bouclier « the next N damage » touché par plusieurs sources en même temps : il s'applique dans l'ordre où le moteur inflige les blessures → le joueur devrait choisir quelles blessures il prévient. d, M.
 - 614.6 / 603.10 remplacement porté par une créature qui quitte le champ de bataille en même temps que l'objet remplacé (Valgavoth, Terror Eater et The Darkness Crystal sous une destruction de masse) : les départs sont traités l'un après l'autre, le remplacement ne s'applique pas toujours aux autres créatures détruites en même temps (attendu : il s'applique à tout l'événement) (PR 801).
+- « If … would …, … instead » (PR 1137) : Esix et Moonlit Meditation, un effet qui crée plusieurs sortes de jetons pose la question une fois par sorte (attendu : une seule réponse, 614.5). d, S.
+- « If you can't » d'un remplacement (Forbidden Crypt, Nefarious Lich ; PR 1137) : le joueur fait d'abord ce qui est possible, puis subit la sanction (même résultat, sauf cartes déplacées avant la défaite). d, S.
+- 614.1 plancher de points de vie (Ali from Cairo, Worship ; PR 1137) : appliqué source par source quand des blessures sont infligées en même temps. d, S.
+- Flames of the Blood Hand (PR 1137) : « if that player would gain life, that player gains no life instead » est joué comme « can't gain life » (seule différence : les remplacements du gain ne se posent plus). d, S.
 - 613.1c New Blood : types proposés = ceux des cartes de la partie (la règle permet tout type de créature ; un type absent ne change rien aujourd'hui) (PR 208).
 
 ## 2. Choix et cibles faits au mauvais moment (d, S)

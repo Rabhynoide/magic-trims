@@ -1,3 +1,4 @@
+import { suiteImmediate } from "./statics-remplacements.js";
 import { type DamageModify, type DamagePrevent } from "./damage-modify.js";
 import { type DamageRedirectSpec } from "./damage-redirect.js";
 import { type DrawReplace, type LifeGainReplace } from "./life-draw-replace.js";
@@ -44,14 +45,20 @@ export interface GraveyardReplace {
   /** Un permanent qui correspond au filtre, du point de vue du contrôleur de l'effet (« a creature an opponent controls »). */
   filter?: PermanentFilter;
   /** « a card or token / an instant or sorcery card … from anywhere » (Rest in Peace, Dryad Militant). */
-  cards?: { types?: string[]; tokens?: boolean; owner?: "you" | "opponents"; /** Valgavoth : « a card you didn't control » (pas un permanent ni un sort que contrôlait le contrôleur de l'effet). */ notControlled?: boolean };
-  /** Kumano : « dealt damage by ~ / enchanted creature this turn ». */
-  damagedBy?: "self" | "attached";
+  cards?: { types?: string[]; tokens?: boolean; owner?: "you" | "opponents" | /** Wheel of Sun and Moon : « enchanted player's graveyard ». */ "enchanted"; /** Valgavoth : « a card you didn't control » (pas un permanent ni un sort que contrôlait le contrôleur de l'effet). */ notControlled?: boolean };
+  /** Kumano : « dealt damage by ~ / enchanted creature this turn » ; `tesSources` : « dealt damage this turn by a source you controlled » (Etching of Kumano). */
+  damagedBy?: "self" | "attached" | "tesSources";
+  /** Ce qui arrive en plus, juste après (Kalitas, Ravenous Slime, Ugin's Nexus : « instead exile it and … ») ; « that creature » est la carte de l'événement. */
+  then?: import("./effects-types.js").Effect[];
+  /** Anafenza : « or a creature card not on the battlefield would be put into an opponent's graveyard » : l'autre événement remplacé. */
+  ou?: GraveyardReplace;
+  /** Anafenza : seulement une carte qui n'est pas sur le champ de bataille. */
+  horsChamp?: true;
   /** « would die » : seulement une créature qui va du champ de bataille au cimetière (700.4). */
   dies?: boolean;
   /** « from anywhere » ; sinon seulement depuis le champ de bataille. */
   anywhere?: boolean;
-  to: "exile" | "libraryTop" | "libraryBottom" | "libraryShuffle";
+  to: "exile" | "libraryTop" | "libraryBottom" | "libraryShuffle" | "hand";
   /** Dauthi Voidwalker : « instead exile it with a void counter on it » (le marqueur est mis sur la carte exilée, 122.1). */
   counter?: string;
   /** The Darkness Crystal : « instead exile it and you gain 2 life » (le contrôleur de l'effet gagne ces points de vie quand le remplacement s'applique). */
@@ -66,12 +73,36 @@ const GY_DEST: Record<string, GraveyardReplace["to"]> = {
   "put it on the bottom of its owner's library": "libraryBottom",
   "reveal ~ and shuffle it into its owner's library": "libraryShuffle",
   "shuffle it into its owner's library": "libraryShuffle",
+  "return it to its owner's hand": "hand",
 };
 
 
 /** « If X would die [this turn], exile it instead », « If X would be put into a graveyard [from anywhere], … instead » ; `turn` : « this turn ». */
 export function parseGraveyardReplace(sentence: string): { rep: GraveyardReplace; turn: boolean } | null {
-  let s = sentence.trim().replace(/\.$/, "");
+  // Ravenloft Adventurer : « instead exile it and put a hit counter on it » = « instead exile it with a hit counter on it ».
+  let s = sentence.trim().replace(/\.$/, "").replace(/, instead exile it and put (an? [a-z]+ counter on it)$/i, ", instead exile it with $1");
+  // Wheel of Sun and Moon : « If a card would be put into enchanted player's graveyard from anywhere, instead that card is revealed and put on the bottom of that player's library. »
+  if (/^if a card would be put into enchanted player's graveyard from anywhere, instead that card is revealed and put on the bottom of that player's library$/i.test(s)) return { rep: { cards: { owner: "enchanted" }, anywhere: true, to: "libraryBottom" }, turn: false };
+  // Anafenza : deux événements remplacés, « If A would die or a creature card not on the battlefield would be put into an opponent's graveyard, exile that card instead ».
+  const deux = /^if (.+? would die) or (an? [a-z]+ card) not on the battlefield (would be put into (?:your|an opponent's|a) graveyard), (exile that card) instead$/i.exec(s);
+  if (deux) {
+    const a = parseGraveyardReplace(`If ${deux[1]!}, ${deux[4]!} instead`);
+    const b = parseGraveyardReplace(`If ${deux[2]!} ${deux[3]!} from anywhere, ${deux[4]!} instead`);
+    return a && b && !a.turn ? { rep: { ...a.rep, ou: { ...b.rep, horsChamp: true } }, turn: false } : null;
+  }
+  // Kalitas, Ravenous Slime, Ugin's Nexus : « …, instead exile it and <la suite> » (le gain de vie de The Darkness Crystal est lu plus bas).
+  const suite = /^(.+), instead exile (?:it|that card) and (?!you gain \d+ life$)(.+)$/i.exec(s);
+  if (suite) {
+    const base = parseGraveyardReplace(`${suite[1]!}, exile it instead`);
+    const then = base && !base.turn ? suiteImmediate(suite[2]!) : null;
+    return base && then ? { rep: { ...base.rep, then }, turn: false } : null;
+  }
+  // Etching of Kumano : « If a creature dealt damage this turn by a source you controlled would die, exile it instead. »
+  const tesSources = /^if an? (.+?) dealt damage this turn by a source you controlled (would die, .+)$/i.exec(s);
+  if (tesSources) {
+    const base = parseGraveyardReplace(`If a ${tesSources[1]!} ${tesSources[2]!}`);
+    return base ? { ...base, rep: { ...base.rep, damagedBy: "tesSources" } } : null;
+  }
   // Dauthi Voidwalker : « …, instead exile it with a void counter on it » = « …, exile it instead » plus un marqueur sur la carte exilée.
   let counter: string | undefined;
   // Draugr Necromancer : « …, exile that card with an ice counter on it instead » (même chose, « instead » à la fin).
@@ -137,6 +168,7 @@ export function parseGraveyardReplace(sentence: string): { rep: GraveyardReplace
 
 
 export type StaticAbility =
+  | import("./statics-remplacements.js").StatiqueRemplacement
   /** Ascension (702.131b) : dix permanents ou plus → bénédiction de la cité (vérifiée avec les actions d'état). */
   | { kind: "ascend" }
   /** Storied (Le Hobbit) : « If you control three or more artifacts, legendaries, and/or Sagas, you have an enduring story for the rest of the game. » */
@@ -629,14 +661,16 @@ export type StaticAbility =
   /** Undead Alchemist : « If a Zombie you control would deal combat damage to a player, instead that player mills that many cards. » (614.1a : les blessures ne sont pas infligées ; ce n'est pas une prévention, 615.12 ne l'empêche pas). */
   | { kind: "combatDamageToMill"; filter: PermanentFilter }
   /** Divine Visitation : les jetons de créature que vous créez sont remplacés par ce jeton (texte de la forme « 4/4 white Angel creature tokens with flying and vigilance »). */
-  | { kind: "tokenReplace"; token: string }
+  | { kind: "tokenReplace"; token: string; /** Holo-Engineer (`any` : tous les jetons), Draconic Visitor (`artifact`) ; sinon les jetons de créature. */ of?: "any" | "artifact" }
   /** Jinnie Fay, Jetmir's Second : « If you would create one or more tokens, you may instead create that many <A> or that many <B>. » (614.1a, remplacement facultatif : le joueur choisit). */
-  | { kind: "tokenSubstitute"; tokens: string[] }
+  | { kind: "tokenSubstitute"; tokens: string[]; /** Flitwing : « you may create that many Clue tokens instead ». */ nomme?: string; /** Moonlit Meditation, Mirrormind Crown (`hote` : le permanent attaché), Esix : « … that many tokens that are copies of … ». */ copie?: "hote" | "autreCreature"; /** « The first time you would create one or more tokens each turn / during each of your turns ». */ premiere?: "tour" | "tonTour" }
+  /** Academy Manufactor : « If you would create a Clue, Food, or Treasure token, instead create one of each. » */
+  | { kind: "tokenUnDeChaque"; noms: string[] }
   /** Parallel Lives, Doubling Season : « it creates twice that many of those tokens instead » (616). */
-  | { kind: "tokenDouble" }
+  | { kind: "tokenDouble"; /** Ojer Taq : « three times that many ». */ fois?: number; /** Seulement les jetons de créature. */ of?: "creature" }
   /**
    * Worldwalker Helm, Stridehangar Automaton, Xorn : « If you would create one or more <genre> tokens, instead create those tokens plus an additional
-   * <jeton> » (614.1a). `of` : le genre des jetons créés qui déclenche l'effet (`artifact`, ou un nom de jeton prédéfini : « Treasure ») ;
+   * <jeton> » (614.1a). `of` : le genre des jetons créés qui déclenche l'effet (`artifact`, `creature`, ou un nom de jeton prédéfini : « Treasure ») ;
    * `named` : le jeton en plus est un jeton prédéfini (111.10, « Map »), sinon `token` se lit par `parseToken`.
    */
   | { kind: "tokenExtra"; of: string; token: string; named?: boolean; /** Chatterfang : « those tokens plus that many <jeton> » : autant de jetons en plus que de jetons créés (`of` vaut « any »). */ perToken?: true }

@@ -1,7 +1,7 @@
+import { defaiteEstRemplacee } from "../remplacements-actifs.js";
 import { type InterdictionEnCours, type Interdit, interditFr } from "../interdictions.js";
 import { nomsDe } from "../statics-interdits.js";
 import { donnerEmblemeAnneau } from "../anneau.js";
-import { withDamageEvent } from "../reducer-effets.js";
 import { editCard } from "../etat-copie.js";
 import { V } from "../reducer-variables.js";
 import { askReplacementChoice } from "../replacement.js";
@@ -16,7 +16,7 @@ import { flipCoin } from "../pile-ou-face.js";
 import { countValue, extraDiceFor, resolveChosenSource, sharesCreatureType, staticConditionHolds, staticsOf } from "../statics.js";
 import type { EffectContext } from "./context.js";
 import { damageOpLabel } from "../damage-modify.js";
-import { typeFr } from "../reducer-effets.js";
+import { withDamageEvent, typeFr } from "../reducer-effets.js";
 import type { CardInstance, DamagePrevention, DamageRedirect } from "../types.js";
 
 /** Blessures, points de vie, combats singuliers, victoire et défaite. Retourne faux si l'effet n'est pas de cette famille. */
@@ -27,7 +27,11 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       // 614.1a : jusqu'à la fin du tour, appliqué par `modifyDamage` comme les statiques `damageModify`.
       const by = effect.byEvent ? (ability?.eventCardId && g.cards[ability.eventCardId]?.zone === "battlefield" ? ability.eventCardId : undefined) : undefined;
       if (effect.byEvent && !by) break;
-      (g.damageModifiers ??= []).push({ controllerId: caster.id, ...(effect.duration === "untilYourNextTurn" ? { untilTurnOf: caster.id } : {}), sourceName, ...(ability?.sourceId ? { sourceCardId: ability.sourceId } : {}), mod: effect.mod, ...(by ? { byCardIds: [by] } : {}), ...(effect.once ? { once: true } : {}) });
+      const vise = effect.target !== undefined ? (legal[effect.target] ? card(effect.target)?.instanceId : undefined) : undefined;
+      if (effect.target !== undefined && !vise) break;
+      const victime = effect.versEvent ? eventPlayer?.id : undefined;
+      if (effect.versEvent && !victime) break;
+      (g.damageModifiers ??= []).push({ controllerId: caster.id, ...(effect.duration === "untilYourNextTurn" ? { untilTurnOf: caster.id } : {}), sourceName, ...(ability?.sourceId ? { sourceCardId: ability.sourceId } : {}), mod: effect.mod, ...(by || vise ? { byCardIds: [(by ?? vise)!] } : {}), ...(victime ? { victime } : {}), ...(effect.once ? { once: true } : {}) });
       log(g, null, by ? `${sourceName} : la prochaine fois que ${cardName(g, g.cards[by]!)} infligerait des blessures${effect.mod.combat ? " de combat" : ""} ce tour, ${damageOpLabel(effect.mod.op)}.` : `${sourceName} : ${effect.duration === "untilYourNextTurn" ? `jusqu'au prochain tour de ${caster.name}` : "jusqu'à la fin du tour"}, ${damageOpLabel(effect.mod.op)}.`);
       break;
     }
@@ -42,10 +46,12 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
     }
     case "drawShield": {
       // 614.11 : la prochaine pioche du lanceur ce tour est remplacée (appliqué par `drawReplacement`, effacé au nettoyage).
+      const qui = effect.event ? eventPlayer : caster;
+      if (!qui) break;
       const shields = (g.drawShields ??= []);
       const base = ability?.sourceId ? g.cards[ability.sourceId] : undefined;
-      shields.push({ id: (g.drawShieldSeq = (g.drawShieldSeq ?? 0) + 1), playerId: caster.id, controllerId: caster.id, sourceName, label: effect.label, source: structuredClone(base ?? source), effects: effect.effects });
-      log(g, null, `${sourceName} : la prochaine fois que ${caster.name} piocherait une carte ce tour, ${effect.label}.`);
+      shields.push({ id: (g.drawShieldSeq = (g.drawShieldSeq ?? 0) + 1), playerId: qui.id, controllerId: qui.id, sourceName, label: effect.label, source: structuredClone(base ?? source), effects: effect.effects, ...(effect.cibles ? { targets: [...targets] } : {}) });
+      log(g, null, `${sourceName} : la prochaine fois que ${qui.name} piocherait une carte ce tour, ${effect.label}.`);
       break;
     }
     case "preventDamage": {
@@ -535,6 +541,9 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
     case "interdire": {
       const cible = typeof effect.who === "object" && "ownerOf" in effect.who ? g.cards[targets[effect.who.ownerOf]?.id ?? ""] : undefined;
       const joueurs = typeof effect.who === "object" && "ownerOf" in effect.who ? (cible ? [g.players[cible.ownerId]!] : []) : whoOf(effect.who);
+      // Flames of the Blood Hand : « that player or that planeswalker's controller » quand la cible est un planeswalker (parti ou non, 608.2h).
+      const visee = typeof effect.who === "object" && "target" in effect.who ? targets[effect.who.target] : undefined;
+      if (joueurs.length === 0 && visee?.kind === "card" && legal[(effect.who as { target: number }).target] && g.cards[visee.id]) joueurs.push(g.players[g.cards[visee.id]!.controllerId]!);
       // Ce que la phrase désigne se fixe maintenant (608.2h) : la valeur de mana du sort de l'événement, le nom de la dernière cible.
       const quoi: Interdit[] = [];
       for (const i of effect.quoi) {
@@ -1192,7 +1201,7 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
     case "loseGame": {
       const quiPerd = effect.who ? whoOf(effect.who) : [caster];
       if (quiPerd.length === 0) break;
-      const losers = gameLosers(g, quiPerd.flatMap((who) => (g.settings.sharedTeamLife ? lifeSharers(g, who.id) : [who])));
+      const losers = gameLosers(g, quiPerd.flatMap((who) => (g.settings.sharedTeamLife ? lifeSharers(g, who.id) : [who]))).filter((p) => !defaiteEstRemplacee(g, p));
       if (losers.length === 0) break;
       for (const p of losers) p.lostReason = sourceName;
       log(g, null, `${names(losers)} perd la partie (${sourceName}).`);

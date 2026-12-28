@@ -368,7 +368,7 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
       if (k.attached && (!holder || holder.attachedTo !== tc.instanceId)) return false;
       return true;
     };
-    const op = (mod: DamageModify, holder?: CardInstance) => (n: number) => (mod.min !== undefined && n < mod.min ? n : applyDamageOp(mod.op, n, mod.op.kind === "holderPower" && holder ? creatureStats(g, holder).power : undefined));
+    const op = (mod: DamageModify, holder?: CardInstance) => (n: number) => (mod.min !== undefined && n < mod.min ? n : applyDamageOp(mod.op, n, (mod.op.kind === "holderPower" || (mod.op.kind === "plusCompte" && mod.op.compte === "force")) && holder ? creatureStats(g, holder).power : mod.op.kind === "plusCompte" && mod.op.compte !== "force" && holder ? countValue(g, mod.op.compte, holder) : undefined));
     for (const c of battlefield(g)) {
       staticsOf(g, c).forEach((s, i) => {
         if (s.kind === "damageModify" && (!s.when || staticConditionHolds(g, s.when, c)) && applies(s.mod, c.controllerId, c)) add(`damageModify:${c.instanceId}:${i}`, `${nm(g, c)} : ${damageOpLabel(s.mod.op)}`, op(s.mod, c));
@@ -399,8 +399,18 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
         else prevent(`damagePrevent:${c.instanceId}:${i}`, `${nm(g, c)} : prévient ${some !== undefined ? `${some} blessure${some > 1 ? "s" : ""}` : allBut !== undefined ? `toutes les blessures sauf ${allBut}` : "les blessures"}`, left, suite);
       });
     }
+    // Kill-Suit Cultist : « The next time damage would be dealt to target creature this turn, destroy that creature instead » (614.1a, une seule fois).
+    for (const d of g.detruitesAuLieu ?? []) {
+      const visee = target.card;
+      if (visee?.instanceId !== d.cardId || (visee.moves ?? 0) !== d.moves) continue;
+      add(`damageReplace:detruite:${d.cardId}:${d.sourceName}`, `${d.sourceName} : destruction à la place des blessures`, () => 0, (n) => {
+        g.detruitesAuLieu = (g.detruitesAuLieu ?? []).filter((x) => x !== d);
+        (g.preventionFollowUps ??= []).push({ followUp: { source: { ...visee, controllerId: d.controllerId }, effects: [{ type: "destroy", target: 0 }], targets: [{ kind: "card", id: visee.instanceId }], legal: [true] }, amount: n, sourcePlayerId: source.controllerId, replaced: true });
+      });
+    }
     (g.damageModifiers ?? []).forEach((d, i) => {
       const holder = d.sourceCardId ? g.cards[d.sourceCardId] : undefined;
+      if (d.victime && (target.player ?? target.card?.controllerId) !== d.victime) return;
       if (d.byCardIds && (source.spell || !srcPerm || !d.byCardIds.includes(srcPerm.instanceId))) return;
       // 614.1a « the next time … » : une seule fois (toutes les blessures du même événement comprises).
       if (d.once && d.used && !(d.usedIn !== undefined && d.usedIn === g.damageEvent)) return;

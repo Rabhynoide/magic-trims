@@ -30,6 +30,8 @@ export interface TokenSpec {
   linkExile?: boolean;
   /** Ugin, the Ineffable : « Exile the top card of your library face down … Create a 2/2 … token. When that token leaves the battlefield, put the exiled card into your hand. » : la carte exilée par l'effet précédent est liée au jeton (`exiledWith`). */
   linkExiledCard?: boolean;
+  /** Un jeton déjà décrit dans `g.cardData` (copie, jeton prédéfini) qui en remplace d'autres : Esix, Moonlit Meditation, Flitwing. */
+  dataId?: string;
 }
 
 

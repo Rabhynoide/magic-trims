@@ -1,3 +1,4 @@
+import { regardRemplace } from "./remplacements-actifs.js";
 import type { ObjetsVote } from "./effects-types-effets-10.js";
 import { editCard, editCardOf } from "./etat-copie.js";
 import { counterLabel } from "./counters.js";
@@ -458,7 +459,13 @@ export function lancerRegard(g: GameState, card: CardInstance, first: Extract<Ef
     }
   }
   const asked = first.countOf !== undefined ? Math.max(0, drawFirstCount(g, player, first.countOf, card)) : first.count;
-  const count = Math.min(first.surveil && asked > 0 ? asked + surveilExtra(g, player.id) : asked, player.zones.library.length);
+  // Kenessos, Eligeth : seulement un vrai regard (701.22), ni une surveillance, ni « look at the top cards ».
+  const regard = first.surveil || first.topOnly || first.keepOne ? asked : regardRemplace(g, player, asked);
+  if (regard === null) {
+    editCardOf(g, card).scry = { count: 0, done: true };
+    return false;
+  }
+  const count = Math.min(first.surveil && asked > 0 ? asked + surveilExtra(g, player.id) : regard, player.zones.library.length);
   if (count === 0) {
     // Surveiller avec une bibliothèque vide reste une surveillance (seul « surveil 0 » n'en est pas une, 701.25c).
     if (first.surveil && first.count > 0) {
@@ -473,7 +480,7 @@ export function lancerRegard(g: GameState, card: CardInstance, first: Extract<Ef
   card = editCardOf(g, card);
   card.scry = { count, ...(first.keepOne ? { keepOne: true } : {}), ...(first.topOnly ? { topOnly: true } : {}), ...(first.mayShuffle ? { mayShuffle: true } : {}), ...(first.surveil ? { surveil: true } : {}), ...(index !== undefined ? { index } : {}) };
   for (const id of player.zones.library.slice(0, count)) addRevealed(g, g.cards[id]!, [player.id]);
-  log(g, null, `${player.name} regarde ${count === 1 ? "la carte" : `les ${plural(count, "carte")}`} du dessus de sa bibliothèque${first.topOnly ? "" : first.surveil ? ` (surveillance ${first.count})` : ` (regard ${first.count})`}.`);
+  log(g, null, `${player.name} regarde ${count === 1 ? "la carte" : `les ${plural(count, "carte")}`} du dessus de sa bibliothèque${first.topOnly ? "" : first.surveil ? ` (surveillance ${first.count})` : ` (regard ${regard})`}.`);
   return true;
 }
 
@@ -484,6 +491,11 @@ export function lancerRegard(g: GameState, card: CardInstance, first: Extract<Ef
  */
 export function startLateSurveil(g: GameState, card: CardInstance, player: PlayerState, requested: number, surveil = true): void {
   if (requested <= 0) return;
+  if (!surveil) {
+    const regard = regardRemplace(g, player, requested);
+    if (regard === null) return;
+    requested = regard;
+  }
   const count = Math.min(surveil ? requested + surveilExtra(g, player.id) : requested, player.zones.library.length);
   if (count === 0 || card.zone !== "stack" || player.id !== card.controllerId) {
     if (count > 0) log(g, null, `À appliquer à la main : ${player.name} ${surveil ? "surveille" : "regarde"} ${requested}.`);

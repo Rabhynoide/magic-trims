@@ -698,6 +698,8 @@ function lireCorps(text: string): { effects: SpellEffects; optional: boolean; pa
     // Narset, Enlightened Master : une permission (« Until end of turn, you may cast … from among those cards … »), pas un choix à la résolution.
     .replace(/\buntil end of turn, you may cast [^.]*?from among (?:those cards|those exiled cards|them)[^.]*\.?$/i, "")
     .replace(/\buntil end of turn, you may cast them\.?$/i, "")
+    // Urabrask, Heretic Praetor : « …, instead they exile the top card of their library. They may play it this turn. » (permission, tenue par `drawShield`).
+    .replace(/(\binstead (?:they|that player) exiles? the top card of their library)\. They may play it this turn\.?$/i, "$1.")
     // Anep, Reckless Impulse : « Until the end of your next turn, you may play those cards » : une permission (`playExiledThisTurn.untilNextTurnEnd`), pas un choix à la résolution.
     .replace(/\buntil the end of your next turn, you may play (?:them|the exiled cards?|that card|those cards)\.?$/i, "")
     // Ob Nixilis, Captive Kingpin : « Until your next end step, you may play that card » (`playExiledThisTurn.untilNextEndStep`).

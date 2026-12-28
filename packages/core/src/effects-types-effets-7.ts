@@ -69,7 +69,7 @@ export type EffectPart7 =
   | { type: "exileIfDies"; target: number; /** « a creature dealt damage this way » : seulement si cette cible a reçu des blessures de l'objet. */ ifDealt?: boolean }
   /** 614.1a jusqu'à la fin du tour : « If a source you control would deal damage this turn, it deals double that damage instead » (Insult, Goblin Goliath, The Flame of Keld III). */
   /** `byEvent` + `once` : Impulsive Maneuvers, « the next time that creature would deal combat damage this turn, it deals double that damage instead » (615.8 / 614.1a, une seule fois). */
-  | { type: "damageModifyTurn"; mod: DamageModify; byEvent?: boolean; once?: boolean }
+  | { type: "damageModifyTurn"; mod: DamageModify; /** Overblaze : seulement les blessures de ce permanent ciblé. */ target?: number; /** Lightning, Army of One : seulement vers le joueur de l'événement et ses permanents. */ versEvent?: true; byEvent?: boolean; once?: boolean }
   /** Power Pack : « At the beginning of your next upkeep, you may cast that card without paying its mana cost » (la carte exilée par l'effet précédent) ; `exileInstead` : « If that spell would be put into your graveyard, exile it instead ». */
   | { type: "delayedCastExiled"; target: number; exileInstead?: boolean }
   /**

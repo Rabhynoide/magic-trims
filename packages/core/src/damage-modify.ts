@@ -53,7 +53,7 @@ export interface DamageModify {
   min?: number;
   /** Au plus ce nombre de blessures (Callous Giant : « 3 or less damage »). */
   max?: number;
-  op: { kind: "multiply"; factor: number } | { kind: "plus"; n: number } | { kind: "minus"; n: number } | { kind: "half" } | { kind: "set"; n: number } | { kind: "holderPower" };
+  op: { kind: "multiply"; factor: number } | { kind: "plus"; n: number } | { kind: "minus"; n: number } | { kind: "half" } | { kind: "set"; n: number } | { kind: "holderPower" } | /** Fated Firepower, Hawkeye : « that much damage plus » un nombre compté au moment des blessures (`force` : la force du permanent qui porte l'effet). */ { kind: "plusCompte"; compte: CountSpec | "force" };
 }
 
 /**
@@ -72,6 +72,8 @@ export function applyDamageOp(op: DamageModify["op"], n: number, power?: number)
       return Math.floor(n / 2);
     case "set":
       return op.n;
+    case "plusCompte":
+      return n + Math.max(0, power ?? 0);
     case "holderPower":
       return power !== undefined && n < power ? power : n;
   }
@@ -88,6 +90,8 @@ export function damageOpLabel(op: DamageModify["op"]): string {
       return `−${op.n} blessure${op.n > 1 ? "s" : ""}`;
     case "half":
       return "moitié des blessures (arrondie à l'inférieur)";
+    case "plusCompte":
+      return "davantage de blessures";
     case "set":
       return `${op.n} blessure${op.n > 1 ? "s" : ""} à la place`;
     case "holderPower":
@@ -211,6 +215,10 @@ function parseRecipient(text: string): DamageModify["to"] | null {
       return { card: {} };
     case "a creature":
       return { card: { types: ["Creature"] } };
+    case "a creature an opponent controls":
+      return { card: { types: ["Creature"], controller: "opponents" } };
+    case "a player or battle":
+      return { player: "any", card: { types: ["Battle"] } };
     case "a creature you control":
       return { card: { types: ["Creature"], controller: "you" } };
     case "a creature, battle, or opponent":
@@ -226,7 +234,7 @@ function parseRecipient(text: string): DamageModify["to"] | null {
 }
 
 /** Le complément après le verbe : « to that permanent or player », « to that player », « to you »… (rappel du destinataire). */
-const RECALL = /^(?: to (?:that (?:permanent or player|player or permanent|player|permanent|creature|planeswalker)|you|~|this creature|equipped creature|enchanted creature))?$/i;
+const RECALL = /^(?: to (?:that (?:permanent or player|player or permanent|player|permanent|creature|planeswalker|player or battle)|you|~|this creature|equipped creature|enchanted creature))?$/i;
 
 /** Lit une phrase de modification de blessures ; `turn` : la phrase dit « this turn » (sort ou capacité résolus). */
 export function parseDamageModify(sentence: string): { mod: DamageModify; turn: boolean } | null {

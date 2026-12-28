@@ -1,3 +1,4 @@
+import { remplacementsDeMarqueurs } from "./remplacements-actifs.js";
 import { editCardOf, editCard, liveCard } from "./etat-copie.js";
 import { lifeSharers, areTeammates } from "./modes.js";
 import { isLegalTarget, rangCible, specAt, type Amount, type ExchangeRelation, type Target, type TargetSpec } from "./effects.js";
@@ -148,7 +149,7 @@ export function playerCounterCount(g: GameState, player: PlayerState, kind: stri
     });
   }
   // Vorinclex, Monstrous Raider : selon le joueur qui donne les marqueurs (celui qui contrôle l'effet ou la source des blessures d'infection).
-  effects.push(...counterActorReplacements(g, V.countersActor));
+  effects.push(...counterActorReplacements(g, V.countersActor), ...remplacementsDeMarqueurs(g, { joueur: player.id }, kind));
   return effects.length ? resolveReplacements({ n }, effects, { score: (e) => (kind === "poison" ? e.n : -e.n), chooser: { playerId: player.id, what: kind === "energy" ? "Énergie reçue" : `Marqueurs ${kind} reçus` } }).event.n : n;
 }
 

@@ -1,4 +1,5 @@
-import { counterKey } from "./counters.js";
+import type { Effect } from "./effects.js";
+import { executerRemplacement, statiquesActifs } from "./remplacements-actifs.js";
 import { editCard, editCardOf } from "./etat-copie.js";
 import { isClassText } from "./text.js";
 import { areTeammates } from "./modes.js";
@@ -21,7 +22,7 @@ import { currentTypeLine } from "./reducer-mana.js";
 import { entersUntapped, playerCounterCount, releasePhased, sacrificePermanent, tokenShielded } from "./reducer-permanents.js";
 import { V } from "./reducer-variables.js";
 import { copiable, emettreMarqueursArrivee, marqueursArrivee, copyDataWith, enterCopyData, setClassLevel } from "./reducer-marqueurs.js";
-import { counterLabel } from "./counters.js";
+import { counterKey, counterLabel } from "./counters.js";
 import { changeLife, opponentsOf } from "./reducer-degats.js";
 import { controlsCommander, grantAbilityText, grantKeywords, roomBase, setRoomDoors, splitMerged, unbestow } from "./reducer-sorts.js";
 import { zoneBatchOf } from "./reducer-effets.js";
@@ -437,6 +438,20 @@ export function moveCardTo(
       return moved;
     }
   }
+  // Containment Priest, Hallowed Moonlight, Primeval Spawn : « would enter and it wasn't cast, exile it instead » (614.1a, 614.12 : ce qu'il serait une fois arrivé).
+  if (to === "battlefield" && from !== "battlefield" && !card.ability) {
+    const lance = from === "stack" && !card.spellCopy;
+    const data = g.cardData[options.copyDataId ?? card.cardId];
+    const typeLine = from === "stack" ? currentTypeLine(g, card) : (data?.faces?.[options.copyDataId ? 0 : card.faceIndex]?.typeLine ?? data?.typeLine ?? "");
+    const soi = !card.faceDown && !options.faceDown && staticsOfData(g.cardData[card.cardId], card.faceIndex).some((s) => s.kind === "arriveeExilee" && s.soi) && (!lance || (card.manaSpentCast ?? "").length === 0);
+    const banni = lance || !(card.faceDown || options.faceDown || /\bCreature\b/.test(typeLine)) ? undefined : statiquesActifs(g, undefined, "arriveeExilee").find((a) => !a.s.soi && (a.s.jetons || !card.isToken));
+    if (soi || banni) {
+      const nom = cardName(g, card);
+      const exilee = moveCardTo(g, cardId, "exile", "top");
+      log(g, null, `${nom} est exilé(e) au lieu d'arriver sur le champ de bataille${banni ? ` (${banni.nom})` : ""}.`);
+      return exilee;
+    }
+  }
   // 107.3m : le X choisi pour le sort, que ses capacités d'arrivée reprennent (celui du permanent vaut 0).
   const castFromHand = from === "stack" && !!card.castFromHand;
   const spellX = from === "stack" ? card.xValue : undefined;
@@ -474,12 +489,13 @@ export function moveCardTo(
   const exileCounters: string[] = [];
   /** 607.2a : la carte exilée par le remplacement d'un permanent est liée à lui (« cards exiled with ~ » : The Darkness Crystal, Valgavoth). */
   let exileLinkTo: CardInstanceId | undefined;
+  const suites: { source: CardInstance; effets: Effect[]; /** 608.2h : « equal to that creature's power », telle qu'elle était. */ stats?: { power: number; toughness: number } }[] = [];
   if (to === "graveyard" && !card.ability && !card.spellCopy) {
     type GyEvent = { to: Zone; position: "top" | "bottom" | number; shuffle?: boolean };
     const reps: Replacement<GyEvent>[] = [];
-    const destLabel: Record<GraveyardReplace["to"], string> = { exile: "exilé(e) à la place", libraryTop: "mis(e) sur la bibliothèque de son propriétaire à la place", libraryBottom: "mis(e) sous la bibliothèque de son propriétaire à la place", libraryShuffle: "mélangé(e) dans la bibliothèque de son propriétaire à la place" };
-    const destEvent = (t: GraveyardReplace["to"]): GyEvent => (t === "exile" ? { to: "exile", position: "top" } : { to: "library", position: t === "libraryBottom" ? "bottom" : "top", ...(t === "libraryShuffle" ? { shuffle: true } : {}) });
-    const push = (id: string, label: string, t: GraveyardReplace["to"], self: boolean, counter?: string, holder?: CardInstance, gainLife?: number) =>
+    const destLabel: Record<GraveyardReplace["to"], string> = { exile: "exilé(e) à la place", libraryTop: "mis(e) sur la bibliothèque de son propriétaire à la place", libraryBottom: "mis(e) sous la bibliothèque de son propriétaire à la place", libraryShuffle: "mélangé(e) dans la bibliothèque de son propriétaire à la place", hand: "renvoyé(e) dans la main de son propriétaire à la place" };
+    const destEvent = (t: GraveyardReplace["to"]): GyEvent => (t === "exile" || t === "hand" ? { to: t, position: "top" } : { to: "library", position: t === "libraryBottom" ? "bottom" : "top", ...(t === "libraryShuffle" ? { shuffle: true } : {}) });
+    const push = (id: string, label: string, t: GraveyardReplace["to"], self: boolean, counter?: string, holder?: CardInstance, gainLife?: number, then?: Effect[]) =>
       reps.push({ id, label, ...(self ? { self: true } : {}), applies: (e) => e.to === "graveyard", apply: () => destEvent(t), commit: () => {
         log(g, null, `${cardName(g, card)} est ${destLabel[t]}${counter ? ` avec un marqueur ${counterLabel(counter)}` : ""}.`);
         // Dauthi Voidwalker : « instead exile it with a void counter on it » (le marqueur est posé sur la carte une fois en exil).
@@ -487,6 +503,8 @@ export function moveCardTo(
         if (holder && t === "exile") exileLinkTo = holder.instanceId;
         // The Darkness Crystal : « instead exile it and you gain 2 life ».
         if (holder && gainLife) changeLife(g, holder.controllerId, gainLife);
+        // Kalitas, Ravenous Slime, Ugin's Nexus : le reste du remplacement, une fois la carte déplacée.
+        if (holder && then) suites.push({ source: { ...holder }, effets: then, ...(from === "battlefield" && isCreature(g, card) ? { stats: creatureStats(g, card) } : {}) });
       } });
     const own = from === "battlefield" ? staticsOf(g, card) : staticsOfData(g.cardData[card.cardId], card.faceIndex);
     if (!card.isToken && own.some((s) => s.kind === "exileInsteadOfGraveyard")) push("exil-à-la-place", `${cardName(g, card)} : exilé(e) à la place`, "exile", true);
@@ -496,7 +514,10 @@ export function moveCardTo(
       reps.push({ id: "finalité", label: "Marqueur de finalité", self: true, applies: (e) => e.to === "graveyard", apply: () => ({ to: "exile", position: "top" }), commit: () => log(g, null, `${cardName(g, card)} est exilé à la place (marqueur de finalité).`) });
     }
     const typeLine = from === "battlefield" ? currentTypeLine(g, card) : (g.cardData[card.cardId]?.faces?.[card.faceIndex]?.typeLine ?? g.cardData[card.cardId]?.typeLine ?? "");
-    const fits = (rep: GraveyardReplace, ctrl: PlayerId, holder: CardInstance | undefined): boolean => {
+    const fits = (rep: GraveyardReplace, ctrl: PlayerId, holder: CardInstance | undefined): boolean => correspond(rep, ctrl, holder) || (!!rep.ou && correspond(rep.ou, ctrl, holder));
+    const correspond = (rep: GraveyardReplace, ctrl: PlayerId, holder: CardInstance | undefined): boolean => {
+      if (rep.horsChamp && from === "battlefield") return false;
+      if (rep.damagedBy === "tesSources" && !card.blesseePar?.includes(ctrl)) return false;
       if (!rep.anywhere && from !== "battlefield") return false;
       if (rep.dies && (from !== "battlefield" || card.faceDown || !isCreature(g, card))) return false;
       if (rep.self) return !!holder && holder.instanceId === card.instanceId;
@@ -505,6 +526,7 @@ export function moveCardTo(
         if (card.isToken && !rep.cards.tokens) return false;
         if (rep.cards.types && !rep.cards.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(typeLine))) return false;
         if (rep.cards.owner === "you" && card.ownerId !== ctrl) return false;
+        if (rep.cards.owner === "enchanted" && holder?.attachedPlayer !== card.ownerId) return false;
         if (rep.cards.owner === "opponents" && (card.ownerId === ctrl || areTeammates(g, card.ownerId, ctrl))) return false;
         // Valgavoth : un permanent ou un sort que contrôlait le contrôleur de l'effet n'est pas concerné (les autres zones n'ont pas de contrôleur).
         if (rep.cards.notControlled && (from === "battlefield" || from === "stack") && card.controllerId === ctrl) return false;
@@ -515,12 +537,12 @@ export function moveCardTo(
     };
     // Remplacement de soi-même (616.1a), imprimé sur la carte qui bouge (de n'importe quelle zone avec « from anywhere »).
     own.forEach((s, i) => {
-      if (s.kind === "graveyardReplace" && s.rep.self && fits(s.rep, card.controllerId, card)) push(`soi:${i}`, `${cardName(g, card)} : ${destLabel[s.rep.to]}`, s.rep.to, true);
+      if (s.kind === "graveyardReplace" && s.rep.self && fits(s.rep, card.controllerId, card)) push(`soi:${i}`, `${cardName(g, card)} : ${destLabel[s.rep.to]}`, s.rep.to, true, undefined, s.rep.then ? card : undefined, undefined, s.rep.then);
     });
     for (const holder of g.turnOrder.flatMap((id) => g.players[id]!.zones.battlefield.map((cid) => g.cards[cid]!))) {
       staticsOf(g, holder).forEach((s, i) => {
         if (s.kind === "graveyardReplace" && !s.rep.self && fits(s.rep, holder.controllerId, holder)) {
-          push(`${holder.instanceId}:${i}`, `${cardName(g, holder)} : ${destLabel[s.rep.to]}${s.rep.counter ? ` avec un marqueur ${counterLabel(s.rep.counter)}` : ""}${s.rep.gainLife ? ` et ${g.players[holder.controllerId]?.name ?? "son contrôleur"} gagne ${s.rep.gainLife} PV` : ""}`, s.rep.to, false, s.rep.counter, holder, s.rep.gainLife);
+          push(`${holder.instanceId}:${i}`, `${cardName(g, holder)} : ${destLabel[s.rep.to]}${s.rep.counter ? ` avec un marqueur ${counterLabel(s.rep.counter)}` : ""}${s.rep.gainLife ? ` et ${g.players[holder.controllerId]?.name ?? "son contrôleur"} gagne ${s.rep.gainLife} PV` : ""}`, s.rep.to, false, s.rep.counter, holder, s.rep.gainLife, s.rep.then);
           // Valentin : « When you do, … » (603.12) : la capacité réflexe de ce permanent, si ce remplacement s'applique.
           if (s.rep.to === "exile") {
             const last = reps.at(-1)!;
@@ -952,6 +974,7 @@ export function moveCardTo(
     delete card.damage;
     delete card.deathtouched;
     delete card.damagedBy;
+    delete card.blesseePar;
     delete card.blockRequirements;
     { delete card.ptBoost; delete card.ptBoostFrom; }
     delete card.ptSwitches;
@@ -1259,6 +1282,7 @@ export function moveCardTo(
   }
   const result = g.cards[id]!;
   if (from !== to) delete result.commanderDeclined;
+  for (const x of suites) executerRemplacement(g, x.source, x.source.controllerId, x.effets, { cardId: result.instanceId, ...(x.stats ? { stats: x.stats } : {}) });
   // Darksteel Colossus : « shuffle it into its owner's library » (le mélange change les identifiants : l'objet renvoyé reste le même).
   if (shuffleAfter && result.zone === "library") shuffleLibrary(g, g.players[result.ownerId]!);
   return result;

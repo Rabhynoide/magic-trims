@@ -15,6 +15,7 @@ import { parseAbilityCostMod, parseAbilityCostModPair } from "./statics-lecture-
 import { parseAltKeywordGrant } from "./statics-lecture-mots-cles-cout.js";
 import { parseStatiqueEnPlus } from "./statics-en-plus.js";
 import { parseLigneInterdit } from "./statics-interdits.js";
+import { lireRemplacement } from "./statics-remplacements.js";
 import { parseTantQue } from "./statics-tant-que.js";
 import { RE_TANT_QUE_SI } from "./motifs-phrases.js";
 import type { Effect, SpellEffects } from "./effects-types.js";
@@ -311,6 +312,8 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
   if (enPlus) return enPlus;
   const interdit = parseLigneInterdit(line, (x) => parseStaticLine(x, opts));
   if (interdit) return interdit;
+  const remplace = lireRemplacement(line);
+  if (remplace) return remplace;
   // Barbara Wright : « History Teacher — Sagas you control have read ahead. » : un mot de capacité (207.2c) sans effet de jeu, quel que soit le texte qui suit.
   const word = /^(?!Revolt\b|Metalcraft\b|Max speed\b)[A-Z][A-Za-z'!?,.]*(?: [A-Za-z'!?,.]+)* — (.+)$/.exec(line);
   return word ? parseStaticLineRaw(word[1]!, opts) : null;

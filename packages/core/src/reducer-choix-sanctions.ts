@@ -1,3 +1,4 @@
+import { actionsRemplacees } from "./remplacements-actifs.js";
 import { matchesPermanent, type Effect } from "./effects.js";
 import { countValue } from "./statics.js";
 import { type CardInstanceId, type GameState, type PlayerId } from "./types.js";
@@ -198,6 +199,9 @@ export function choixSanctions(c: ContexteChoix, effect: Effect, index: number):
     }
     const p = g.players[who.controllerId]!;
     if (!card.choices?.[conniveKey(index)]) {
+      // Leader, Super-Genius : « instead you draw a card, then that creature connives ».
+      const avant = actionsRemplacees(g, who, "connive").pioches;
+      if (avant > 0) drawCards(g, p, avant);
       drawCards(g, p, 1);
       card.choices = { ...(card.choices ?? {}), [conniveKey(index)]: [] };
     }

@@ -1,14 +1,14 @@
+import { plafonnerPerte, pvSousZero } from "./remplacements-actifs.js";
 import { editCard, editCardOf } from "./etat-copie.js";
 import { noteDamageStat } from "./recap.js";
 import { isActivePlayer, lifeSharers, poisonSharers, teamOf } from "./modes.js";
 import { type Target } from "./effects.js";
-import { cantGainLife, lifeLossMultiplier, mayAssignAsUnblocked, modifyDamage, staticsOf, type DamageSource, isChangeling } from "./statics.js";
 import { autresDeLaBande, blockedBy, blockersOf, colorsOf, creatureStats, hasKeyword, totalToxic, isCreature, lethalDamage, type CombatState } from "./combat.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PlayerState } from "./types.js";
 import { attachmentsOf, emit } from "./reducer-instances.js";
 import { currentTypeLine } from "./reducer-mana.js";
 import { ASSIGNS_NO_DAMAGE, ASSIGNS_TOUGHNESS, ASSIGNS_TOUGHNESS_IF_GREATER } from "./text.js";
-import { grantedTo } from "./statics.js";
+import { cantGainLife, lifeLossMultiplier, mayAssignAsUnblocked, modifyDamage, staticsOf, type DamageSource, isChangeling, grantedTo } from "./statics.js";
 import { cardName, log, names, plural, setMonarch } from "./reducer-divers.js";
 import { withDamageEvent } from "./reducer-effets.js";
 import { destroyLethal } from "./reducer-verification.js";
@@ -523,6 +523,7 @@ function applyRoutedCombatHit(g: GameState, hit: { source: CardInstanceId; card?
         target.damage = (target.damage ?? 0) + hit.amount;
       }
       if (isCreature(g, target) && !target.damagedBy?.includes(source.instanceId)) (target.damagedBy ??= []).push(source.instanceId);
+      if (isCreature(g, target) && !target.blesseePar?.includes(source.controllerId)) target.blesseePar = [...(target.blesseePar ?? []), source.controllerId];
     }
     if (hasKeyword(g, source, "Deathtouch")) target.deathtouched = true;
     const partner = pairedPartner(g, target);
@@ -532,7 +533,8 @@ function applyRoutedCombatHit(g: GameState, hit: { source: CardInstanceId; card?
   } else if (hit.player) {
     const sharers = lifeSharers(g, hit.player).filter((p) => !p.hasConceded);
     const locked = lifeLocked(g, hit.player);
-    const loss = hit.amount * lifeLossMultiplier(g, hit.player);
+    const perte = hit.amount * lifeLossMultiplier(g, hit.player);
+    const loss = infect || locked ? perte : plafonnerPerte(g, g.players[hit.player]!, perte);
     // 904.13c (Archenemy) : poison et blessures de commandant restent au joueur blessé quand l'équipe ne partage que ses points de vie.
     const counted = new Set(poisonSharers(g, hit.player).map((p) => p.id));
     for (const p of sharers) {
@@ -543,7 +545,8 @@ function applyRoutedCombatHit(g: GameState, hit: { source: CardInstanceId; card?
         p.commanderDamage[source.instanceId] = (p.commanderDamage[source.instanceId] ?? 0) + hit.amount;
       }
     }
-    if (!infect && !locked && sharers.length > 0) emit(g, { type: "lifeLoss", playerId: hit.player, amount: loss });
+    if (!infect && !locked) pvSousZero(g, g.players[hit.player]!);
+    if (!infect && !locked && sharers.length > 0 && loss > 0) emit(g, { type: "lifeLoss", playerId: hit.player, amount: loss });
     // Toxique N (702.164) : le joueur blessé par cette créature au combat reçoit aussi N marqueurs poison (cumulatif).
     const toxic = totalToxic(g, source);
     const poisoned = sharers.filter((p) => counted.has(p.id));
