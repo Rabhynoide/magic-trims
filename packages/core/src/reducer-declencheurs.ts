@@ -83,18 +83,26 @@ export function flushTriggers(g: GameState): boolean {
     .filter((c) => !c.faceDown);
   // Repérer les capacités déclenchées ne modifie pas la partie (sauf l'usage « once each turn », hors des couches) : une seule évaluation des couches par permanent.
   withLayerScope(g, () => {
+    type Source = { card: CardInstance; dataId: string; faceIndex: number; granted?: string[]; spell?: boolean; graveyard?: boolean; suspendOnly?: boolean; lostControl?: boolean; sacrificedSelf?: boolean; soiSeul?: boolean; commandement?: boolean };
+    // Les capacités d'une source : les mêmes pour tous les événements du lot, puisque rien ne change pendant le relevé.
+    const capacitesDe = ({ card, dataId, faceIndex, granted, suspendOnly }: Source) => {
+      // Un permanent qui a perdu ses capacités (Darksteel Mutation) n'a plus ses capacités déclenchées imprimées.
+      const own = (suspendOnly || lostPrintedAbilities(g, card) || textBoxOf(g, card) ? [] : abilitiesOf(g.cardData[dataId], faceIndex).triggers).map((trigger, index) => ({ trigger, index, grantedText: undefined as string | undefined }));
+      const sourceName = g.cardData[dataId]?.faces?.[faceIndex]?.name ?? g.cardData[dataId]?.name ?? "?";
+      const given = (granted ?? []).flatMap((text, i) => {
+        // Zhulodok : « Cascade, cascade » donné au sort : une capacité déclenchée par mot-clé.
+        return parsePermanentAbilities(text, sourceName).triggers.map((trigger, j) => ({ trigger, index: GRANTED_KEY + i + j * 100, grantedText: text }));
+      });
+      return [...own, ...given];
+    };
+    // Relevées une fois pour tout le lot : des centaines d'attaquants blessent en même temps, chacun avec ses événements (#848).
+    const sourcesPermanents: Source[] = permanents.map((c) => {
+      const lines = layeredAbilityLines(characteristics(g, c));
+      return { card: c, dataId: c.cardId, faceIndex: c.faceIndex, ...(lines.length > 0 ? { granted: lines } : {}) };
+    });
+    const capacitesPermanents = new Map(sourcesPermanents.map((s) => [s, capacitesDe(s)]));
     for (const event of events) {
-      type Source = { card: CardInstance; dataId: string; faceIndex: number; granted?: string[]; spell?: boolean; graveyard?: boolean; suspendOnly?: boolean; lostControl?: boolean; sacrificedSelf?: boolean; soiSeul?: boolean; commandement?: boolean };
-      const sources: Source[] = permanents.map((c) => ({
-        card: c,
-        dataId: c.cardId,
-        faceIndex: c.faceIndex,
-        ...(() => {
-          const st = characteristics(g, c);
-          const lines = layeredAbilityLines(st);
-          return lines.length > 0 ? { granted: lines } : {};
-        })(),
-      }));
+      const sources: Source[] = [...sourcesPermanents];
       // « Quand ~ meurt » : la carte regarde en arrière, depuis le cimetière (ou disparue si c'est un jeton).
       if (event.type === "dies" || event.type === "leaves") {
         const dead = g.cards[event.cardId] ?? ({ instanceId: event.cardId, controllerId: event.controllerId } as CardInstance);
@@ -265,15 +273,11 @@ export function flushTriggers(g: GameState): boolean {
           sources.push({ card: { ...aura, controllerId: a.controllerId }, dataId: a.dataId, faceIndex: a.faceIndex });
         }
       }
-      for (const { card, dataId, faceIndex, granted, spell, graveyard, suspendOnly, lostControl, sacrificedSelf, soiSeul, commandement } of sources) {
-        // Un permanent qui a perdu ses capacités (Darksteel Mutation) n'a plus ses capacités déclenchées imprimées.
-        const own = (suspendOnly || lostPrintedAbilities(g, card) || textBoxOf(g, card) ? [] : abilitiesOf(g.cardData[dataId], faceIndex).triggers).map((trigger, index) => ({ trigger, index, grantedText: undefined as string | undefined }));
-        const sourceName = g.cardData[dataId]?.faces?.[faceIndex]?.name ?? g.cardData[dataId]?.name ?? "?";
-        const given = (granted ?? []).flatMap((text, i) => {
-          // Zhulodok : « Cascade, cascade » donné au sort : une capacité déclenchée par mot-clé.
-          return parsePermanentAbilities(text, sourceName).triggers.map((trigger, j) => ({ trigger, index: GRANTED_KEY + i + j * 100, grantedText: text }));
-        });
-        [...own, ...given].forEach(({ trigger, index, grantedText }) => {
+      for (const s of sources) {
+        const capacites = capacitesPermanents.get(s) ?? capacitesDe(s);
+        if (capacites.length === 0) continue;
+        const { card, dataId, faceIndex, spell, graveyard, suspendOnly, lostControl, sacrificedSelf, soiSeul, commandement } = s;
+        capacites.forEach(({ trigger, index, grantedText }) => {
           if (spell && !(trigger.condition.on === "cast" && trigger.condition.self)) return;
           if (trigger.condition.on !== "controlePris" && !!lostControl !== (trigger.condition.on === "lostControl")) return;
           if (soiSeul && !(trigger.condition.on === "evenement" && (trigger.condition.quoi.ev === "phase" || ("soi" in trigger.condition.quoi && trigger.condition.quoi.soi)))) return;

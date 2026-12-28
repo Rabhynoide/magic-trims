@@ -1,6 +1,6 @@
 import { RE_TEXTE_A_PALIERS } from "./text.js";
 import { characteristicsBeforePT, memoInScope, textBoxOf, textChanged } from "./layers.js";
-import type { CardData, CardInstance, GameState, PlayerId } from "./types.js";
+import type { CardData, CardInstance, ContinuousEffect, GameState, PlayerId } from "./types.js";
 import { type StaticAbility } from "./statics-types.js";
 import { parseStatics } from "./statics-lecture.js";
 
@@ -139,7 +139,7 @@ export function staticsOf(g: GameState, card: CardInstance): StaticAbility[] {
  */
 function statiquesDonnes(g: GameState, card: CardInstance): StaticAbility[] {
   let out = AUCUN;
-  for (const e of g.continuousEffects ?? []) {
+  for (const e of effetsDeCapacite(g)) {
     if (e.mod.kind !== "ability" || !e.affected.includes(card.instanceId)) continue;
     const lus = parseStatics(e.mod.text, "~");
     if (lus.length === 0 || g.continuousEffects!.some((x) => x.mod.kind === "loseAllAbilities" && x.timestamp > e.timestamp && x.affected.includes(card.instanceId))) continue;
@@ -148,6 +148,20 @@ function statiquesDonnes(g: GameState, card: CardInstance): StaticAbility[] {
   return out;
 }
 const AUCUN: StaticAbility[] = [];
+
+/**
+ * Les effets en cours qui donnent une capacité, triés une fois par liste d'effets et non une fois par permanent (#848). La liste d'effets
+ * n'est modifiée en place que par ajout (`addContinuousEffect`) : même liste et même longueur, mêmes effets.
+ */
+const effetsDeCapaciteCache = new WeakMap<ContinuousEffect[], { n: number; effets: ContinuousEffect[] }>();
+const AUCUN_EFFET: ContinuousEffect[] = [];
+function effetsDeCapacite(g: GameState): ContinuousEffect[] {
+  const tous = g.continuousEffects;
+  if (!tous || tous.length === 0) return AUCUN_EFFET;
+  let v = effetsDeCapaciteCache.get(tous);
+  if (!v || v.n !== tous.length) effetsDeCapaciteCache.set(tous, (v = { n: tous.length, effets: tous.filter((e) => e.mod.kind === "ability") }));
+  return v.effets;
+}
 
 
 /**

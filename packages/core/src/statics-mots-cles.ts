@@ -1,6 +1,6 @@
 import { spellClassMatches } from "./statics-filtres.js";
 import { areTeammates, isActivePlayer } from "./modes.js";
-import { characteristicsBeforePT } from "./layers.js";
+import { characteristicsBeforePT, withReadOnlyLayers } from "./layers.js";
 import { MAX_HAND_SIZE } from "./turn.js";
 import { COND_EXTRA, BLOCKS_EACH_ATTACKER, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, mustBeBlockedBySubtype, NUMBER_WORDS, selfToTilde } from "./text.js";
 import { isCreature } from "./combat.js";
@@ -122,7 +122,7 @@ export function playerKeywords(g: GameState, playerId: PlayerId): string[] {
 
 /** Un permanent de ce joueur a-t-il cet effet ? */
 export function controls(g: GameState, playerId: PlayerId, kind: StaticAbility["kind"]): boolean {
-  return g.players[playerId]!.zones.battlefield.some((id) => staticsOfKind(g, g.cards[id]!, kind).length > 0);
+  return withReadOnlyLayers(g, () => g.players[playerId]!.zones.battlefield.some((id) => staticsOfKind(g, g.cards[id]!, kind).length > 0));
 }
 
 
@@ -374,6 +374,10 @@ export interface KickerInfo {
  * `earlier` : les sorts déjà lancés ce tour par ce joueur (avant celui-ci).
  */
 export function grantedSpellKeywords(g: GameState, playerId: PlayerId, typeLine: string, fromZone: string, earlier: { typeLine: string }[], spellFacts?: { colorless: boolean; manaValue: number }): string[] {
+  return withReadOnlyLayers(g, () => grantedSpellKeywordsIn(g, playerId, typeLine, fromZone, earlier, spellFacts));
+}
+
+function grantedSpellKeywordsIn(g: GameState, playerId: PlayerId, typeLine: string, fromZone: string, earlier: { typeLine: string }[], spellFacts?: { colorless: boolean; manaValue: number }): string[] {
   const out: string[] = [];
   const fits = (st: Extract<StaticAbility, { kind: "grantSpellKeyword" }>, t: string) => {
     const has = (type: string) => new RegExp(`\\b${type}\\b`, "i").test(t);

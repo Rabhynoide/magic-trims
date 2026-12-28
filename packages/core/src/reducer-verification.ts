@@ -4,7 +4,7 @@ import { eliminationReason, areTeammates, teamOf } from "./modes.js";
 import { isLegalTarget, matchesPermanent, auraTarget } from "./effects.js";
 import { sagaChapters } from "./triggers.js";
 import { attacheInterdite, cantLoseGame, noLoseAtZeroLife, staticsOf, staticsOfKind, legendRuleApplies } from "./statics.js";
-import { withLayerScope } from "./layers.js";
+import { withLayerScope, withReadOnlyLayers } from "./layers.js";
 import { protectedFromObject, creatureStats, hasLethalDamage, isCreature } from "./combat.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerState } from "./types.js";
 import { type StateBasedScan, setCounter } from "./reducer-marqueurs.js";
@@ -138,6 +138,10 @@ export function scanStateBasedActions(g: GameState): StateBasedScan {
 
 
 function legendGroups(g: GameState, groups: NonNullable<GameState["legendChoices"]>): void {
+  return withReadOnlyLayers(g, () => legendGroupsIn(g, groups));
+}
+
+function legendGroupsIn(g: GameState, groups: NonNullable<GameState["legendChoices"]>): void {
   for (const player of Object.values(g.players)) {
     const byName = new Map<string, CardInstanceId[]>();
     for (const id of player.zones.battlefield) {

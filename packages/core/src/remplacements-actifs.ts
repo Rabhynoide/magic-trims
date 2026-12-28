@@ -3,6 +3,7 @@
  * `GameState.statiquesTour`), et l'exécution immédiate de ce qui arrive à la place d'un événement (614.6, 614.11a).
  */
 import type { Effect, Target } from "./effects-types.js";
+import { withReadOnlyLayers } from "./layers.js";
 import { areTeammates } from "./modes.js";
 import { cardName, drawCards, log, transformPermanent } from "./reducer-divers.js";
 import { replaceWhoMatches } from "./reducer-degats.js";
@@ -28,6 +29,10 @@ export interface StatiqueActif<K extends StaticAbility["kind"]> {
 
 /** Les statiques de ces sortes, conditions vérifiées ; `playerId` : seulement ceux que contrôle ce joueur. */
 export function statiquesActifs<K extends StaticAbility["kind"]>(g: GameState, playerId: PlayerId | undefined, ...kinds: K[]): StatiqueActif<K>[] {
+  return withReadOnlyLayers(g, () => statiquesActifsIn(g, playerId, ...kinds));
+}
+
+function statiquesActifsIn<K extends StaticAbility["kind"]>(g: GameState, playerId: PlayerId | undefined, ...kinds: K[]): StatiqueActif<K>[] {
   const out: StatiqueActif<K>[] = [];
   const veut = (s: StaticAbility): s is Extract<StaticAbility, { kind: K }> => (kinds as string[]).includes(s.kind);
   for (const pid of playerId ? [playerId] : g.turnOrder) {
