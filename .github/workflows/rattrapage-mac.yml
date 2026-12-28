@@ -1,0 +1,113 @@
+# Rattrapage du .dmg : GitHub n'attribue souvent aucune machine Mac (job annulé
+# au bout de 15 min), et la version reste alors sans fichier Mac. Toutes les
+# heures environ, si la dernière release n'a pas son .dmg, on le construit
+# depuis son tag et on l'ajoute. Les fichiers Windows ne sont jamais touchés.
+name: Rattrapage du .dmg Mac
+
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version à rattraper (ex. 0.1.2464) ; vide = la dernière"
+        required: false
+
+permissions:
+  contents: read
+
+# Jamais deux rattrapages à la fois.
+concurrency:
+  group: rattrapage-mac
+  cancel-in-progress: false
+
+jobs:
+  a-faire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      version: ${{ steps.cherche.outputs.version }}
+      passage: ${{ steps.cherche.outputs.passage }}
+    steps:
+      - id: cherche
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DEMANDEE: ${{ inputs.version }}
+          DEPOT: ${{ github.repository }}
+        run: |
+          if [ -n "$DEMANDEE" ]; then
+            CHEMIN="releases/tags/v${DEMANDEE#v}"
+          else
+            CHEMIN="releases/latest"
+          fi
+          RELEASE=$(gh api "repos/$DEPOT/$CHEMIN")
+          TAG=$(echo "$RELEASE" | jq -r .tag_name)
+          VERSION=${TAG#v}
+          if ! echo "$VERSION" | grep -qE '^0\.1\.[0-9]+$'; then
+            echo "Tag inattendu : $TAG"; exit 1
+          fi
+          if echo "$RELEASE" | jq -e --arg f "MagicTrims-$VERSION-mac.dmg" 'any(.assets[]; .name == $f and .state == "uploaded")' > /dev/null; then
+            echo "$TAG a déjà son .dmg : rien à faire."; exit 0
+          fi
+          # Au-delà de 2 jours, on n'insiste plus (évite des essais sans fin
+          # si la construction elle-même est cassée).
+          if [ -z "$DEMANDEE" ] && echo "$RELEASE" | jq -e '(now - (.published_at | fromdate)) > 172800' > /dev/null; then
+            echo "$TAG a plus de 2 jours : abandon."; exit 0
+          fi
+          SHA=$(gh api "repos/$DEPOT/commits/$TAG" --jq .sha)
+          PASSAGES=$(gh api "repos/$DEPOT/actions/workflows/build.yml/runs?head_sha=$SHA&event=push")
+          # Le passage qui a publié la version construit peut-être encore son
+          # .dmg : on le laisse finir.
+          if echo "$PASSAGES" | jq -e 'any(.workflow_runs[]; .status != "completed")' > /dev/null; then
+            echo "Le passage de $TAG n'est pas terminé : au prochain tour."; exit 0
+          fi
+          echo "$TAG n'a pas de .dmg : construction."
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "passage=$(echo "$PASSAGES" | jq -r '.workflow_runs[0].id // empty')" >> "$GITHUB_OUTPUT"
+
+  dmg:
+    needs: a-faire
+    if: needs.a-faire.outputs.version != ''
+    runs-on: macos-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      actions: read
+    env:
+      VERSION: ${{ needs.a-faire.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: v${{ needs.a-faire.outputs.version }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Chiffres des cartes gérées (accueil)
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: stats-cartes
+          path: packages/app/src/renderer/src/data
+          run-id: ${{ needs.a-faire.outputs.passage }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Numéro de version
+        run: npm pkg set "version=$VERSION" -w @magic-trims/app
+      - name: Installateur Mac
+        run: npm run dist:mac -w @magic-trims/app
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - name: Ajout du .dmg à la release
+        working-directory: packages/app/release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          for essai in 1 2 3; do
+            gh release upload "v$VERSION" "MagicTrims-$VERSION-mac.dmg" --repo "${{ github.repository }}" --clobber && exit 0
+            sleep $((essai * 20))
+          done
+          exit 1
