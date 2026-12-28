@@ -66,6 +66,8 @@ export function OnlineTables(props: { community: Community; tables: TablesEnLign
   const settings = props.community.settings;
   const { data, error, unavailable, load } = props.tables;
   const [busy, setBusy] = useState(false);
+  // La liste reçue date de quelques secondes : relue à l'ouverture, elle montre la table qu'un ami vient de créer.
+  useEffect(load, [load]);
 
   if (!settings) return null;
   if (unavailable) return <p className="hint">Le serveur du groupe n'héberge pas de tables.</p>;

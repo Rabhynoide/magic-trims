@@ -1,3 +1,4 @@
+import { de } from "../../francais";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useStackTargets } from "../../components/StackTargets";
 import { type CardView, type GameView, type PlayerView, type VisibleCardView, logLineKind, logSegments } from "@magic-trims/core";
@@ -77,7 +78,7 @@ export function CenterStack(props: { view: GameView }) {
   const offset = stackOffset(view.stack.length);
   const top = view.stack.at(-1)!;
   const topController = top.controllerId ? view.players[top.controllerId]?.name : undefined;
-  const topLabel = top.hidden ? "" : top.ability ? `Capacité de ${cardName(view, top)}` : cardName(view, top);
+  const topLabel = top.hidden ? "" : top.ability ? `Capacité ${de(cardName(view, top))}` : cardName(view, top);
   // Pendant un ciblage qui ne vise pas un sort, la pile s'efface pour laisser cliquer les cartes dessous.
   const spec = targeting?.specs[targeting.index];
   const passive = Boolean(targeting && !spec?.spell);
@@ -218,7 +219,7 @@ export function ZoneViewer(props: { view: GameView; target: ZoneTarget; onClose:
   );
   const shown = target.zone === "graveyard" ? [...cards].reverse() : cards;
   return (
-    <Modal title={`${ZONE_TITLES[target.zone] ?? target.zone} de ${player.name}`} onClose={props.onClose} wide>
+    <Modal title={`${ZONE_TITLES[target.zone] ?? target.zone} ${de(player.name)}`} onClose={props.onClose} wide>
       {shown.length === 0 && <p className="hint">Aucune carte.</p>}
       {target.zone !== "hand" && <p className="hint">Clic droit sur une carte pour voir ce que tu peux en faire (la lancer ou l'activer, quand c'est permis).</p>}
       <div className="zone-grid">

@@ -1,3 +1,4 @@
+import { de } from "../francais";
 import type { TablesEnLigne } from "../components/OnlineTables";
 import type { Community } from "../community";
 import { session } from "../session";
@@ -20,7 +21,7 @@ export function tuileTable(props: { community: Community; tables: TablesEnLigne;
   const libres = table.maxPlayers - table.players.length;
   return {
     testid,
-    titre: table.mine ? "Ma table" : `Table de ${table.creatorName}`,
+    titre: table.mine ? "Ma table" : `Table ${de(table.creatorName)}`,
     texte: table.started ? "Partie en cours" : libres > 1 ? `${libres} places libres` : `${libres} place libre`,
     action: table.seated ? "Reprendre ma place" : "Rejoindre",
     onClick: () => void session.joinOnlineTable(table.id),

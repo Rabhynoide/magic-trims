@@ -1,3 +1,4 @@
+import { de } from "../francais";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { session } from "../session";
 import type { MemberPresence, OnlineMember } from "@magic-trims/core";
@@ -105,7 +106,7 @@ export function OnlineMembers(props: { community: Community; mesTables?: readonl
                   </span>
                 </span>
                 {m.table?.started && !maTable && (
-                  <button data-testid="regarder-membre" title={`Regarder la partie de ${m.name} (sans jouer, sans voir les mains)`} onClick={() => void session.spectateOnlineTable(m.table!.id)}>
+                  <button data-testid="regarder-membre" title={`Regarder la partie ${de(m.name)} (sans jouer, sans voir les mains)`} onClick={() => void session.spectateOnlineTable(m.table!.id)}>
                     Regarder
                   </button>
                 )}

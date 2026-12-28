@@ -16,6 +16,11 @@ describe("tuile « Table en ligne » de l'accueil", () => {
     expect(tuile({ data: { tables: [], max: 5 } as unknown as Props["tables"]["data"] })).toMatchObject({ texte: "Aucune table ouverte", action: "Créer" });
   });
 
+  it("élide devant une voyelle : « Table d'Alice », « Table d'Émile »", () => {
+    for (const nom of ["Alice", "Émile", "œuf"])
+      expect(tuile({ data: { tables: [{ ...table, creatorName: nom }], max: 5 } as unknown as Props["tables"]["data"] })).toMatchObject({ titre: `Table d'${nom}` });
+  });
+
   it("serveur tombé en cours de route : la dernière liste reçue n'est plus proposée", () => {
     expect(tuile({ data: liste, error: "Serveur du groupe injoignable." })).toMatchObject({ titre: "Serveur injoignable", action: "Voir" });
   });

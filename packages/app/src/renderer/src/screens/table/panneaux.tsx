@@ -1,3 +1,4 @@
+import { de } from "../../francais";
 import { useEffect, useState } from "react";
 import { modesMax, parseSpellEffects, stackTrigger, counterLabel, type GameView, type VisibleCardView, type Zone } from "@magic-trims/core";
 import { Card } from "../../components/Card";
@@ -400,7 +401,7 @@ export function ModesPanel(props: { view: GameView }) {
   const add = (i: number) => setPicked((p) => (p.length < max ? [...p, i] : p));
   const remove = (i: number) => setPicked((p) => (p.includes(i) ? [...p.slice(0, p.lastIndexOf(i)), ...p.slice(p.lastIndexOf(i) + 1)] : p));
   return (
-    <Modal title={`Modes de ${ability?.sourceName ?? name}`} onClose={() => {}} peek>
+    <Modal title={`Modes ${de(ability?.sourceName ?? name)}`} onClose={() => {}} peek>
       <p className="hint">{min === max ? `Choisis ${min} mode${min > 1 ? "s" : ""}${spec.repeat ? " (le même mode peut être choisi plusieurs fois)" : ""}.` : `Choisis de ${min} à ${max} modes.`}{parJoueur.length > 0 ? " Chaque mode vise un joueur différent." : ""}</p>
       <div className="modes-list">
         {spec.list.map((mode, i) =>
