@@ -188,6 +188,8 @@ export type StaticAbility =
   | { kind: "cantSearch"; who: "all" | "opponents" }
   /** Ashiok, Dream Render : « Spells and abilities your opponents control can't cause their controller to search their library. » */
   | { kind: "cantSearchCaused" }
+  /** Twinning Staff : « If you would copy a spell one or more times, instead copy it that many times plus an additional time. » (614.1a) */
+  | { kind: "copieEnPlus" }
   /** Aven Mindcensor : « If an opponent would search a library, that player searches the top four cards of that library instead » (701.23f). */
   | { kind: "searchOnlyTop"; count: number }
   /**

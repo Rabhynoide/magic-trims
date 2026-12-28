@@ -168,3 +168,6 @@ export function putHandFilter(head: string, tail?: string): PermanentFilter | nu
   if (sub && !tail) return { types: [], notTypes: [], subtype: sub[1]! };
   return parsePermanentFilter(tail ? `${head} ${tail}` : head);
 }
+
+/** « you may <coût sans mana>. If you do, copy that spell / ability … », « … when you next cast … copy that spell ». */
+export const RE_COUT_PUIS_COPIE = /^you may ((?:tap|remove|sacrifice|discard|pay) [^."{]+)\. If you do, (?:when you next cast [^.]+ this turn, )?copy (?:it|that spell|that ability)\b/i;

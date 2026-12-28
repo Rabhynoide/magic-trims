@@ -71,6 +71,13 @@ export function parseCastFilter(text: string): CastFilter | null {
     else if ((m = / of the chosen color$/i.exec(t))) f.chosenColor = true;
     else if ((m = / with power (\d+) or greater$/i.exec(t))) f.minPower = parseInt(m[1]!, 10);
     else if ((m = / with mana value equal to the number of ([a-z]+) counters on (?:~|it)$/i.exec(t))) f.manaValueCounters = m[1]!.toLowerCase();
+    // Ivy : « that targets only a single creature other than ~ ».
+    else if ((m = / other than ~$/i.exec(t)) && / that targets only a single /i.test(t)) f.cibleAutre = true;
+    // Zevlor : « that targets only a single opponent or a single permanent an opponent controls ».
+    else if ((m = / that targets only a single opponent or a single permanent an opponent controls$/i.exec(t))) {
+      f.targets = { player: "opponent", filter: { types: [], notTypes: [], controller: "opponent" } };
+      f.singleTarget = true;
+    }
     else if ((m = / that targets only a single (.+)$/i.exec(t))) {
       const targets = parseCastTargets(`a ${m[1]!}`);
       if (!targets) return null;
@@ -79,6 +86,12 @@ export function parseCastFilter(text: string): CastFilter | null {
     }
     else if ((m = / that targets (?:~|it)$/i.exec(t))) f.targetsSelf = true;
     else if ((m = / that targets only (?:~|it)$/i.exec(t))) f.targetsOnlySelf = true;
+    else if ((m = / with a single target$/i.exec(t))) {
+      f.targets = { any: true };
+      f.singleTarget = true;
+    }
+    else if ((m = / with mana value (less than or )?equal to ~'s power$/i.exec(t))) f.forceSource = m[1] ? "le" : "eq";
+    else if ((m = / that doesn't share a creature type with a creature you control or a creature card in your graveyard$/i.exec(t))) f.typeInedit = true;
     else if ((m = / of the chosen type$/i.exec(t))) f.chosenType = true;
     else if ((m = / that shares a creature type with (?:~|it)$/i.exec(t))) f.sharesType = true;
     else if ((m = / from (?:your|their) hand$/i.exec(t))) f.from = "hand";
@@ -115,6 +128,11 @@ export function parseCastFilter(text: string): CastFilter | null {
   if (alts.length > 1) {
     // « white or blue instant or sorcery », « multicolored instant or sorcery », « Adventure instant or sorcery », « Faerie or Wizard permanent », « red instant or sorcery ».
     if (alts.some((a) => /\s/.test(a))) {
+      // Tawnos, the Toymaker : « a Beast or Bird creature spell » ; The Everforger : « an artifact creature or Equipment spell ».
+      const genres = /^((?:[A-Z][a-z]+(?:, or |, | or ))+[A-Z][a-z]+) creature$/.exec(words);
+      if (genres) return { ...f, types: ["creature"], subtypes: genres[1]!.split(/, or |, | or /) };
+      const artefact = /^artifact creature or ([A-Z][a-z]+)$/.exec(words);
+      if (artefact) return { ...f, anyOf: [{ types: [], notTypes: [], tousTypes: ["artifact", "creature"] }, { types: [], notTypes: [], subtypes: [artefact[1]!] }] };
       const qualifie = /^((?:[a-z]+ or )?[a-z]+) (instant or sorcery)$/i.exec(words) ?? /^([A-Z][a-z]+ or [A-Z][a-z]+) (permanent)$/.exec(words);
       if (!qualifie) return null;
       const base = parseCastFilter(`a ${qualifie[2]} spell`);
@@ -229,6 +247,7 @@ export function castFilterMatches(f: CastFilter, spell: CastRecord): boolean {
   const type = spell.typeLine.toLowerCase();
   const has = (t: string) => new RegExp(`\\b${t}\\b`).test(type);
   if (f.types.length > 0 && !f.types.some(has)) return false;
+  if (f.tousTypes && !f.tousTypes.every(has)) return false;
   if (f.notTypes.some(has)) return false;
   if (f.legendary && !has("legendary")) return false;
   if (f.notLegendary && has("legendary")) return false;

@@ -58,8 +58,8 @@ export function lireForceEnduranceBase(c: Lecture): boolean {
   const subtypes = sousTypes?.trim() ? sousTypes.trim().split(" ") : [];
   const devient = !!article;
   const soi = sujet === "~";
-  // La valeur de base seule (force) : seulement la source (la force de base de la cible n'a pas d'effet propre dans le moteur).
-  if (pSeule !== undefined && (!soi || devient || perdTout || duree === "next")) return false;
+  // La force de base seule : la source, ou une créature ciblée (Symmetry Sage), jamais un groupe.
+  if (pSeule !== undefined && (devient || perdTout || duree === "next")) return false;
   if ((p === "X" || t === "X") && (devient || soi)) return false;
   const nb = (v: string) => (v === "X" ? ("X" as const) : parseInt(v, 10));
   // Le sujet : la source, une cible (« up to one other target … », « another target … », « target … other than ~ »), ou un groupe (« creatures you control », « each unblocked creature »).
@@ -84,6 +84,7 @@ export function lireForceEnduranceBase(c: Lecture): boolean {
       if (autres && perdTout) return false;
     }
   }
+  if (pSeule !== undefined && !soi && cible === undefined) return false;
   const suite = duree === "next" ? { duration: "untilYourNextTurn" as const } : {};
   if (!devient) {
     // « has base power and toughness 5/5 [and gains trample] until end of turn » : couche 7b (et couche 6 pour les mots-clés), jusqu'à la fin du tour.
@@ -94,6 +95,7 @@ export function lireForceEnduranceBase(c: Lecture): boolean {
     if (groupe && perdTout) result.effects.push({ type: "loseAllAbilities", filter: groupe, ...suite });
     if (soi) result.effects.push({ type: "setBasePT", selfPowerOnly: true, power: p !== undefined ? parseInt(p, 10) : parseInt(pSeule!, 10), ...(t !== undefined ? { toughness: parseInt(t, 10) } : {}) });
     else if (groupe) result.effects.push({ type: "setBasePT", filter: groupe, power: nb(p!), toughness: nb(t!), ...(autres ? { exceptSelf: true as const } : {}), ...suite });
+    else if (pSeule !== undefined) result.effects.push({ type: "setBasePT", target: cible!, power: parseInt(pSeule, 10), forceSeule: true });
     else result.effects.push({ type: "setBasePT", target: cible!, power: nb(p!), toughness: nb(t!), ...suite });
     if (keywords.length > 0) {
       if (soi) result.effects.push({ type: "pumpSelf", power: 0, toughness: 0, keywords });

@@ -52,6 +52,15 @@ export type EffectPart10 =
   | { type: "revelerJusquaNombre"; mot: string; count: Amount }
   /** Grave Endeavor : « Return a creature card from your graveyard to the battlefield with a number of +1/+1 counters on it equal to … ». */
   | { type: "reanimerAvecMarqueurs"; mot: string; kind: string; count: Amount }
+  /**
+   * Le sort (ou la capacité) de l'événement est copié pour d'autres objets qu'il « could target » (707.10d, 707.10e), chaque copie visant l'un d'eux :
+   * - `chaque` : une copie par permanent du `filter` (Zada, Mirrorwing Dragon, Precursor Golem, Agrus Kos) ;
+   * - `une` : un seul, choisi à la résolution (Beamsplitter Mage ; `autreAdversaire` : Exterminator Magmarch) ;
+   * - `parAdversaire` : pour chaque autre adversaire, lui ou un permanent qu'il contrôle (Zevlor) ;
+   * - `source` : « The copy targets ~ » (Ivy) ; `jeton` : le jeton que l'effet vient de créer (Frontline Heroism).
+   * `parLanceur` : c'est le joueur de l'événement qui copie (et « they control » le vise).
+   */
+  | { type: "copiePourCibles"; vers: "chaque" | "une" | "parAdversaire" | "source" | "jeton"; filter?: PermanentFilter; parLanceur?: true; autreAdversaire?: true }
   /** Galadriel, Elven-Queen : « put a +1/+1 counter on your Ring-bearer » (701.54). */
   | { type: "marqueurPorteur"; kind: string; count: number }
   /** Sail into the West : « If return gets more votes, …, then you exile ~ » : le sort va en exil au lieu du cimetière, si la condition est remplie. */

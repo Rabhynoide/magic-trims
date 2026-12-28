@@ -39,7 +39,7 @@ export interface TargetSpec {
   /** Mister Fantastic : « target triggered ability you control » (une capacité déclenchée sur la pile, qu'on contrôle). */
   triggeredAbility?: boolean;
   /** Stifle, Disallow : « target activated ability », « target triggered ability » (sur la pile, de n'importe quel joueur). */
-  stackAbility?: { activated?: boolean; triggered?: boolean; /** Verdant Command : seulement une capacité de loyauté. */ loyalty?: boolean; /** Lithoform Engine : « ability you control ». */ youControl?: boolean; /** Green Slime : « from an artifact or enchantment source » : la source de la capacité a l'un de ces types (minuscules). */ sourceTypes?: string[] };
+  stackAbility?: { activated?: boolean; triggered?: boolean; /** Verdant Command : seulement une capacité de loyauté. */ loyalty?: boolean; /** Lithoform Engine : « ability you control ». */ youControl?: boolean; /** Green Slime : « from an artifact or enchantment source » : la source de la capacité a l'un de ces types (minuscules). */ sourceTypes?: string[]; /** Abstruse Archaic : « from a colorless source ». */ sourceIncolore?: true; /** The Peregrine Dynamo : « from another legendary source that's not a commander ». */ sourceLegendaire?: true };
   /** Misdirection : « target spell with a single target » (115.7). */
   singleTarget?: boolean;
   /** Wyll's Reversal : « target spell or ability with one or more targets ». */

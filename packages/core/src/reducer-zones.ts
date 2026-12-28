@@ -442,6 +442,13 @@ export function moveCardTo(
   const spellX = from === "stack" ? card.xValue : undefined;
   // « … this way » : les déplacements de l'effet en cours de résolution (zone voulue, type juste avant).
   if (V.moveJournal && from !== to) V.moveJournal.push({ cardId, from, to, controllerId: card.controllerId, ...(card.isToken ? { token: true } : {}), typeLine: card.faceDown ? "" : currentTypeLine(g, card), colors: colorsOf(g, card), info: objectInfo(g, card) });
+  // 608.2h : « copy that spell » a lieu même si le sort a quitté la pile entre-temps : les capacités qui en parlent gardent ce qu'il était.
+  if (from === "stack" && to !== "stack" && !card.ability) {
+    for (const id of g.stack) {
+      const ab = g.cards[id]?.ability;
+      if (ab && !ab.sortParti && (ab.eventCardId === cardId || ab.sourceId === cardId) && /\bcop(?:y|ies)\b|^(?:Storm|Casualty|Conspire|Replicate|Demonstrate)$/i.test(ab.grantedText ?? ab.text)) editCard(g, id).ability = { ...ab, sortParti: structuredClone(card) };
+    }
+  }
   // Prototype (702.160c), raccord : hors de la pile et du champ de bataille, la carte retrouve ses caractéristiques normales.
   if (card.originalCardId && (from === "stack" || from === "battlefield") && to !== "battlefield") {
     card.cardId = card.originalCardId;

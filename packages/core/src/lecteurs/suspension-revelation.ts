@@ -128,7 +128,12 @@ export function lireSuspensionRevelation(c: Lecture): boolean {
       return true;
     }
   }
-  if (/^it gains suspend$/i.test(s) && prev?.type === "exileEventSpell") {
+  // Taigam, Master Opportunist : « copy it, then exile the spell you cast with four time counters on it. If it doesn't have suspend, it gains suspend. »
+  if ((m = /^(?:then )?exile the spell you cast with (\w+) time counters on it$/i.exec(s)) && Number.isFinite(NUMBER_WORDS[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10))) {
+    result.effects.push({ type: "exileEventSpell", timeCounters: NUMBER_WORDS[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10) });
+    return true;
+  }
+  if (/^(?:it|if it doesn't have suspend, it) gains suspend$/i.test(s) && prev?.type === "exileEventSpell") {
     prev.gainSuspend = true;
     return true;
   }

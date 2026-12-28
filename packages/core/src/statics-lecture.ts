@@ -890,6 +890,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     return { kind: "noCountersOn", types: m[1]!.split(/, or |, | or /).map((t) => t.toLowerCase().replace(/s$/, "")) };
   }
   if ((m = /^(players|your opponents) can't search libraries$/i.exec(l))) return { kind: "cantSearch", who: /^players/i.test(m[1]!) ? "all" : "opponents" };
+  if (/^if you would copy a spell one or more times, instead copy it that many times plus an additional time\. you may choose new targets for the additional copy$/i.test(l)) return { kind: "copieEnPlus" };
   if (/^spells and abilities your opponents control can't cause their controller to search their library$/i.test(l)) return { kind: "cantSearchCaused" };
   if (/^if an opponent would search a library, that player searches the top four cards of that library instead$/i.test(l)) return { kind: "searchOnlyTop", count: 4 };
   if (/^you control your opponents while they're searching their libraries$/i.test(l)) return { kind: "searchHijack" };

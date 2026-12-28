@@ -1,0 +1,5622 @@
+{
+ "lot": "copies-2",
+ "titre": "Copies de sorts et de capacités, lot 2",
+ "moteur": 284,
+ "cartes": [
+  {
+   "carte": {
+    "id": "1fc2871b-c685-4951-b8e2-7370b9668f7e",
+    "oracleId": "0727dc95-03df-4a2c-aed5-73fb840f3db7",
+    "name": "Abstruse Archaic",
+    "manaCost": "{4}",
+    "manaValue": 4,
+    "typeLine": "Creature — Avatar",
+    "oracleText": "Vigilance\n{1}, {T}: Copy target activated or triggered ability you control from a colorless source. You may choose new targets for the copy. (Mana abilities can't be targeted.)",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [
+     "Vigilance"
+    ],
+    "commanderLegality": "legal",
+    "set": "cmm",
+    "collectorNumber": "712",
+    "artist": "Hristo D. Chukov",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{1}, {T}: Copy target activated or triggered ability you control from a colorless source. You may choose new targets for the copy.",
+       "costText": "{1}, {T}",
+       "cost": {
+        "mana": "{1}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "capacité activée ou déclenchée que tu contrôles d'une source incolore",
+          "stackAbility": {
+           "activated": true,
+           "triggered": true,
+           "youControl": true,
+           "sourceIncolore": true
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "copyTriggered",
+          "target": 0,
+          "times": 1,
+          "newTargets": true
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "ea531418-6c7c-4e23-b681-6bfdd4a3eb79",
+    "oracleId": "3d19823a-dbb8-4384-81f4-5c6818b7f46d",
+    "name": "Agrus Kos, Eternal Soldier",
+    "manaCost": "{3}{W}",
+    "manaValue": 4,
+    "typeLine": "Legendary Creature — Spirit Soldier",
+    "oracleText": "Vigilance\nWhenever Agrus Kos becomes the target of an ability that targets only it, you may pay {1}{R/W}. If you do, copy that ability for each other creature you control that ability could target. Each copy targets a different one of those creatures. ({R/W} can be paid with either {R} or {W}.)",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "R",
+     "W"
+    ],
+    "keywords": [
+     "Vigilance"
+    ],
+    "commanderLegality": "legal",
+    "set": "j22",
+    "collectorNumber": "1",
+    "artist": "Victor Adame Minguez",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever Agrus Kos becomes the target of an ability that targets only it, you may pay {1}{R/W}. If you do, copy that ability for each other creature you control that ability could target. Each copy targets a different one of those creatures.",
+       "condition": {
+        "on": "targeted",
+        "by": "any",
+        "filter": {
+         "types": [],
+         "notTypes": []
+        },
+        "subject": "self",
+        "capaciteSeule": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "copiePourCibles",
+          "vers": "chaque",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true,
+       "payMana": "{1}{R/W}"
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "436d6a84-4cea-4ca7-94aa-9d08280652af",
+    "oracleId": "63d50d5e-56de-44c4-b906-b2a21a56e3f3",
+    "name": "Alania, Divergent Storm",
+    "manaCost": "{3}{U}{R}",
+    "manaValue": 5,
+    "typeLine": "Legendary Creature — Otter Wizard",
+    "oracleText": "Whenever you cast a spell, if it's the first instant spell, the first sorcery spell, or the first Otter spell other than Alania you've cast this turn, you may have target opponent draw a card. If you do, copy that spell. You may choose new targets for the copy.",
+    "colors": [
+     "R",
+     "U"
+    ],
+    "colorIdentity": [
+     "R",
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "blb",
+    "collectorNumber": "204",
+    "artist": "Joshua Raphael",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever you cast a spell, if it's the first instant spell, the first sorcery spell, or the first Otter spell other than Alania you've cast this turn, you may have target opponent draw a card. If you do, copy that spell. You may choose new targets for the copy.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [],
+        "notTypes": []
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "adversaire",
+          "player": true,
+          "opponent": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "draw",
+          "who": {
+           "target": 0
+          },
+          "count": 1
+         },
+         {
+          "type": "copySpell",
+          "newTargets": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true,
+       "si": [
+        {
+         "de": "lance",
+         "premier": [
+          {
+           "filtre": {
+            "types": [
+             "instant"
+            ],
+            "notTypes": []
+           }
+          },
+          {
+           "filtre": {
+            "types": [
+             "sorcery"
+            ],
+            "notTypes": []
+           }
+          },
+          {
+           "filtre": {
+            "types": [],
+            "notTypes": [],
+            "subtypes": [
+             "Otter"
+            ]
+           },
+           "saufSoi": true
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "a76e8ab8-33bf-4a5a-b6a2-7046301b6c31",
+    "oracleId": "dcd5ab1b-adc5-486e-a1e0-636af6ee9470",
+    "name": "Ashnod the Uncaring",
+    "manaCost": "{2}{U}{B}{R}",
+    "manaValue": 5,
+    "typeLine": "Legendary Creature — Human Artificer",
+    "oracleText": "Deathtouch\nWhenever you activate an ability of an artifact or creature that isn't a mana ability, if one or more permanents were sacrificed to activate it, you may copy that ability. You may choose new targets for the copy. (Sacrificing an artifact for mana to activate an ability doesn't count.)",
+    "colors": [
+     "B",
+     "R",
+     "U"
+    ],
+    "colorIdentity": [
+     "B",
+     "R",
+     "U"
+    ],
+    "keywords": [
+     "Deathtouch"
+    ],
+    "commanderLegality": "legal",
+    "set": "brc",
+    "collectorNumber": "4",
+    "artist": "Kieran Yanner",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever you activate an ability of an artifact or creature that isn't a mana ability, if one or more permanents were sacrificed to activate it, you may copy that ability. You may choose new targets for the copy.",
+       "condition": {
+        "on": "evenement",
+        "quoi": {
+         "ev": "active",
+         "par": "you",
+         "source": {
+          "types": [
+           "artifact",
+           "creature"
+          ],
+          "notTypes": []
+         }
+        }
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "copyEventAbility",
+          "newTargets": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true,
+       "si": [
+        {
+         "de": "activee",
+         "sacrifie": true
+        }
+       ]
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "6261e89a-dbf1-481a-823e-6bb00be57195",
+    "oracleId": "70e10cb9-ae27-4dba-9a0d-34a78f924774",
+    "name": "Aziza, Mage Tower Captain",
+    "manaCost": "{R}{W}",
+    "manaValue": 2,
+    "typeLine": "Legendary Creature — Djinn Sorcerer",
+    "oracleText": "Whenever you cast an instant or sorcery spell, you may tap three untapped creatures you control. If you do, copy that spell. You may choose new targets for the copy.",
+    "colors": [
+     "R",
+     "W"
+    ],
+    "colorIdentity": [
+     "R",
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "sos",
+    "collectorNumber": "174",
+    "artist": "Aurore Folny",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever you cast an instant or sorcery spell, you may tap three untapped creatures you control. If you do, copy that spell. You may choose new targets for the copy.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [
+         "instant",
+         "sorcery"
+        ],
+        "notTypes": []
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "mayPayCost",
+          "cost": {
+           "text": "tap three untapped creatures you control",
+           "tapOthers": {
+            "count": 3,
+            "filter": {
+             "types": [
+              "creature"
+             ],
+             "notTypes": [],
+             "controller": "you",
+             "state": "untapped"
+            }
+           }
+          }
+         },
+         {
+          "type": "copySpell",
+          "ifPaid": true,
+          "newTargets": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "2b5e4c5d-7d1d-4426-8351-35c12e29d9c3",
+    "oracleId": "1f18e63d-ab1f-426c-afd5-ce89433394ca",
+    "name": "Banish into Fable",
+    "manaCost": "{4}{W}{U}",
+    "manaValue": 6,
+    "typeLine": "Instant",
+    "oracleText": "When you cast this spell from your hand, copy it if you control an artifact, then copy it if you control an enchantment. You may choose new targets for the copies.\nReturn target nonland permanent to its owner's hand. You create a 2/2 white Knight creature token with vigilance.",
+    "colors": [
+     "U",
+     "W"
+    ],
+    "colorIdentity": [
+     "U",
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "eld",
+    "collectorNumber": "325",
+    "artist": "Colin Boyer",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "permanent non-terrain",
+       "permanent": {
+        "types": [],
+        "notTypes": [
+         "land"
+        ]
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "bounce",
+       "target": 0
+      },
+      {
+       "type": "token",
+       "count": 1,
+       "token": {
+        "power": "2",
+        "toughness": "2",
+        "colors": [
+         "W"
+        ],
+        "subtypes": [
+         "Knight"
+        ],
+        "keywords": [
+         "Vigilance"
+        ],
+        "artifact": false
+       },
+       "tapped": false,
+       "who": "you"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "8f1801f2-ea6e-4196-858e-2afc456cf6a0",
+    "oracleId": "fa09e18c-e7cf-4f08-9cc4-324e36594063",
+    "name": "Beamsplitter Mage",
+    "manaCost": "{U}{R}",
+    "manaValue": 2,
+    "typeLine": "Creature — Vedalken Wizard",
+    "oracleText": "Whenever you cast an instant or sorcery spell that targets only this creature, if you control one or more other creatures that spell could target, choose one of those creatures. Copy that spell. The copy targets the chosen creature.",
+    "colors": [
+     "R",
+     "U"
+    ],
+    "colorIdentity": [
+     "R",
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "grn",
+    "collectorNumber": "155",
+    "artist": "Svetlin Velinov",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever you cast an instant or sorcery spell that targets only this creature, if you control one or more other creatures that spell could target, choose one of those creatures. Copy that spell. The copy targets the chosen creature.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [
+         "instant",
+         "sorcery"
+        ],
+        "notTypes": [],
+        "targetsOnlySelf": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "copiePourCibles",
+          "vers": "une",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "e21aa266-4264-4e02-9403-02930e641573",
+    "oracleId": "40ab2b22-9cf6-4a73-a05f-6ce496d10bf7",
+    "name": "Bonus Round",
+    "manaCost": "{1}{R}{R}",
+    "manaValue": 3,
+    "typeLine": "Sorcery",
+    "oracleText": "Until end of turn, whenever a player casts an instant or sorcery spell, that player copies it and may choose new targets for the copy.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "bbd",
+    "collectorNumber": "56",
+    "artist": "Lake Hurwitz",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "delayedTrigger",
+       "text": "Whenever a player casts an instant or sorcery spell, that player copies it and may choose new targets for the copy.",
+       "once": false
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "3cc95fd4-901e-4a96-9c20-9e8ecf5cfb7c",
+    "oracleId": "494dc919-e429-491b-b19b-5037499e2dd6",
+    "name": "Bygone Marvels",
+    "manaCost": "{G}{G}",
+    "manaValue": 2,
+    "typeLine": "Sorcery",
+    "oracleText": "Descend 8 — When you cast this spell, if there are eight or more permanent cards in your graveyard, copy this spell twice. You may choose new targets for the copies.\nReturn target permanent card from your graveyard to your hand. Exile Bygone Marvels.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Descend"
+    ],
+    "commanderLegality": "legal",
+    "set": "lcc",
+    "collectorNumber": "89",
+    "artist": "Constantin Marin",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "carte de permanent de ton cimetière",
+       "graveyard": {
+        "types": [
+         "artifact",
+         "creature",
+         "enchantment",
+         "land",
+         "planeswalker",
+         "battle"
+        ],
+        "whose": "you",
+        "permanent": "any"
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "fromGraveyard",
+       "target": 0,
+       "to": "hand"
+      }
+     ],
+     "unknown": [],
+     "exileSelf": true
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "0cda4235-4dce-48fe-a8a5-2a952dedbe25",
+    "oracleId": "61495793-b0c7-40a5-ad3e-9df8e2b8096b",
+    "name": "Choreographed Sparks",
+    "manaCost": "{R}{R}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "This spell can't be copied.\nChoose one or both —\n• Copy target instant or sorcery spell you control. You may choose new targets for the copy.\n• Copy target creature spell you control. The copy gains haste and \"At the beginning of the end step, sacrifice this token.\"",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "sos",
+    "collectorNumber": "111",
+    "artist": "Paolo Parente",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [],
+     "unknown": [],
+     "modes": {
+      "min": 1,
+      "max": 2,
+      "list": [
+       {
+        "label": "Copy target instant or sorcery spell you control. You may choose new targets for the copy.",
+        "effects": [
+         {
+          "type": "copyStackSpell",
+          "target": 0,
+          "times": 1,
+          "newTargets": true
+         }
+        ],
+        "targets": [
+         {
+          "label": "sort d'éphémère ou de rituel que tu contrôles",
+          "spell": {
+           "types": [
+            "instant",
+            "sorcery"
+           ],
+           "notTypes": [],
+           "youControl": true
+          }
+         }
+        ]
+       },
+       {
+        "label": "Copy target creature spell you control. The copy gains haste and \"At the beginning of the end step, sacrifice this token.\"",
+        "effects": [
+         {
+          "type": "copyStackSpell",
+          "target": 0,
+          "times": 1,
+          "permanentGains": {
+           "keywords": [
+            "haste"
+           ],
+           "abilities": [
+            "At the beginning of the end step, sacrifice this permanent."
+           ]
+          }
+         }
+        ],
+        "targets": [
+         {
+          "label": "sort de créature que tu contrôles",
+          "spell": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "youControl": true
+          }
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "147dbe42-665a-4e21-b405-d17554d5efcf",
+    "oracleId": "c99bac4b-7eec-4fdf-b344-0cf9639ff073",
+    "name": "Curse of Echoes",
+    "manaCost": "{4}{U}",
+    "manaValue": 5,
+    "typeLine": "Enchantment — Aura Curse",
+    "oracleText": "Enchant player\nWhenever enchanted player casts an instant or sorcery spell, each other player may copy that spell and may choose new targets for the copy they control.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "dka",
+    "collectorNumber": "34",
+    "artist": "Slawomir Maniak",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever enchanted player casts an instant or sorcery spell, each other player may copy that spell and may choose new targets for the copy they control.",
+       "condition": {
+        "on": "cast",
+        "whose": "any",
+        "types": [
+         "instant",
+         "sorcery"
+        ],
+        "notTypes": [],
+        "joueurEnchante": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "copySpell",
+          "copieurs": "autres",
+          "facultatif": true,
+          "newTargets": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "70cf8d2b-5220-4fe9-b39d-6700f0b27cca",
+    "oracleId": "1c9f2b6e-a0eb-493e-8c43-3a14f6d95a53",
+    "name": "Donal, Herald of Wings",
+    "manaCost": "{2}{U}{U}",
+    "manaValue": 4,
+    "typeLine": "Legendary Creature — Human Wizard",
+    "oracleText": "Whenever you cast a nonlegendary creature spell with flying, you may copy it, except the copy is a 1/1 Spirit in addition to its other types. Do this only once each turn. (The copy becomes a token.)",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "voc",
+    "collectorNumber": "3",
+    "artist": "Wayne Reynolds",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever you cast a nonlegendary creature spell with flying, you may copy it, except the copy is a 1/1 Spirit in addition to its other types. Do this only once each turn.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "keyword": "flying",
+        "notLegendary": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "copySpell",
+          "except": {
+           "power": "1",
+           "toughness": "1",
+           "subtypes": [
+            "Spirit"
+           ]
+          },
+          "once": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "c3d35413-8742-4443-8859-93c91112978d",
+    "oracleId": "ece44a82-dcf0-4439-bdd9-a09c99a6f159",
+    "name": "Double Major",
+    "manaCost": "{G}{U}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Copy target creature spell you control, except it isn't legendary if the spell is legendary. (A copy of a creature spell becomes a token.)",
+    "colors": [
+     "G",
+     "U"
+    ],
+    "colorIdentity": [
+     "G",
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "stx",
+    "collectorNumber": "179",
+    "artist": "Suzanne Helmigh",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "sort de créature que tu contrôles",
+       "spell": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "youControl": true
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "copyStackSpell",
+       "target": 0,
+       "times": 1,
+       "except": {
+        "nonLegendary": true
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "cd9b9be6-0143-467c-8a2a-937ecafe0473",
+    "oracleId": "1091c83a-a4b9-457f-a69a-9a44a7e10759",
+    "name": "Echo, Perceptive Prodigy",
+    "manaCost": "{2}{U}",
+    "manaValue": 3,
+    "typeLine": "Legendary Creature — Human Hero",
+    "oracleText": "Vigilance\n{1}, {T}: Copy target activated or triggered ability you control from a creature source. You may choose new targets for the copy. (Mana abilities can't be targeted.)",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Vigilance"
+    ],
+    "commanderLegality": "legal",
+    "set": "msh",
+    "collectorNumber": "51",
+    "artist": "Jurijus Chitrovas",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{1}, {T}: Copy target activated or triggered ability you control from a creature source. You may choose new targets for the copy.",
+       "costText": "{1}, {T}",
+       "cost": {
+        "mana": "{1}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "capacité activée ou déclenchée que tu contrôles d'une source de créature",
+          "stackAbility": {
+           "activated": true,
+           "triggered": true,
+           "youControl": true,
+           "sourceTypes": [
+            "creature"
+           ]
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "copyTriggered",
+          "target": 0,
+          "times": 1,
+          "newTargets": true
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "61d23407-9fe0-4cbf-b4b5-bc1e132c36e4",
+    "oracleId": "23e6df25-90db-42a4-8658-e592e67be15e",
+    "name": "Errant, Street Artist",
+    "manaCost": "{U}",
+    "manaValue": 1,
+    "typeLine": "Legendary Creature — Human Rogue",
+    "oracleText": "Flash\nDefender, haste\n{1}{U}, {T}: Copy target spell you control that wasn't cast. You may choose new targets for the copy.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Haste",
+     "Flash",
+     "Defender"
+    ],
+    "commanderLegality": "legal",
+    "set": "snc",
+    "collectorNumber": "41",
+    "artist": "Justine Cruz",
+    "duelLegality": "legal",
+    "power": "0",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{1}{U}, {T}: Copy target spell you control that wasn't cast. You may choose new targets for the copy.",
+       "costText": "{1}{U}, {T}",
+       "cost": {
+        "mana": "{1}{U}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "sort que tu contrôles qui n'a pas été lancé",
+          "spell": {
+           "types": [],
+           "notTypes": [],
+           "pasLance": true,
+           "youControl": true
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "copyStackSpell",
+          "target": 0,
+          "times": 1,
+          "newTargets": true
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "65c091fa-00a8-4f20-8148-46db3fc3c67d",
+    "oracleId": "af6f771f-5154-4fb3-8ed4-768d71eea568",
+    "name": "Expansion // Explosion",
+    "manaCost": "{U/R}{U/R} // {X}{U}{U}{R}{R}",
+    "manaValue": 6,
+    "typeLine": "Instant // Instant",
+    "oracleText": "Copy target instant or sorcery spell with mana value 4 or less. You may choose new targets for the copy.\n//\nExplosion deals X damage to any target. Target player draws X cards.",
+    "colors": [
+     "R",
+     "U"
+    ],
+    "colorIdentity": [
+     "R",
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "tdc",
+    "collectorNumber": "287",
+    "artist": "Deruchenko Alexander",
+    "duelLegality": "legal",
+    "faces": [
+     {
+      "name": "Expansion",
+      "manaCost": "{U/R}{U/R}",
+      "typeLine": "Instant",
+      "oracleText": "Copy target instant or sorcery spell with mana value 4 or less. You may choose new targets for the copy.",
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/6/5/65c091fa-00a8-4f20-8148-46db3fc3c67d.jpg?1783907029",
+       "normal": "https://cards.scryfall.io/normal/front/6/5/65c091fa-00a8-4f20-8148-46db3fc3c67d.jpg?1783907029",
+       "large": "https://cards.scryfall.io/large/front/6/5/65c091fa-00a8-4f20-8148-46db3fc3c67d.jpg?1783907029",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/6/5/65c091fa-00a8-4f20-8148-46db3fc3c67d.jpg?1783907029"
+      }
+     },
+     {
+      "name": "Explosion",
+      "manaCost": "{X}{U}{U}{R}{R}",
+      "typeLine": "Instant",
+      "oracleText": "Explosion deals X damage to any target. Target player draws X cards.",
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/6/5/65c091fa-00a8-4f20-8148-46db3fc3c67d.jpg?1783907029",
+       "normal": "https://cards.scryfall.io/normal/front/6/5/65c091fa-00a8-4f20-8148-46db3fc3c67d.jpg?1783907029",
+       "large": "https://cards.scryfall.io/large/front/6/5/65c091fa-00a8-4f20-8148-46db3fc3c67d.jpg?1783907029",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/6/5/65c091fa-00a8-4f20-8148-46db3fc3c67d.jpg?1783907029"
+      }
+     }
+    ]
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "sort d'éphémère ou de rituel (valeur de mana ≤ une quantité)",
+       "spell": {
+        "types": [
+         "instant",
+         "sorcery"
+        ],
+        "notTypes": [],
+        "threshold": {
+         "stat": "manaValue",
+         "cmp": "le",
+         "amount": 4
+        }
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "copyStackSpell",
+       "target": 0,
+       "times": 1,
+       "newTargets": true
+      }
+     ],
+     "unknown": []
+    },
+    {
+     "targets": [
+      {
+       "label": "n'importe quelle cible",
+       "player": true,
+       "permanent": {
+        "types": [
+         "creature",
+         "planeswalker",
+         "battle"
+        ],
+        "notTypes": []
+       }
+      },
+      {
+       "label": "joueur",
+       "player": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": "X"
+      },
+      {
+       "type": "draw",
+       "who": {
+        "target": 1
+       },
+       "count": "X"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "f3c7f177-1a21-4e35-b3bb-88a7b63e6bbe",
+    "oracleId": "f42c0b5b-7a86-4f79-a5d3-859ec25ed870",
+    "name": "Exterminator Magmarch",
+    "manaCost": "{2}{B}{R}",
+    "manaValue": 4,
+    "typeLine": "Artifact Creature — Phyrexian Construct",
+    "oracleText": "Whenever you cast an instant or sorcery spell that targets only a single nonland permanent an opponent controls, if another opponent controls one or more nonland permanents that spell could target, choose one of those permanents. Copy that spell. The copy targets the chosen permanent.\n{1}{B}: Regenerate this creature.",
+    "colors": [
+     "B",
+     "R"
+    ],
+    "colorIdentity": [
+     "B",
+     "R"
+    ],
+    "keywords": [
+     "Regenerate"
+    ],
+    "commanderLegality": "legal",
+    "set": "m3c",
+    "collectorNumber": "72",
+    "artist": "Monztre",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever you cast an instant or sorcery spell that targets only a single nonland permanent an opponent controls, if another opponent controls one or more nonland permanents that spell could target, choose one of those permanents. Copy that spell. The copy targets the chosen permanent.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [
+         "instant",
+         "sorcery"
+        ],
+        "notTypes": [],
+        "targets": {
+         "filter": {
+          "types": [],
+          "notTypes": [
+           "land"
+          ],
+          "controller": "opponent"
+         }
+        },
+        "singleTarget": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "copiePourCibles",
+          "vers": "une",
+          "filter": {
+           "types": [],
+           "notTypes": [
+            "land"
+           ],
+           "controller": "opponent"
+          },
+          "autreAdversaire": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "{1}{B}: Regenerate this creature.",
+       "costText": "{1}{B}",
+       "cost": {
+        "mana": "{1}{B}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "regenerate"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "7777fac1-7bf5-4454-960d-26ec3183e392",
+    "oracleId": "52ec472e-a745-4e25-b9a7-8e1eb8873594",
+    "name": "Fin Fang Foom",
+    "manaCost": "{2}{R}{R}",
+    "manaValue": 4,
+    "typeLine": "Legendary Creature — Alien Dragon Villain",
+    "oracleText": "Flying\nWhenever you cast an instant or sorcery spell that targets an artifact or land, copy that spell. You may choose new targets for the copy. Put two +1/+1 counters on Fin Fang Foom.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "msh",
+    "collectorNumber": "129",
+    "artist": "Filipe Pagliuso",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever you cast an instant or sorcery spell that targets an artifact or land, copy that spell. You may choose new targets for the copy. Put two +1/+1 counters on Fin Fang Foom.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [
+         "instant",
+         "sorcery"
+        ],
+        "notTypes": [],
+        "targets": {
+         "filter": {
+          "types": [
+           "artifact",
+           "land"
+          ],
+          "notTypes": []
+         }
+        }
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "copySpell",
+          "newTargets": true
+         },
+         {
+          "type": "counterSelf",
+          "kind": "+1/+1",
+          "count": 2
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "e4ff994a-bddd-486d-9a7b-a8959b4cf1dd",
+    "oracleId": "50c53ae0-51ba-4046-ac74-87c65e688032",
+    "name": "Fork",
+    "manaCost": "{R}{R}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Copy target instant or sorcery spell, except that the copy is red. You may choose new targets for the copy.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "me4",
+    "collectorNumber": "116",
+    "artist": "Amy Weber",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "sort d'éphémère ou de rituel",
+       "spell": {
+        "types": [
+         "instant",
+         "sorcery"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "copyStackSpell",
+       "target": 0,
+       "times": 1,
+       "except": {
+        "setColors": [
+         "R"
+        ]
+       },
+       "newTargets": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "e78eda51-255a-4421-9b6f-025a432e9df9",
+    "oracleId": "4c340b82-22e1-445a-b236-82471b442031",
+    "name": "Frontline Heroism",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "typeLine": "Enchantment",
+    "oracleText": "When this enchantment enters, create a 1/1 red Soldier creature token with haste.\nWhenever you cast a spell that targets only a single creature you control, create a 1/1 red Soldier creature token with haste, then copy that spell. The copy targets that token.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "j25",
+    "collectorNumber": "15",
+    "artist": "Fajareka Setiawan",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this enchantment enters, create a 1/1 red Soldier creature token with haste.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "token",
+          "count": 1,
+          "token": {
+           "power": "1",
+           "toughness": "1",
+           "colors": [
+            "R"
+           ],
+           "subtypes": [
+            "Soldier"
+           ],
+           "keywords": [
+            "Haste"
+           ],
+           "artifact": false
+          },
+          "tapped": false
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Whenever you cast a spell that targets only a single creature you control, create a 1/1 red Soldier creature token with haste, then copy that spell. The copy targets that token.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [],
+        "notTypes": [],
+        "targets": {
+         "filter": {
+          "types": [
+           "creature"
+          ],
+          "notTypes": [],
+          "controller": "you"
+         }
+        },
+        "singleTarget": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "token",
+          "count": 1,
+          "token": {
+           "power": "1",
+           "toughness": "1",
+           "colors": [
+            "R"
+           ],
+           "subtypes": [
+            "Soldier"
+           ],
+           "keywords": [
+            "Haste"
+           ],
+           "artifact": false
+          },
+          "tapped": false
+         },
+         {
+          "type": "copiePourCibles",
+          "vers": "jeton"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "a3957b43-4d7e-41f9-b7a1-6f57d6603ab8",
+    "oracleId": "ef9a8bdc-3361-440d-89f6-0bf5ff7a09e8",
+    "name": "Garruk, Apex Predator",
+    "manaCost": "{5}{B}{G}",
+    "manaValue": 7,
+    "typeLine": "Legendary Planeswalker — Garruk",
+    "oracleText": "+1: Destroy another target planeswalker.\n+1: Create a 3/3 black Beast creature token with deathtouch.\n−3: Destroy target creature. You gain life equal to its toughness.\n−8: Target opponent gets an emblem with \"Whenever a creature attacks you, it gets +5/+5 and gains trample until end of turn.\"",
+    "colors": [
+     "B",
+     "G"
+    ],
+    "colorIdentity": [
+     "B",
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "m15",
+    "collectorNumber": "210",
+    "artist": "Tyler Jacobson",
+    "duelLegality": "legal",
+    "loyalty": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "+1: Destroy another target planeswalker.",
+       "costText": "+1",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "loyalty": 1
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "planeswalker",
+          "permanent": {
+           "types": [
+            "planeswalker"
+           ],
+           "notTypes": []
+          },
+          "another": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "destroy",
+          "target": 0
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "+1: Create a 3/3 black Beast creature token with deathtouch.",
+       "costText": "+1",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "loyalty": 1
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "token",
+          "count": 1,
+          "token": {
+           "power": "3",
+           "toughness": "3",
+           "colors": [
+            "B"
+           ],
+           "subtypes": [
+            "Beast"
+           ],
+           "keywords": [
+            "Deathtouch"
+           ],
+           "artifact": false
+          },
+          "tapped": false
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "−3: Destroy target creature. You gain life equal to its toughness.",
+       "costText": "−3",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "loyalty": -3
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "destroy",
+          "target": 0
+         },
+         {
+          "type": "life",
+          "who": "you",
+          "amount": {
+           "q": {
+            "stat": "toughness",
+            "of": 0
+           }
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "−8: Target opponent gets an emblem with \"Whenever a creature attacks you, it gets +5/+5 and gains trample until end of turn.\"",
+       "costText": "−8",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "loyalty": -8
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "adversaire",
+          "player": true,
+          "opponent": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "emblem",
+          "text": "Whenever a creature attacks you, it gets +5/+5 and gains trample until end of turn.",
+          "who": {
+           "target": 0
+          },
+          "duration": "forever"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "cce4eb99-d960-4ab7-911a-bb4ea74d1775",
+    "oracleId": "61586052-7d69-489c-84c4-0359228d131b",
+    "name": "Gogo, Master of Mimicry",
+    "manaCost": "{2}{U}",
+    "manaValue": 3,
+    "typeLine": "Legendary Creature — Wizard",
+    "oracleText": "{X}{X}, {T}: Copy target activated or triggered ability you control X times. You may choose new targets for the copies. This ability can't be copied and X can't be 0. (Mana abilities can't be targeted.)",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "fin",
+    "collectorNumber": "54",
+    "artist": "Thea Dumitriu",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{X}{X}, {T}: Copy target activated or triggered ability you control X times. You may choose new targets for the copies. This ability can't be copied and X can't be 0.",
+       "costText": "{X}{X}, {T}",
+       "cost": {
+        "mana": "{X}{X}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false,
+        "xMin": 1
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "capacité activée ou déclenchée que tu contrôles",
+          "stackAbility": {
+           "activated": true,
+           "triggered": true,
+           "youControl": true
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "copyTriggered",
+          "target": 0,
+          "times": "X",
+          "newTargets": true
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "90d0d1e6-adb1-4d37-94f5-d80aab7e65b8",
+    "oracleId": "80d1866f-b5a5-42c6-b81a-851a34ec0cd9",
+    "name": "Herald of Ilharg",
+    "manaCost": "{2}{R}{G}",
+    "manaValue": 4,
+    "typeLine": "Creature — Boar Beast",
+    "oracleText": "Trample\nWhenever you cast a creature spell, put two +1/+1 counters on this creature. If that spell has mana value 5 or greater, this creature deals damage equal to the number of counters on it to each opponent.",
+    "colors": [
+     "G",
+     "R"
+    ],
+    "colorIdentity": [
+     "G",
+     "R"
+    ],
+    "keywords": [
+     "Trample"
+    ],
+    "commanderLegality": "legal",
+    "set": "clu",
+    "collectorNumber": "34",
+    "artist": "Dan Murayama Scott",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever you cast a creature spell, put two +1/+1 counters on this creature. If that spell has mana value 5 or greater, this creature deals damage equal to the number of counters on it to each opponent.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterSelf",
+          "kind": "+1/+1",
+          "count": 2
+         },
+         {
+          "type": "damageGroup",
+          "permanents": [],
+          "players": "opponents",
+          "amount": {
+           "q": {
+            "count": {
+             "kind": "selfCounters",
+             "counter": "*"
+            }
+           }
+          },
+          "ifEventSpellMv": {
+           "min": 5
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "88d50518-5cfc-45de-a125-acabf97b8743",
+    "oracleId": "f97e405d-4c24-4d4d-9e19-e349c073113c",
+    "name": "Hive Mind",
+    "manaCost": "{5}{U}",
+    "manaValue": 6,
+    "typeLine": "Enchantment",
+    "oracleText": "Whenever a player casts an instant or sorcery spell, each other player copies that spell. Each of those players may choose new targets for their copy.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "m10",
+    "collectorNumber": "54",
+    "artist": "Steve Argyle",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever a player casts an instant or sorcery spell, each other player copies that spell. Each of those players may choose new targets for their copy.",
+       "condition": {
+        "on": "cast",
+        "whose": "any",
+        "types": [
+         "instant",
+         "sorcery"
+        ],
+        "notTypes": []
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "copySpell",
+          "copieurs": "autres",
+          "newTargets": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d29bb432-1ca6-4305-b6d3-d7afe06c6c69",
+    "oracleId": "3846b499-59c8-4e77-b46a-1d697bcbded7",
+    "name": "Ink-Treader Nephilim",
+    "manaCost": "{R}{G}{W}{U}",
+    "manaValue": 4,
+    "typeLine": "Creature — Nephilim",
+    "oracleText": "Whenever a player casts an instant or sorcery spell, if that spell targets only this creature, copy the spell for each other creature that spell could target. Each copy targets a different one of those creatures.",
+    "colors": [
+     "G",
+     "R",
+     "U",
+     "W"
+    ],
+    "colorIdentity": [
+     "G",
+     "R",
+     "U",
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "gpt",
+    "collectorNumber": "117",
+    "artist": "Christopher Moeller",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever a player casts an instant or sorcery spell, if that spell targets only this creature, copy the spell for each other creature that spell could target. Each copy targets a different one of those creatures.",
+       "condition": {
+        "on": "cast",
+        "whose": "any",
+        "types": [
+         "instant",
+         "sorcery"
+        ],
+        "notTypes": []
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "copiePourCibles",
+          "vers": "chaque",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "si": [
+        {
+         "de": "lance",
+         "cibleSoiSeul": true
+        }
+       ]
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "17f4a1aa-395f-423c-b70c-00cf178bb84d",
+    "oracleId": "d427e61d-5b30-4d2a-bad2-2e7f016036ca",
+    "name": "Island of Wak-Wak",
+    "manaCost": "",
+    "manaValue": 0,
+    "typeLine": "Land",
+    "oracleText": "{T}: Target creature with flying has base power 0 until end of turn.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "me1",
+    "collectorNumber": "176",
+    "artist": "Douglas Shuler",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{T}: Target creature with flying has base power 0 until end of turn.",
+       "costText": "{T}",
+       "cost": {
+        "mana": "",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature avec vol",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "withKeyword": "flying"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "setBasePT",
+          "target": 0,
+          "power": 0,
+          "forceSeule": true
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d94c15b7-6c8f-45a6-8734-975e3e3b790c",
+    "oracleId": "55ad6a6b-1c44-4397-86ae-dd9221892b22",
+    "name": "Ivy, Gleeful Spellthief",
+    "manaCost": "{G}{U}",
+    "manaValue": 2,
+    "typeLine": "Legendary Creature — Faerie Rogue",
+    "oracleText": "Flying\nWhenever a player casts a spell that targets only a single creature other than Ivy, you may copy that spell. The copy targets Ivy. (A copy of an Aura spell becomes a token.)",
+    "colors": [
+     "G",
+     "U"
+    ],
+    "colorIdentity": [
+     "G",
+     "U"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "dmu",
+    "collectorNumber": "201",
+    "artist": "Evyn Fong",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever a player casts a spell that targets only a single creature other than Ivy, you may copy that spell. The copy targets Ivy.",
+       "condition": {
+        "on": "cast",
+        "whose": "any",
+        "types": [],
+        "notTypes": [],
+        "cibleAutre": true,
+        "targets": {
+         "filter": {
+          "types": [
+           "creature"
+          ],
+          "notTypes": []
+         }
+        },
+        "singleTarget": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "copiePourCibles",
+          "vers": "source"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "5058ac2d-7b16-4b1c-acdd-e328bc5adc1a",
+    "oracleId": "34778e85-cd02-40c8-855c-4f4529aa458b",
+    "name": "Izzet Guildmage",
+    "manaCost": "{U/R}{U/R}",
+    "manaValue": 2,
+    "typeLine": "Creature — Human Wizard",
+    "oracleText": "({U/R} can be paid with either {U} or {R}.)\n{2}{U}: Copy target instant spell you control with mana value 2 or less. You may choose new targets for the copy.\n{2}{R}: Copy target sorcery spell you control with mana value 2 or less. You may choose new targets for the copy.",
+    "colors": [
+     "R",
+     "U"
+    ],
+    "colorIdentity": [
+     "R",
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "rvr",
+    "collectorNumber": "191",
+    "artist": "Jim Murray",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{2}{U}: Copy target instant spell you control with mana value 2 or less. You may choose new targets for the copy.",
+       "costText": "{2}{U}",
+       "cost": {
+        "mana": "{2}{U}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "sort d'éphémère que tu contrôles (valeur de mana ≤ une quantité)",
+          "spell": {
+           "types": [
+            "instant"
+           ],
+           "notTypes": [],
+           "threshold": {
+            "stat": "manaValue",
+            "cmp": "le",
+            "amount": 2
+           },
+           "youControl": true
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "copyStackSpell",
+          "target": 0,
+          "times": 1,
+          "newTargets": true
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "{2}{R}: Copy target sorcery spell you control with mana value 2 or less. You may choose new targets for the copy.",
+       "costText": "{2}{R}",
+       "cost": {
+        "mana": "{2}{R}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "sort de rituel que tu contrôles (valeur de mana ≤ une quantité)",
+          "spell": {
+           "types": [
+            "sorcery"
+           ],
+           "notTypes": [],
+           "threshold": {
+            "stat": "manaValue",
+            "cmp": "le",
+            "amount": 2
+           },
+           "youControl": true
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "copyStackSpell",
+          "target": 0,
+          "times": 1,
+          "newTargets": true
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "c0ab07d6-b7c3-4129-9aef-cfdcfabec4b2",
+    "oracleId": "5998f07e-01f9-4d02-94dd-867c7166463f",
+    "name": "Jackal, Genius Geneticist",
+    "manaCost": "{G}{U}",
+    "manaValue": 2,
+    "typeLine": "Legendary Creature — Human Scientist Villain",
+    "oracleText": "Trample\nWhenever you cast a creature spell with mana value equal to Jackal's power, copy that spell, except the copy isn't legendary. Then put a +1/+1 counter on Jackal. (The copy becomes a token.)",
+    "colors": [
+     "G",
+     "U"
+    ],
+    "colorIdentity": [
+     "G",
+     "U"
+    ],
+    "keywords": [
+     "Trample"
+    ],
+    "commanderLegality": "legal",
+    "set": "spm",
+    "collectorNumber": "131",
+    "artist": "Pavel Kolomeyets",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever you cast a creature spell with mana value equal to Jackal's power, copy that spell, except the copy isn't legendary. Then put a +1/+1 counter on Jackal.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "forceSource": "eq"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "copySpell",
+          "except": {
+           "nonLegendary": true
+          }
+         },
+         {
+          "type": "counterSelf",
+          "kind": "+1/+1",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "f990cd78-2165-446f-a116-ae55d7a0f00d",
+    "oracleId": "b8501a37-23e4-4873-80cb-d1c0f6c95155",
+    "name": "Kalamax, the Stormsire",
+    "manaCost": "{1}{G}{U}{R}",
+    "manaValue": 4,
+    "typeLine": "Legendary Creature — Elemental Dinosaur",
+    "oracleText": "Whenever you cast your first instant spell each turn, if Kalamax is tapped, copy that spell. You may choose new targets for the copy.\nWhenever you copy an instant spell, put a +1/+1 counter on Kalamax.",
+    "colors": [
+     "G",
+     "R",
+     "U"
+    ],
+    "colorIdentity": [
+     "G",
+     "R",
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "c20",
+    "collectorNumber": "9",
+    "artist": "Nicholas Gregory",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever you cast your first instant spell each turn, if Kalamax is tapped, copy that spell. You may choose new targets for the copy.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [
+         "instant"
+        ],
+        "notTypes": [],
+        "nth": 1
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "copySpell",
+          "newTargets": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "ifTapped": true,
+       "optional": false
+      },
+      {
+       "text": "Whenever you copy an instant spell, put a +1/+1 counter on Kalamax.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "copie": true,
+        "types": [
+         "instant"
+        ],
+        "notTypes": []
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterSelf",
+          "kind": "+1/+1",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "07478486-b065-4173-837e-cd3335a0567d",
+    "oracleId": "08bb1f33-b232-4382-a268-4804d4e72d29",
+    "name": "League Guildmage",
+    "manaCost": "{U}{R}",
+    "manaValue": 2,
+    "typeLine": "Creature — Human Wizard",
+    "oracleText": "{3}{U}, {T}: Draw a card.\n{X}{R}, {T}: Copy target instant or sorcery spell you control with mana value X. You may choose new targets for the copy.",
+    "colors": [
+     "R",
+     "U"
+    ],
+    "colorIdentity": [
+     "R",
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "2x2",
+    "collectorNumber": "241",
+    "artist": "Svetlin Velinov",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{3}{U}, {T}: Draw a card.",
+       "costText": "{3}{U}, {T}",
+       "cost": {
+        "mana": "{3}{U}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "draw",
+          "who": "you",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "{X}{R}, {T}: Copy target instant or sorcery spell you control with mana value X. You may choose new targets for the copy.",
+       "costText": "{X}{R}, {T}",
+       "cost": {
+        "mana": "{X}{R}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "sort d'éphémère ou de rituel que tu contrôles (valeur de mana = X)",
+          "spell": {
+           "types": [
+            "instant",
+            "sorcery"
+           ],
+           "notTypes": [],
+           "threshold": {
+            "stat": "manaValue",
+            "cmp": "eq",
+            "amount": "X"
+           },
+           "youControl": true
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "copyStackSpell",
+          "target": 0,
+          "times": 1,
+          "newTargets": true
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "c5e7c856-8b71-44e6-8998-0b0b3ff0ef99",
+    "oracleId": "d514704b-4055-48ed-9da3-e4397fca7576",
+    "name": "Lumaret's Favor",
+    "manaCost": "{1}{G}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Infusion — When you cast this spell, copy it if you gained life this turn. You may choose new targets for the copy.\nTarget creature gets +2/+4 until end of turn.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Infusion"
+    ],
+    "commanderLegality": "legal",
+    "set": "sos",
+    "collectorNumber": "153",
+    "artist": "Mariah Tekulve",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "pumpTarget",
+       "target": 0,
+       "power": 2,
+       "toughness": 4,
+       "keywords": []
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "127f3f4d-93f4-4e52-b3c1-325c3981e0e1",
+    "oracleId": "18f22cc4-e10b-4af0-9c1f-d7d15dbcce63",
+    "name": "Malicious Affliction",
+    "manaCost": "{B}{B}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Morbid — When you cast this spell, if a creature died this turn, you may copy Malicious Affliction and may choose a new target for the copy.\nDestroy target nonblack creature.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Morbid"
+    ],
+    "commanderLegality": "legal",
+    "set": "ema",
+    "collectorNumber": "96",
+    "artist": "Erica Yang",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature non-noire",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "notColors": [
+         "B"
+        ]
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "destroy",
+       "target": 0
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "bf22da0c-5bf5-4c81-9422-671ce17c8ffa",
+    "oracleId": "11dfe74c-bc8e-4d58-b526-41ea5b409135",
+    "name": "Meletis Charlatan",
+    "manaCost": "{2}{U}",
+    "manaValue": 3,
+    "typeLine": "Creature — Human Wizard",
+    "oracleText": "{2}{U}, {T}: The controller of target instant or sorcery spell copies it. That player may choose new targets for the copy.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "ths",
+    "collectorNumber": "54",
+    "artist": "Jason A. Engle",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{2}{U}, {T}: The controller of target instant or sorcery spell copies it. That player may choose new targets for the copy.",
+       "costText": "{2}{U}, {T}",
+       "cost": {
+        "mana": "{2}{U}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "sort d'éphémère ou de rituel",
+          "spell": {
+           "types": [
+            "instant",
+            "sorcery"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "copyStackSpell",
+          "target": 0,
+          "times": 1,
+          "parSonControleur": true,
+          "newTargets": true
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "cf28c75d-1fb3-44cc-b651-5b2830e22add",
+    "oracleId": "5b90f8ed-84b2-4306-9dfa-b5654ea0e4cd",
+    "name": "Mercurial Spelldancer",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Creature — Phyrexian Rogue",
+    "oracleText": "This creature can't be blocked.\nWhenever you cast a noncreature spell, put an oil counter on this creature.\nWhenever this creature deals combat damage to a player, you may remove two oil counters from it. If you do, when you next cast an instant or sorcery spell this turn, copy that spell. You may choose new targets for the copy.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "one",
+    "collectorNumber": "61",
+    "artist": "Marcela Bolívar",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever you cast a noncreature spell, put an oil counter on this creature.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [],
+        "notTypes": [
+         "creature"
+        ]
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterSelf",
+          "kind": "oil",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Whenever this creature deals combat damage to a player, you may remove two oil counters from it. If you do, when you next cast an instant or sorcery spell this turn, copy that spell. You may choose new targets for the copy.",
+       "condition": {
+        "on": "combatDamage",
+        "self": true,
+        "creature": "any",
+        "player": "any"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "mayPayCost",
+          "cost": {
+           "text": "remove two oil counters from it",
+           "removeCounter": {
+            "kind": "oil",
+            "count": 2
+           }
+          }
+         },
+         {
+          "type": "delayedCopyCast",
+          "types": [
+           "instant",
+           "sorcery"
+          ],
+          "ifPaid": true,
+          "newTargets": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "cantBeBlocked"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "949ad3ff-9e80-493c-a3ae-146b919bfcd7",
+    "oracleId": "fc90f74d-11f3-4bd4-b8a1-1cf2ffcd5b73",
+    "name": "Mica, Reader of Ruins",
+    "manaCost": "{3}{R}",
+    "manaValue": 4,
+    "typeLine": "Legendary Creature — Human Artificer",
+    "oracleText": "Ward—Pay 3 life. (Whenever this creature becomes the target of a spell or ability an opponent controls, counter it unless that player pays 3 life.)\nWhenever you cast an instant or sorcery spell, you may sacrifice an artifact. If you do, copy that spell and you may choose new targets for the copy.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Ward"
+    ],
+    "commanderLegality": "legal",
+    "set": "sos",
+    "collectorNumber": "124",
+    "artist": "Josu Hernaiz",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Ward — Pay 3 life",
+       "condition": {
+        "on": "targeted"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterTriggering"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "unless": {
+        "payer": "event",
+        "life": 3
+       }
+      },
+      {
+       "text": "Whenever you cast an instant or sorcery spell, you may sacrifice an artifact. If you do, copy that spell and you may choose new targets for the copy.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [
+         "instant",
+         "sorcery"
+        ],
+        "notTypes": []
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "sacrifice",
+          "filter": {
+           "types": [
+            "artifact"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         },
+         {
+          "type": "copySpell",
+          "newTargets": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "e26b31ce-416f-4309-b591-798cf12175af",
+    "oracleId": "d6494704-54b2-4c80-acb4-184c9815c5f3",
+    "name": "Mirror Sheen",
+    "manaCost": "{1}{U/R}{U/R}",
+    "manaValue": 3,
+    "typeLine": "Enchantment",
+    "oracleText": "{1}{U/R}{U/R}: Copy target instant or sorcery spell that targets you. You may choose new targets for the copy.",
+    "colors": [
+     "R",
+     "U"
+    ],
+    "colorIdentity": [
+     "R",
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "eve",
+    "collectorNumber": "105",
+    "artist": "John Avon",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{1}{U/R}{U/R}: Copy target instant or sorcery spell that targets you. You may choose new targets for the copy.",
+       "costText": "{1}{U/R}{U/R}",
+       "cost": {
+        "mana": "{1}{U/R}{U/R}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "targetsYouPlayer": true,
+          "label": "sort d'éphémère ou de rituel qui te cible",
+          "spell": {
+           "types": [
+            "instant",
+            "sorcery"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "copyStackSpell",
+          "target": 0,
+          "times": 1,
+          "newTargets": true
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "6ba557ab-9d80-4d0a-bddb-ec230cc4437d",
+    "oracleId": "9ea14a03-c6a2-49ec-953d-4249a2c27e1d",
+    "name": "Mirrorwing Dragon",
+    "manaCost": "{3}{R}{R}",
+    "manaValue": 5,
+    "typeLine": "Creature — Dragon",
+    "oracleText": "Flying\nWhenever a player casts an instant or sorcery spell that targets only this creature, that player copies that spell for each other creature they control that the spell could target. Each copy targets a different one of those creatures.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "soc",
+    "collectorNumber": "249",
+    "artist": "Min Yum",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever a player casts an instant or sorcery spell that targets only this creature, that player copies that spell for each other creature they control that the spell could target. Each copy targets a different one of those creatures.",
+       "condition": {
+        "on": "cast",
+        "whose": "any",
+        "types": [
+         "instant",
+         "sorcery"
+        ],
+        "notTypes": [],
+        "targetsOnlySelf": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "copiePourCibles",
+          "vers": "chaque",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          },
+          "parLanceur": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "8faf1d83-3b6b-4e07-a024-3dfd37c29814",
+    "oracleId": "24a7e1d2-0bc9-40a9-a606-f0017bde3dab",
+    "name": "Mizzix, Replica Rider",
+    "manaCost": "{4}{R}",
+    "manaValue": 5,
+    "typeLine": "Legendary Creature — Goblin Wizard",
+    "oracleText": "Flying\nWhenever you cast a spell from anywhere other than your hand, you may pay {1}{U/R}. If you do, copy that spell and you may choose new targets for the copy. If the copy is a permanent spell, it gains haste and \"At the beginning of your end step, sacrifice this permanent.\" (A copy of a permanent spell becomes a token.)",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R",
+     "U"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "j22",
+    "collectorNumber": "35",
+    "artist": "Zoltan Boros",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever you cast a spell from anywhere other than your hand, you may pay {1}{U/R}. If you do, copy that spell and you may choose new targets for the copy. If the copy is a permanent spell, it gains haste and \"At the beginning of your end step, sacrifice this permanent.\"",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [],
+        "notTypes": [],
+        "from": "notHand"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "copySpell",
+          "newTargets": true,
+          "permanentGains": {
+           "keywords": [
+            "haste"
+           ],
+           "abilities": [
+            "At the beginning of your end step, sacrifice ~."
+           ]
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true,
+       "payMana": "{1}{U/R}"
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "31142a36-3676-4ce4-9f5b-d9252fc30739",
+    "oracleId": "34da0b06-565f-4964-b8bc-dd106278e086",
+    "name": "Myojin of Cryptic Dreams",
+    "manaCost": "{5}{U}{U}{U}",
+    "manaValue": 8,
+    "typeLine": "Legendary Creature — Spirit",
+    "oracleText": "Myojin of Cryptic Dreams enters with an indestructible counter on it if you cast it from your hand.\nRemove an indestructible counter from Myojin of Cryptic Dreams: Copy target permanent spell you control three times. (The copies become tokens.)",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "nec",
+    "collectorNumber": "33",
+    "artist": "Yigit Koroglu",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "Remove an indestructible counter from Myojin of Cryptic Dreams: Copy target permanent spell you control three times.",
+       "costText": "Remove an indestructible counter from ~",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "removeCounter": {
+         "kind": "indestructible",
+         "count": 1
+        }
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "sort de permanent que tu contrôles",
+          "spell": {
+           "types": [],
+           "notTypes": [
+            "instant",
+            "sorcery"
+           ],
+           "youControl": true
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "copyStackSpell",
+          "target": 0,
+          "times": 3
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "entersWithCounters",
+       "counter": "indestructible",
+       "count": 1,
+       "condition": "castFromHand"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "5af237ad-9294-47f5-a338-f9ca4fce3e70",
+    "oracleId": "65481ae1-54b2-44d2-91e1-20cd486386da",
+    "name": "Ob Nixilis Reignited",
+    "manaCost": "{3}{B}{B}",
+    "manaValue": 5,
+    "typeLine": "Legendary Planeswalker — Nixilis",
+    "oracleText": "+1: You draw a card and you lose 1 life.\n−3: Destroy target creature.\n−8: Target opponent gets an emblem with \"Whenever a player draws a card, you lose 2 life.\"",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "dsc",
+    "collectorNumber": "152",
+    "artist": "Chris Rahn",
+    "duelLegality": "legal",
+    "loyalty": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "+1: You draw a card and you lose 1 life.",
+       "costText": "+1",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "loyalty": 1
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "draw",
+          "who": "you",
+          "count": 1
+         },
+         {
+          "type": "life",
+          "who": "you",
+          "amount": -1
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "−3: Destroy target creature.",
+       "costText": "−3",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "loyalty": -3
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "destroy",
+          "target": 0
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "−8: Target opponent gets an emblem with \"Whenever a player draws a card, you lose 2 life.\"",
+       "costText": "−8",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "loyalty": -8
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "adversaire",
+          "player": true,
+          "opponent": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "emblem",
+          "text": "Whenever a player draws a card, you lose 2 life.",
+          "who": {
+           "target": 0
+          },
+          "duration": "forever"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "36458554-b8b8-4768-a138-eba615b480af",
+    "oracleId": "c6040e8d-dac3-4bed-8d1d-d7d44aa10c86",
+    "name": "Parnesse, the Subtle Brush",
+    "manaCost": "{2}{U}{B}{R}",
+    "manaValue": 5,
+    "typeLine": "Legendary Creature — Vampire Wizard",
+    "oracleText": "Whenever you or a permanent you control becomes the target of a spell or ability an opponent controls, counter that spell or ability unless that player pays 4 life.\nWhenever you copy a spell, up to one target opponent may also copy that spell. They may choose new targets for that copy.",
+    "colors": [
+     "B",
+     "R",
+     "U"
+    ],
+    "colorIdentity": [
+     "B",
+     "R",
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "ncc",
+    "collectorNumber": "8",
+    "artist": "Svetlin Velinov",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever you or a permanent you control becomes the target of a spell or ability an opponent controls, counter that spell or ability unless that player pays 4 life.",
+       "condition": {
+        "on": "targeted",
+        "by": "opponent",
+        "orYou": true,
+        "filter": {
+         "types": [],
+         "notTypes": [],
+         "controller": "you"
+        }
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterTriggering"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "unless": {
+        "payer": "event",
+        "life": 4
+       }
+      },
+      {
+       "text": "Whenever you copy a spell, up to one target opponent may also copy that spell. They may choose new targets for that copy.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "copie": true,
+        "types": [],
+        "notTypes": []
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "adversaire",
+          "player": true,
+          "opponent": true,
+          "upTo": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "copySpell",
+          "forPlayer": 0,
+          "facultatif": true,
+          "newTargets": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "f85a77d2-e11e-44bc-a1e7-d783cd49d714",
+    "oracleId": "a5424e33-ff4e-4c82-8aa9-9d25ced7830a",
+    "name": "Photon Blast Barrage",
+    "manaCost": "{X}{R}{R}",
+    "manaValue": 2,
+    "typeLine": "Sorcery",
+    "oracleText": "When you cast this spell, copy it X times. You may choose new targets for the copies.\nPhoton Blast Barrage deals 1 damage to target creature.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "msh",
+    "collectorNumber": "147",
+    "artist": "Immanuela Crovius",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 1
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "c72527ef-ac05-44c8-8c76-10532ce3da6e",
+    "oracleId": "49bfecc3-6258-454e-a8fd-fc49098a0898",
+    "name": "Pit Automaton",
+    "manaCost": "{2}",
+    "manaValue": 2,
+    "typeLine": "Artifact Creature — Construct",
+    "oracleText": "Defender\n{T}: Add {C}{C}. Spend this mana only to activate abilities.\n{2}, {T}: When you next activate an exhaust ability that isn't a mana ability this turn, copy it. You may choose new targets for the copy.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [
+     "Defender"
+    ],
+    "commanderLegality": "legal",
+    "set": "dft",
+    "collectorNumber": "238",
+    "artist": "Villarrte",
+    "duelLegality": "legal",
+    "power": "0",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{2}, {T}: When you next activate an exhaust ability that isn't a mana ability this turn, copy it. You may choose new targets for the copy.",
+       "costText": "{2}, {T}",
+       "cost": {
+        "mana": "{2}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "delayedCopyTriggers",
+          "texts": [
+           "Whenever you activate an exhaust ability that isn't a mana ability, copy that ability. You may choose new targets for the copies."
+          ],
+          "label": "la prochaine capacité qui convient"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "dc90d632-fc78-4ae6-83c6-314ee5744de5",
+    "oracleId": "668fc293-1b8f-4870-9784-4ac660925e30",
+    "name": "Precursor Golem",
+    "manaCost": "{5}",
+    "manaValue": 5,
+    "typeLine": "Artifact Creature — Golem",
+    "oracleText": "When this creature enters, create two 3/3 colorless Golem artifact creature tokens.\nWhenever a player casts an instant or sorcery spell that targets only a single Golem, that player copies that spell for each other Golem that spell could target. Each copy targets a different one of those Golems.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mm2",
+    "collectorNumber": "225",
+    "artist": "Chippy",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, create two 3/3 colorless Golem artifact creature tokens.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "token",
+          "count": 2,
+          "token": {
+           "power": "3",
+           "toughness": "3",
+           "colors": [],
+           "subtypes": [
+            "Golem"
+           ],
+           "keywords": [],
+           "artifact": true
+          },
+          "tapped": false
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Whenever a player casts an instant or sorcery spell that targets only a single Golem, that player copies that spell for each other Golem that spell could target. Each copy targets a different one of those Golems.",
+       "condition": {
+        "on": "cast",
+        "whose": "any",
+        "types": [
+         "instant",
+         "sorcery"
+        ],
+        "notTypes": [],
+        "targets": {
+         "filter": {
+          "types": [
+           "creature"
+          ],
+          "notTypes": [],
+          "subtype": "Golem"
+         }
+        },
+        "singleTarget": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "copiePourCibles",
+          "vers": "chaque",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "subtype": "Golem"
+          },
+          "parLanceur": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "dca3aa59-c8ac-4930-abf7-0a74d657122a",
+    "oracleId": "0d60ffba-9904-442e-8d4a-a6b1b50a38eb",
+    "name": "Prismari Apprentice",
+    "manaCost": "{U}{R}",
+    "manaValue": 2,
+    "typeLine": "Creature — Human Shaman",
+    "oracleText": "Magecraft — Whenever you cast or copy an instant or sorcery spell, this creature can't be blocked this turn. If that spell has mana value 5 or greater, put a +1/+1 counter on this creature.",
+    "colors": [
+     "R",
+     "U"
+    ],
+    "colorIdentity": [
+     "R",
+     "U"
+    ],
+    "keywords": [
+     "Magecraft"
+    ],
+    "commanderLegality": "legal",
+    "set": "stx",
+    "collectorNumber": "213",
+    "artist": "Igor Kieryluk",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Magecraft — Whenever you cast or copy an instant or sorcery spell, this creature can't be blocked this turn. If that spell has mana value 5 or greater, put a +1/+1 counter on this creature.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "orCopy": true,
+        "types": [
+         "instant",
+         "sorcery"
+        ],
+        "notTypes": []
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "pumpSelf",
+          "power": 0,
+          "toughness": 0,
+          "keywords": [
+           "can't be blocked"
+          ]
+         },
+         {
+          "type": "counterSelf",
+          "kind": "+1/+1",
+          "count": 1,
+          "ifEventSpellMv": {
+           "min": 5
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "7e3e5990-ad48-4be2-af8a-4ff77177758d",
+    "oracleId": "f58117e4-ba85-41b8-8fd5-4245716a84dc",
+    "name": "Prismari Pianist",
+    "manaCost": "{1}{R}{R}",
+    "manaValue": 3,
+    "typeLine": "Creature — Djinn Bard",
+    "oracleText": "Whenever you cast an instant or sorcery spell, create a 1/1 blue and red Elemental creature token. If that spell's mana value is 5 or greater, create three of those tokens instead.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "soc",
+    "collectorNumber": "34",
+    "artist": "Izzy",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever you cast an instant or sorcery spell, create a 1/1 blue and red Elemental creature token. If that spell's mana value is 5 or greater, create three of those tokens instead.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [
+         "instant",
+         "sorcery"
+        ],
+        "notTypes": []
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "token",
+          "count": 1,
+          "token": {
+           "power": "1",
+           "toughness": "1",
+           "colors": [
+            "U",
+            "R"
+           ],
+           "subtypes": [
+            "Elemental"
+           ],
+           "keywords": [],
+           "artifact": false
+          },
+          "tapped": false,
+          "ifEventSpellMv": {
+           "max": 4
+          }
+         },
+         {
+          "type": "token",
+          "count": 3,
+          "token": {
+           "power": "1",
+           "toughness": "1",
+           "colors": [
+            "U",
+            "R"
+           ],
+           "subtypes": [
+            "Elemental"
+           ],
+           "keywords": [],
+           "artifact": false
+          },
+          "tapped": false,
+          "ifEventSpellMv": {
+           "min": 5
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "0473a990-88c4-4921-a492-377d9171318a",
+    "oracleId": "c09c424b-6aba-4190-9f55-f0307d746386",
+    "name": "Scientist Supreme of A.I.M.",
+    "manaCost": "{U}{B}",
+    "manaValue": 2,
+    "typeLine": "Legendary Creature — Human Scientist Villain",
+    "oracleText": "Pay 2 life: Copy target activated or triggered ability you control from an artifact source. You may choose new targets for the copy. Activate only during your turn and only once each turn. (Mana abilities can't be targeted.)",
+    "colors": [
+     "B",
+     "U"
+    ],
+    "colorIdentity": [
+     "B",
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "msh",
+    "collectorNumber": "225",
+    "artist": "Gal Or",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "Pay 2 life: Copy target activated or triggered ability you control from an artifact source. You may choose new targets for the copy. Activate only during your turn and only once each turn.",
+       "costText": "Pay 2 life",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 2,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "capacité activée ou déclenchée que tu contrôles d'une source d'artefact",
+          "stackAbility": {
+           "activated": true,
+           "triggered": true,
+           "youControl": true,
+           "sourceTypes": [
+            "artifact"
+           ]
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "copyTriggered",
+          "target": 0,
+          "times": 1,
+          "newTargets": true
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false,
+       "ownTurn": true
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "5a42fc7d-52ac-4e95-9e04-8f8fa7f687c8",
+    "oracleId": "40ed32a6-ad56-48c7-aecf-b4238c34c212",
+    "name": "Shiko and Narset, Unified",
+    "manaCost": "{1}{U}{R}{W}",
+    "manaValue": 4,
+    "typeLine": "Legendary Creature — Human Spirit Dragon",
+    "oracleText": "Flying, vigilance\nFlurry — Whenever you cast your second spell each turn, copy that spell if it targets a permanent or player, and you may choose new targets for the copy. If you don't copy a spell this way, draw a card.",
+    "colors": [
+     "R",
+     "U",
+     "W"
+    ],
+    "colorIdentity": [
+     "R",
+     "U",
+     "W"
+    ],
+    "keywords": [
+     "Flying",
+     "Flurry",
+     "Vigilance"
+    ],
+    "commanderLegality": "legal",
+    "set": "tdc",
+    "collectorNumber": "7",
+    "artist": "Chris Rallis",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Flurry — Whenever you cast your second spell each turn, copy that spell if it targets a permanent or player, and you may choose new targets for the copy. If you don't copy a spell this way, draw a card.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [],
+        "notTypes": [],
+        "nth": 2
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "copySpell",
+          "siCible": true,
+          "newTargets": true
+         },
+         {
+          "type": "draw",
+          "who": "you",
+          "count": 1,
+          "ifPaid": false
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "65837f39-deb7-4a4b-8b67-125a71cd0d45",
+    "oracleId": "6f7c29ff-955c-496b-9300-2efb9e99ba2d",
+    "name": "Show of Confidence",
+    "manaCost": "{1}{W}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "When you cast this spell, copy it for each other instant and sorcery spell you've cast this turn. You may choose new targets for the copies.\nPut a +1/+1 counter on target creature. It gains vigilance until end of turn.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "stx",
+    "collectorNumber": "28",
+    "artist": "Paul Scott Canavan",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "counterTarget",
+       "target": 0,
+       "kind": "+1/+1",
+       "count": 1
+      },
+      {
+       "type": "pumpTarget",
+       "target": 0,
+       "power": 0,
+       "toughness": 0,
+       "keywords": [
+        "vigilance"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "78b11d04-aee6-48c8-b4e2-2949879a30c8",
+    "oracleId": "23f9bee4-ac7e-4828-82c0-576fee0d29b7",
+    "name": "Singing Tree",
+    "manaCost": "{3}{G}",
+    "manaValue": 4,
+    "typeLine": "Creature — Plant",
+    "oracleText": "{T}: Target attacking creature has base power 0 until end of turn.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "me1",
+    "collectorNumber": "130",
+    "artist": "Rob Alexander",
+    "duelLegality": "legal",
+    "power": "0",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{T}: Target attacking creature has base power 0 until end of turn.",
+       "costText": "{T}",
+       "cost": {
+        "mana": "",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature attaquant(e)",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "state": "attacking"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "setBasePT",
+          "target": 0,
+          "power": 0,
+          "forceSeule": true
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "78a655b3-969f-40d7-9d69-61abf338df86",
+    "oracleId": "f5c5f462-10fa-422a-90da-07f46257f22f",
+    "name": "Storm King's Thunder",
+    "manaCost": "{X}{R}{R}{R}",
+    "manaValue": 3,
+    "typeLine": "Instant",
+    "oracleText": "When you next cast an instant or sorcery spell this turn, copy that spell X times. You may choose new targets for the copies.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "clb",
+    "collectorNumber": "196",
+    "artist": "Alexander Mokhov",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "delayedCopyTriggers",
+       "texts": [
+        "Whenever you cast an instant or sorcery spell, copy that spell X times. You may choose new targets for the copies."
+       ],
+       "label": "le prochain sort qui convient"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "5fab4f0d-006d-4a94-80ba-924f19b42f63",
+    "oracleId": "e9a08492-3d2c-4c7a-8198-ef4193f5758a",
+    "name": "Storm of Forms",
+    "manaCost": "{3}{U}",
+    "manaValue": 4,
+    "typeLine": "Instant",
+    "oracleText": "When you cast this spell, copy it for each kind of counter among permanents you control. You may choose new targets for the copies.\nReturn target nonland permanent to its owner's hand.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "ncc",
+    "collectorNumber": "32",
+    "artist": "Campbell White",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "permanent non-terrain",
+       "permanent": {
+        "types": [],
+        "notTypes": [
+         "land"
+        ]
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "bounce",
+       "target": 0
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "3e726fc7-36cf-405c-9b7c-d1e41cd6c68f",
+    "oracleId": "16cb916d-bb19-42ec-9a01-969e9d067b40",
+    "name": "Symmetry Sage",
+    "manaCost": "{U}",
+    "manaValue": 1,
+    "typeLine": "Creature — Human Wizard",
+    "oracleText": "Flying\nMagecraft — Whenever you cast or copy an instant or sorcery spell, target creature you control has base power 2 until end of turn.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Flying",
+     "Magecraft"
+    ],
+    "commanderLegality": "legal",
+    "set": "stx",
+    "collectorNumber": "56",
+    "artist": "Jehan Choo",
+    "duelLegality": "legal",
+    "power": "0",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Magecraft — Whenever you cast or copy an instant or sorcery spell, target creature you control has base power 2 until end of turn.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "orCopy": true,
+        "types": [
+         "instant",
+         "sorcery"
+        ],
+        "notTypes": []
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature que tu contrôles",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "setBasePT",
+          "target": 0,
+          "power": 2,
+          "forceSeule": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "8693d631-05f6-414d-9e49-6385746e8960",
+    "oracleId": "49f2cbc3-bd03-48e6-b1c4-d7f315b8579d",
+    "name": "Taigam, Master Opportunist",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Legendary Creature — Human Monk",
+    "oracleText": "Flurry — Whenever you cast your second spell each turn, copy it, then exile the spell you cast with four time counters on it. If it doesn't have suspend, it gains suspend. (At the beginning of its owner's upkeep, they remove a time counter. When the last is removed, they may play it without paying its mana cost. If it's a creature, it has haste.)",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Flurry"
+    ],
+    "commanderLegality": "legal",
+    "set": "tdm",
+    "collectorNumber": "60",
+    "artist": "Joshua Raphael",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Flurry — Whenever you cast your second spell each turn, copy it, then exile the spell you cast with four time counters on it. If it doesn't have suspend, it gains suspend.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [],
+        "notTypes": [],
+        "nth": 2
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "copySpell"
+         },
+         {
+          "type": "exileEventSpell",
+          "timeCounters": 4,
+          "gainSuspend": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "1f855a7e-3a97-4b62-a2a7-06ff1fbb2c4c",
+    "oracleId": "48cce741-cfbd-4ed9-a7ac-38880867a286",
+    "name": "Tawnos, the Toymaker",
+    "manaCost": "{3}{G}{U}",
+    "manaValue": 5,
+    "typeLine": "Legendary Creature — Human Artificer",
+    "oracleText": "Whenever you cast a Beast or Bird creature spell, you may copy it, except the copy is an artifact in addition to its other types. (The copy becomes a token.)",
+    "colors": [
+     "G",
+     "U"
+    ],
+    "colorIdentity": [
+     "G",
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "bro",
+    "collectorNumber": "222",
+    "artist": "Livia Prima",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever you cast a Beast or Bird creature spell, you may copy it, except the copy is an artifact in addition to its other types.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "subtypes": [
+         "Beast",
+         "Bird"
+        ]
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "copySpell",
+          "except": {
+           "types": [
+            "Artifact"
+           ]
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "a031a6c1-d7d1-4980-ac8e-30440ff4408f",
+    "oracleId": "e835da40-f484-4d8b-98de-595cd23b51bc",
+    "name": "Tawnos, Urza's Apprentice",
+    "manaCost": "{U}{R}",
+    "manaValue": 2,
+    "typeLine": "Legendary Creature — Human Artificer",
+    "oracleText": "Haste\n{U}{R}, {T}: Copy target activated or triggered ability you control from an artifact source. You may choose new targets for the copy. (Mana abilities can't be targeted.)",
+    "colors": [
+     "R",
+     "U"
+    ],
+    "colorIdentity": [
+     "R",
+     "U"
+    ],
+    "keywords": [
+     "Haste"
+    ],
+    "commanderLegality": "legal",
+    "set": "c18",
+    "collectorNumber": "45",
+    "artist": "Matt Stewart",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{U}{R}, {T}: Copy target activated or triggered ability you control from an artifact source. You may choose new targets for the copy.",
+       "costText": "{U}{R}, {T}",
+       "cost": {
+        "mana": "{U}{R}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "capacité activée ou déclenchée que tu contrôles d'une source d'artefact",
+          "stackAbility": {
+           "activated": true,
+           "triggered": true,
+           "youControl": true,
+           "sourceTypes": [
+            "artifact"
+           ]
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "copyTriggered",
+          "target": 0,
+          "times": 1,
+          "newTargets": true
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "2e474c23-22d3-4249-b678-254b178ddf6f",
+    "oracleId": "da21f1a7-65d0-46d0-8ad1-f84a387ba753",
+    "name": "The Peregrine Dynamo",
+    "manaCost": "{3}",
+    "manaValue": 3,
+    "typeLine": "Legendary Artifact Creature — Construct",
+    "oracleText": "Haste\n{1}, {T}: Copy target activated or triggered ability you control from another legendary source that's not a commander. You may choose new targets for the copy. (Mana abilities can't be targeted.)",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [
+     "Haste"
+    ],
+    "commanderLegality": "legal",
+    "set": "dmc",
+    "collectorNumber": "19",
+    "artist": "Zoltan Boros",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{1}, {T}: Copy target activated or triggered ability you control from another legendary source that's not a commander. You may choose new targets for the copy.",
+       "costText": "{1}, {T}",
+       "cost": {
+        "mana": "{1}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "capacité activée ou déclenchée que tu contrôles d'une autre source légendaire (pas un commandant)",
+          "stackAbility": {
+           "activated": true,
+           "triggered": true,
+           "youControl": true,
+           "sourceLegendaire": true
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "copyTriggered",
+          "target": 0,
+          "times": 1,
+          "newTargets": true
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "76c48a67-1410-40f1-9b93-0172d85e4688",
+    "oracleId": "dd4cf149-2fae-40e5-b50b-639f6bcec65e",
+    "name": "Thousand-Year Storm",
+    "manaCost": "{4}{U}{R}",
+    "manaValue": 6,
+    "typeLine": "Enchantment",
+    "oracleText": "Whenever you cast an instant or sorcery spell, copy it for each other instant and sorcery spell you've cast before it this turn. You may choose new targets for the copies.",
+    "colors": [
+     "R",
+     "U"
+    ],
+    "colorIdentity": [
+     "R",
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "fdn",
+    "collectorNumber": "248",
+    "artist": "Dimitar Marinski",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever you cast an instant or sorcery spell, copy it for each other instant and sorcery spell you've cast before it this turn. You may choose new targets for the copies.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [
+         "instant",
+         "sorcery"
+        ],
+        "notTypes": []
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "copySpell",
+          "parSortLance": {
+           "types": [
+            "instant",
+            "sorcery"
+           ],
+           "avant": true
+          },
+          "newTargets": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "313fed71-cfbe-4c83-9437-ac14b2cb159b",
+    "oracleId": "88d0a394-79e2-42ac-9a37-1a7b78231941",
+    "name": "Thunderclap Drake",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Creature — Drake",
+    "oracleText": "Flying\nInstant and sorcery spells you cast cost {1} less to cast.\n{2}{U}, Sacrifice this creature: When you next cast an instant or sorcery spell this turn, copy it for each time you've cast your commander from the command zone this game. You may choose new targets for the copies.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "soc",
+    "collectorNumber": "204",
+    "artist": "Kaitlyn McCulley",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{2}{U}, Sacrifice this creature: When you next cast an instant or sorcery spell this turn, copy it for each time you've cast your commander from the command zone this game. You may choose new targets for the copies.",
+       "costText": "{2}{U}, Sacrifice ~",
+       "cost": {
+        "mana": "{2}{U}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "delayedCopyTriggers",
+          "texts": [
+           "Whenever you cast an instant or sorcery spell, copy it for each time you've cast your commander from the command zone this game. You may choose new targets for the copies."
+          ],
+          "label": "le prochain sort qui convient"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "costReduction",
+       "amount": 1,
+       "colors": [],
+       "types": [
+        "instant",
+        "sorcery"
+       ],
+       "notTypes": []
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "5cdcc324-1427-453c-9940-c21f5d04c997",
+    "oracleId": "3ca8113b-f5b8-41a7-aae6-ebb32554dfe3",
+    "name": "Twinning Staff",
+    "manaCost": "{3}",
+    "manaValue": 3,
+    "typeLine": "Artifact",
+    "oracleText": "If you would copy a spell one or more times, instead copy it that many times plus an additional time. You may choose new targets for the additional copy.\n{7}, {T}: Copy target instant or sorcery spell you control. You may choose new targets for the copy.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "ncc",
+    "collectorNumber": "383",
+    "artist": "Mike Bierek",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{7}, {T}: Copy target instant or sorcery spell you control. You may choose new targets for the copy.",
+       "costText": "{7}, {T}",
+       "cost": {
+        "mana": "{7}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "sort d'éphémère ou de rituel que tu contrôles",
+          "spell": {
+           "types": [
+            "instant",
+            "sorcery"
+           ],
+           "notTypes": [],
+           "youControl": true
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "copyStackSpell",
+          "target": 0,
+          "times": 1,
+          "newTargets": true
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "copieEnPlus"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "0de6353b-5c19-40f7-951a-2b600db21846",
+    "oracleId": "9b1ae6d8-0cf3-4a67-9241-37f4bc5ddbdd",
+    "name": "Venser, Fervent Forger",
+    "manaCost": "{4}{R}{R}",
+    "manaValue": 6,
+    "typeLine": "Legendary Creature — Human Sorcerer",
+    "oracleText": "Flash\nWhen Venser enters, choose one —\n• Copy target instant or sorcery spell an opponent controls twice. You may choose new targets for the copies.\n• Create two tokens that are copies of target permanent an opponent controls. They gain haste. At the beginning of the next end step, sacrifice them.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Flash"
+    ],
+    "commanderLegality": "legal",
+    "set": "frc",
+    "collectorNumber": "9",
+    "artist": "Borja Pindado",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When Venser enters, choose one — • Copy target instant or sorcery spell an opponent controls twice. You may choose new targets for the copies. • Create two tokens that are copies of target permanent an opponent controls. They gain haste. At the beginning of the next end step, sacrifice them.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [],
+        "unknown": [],
+        "modes": {
+         "min": 1,
+         "max": 1,
+         "list": [
+          {
+           "label": "Copy target instant or sorcery spell an opponent controls twice. You may choose new targets for the copies.",
+           "effects": [
+            {
+             "type": "copyStackSpell",
+             "target": 0,
+             "times": 2,
+             "newTargets": true
+            }
+           ],
+           "targets": [
+            {
+             "label": "sort d'éphémère ou de rituel d'un adversaire",
+             "spell": {
+              "types": [
+               "instant",
+               "sorcery"
+              ],
+              "notTypes": [],
+              "opponentControls": true
+             }
+            }
+           ]
+          },
+          {
+           "label": "Create two tokens that are copies of target permanent an opponent controls. They gain haste. At the beginning of the next end step, sacrifice them.",
+           "effects": [
+            {
+             "type": "copyTarget",
+             "target": 0,
+             "count": 2,
+             "gainsHaste": true,
+             "duration": "forever"
+            },
+            {
+             "type": "delayedAtEnd",
+             "action": "sacrifice"
+            }
+           ],
+           "targets": [
+            {
+             "label": "permanent d'un adversaire",
+             "permanent": {
+              "types": [],
+              "notTypes": [],
+              "controller": "opponent"
+             }
+            }
+           ]
+          }
+         ]
+        }
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "752a2aa9-40ed-4c64-b945-bc6fec606b7b",
+    "oracleId": "d85e5398-fa97-4bcd-8b93-008f3f435e22",
+    "name": "Verazol, the Split Current",
+    "manaCost": "{X}{G}{U}",
+    "manaValue": 2,
+    "typeLine": "Legendary Creature — Serpent",
+    "oracleText": "Verazol enters with a +1/+1 counter on it for each mana spent to cast it.\nWhenever you cast a kicked spell, you may remove two +1/+1 counters from Verazol. If you do, copy that spell. You may choose new targets for the copy. (A copy of a permanent spell becomes a token.)",
+    "colors": [
+     "G",
+     "U"
+    ],
+    "colorIdentity": [
+     "G",
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "znr",
+    "collectorNumber": "239",
+    "artist": "Daarken",
+    "duelLegality": "legal",
+    "power": "0",
+    "toughness": "0"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever you cast a kicked spell, you may remove two +1/+1 counters from Verazol. If you do, copy that spell. You may choose new targets for the copy.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [],
+        "notTypes": [],
+        "kicked": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "mayPayCost",
+          "cost": {
+           "text": "remove two +1/+1 counters from ~",
+           "removeCounter": {
+            "kind": "+1/+1",
+            "count": 2
+           }
+          }
+         },
+         {
+          "type": "copySpell",
+          "ifPaid": true,
+          "newTargets": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "entersWithCounters",
+       "counter": "+1/+1",
+       "count": 1,
+       "per": {
+        "kind": "manaSpentOnSelf"
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "8ca7f49a-ab5a-49de-b07b-96c803daaf7d",
+    "oracleId": "04853f06-3fd2-445d-9b0d-d68d0f116635",
+    "name": "Verrak, Warped Sengir",
+    "manaCost": "{1}{W}{B}",
+    "manaValue": 3,
+    "typeLine": "Legendary Creature — Vampire",
+    "oracleText": "Flying, deathtouch, lifelink\nWhenever you activate an ability that isn't a mana ability, if life was paid to activate it, you may pay that much life again. If you do, copy that ability. You may choose new targets for the copy.",
+    "colors": [
+     "B",
+     "W"
+    ],
+    "colorIdentity": [
+     "B",
+     "W"
+    ],
+    "keywords": [
+     "Deathtouch",
+     "Flying",
+     "Lifelink"
+    ],
+    "commanderLegality": "legal",
+    "set": "dmc",
+    "collectorNumber": "16",
+    "artist": "Alix Branwyn",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever you activate an ability that isn't a mana ability, if life was paid to activate it, you may pay that much life again. If you do, copy that ability. You may choose new targets for the copy.",
+       "condition": {
+        "on": "evenement",
+        "quoi": {
+         "ev": "active",
+         "par": "you"
+        }
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "mayPayCost",
+          "cost": {
+           "text": "pay that much life again",
+           "lifeOf": "event"
+          }
+         },
+         {
+          "type": "copyEventAbility",
+          "ifPaid": true,
+          "newTargets": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "si": [
+        {
+         "de": "activee",
+         "vie": true
+        }
+       ]
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "c9ae01f9-7461-47b4-aa1e-93bd6ff1bf9e",
+    "oracleId": "f105960e-6609-4192-afc0-e243013b7cc1",
+    "name": "Volo, Guide to Monsters",
+    "manaCost": "{2}{G}{U}",
+    "manaValue": 4,
+    "typeLine": "Legendary Creature — Human Wizard",
+    "oracleText": "Whenever you cast a creature spell that doesn't share a creature type with a creature you control or a creature card in your graveyard, copy that spell. (A copy of a creature spell becomes a token.)",
+    "colors": [
+     "G",
+     "U"
+    ],
+    "colorIdentity": [
+     "G",
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "afr",
+    "collectorNumber": "238",
+    "artist": "Zoltan Boros",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever you cast a creature spell that doesn't share a creature type with a creature you control or a creature card in your graveyard, copy that spell.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "typeInedit": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "copySpell"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d1682673-e947-44e2-b9c9-cbcb9a16892b",
+    "oracleId": "494b31b2-27ef-4ca1-ac72-c2fcfc8a23a1",
+    "name": "Weaver of Harmony",
+    "manaCost": "{1}{G}",
+    "manaValue": 2,
+    "typeLine": "Enchantment Creature — Snake Druid",
+    "oracleText": "Other enchantment creatures you control get +1/+1.\n{G}, {T}: Copy target activated or triggered ability you control from an enchantment source. You may choose new targets for the copy. (Mana abilities can't be targeted.)",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "neo",
+    "collectorNumber": "213",
+    "artist": "Tuan Duong Chu",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{G}, {T}: Copy target activated or triggered ability you control from an enchantment source. You may choose new targets for the copy.",
+       "costText": "{G}, {T}",
+       "cost": {
+        "mana": "{G}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "capacité activée ou déclenchée que tu contrôles d'une source d'enchantement",
+          "stackAbility": {
+           "activated": true,
+           "triggered": true,
+           "youControl": true,
+           "sourceTypes": [
+            "enchantment"
+           ]
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "copyTriggered",
+          "target": 0,
+          "times": 1,
+          "newTargets": true
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "anthem",
+       "filters": [
+        {
+         "types": [
+          "creature",
+          "enchantment"
+         ],
+         "whose": "you",
+         "others": true
+        }
+       ],
+       "keywords": [],
+       "power": 1,
+       "toughness": 1
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d582b933-adbe-4706-a3c9-c19b6c52fd72",
+    "oracleId": "9f7d5e1c-bf5b-4ab9-bd6e-2627b4d22b36",
+    "name": "Zada, Hedron Grinder",
+    "manaCost": "{3}{R}",
+    "manaValue": 4,
+    "typeLine": "Legendary Creature — Goblin Ally",
+    "oracleText": "Whenever you cast an instant or sorcery spell that targets only Zada, copy that spell for each other creature you control that the spell could target. Each copy targets a different one of those creatures.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "j25",
+    "collectorNumber": "76",
+    "artist": "Takotto",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever you cast an instant or sorcery spell that targets only Zada, copy that spell for each other creature you control that the spell could target. Each copy targets a different one of those creatures.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [
+         "instant",
+         "sorcery"
+        ],
+        "notTypes": [],
+        "targetsOnlySelf": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "copiePourCibles",
+          "vers": "chaque",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "ea1ab937-8647-4c83-99d5-6a40dffa4c9b",
+    "oracleId": "02d529df-6299-4e8f-9794-70c8061efdc4",
+    "name": "Zaffai, Thunder Conductor",
+    "manaCost": "{2}{U}{R}",
+    "manaValue": 4,
+    "typeLine": "Legendary Creature — Human Shaman",
+    "oracleText": "Magecraft — Whenever you cast or copy an instant or sorcery spell, scry 1. If that spell's mana value is 5 or greater, create a 4/4 blue and red Elemental creature token. If that spell's mana value is 10 or greater, Zaffai deals 10 damage to an opponent chosen at random.",
+    "colors": [
+     "R",
+     "U"
+    ],
+    "colorIdentity": [
+     "R",
+     "U"
+    ],
+    "keywords": [
+     "Magecraft",
+     "Scry"
+    ],
+    "commanderLegality": "legal",
+    "set": "c21",
+    "collectorNumber": "4",
+    "artist": "Dmitry Burmak",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Magecraft — Whenever you cast or copy an instant or sorcery spell, scry 1. If that spell's mana value is 5 or greater, create a 4/4 blue and red Elemental creature token. If that spell's mana value is 10 or greater, Zaffai deals 10 damage to an opponent chosen at random.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "orCopy": true,
+        "types": [
+         "instant",
+         "sorcery"
+        ],
+        "notTypes": []
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "scry",
+          "count": 1
+         },
+         {
+          "type": "token",
+          "count": 1,
+          "token": {
+           "power": "4",
+           "toughness": "4",
+           "colors": [
+            "U",
+            "R"
+           ],
+           "subtypes": [
+            "Elemental"
+           ],
+           "keywords": [],
+           "artifact": false
+          },
+          "tapped": false,
+          "ifEventSpellMv": {
+           "min": 5
+          }
+         },
+         {
+          "type": "adversaireAuHasard",
+          "ifEventSpellMv": {
+           "min": 10
+          }
+         },
+         {
+          "type": "damage",
+          "target": "event",
+          "amount": 10,
+          "ifEventSpellMv": {
+           "min": 10
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d1e51138-9745-465d-84dd-27605f8a2264",
+    "oracleId": "0c85a577-db82-4a36-bc42-49644eba1cf2",
+    "name": "Zevlor, Elturel Exile",
+    "manaCost": "{1}{U}{B}{R}",
+    "manaValue": 4,
+    "typeLine": "Legendary Creature — Tiefling Warrior",
+    "oracleText": "Haste\n{2}, {T}: When you next cast an instant or sorcery spell that targets only a single opponent or a single permanent an opponent controls this turn, for each other opponent, choose that player or a permanent they control, copy that spell, and the copy targets the chosen player or permanent.",
+    "colors": [
+     "B",
+     "R",
+     "U"
+    ],
+    "colorIdentity": [
+     "B",
+     "R",
+     "U"
+    ],
+    "keywords": [
+     "Haste"
+    ],
+    "commanderLegality": "legal",
+    "set": "clb",
+    "collectorNumber": "296",
+    "artist": "David Rapoza",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{2}, {T}: When you next cast an instant or sorcery spell that targets only a single opponent or a single permanent an opponent controls this turn, for each other opponent, choose that player or a permanent they control, copy that spell, and the copy targets the chosen player or permanent.",
+       "costText": "{2}, {T}",
+       "cost": {
+        "mana": "{2}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "delayedCopyTriggers",
+          "texts": [
+           "Whenever you cast an instant or sorcery spell that targets only a single opponent or a single permanent an opponent controls, for each other opponent, choose that player or a permanent they control, copy that spell, and the copy targets the chosen player or permanent."
+          ],
+          "label": "le prochain sort qui convient"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  }
+ ]
+}

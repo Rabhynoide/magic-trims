@@ -424,6 +424,10 @@ export function piecesMatch(g: GameState, c: TriggerCondition, event: TriggerEve
       if (event.targetPlayerId) return !!c.orYou && event.targetPlayerId === me && whoseOk(g, c.by ?? "any", me, event.playerId) && !(c.spellOnly && g.cards[event.spellId]?.ability);
       if (!subjectOk(event.cardId) || !onBattlefield(g, event.cardId, f, me)) return false;
       if (c.spellOnly && g.cards[event.spellId]?.ability) return false;
+      if (c.capaciteSeule) {
+        const cap = g.cards[event.spellId];
+        if (!cap?.ability || !cap.targets?.length || !cap.targets.every((x) => x.kind === "card" && x.id === event.cardId)) return false;
+      }
       if (c.first && event.nth !== 1) return false;
       if (c.premiereDuTour && event.nthAll !== 1) return false;
       if (c.sortDe) {

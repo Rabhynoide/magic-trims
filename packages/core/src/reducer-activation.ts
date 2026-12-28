@@ -636,8 +636,11 @@ export function activateAbility(
   const aimed = instance.targets.length > 0 ? ` sur ${instance.targets.map((t) => targetName(g, t)).join(", ")}` : "";
   const how2 = costParts.length > 0 ? ` (${costParts.join(", ")})` : "";
   log(g, actor.id, `${actor.name} active ${name}${aimed}${how2} : « ${ability.text} ».`);
+  // Verrak (119.4 : les PV payés pour le coût, mana phyrexian compris), Ashnod the Uncaring : des permanents sacrifiés pour le coût.
+  const viePayee = lifeCost + (paid?.life ?? 0);
+  const sacrifie = cost.sacrificeSelf || (!!sacrificed && !cost.sacrificeReturn && !cost.sacrificeExile);
   // Rings of Brighthearth : « Whenever you activate an ability » (602.2 : la capacité est activée une fois mise sur la pile et payée).
-  emit(g, { type: "activated", playerId: actor.id, cardId: instance.instanceId, sourceId: card.instanceId, typeLine: currentTypeLine(g, card), ...(cost.loyalty !== undefined ? { loyalty: true } : {}), ...(/\{X\}/.test(ability.costText) ? { hasX: true } : {}), ...(ability.exhaust ? { genre: "exhaust" } : ability.boast ? { genre: "boast" } : g.cardData[card.cardId]?.keywords.includes("Outlast") && /\{T\}: Put a \+1\/\+1 counter on this creature\. Activate only as a sorcery\.$/i.test(ability.text) ? { genre: "outlast" } : {}) });
+  emit(g, { type: "activated", playerId: actor.id, cardId: instance.instanceId, sourceId: card.instanceId, typeLine: currentTypeLine(g, card), ...(cost.loyalty !== undefined ? { loyalty: true } : {}), ...(viePayee > 0 ? { viePayee } : {}), ...(sacrifie ? { sacrifie: true as const } : {}), ...(/\{X\}/.test(ability.costText) ? { hasX: true } : {}), ...(ability.exhaust ? { genre: "exhaust" } : ability.boast ? { genre: "boast" } : g.cardData[card.cardId]?.keywords.includes("Outlast") && /\{T\}: Put a \+1\/\+1 counter on this creature\. Activate only as a sorcery\.$/i.test(ability.text) ? { genre: "outlast" } : {}) });
 }
 
 
