@@ -5,6 +5,7 @@ import { interditPour } from "../interdits-objet.js";
 import { blockersOf, type CombatKeyword, creatureStats, hasKeyword, isCreature, protectedFromObject } from "../combat.js";
 import { counterLabel } from "../counters.js";
 import { depuis, rangsDepuis, type Effect, KEYWORD_HELP, knownKeyword, auraTarget, matchesPermanent } from "../effects.js";
+import { dureeAImposer } from "../duree-imposee.js";
 import { animerTantQue } from "./tant-que.js";
 import { addContinuousEffect, addPtBoost, nextTimestamp, printedTextLines, textBoxOf, withLayerScope } from "../layers.js";
 import { emitAttache, emit, noteAttached, CREATURE_TYPE_OPTION, addCounters, addRevealed, announceReveal, faceTypeLine, turnFaceUpByEffect, cardName, trueCardName, currentTypeLine, drawCards, emitUnattached, exchangeRelationHolds, giveControl, sacrificePermanent, grantAbilityText, grantKeywords, log, loseKeywordsUntil, moveCardTo, names, sacrificeKey, sacrificeOrder, tapCard, untap } from "../reducer.js";
@@ -188,7 +189,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
           ...(effect.name ? { name: effect.name } : {}),
           ...(effect.legendary ? { legendary: true } : {}),
         };
-        if (effect.tantQue) {
+        if (effect.tantQue || dureeAImposer(effect)) {
           animerTantQue(g, c, effect, base);
         } else {
           c = editCardOf(g, c);

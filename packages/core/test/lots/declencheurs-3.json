@@ -1,7 +1,7 @@
 {
  "lot": "declencheurs-3",
  "titre": "Déclencheurs, lot 3",
- "moteur": 306,
+ "moteur": 307,
  "cartes": [
   {
    "carte": {
@@ -11354,7 +11354,13 @@
            "label": "Creatures your opponents control get -1/-0 until your next turn.",
            "effects": [
             {
-             "type": "grantAll",
+             "type": "devientEnPlus",
+             "forme": {
+              "bonus": {
+               "power": -1,
+               "toughness": 0
+              }
+             },
              "filter": {
               "types": [
                "creature"
@@ -11362,9 +11368,6 @@
               "notTypes": [],
               "controller": "opponent"
              },
-             "keywords": [],
-             "power": -1,
-             "toughness": 0,
              "duration": "untilYourNextTurn"
             }
            ]
@@ -11418,7 +11421,13 @@
            "label": "Creatures your opponents control get -1/-0 until your next turn.",
            "effects": [
             {
-             "type": "grantAll",
+             "type": "devientEnPlus",
+             "forme": {
+              "bonus": {
+               "power": -1,
+               "toughness": 0
+              }
+             },
              "filter": {
               "types": [
                "creature"
@@ -11426,9 +11435,6 @@
               "notTypes": [],
               "controller": "opponent"
              },
-             "keywords": [],
-             "power": -1,
-             "toughness": 0,
              "duration": "untilYourNextTurn"
             }
            ]

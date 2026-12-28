@@ -135,7 +135,7 @@ export function jetonNomme(text: string): PermanentFilter | null {
 export function needsBattlefield(f: PermanentFilter, lastKnownCounters = false, mort = false): boolean {
   if (f.anyOf?.some((x) => needsBattlefield(x, lastKnownCounters, mort))) return true;
   if (f.damagedThisTurn || f.ringBearer || f.status || (!mort && (f.equipped !== undefined || f.enchanted !== undefined)) || f.enteredThisTurn || f.attackedThisTurn || f.quietThisTurn || f.attackingYou || f.named || f.faceDown !== undefined || f.rapportForce === "plusQueBase" || f.basePower !== undefined) return true;
-  return !!((!lastKnownCounters && (f.withKeyword || f.withoutKeyword || f.withAnyKeyword || f.withAllKeywords || f.modified)) || (f.state && !(mort && (f.state === "attacking" || f.state === "blocking"))) || (!lastKnownCounters && (f.counters || f.withoutCounter)) || f.chosenType || f.lesserPowerThanSource || f.defendingPlayer || f.maxTotalPT !== undefined);
+  return !!((!lastKnownCounters && (f.withKeyword || f.withoutKeyword || f.withoutAnyKeyword || f.withAnyKeyword || f.withAllKeywords || f.modified)) || (f.state && !(mort && (f.state === "attacking" || f.state === "blocking"))) || (!lastKnownCounters && (f.counters || f.withoutCounter)) || f.chosenType || f.lesserPowerThanSource || f.defendingPlayer || f.maxTotalPT !== undefined);
 }
 
 const PLAYER = /^(a player|an opponent|one of your opponents|you)$/i;
@@ -157,7 +157,8 @@ function verbeEtendu(t: string): TriggerCondition | null {
   // Soulblade Corrupter : « attacks one of your opponents » (un joueur) ; Gahiji : « … or a planeswalker an opponent controls » ; Curse of Predation : « attacks enchanted player » ; « attacks a battle ».
   if ((m = /^(.+?) attacks (one of your opponents|one of your opponents or a planeswalker (?:an opponent controls|they control)|enchanted player|a battle)$/i.exec(t))) {
     const s = parseSubject(m[1]!);
-    if (!s || s.batched || s.enchanted) return null;
+    if (!s || s.batched) return null;
+    if (s.enchanted) s.filter = { ...s.filter, enchanted: true };
     const qui = m[2]!.toLowerCase();
     return { on: "combat", attacks: true, blocks: false, anyCreature: true, attaque: qui === "a battle" ? "bataille" : qui.startsWith("enchanted") ? "enchante" : qui.includes("planeswalker") ? "adversaireOuPlaneswalker" : "adversaire", ...commun(s) };
   }
@@ -284,7 +285,8 @@ export function parseConditionPieces(text: string): TriggerCondition | null {
       if (needsBattlefield(s.filter, true, gone)) return null;
       // « your graveyard » : seulement vos cartes ; « an opponent's » : celles d'un adversaire (le propriétaire).
       if (/your graveyard/.test(verb) || /an opponent's graveyard/.test(verb)) {
-        if (s.filter.owner || s.filter.controller) return null;
+        // Mazzy : « an Aura you control is put into your graveyard » : à toi, et sous ton contrôle.
+        if (s.filter.owner || (s.filter.controller && !(s.filter.controller === "you" && /your graveyard/.test(verb)))) return null;
         common.filter = { ...s.filter, ...(/your/.test(verb) ? { owner: "you" as const } : {}) };
         if (/an opponent's/.test(verb)) common.filter = { ...s.filter, owner: "opponent" as const };
       }
@@ -330,6 +332,7 @@ export function lastKnownMatches(
   const mots = info.keywords ?? [];
   if (filter.withKeyword && !mots.includes(filter.withKeyword)) return false;
   if (filter.withoutKeyword && mots.includes(filter.withoutKeyword)) return false;
+  if (filter.withoutAnyKeyword?.some((k) => mots.includes(k))) return false;
   if (filter.withAnyKeyword && !filter.withAnyKeyword.some((k) => mots.includes(k))) return false;
   if (filter.withAllKeywords && !filter.withAllKeywords.every((k) => mots.includes(k))) return false;
   if (filter.modified && !info.modified) return false;

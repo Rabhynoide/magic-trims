@@ -71,6 +71,10 @@ export function lirePreventionFinTour(c: Lecture): boolean {
     }
   }
   // Aetherspouts : « For each attacking creature, its owner puts it on their choice of the top or bottom of their library. »
+  if (/^its owner puts it on their choice of the top or bottom of their library$/i.test(s) && result.targets.at(-1)?.permanent) {
+    result.effects.push({ type: "groupToLibraryChoice", target: result.targets.length - 1 });
+    return true;
+  }
   if ((m = /^for each (.+?), its owner puts it on their choice of the top or bottom of their library$/i.exec(s))) {
     const filter = parsePermanentFilter(m[1]!);
     if (filter) {

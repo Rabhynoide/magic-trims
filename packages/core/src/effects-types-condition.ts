@@ -13,6 +13,8 @@ import { type Amount, type ThisWay } from "./effects-types-quantites.js";
  * - `untilYourNextTurn` : « until your next turn » (611.2b, jusqu'au début du prochain tour du lanceur) ;
  * - `whileControlSource` : « for as long as you control ~ » (611.2b) ;
  * - `untilEndOfYourNextTurn` : « until the end of your next turn » ; `untilYourNextEndStep` : « until your next end step » (permissions de jouer des cartes exilées seulement).
+ * - `untilYourNextUpkeep` : « until your next upkeep » (611.2b, encore vrai pendant l'étape de dégagement).
+ * Ces durées d'un prochain tour valent pour tous les effets de `prochainTour` (`spell-exec/tant-que.ts`), qui n'ont rien à lire : ce qu'ils créent dure autant (`withDuree`).
  * - `endOfCombat` : « this combat » (préventions seulement : Ria Ivor, Suppressor Skyguard).
  * Effets qui la lisent : `pumpTarget`, `grantAll`, `animate`, `setBasePT`, `loseAllAbilities`, `noMaxHandSize`, `takeControl`, `delayedTrigger`, `grantTriggerSelf`, `becomeCopy`, `othersBecomeCopy`, `addCardTypes`, `preventDamage`, `emblem`, `playExiledThisTurn` ; `token.gainsHaste` la reprend pour la célérité des jetons créés.
  */
@@ -69,7 +71,7 @@ export type ManaSpentCond = { of?: "event" | "ability"; /** Mana venu d'une sort
 /** Ce qu'était l'objet sacrifié pour un coût : un type ou sous-type, une couleur (lettre), légendaire ou suspecté. */
 export type SacrificeEtait = { type?: string; color?: string; legendary?: true; suspected?: true; not?: true };
 
-export type Duration = "forever" | "untilYourNextTurn" | "whileControlSource" | "untilEndOfYourNextTurn" | "untilYourNextEndStep" | "endOfCombat";
+export type Duration = "forever" | "untilYourNextTurn" | "whileControlSource" | "untilEndOfYourNextTurn" | "untilYourNextEndStep" | "untilYourNextUpkeep" | "endOfCombat";
 
 /**
  * Brique « instead » (#846) : la phrase remplacée par « If <condition>, … instead » porte la même condition, niée : `false` pour une

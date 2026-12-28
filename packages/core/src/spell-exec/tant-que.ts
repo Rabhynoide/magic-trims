@@ -1,8 +1,10 @@
 /**
  * Durée « for as long as … » (611.2b), commune à tous les effets continus : `Effect.tantQue`. L'effet est appliqué comme d'habitude, mais ce qu'il crée
- * dure tant que les conditions sont vraies (`withDuree`, `layers.ts`) ; le journal dit la vraie durée.
+ * dure tant que les conditions sont vraies (`withDuree`, `layers.ts`) ; le journal dit la vraie durée. De même pour « until your next turn / upkeep »
+ * et « until the end of your next turn » (`Effect.duration`, `appliquerJusquA`).
  */
 import { dureeTantQueFr } from "../card-effects.js";
+import { type JusquA } from "../duree-imposee.js";
 import type { Effect } from "../effects.js";
 import { addContinuousEffect, withDuree } from "../layers.js";
 import { cardName } from "../reducer.js";
@@ -18,6 +20,16 @@ export function appliquerTantQue(c: EffectContext, conditions: TantQue[], appliq
   withDuree(g, { type: "tantQue", conditions, joueur: caster.id, ...(conditions.includes("monarque") && c.eventPlayer ? { monarque: c.eventPlayer.id } : {}) }, sourceId, applique);
   const src = g.cards[sourceId];
   const duree = dureeTantQueFr({ conditions }, caster.name, src ? cardName(g, src) : c.sourceName);
+  for (const e of g.log) if (e.seq > debut && e.message.includes("jusqu'à la fin du tour")) e.message = e.message.replace(/jusqu'à la fin du tour/g, duree);
+}
+
+/** Applique l'effet « until your next turn / your next upkeep / the end of your next turn » (611.2b). */
+export function appliquerJusquA(c: EffectContext, jusqua: JusquA, applique: () => void): void {
+  const { g, caster, ability, source } = c;
+  const debut = g.log.at(-1)?.seq ?? 0;
+  const playerId = caster.id;
+  withDuree(g, jusqua === "untilYourNextTurn" ? { type: "untilTurnOf", playerId } : jusqua === "untilYourNextUpkeep" ? { type: "entretienDe", playerId } : { type: "finDuTourDe", playerId, apres: g.turn.number }, ability?.sourceId ?? source.instanceId, applique);
+  const duree = jusqua === "untilYourNextTurn" ? `jusqu'au prochain tour de ${caster.name}` : jusqua === "untilYourNextUpkeep" ? `jusqu'au prochain entretien de ${caster.name}` : `jusqu'à la fin du prochain tour de ${caster.name}`;
   for (const e of g.log) if (e.seq > debut && e.message.includes("jusqu'à la fin du tour")) e.message = e.message.replace(/jusqu'à la fin du tour/g, duree);
 }
 

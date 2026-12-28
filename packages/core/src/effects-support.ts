@@ -11,7 +11,7 @@ import { AWAKEN_RE, parseSpellEffects } from "./effects.js";
 import { grantedManaAbility, manaOptions, manaTapEffect } from "./mana.js";
 import { escapeCost, warpCost, warpFromGraveyard, flashbackCompose, foretellCost, kickerInfo, morphInfo, parseStatics, printedEvoke, squadCost, offspringCost, type StaticAbility } from "./statics.js";
 import { conditionDepuisCimetiere } from "./statics-zones-de-jeu.js";
-import { BLOCKS_EACH_ATTACKER, CAN_BLOCK_ANY, canBlockExtra, extraBlocksOf, CANT_BE_BLOCKED_BY_COLOR_OF_CHOICE, HEXPROOF_COLOR_OF_CHOICE, ASSIGNS_NO_DAMAGE, ASSIGNS_TOUGHNESS, ASSIGNS_TOUGHNESS_IF_GREATER, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BE_REGENERATED, CAN_ATTACK_DESPITE_DEFENDER, CANT_BLOCK, CANT_BLOCK_THIS, CANT_BE_BLOCKED_POWER_LE_2, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, MUST_BE_BLOCKED, PROTECTION_COLOR_OF_CHOICE, RE_REGLE_DE_CONSTRUCTION, estPalierDeNiveau, joinModes, selfToTilde } from "./text.js";
+import { BLOCKS_EACH_ATTACKER, CAN_BLOCK_ANY, canBlockExtra, extraBlocksOf, CANT_BE_BLOCKED_BY_COLOR_OF_CHOICE, HEXPROOF_COLOR_OF_CHOICE, ASSIGNS_NO_DAMAGE, ASSIGNS_TOUGHNESS, ASSIGNS_TOUGHNESS_IF_GREATER, ALL_MUST_BLOCK, ATTACKS_A_PLAYER, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BE_REGENERATED, CAN_ATTACK_DESPITE_DEFENDER, CANT_BLOCK, CANT_BLOCK_THIS, CANT_BE_BLOCKED_POWER_LE_2, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, MUST_BE_BLOCKED, PROTECTION_COLOR_OF_CHOICE, RE_REGLE_DE_CONSTRUCTION, estPalierDeNiveau, joinModes, selfToTilde } from "./text.js";
 import { keywordReminderLines, parsePermanentAbilities, parseWard } from "./triggers.js";
 import type { CardData, CardFace } from "./types.js";
 import { ALT_KEYWORDS, ALT_KEYWORD_TITRE, printedAltKeyword } from "./statics-cout-mot-cle.js";
@@ -427,6 +427,7 @@ export const KEYWORD_HELP: Record<string, { name: string; help: string }> = {
   [CANT_BE_BLOCKED_EXCEPT_DEFENDER]: { name: "Imblocable sauf par défenseur", help: "Ne peut être bloquée que par des créatures avec le défenseur (509.1b)." },
   [CANT_BE_BLOCKED_EXCEPT_FLYING_REACH]: { name: "Imblocable sauf par vol ou portée", help: "Ne peut être bloquée que par des créatures avec le vol ou la portée (509.1b)." },
   [ATTACKS_EACH_COMBAT]: { name: "Attaque à chaque combat", help: "Attaque à chaque combat si elle le peut (508.1d)." },
+  [ATTACKS_A_PLAYER]: { name: "Attaque un joueur à chaque combat", help: "Attaque un joueur (ni planeswalker ni bataille) à chaque combat si elle le peut (508.1d)." },
   [BLOCKS_EACH_COMBAT]: { name: "Bloque à chaque combat", help: "Bloque un attaquant à chaque combat si elle le peut (509.1c)." },
 };
 

@@ -43,7 +43,7 @@ export const actions_jeu: { [T in "playLand" | "foretell" | "revealMiracle" | "o
       throw new ActionError(actor.landsPlayed > 1 ? `Tu as déjà joué ${actor.landsPlayed} terrains ce tour.` : "Tu as déjà joué un terrain ce tour.");
     }
     offerIgnoreMostPermanents(g, actor.id, "land");
-    if (cantPlayLands(g, actor.id, card.zone)) throw new ActionError("Un effet t'empêche de jouer des terrains.");
+    if (cantPlayLands(g, actor.id, card.zone, card)) throw new ActionError("Un effet t'empêche de jouer des terrains.");
     const what = chooseTypeOf(g.cardData[card.cardId], faceIndex);
     const chosen = what ? checkChosenType(what, chosenType, chooseOptionsOf(g.cardData[card.cardId], faceIndex)) : undefined;
     card = editCardOf(g, card);

@@ -1,7 +1,7 @@
 {
  "lot": "prochaine-fin-1",
  "titre": "Prochaine étape de fin, lot 1",
- "moteur": 306,
+ "moteur": 307,
  "cartes": [
   {
    "carte": {
@@ -763,13 +763,13 @@
        "to": "battlefield"
       },
       {
-       "type": "gainPrecedents",
-       "avant": [
-        1
-       ],
-       "keywords": [
-        "haste"
-       ],
+       "type": "devientEnPlus",
+       "forme": {
+        "keywords": [
+         "haste"
+        ]
+       },
+       "sur": "arrives",
        "duration": "untilYourNextTurn"
       }
      ],
@@ -3134,13 +3134,13 @@
           "count": 1
          },
          {
-          "type": "gainPrecedents",
-          "avant": [
-           2
-          ],
-          "keywords": [
-           "haste"
-          ],
+          "type": "devientEnPlus",
+          "forme": {
+           "keywords": [
+            "haste"
+           ]
+          },
+          "sur": "arrives",
           "duration": "untilYourNextTurn"
          }
         ],

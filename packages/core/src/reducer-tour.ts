@@ -1,6 +1,6 @@
-import { ATTACKS_EACH_COMBAT } from "./text.js";
+import { ATTACKS_A_PLAYER, ATTACKS_EACH_COMBAT, ATTACKS_THAT_PLAYER } from "./text.js";
 import { isActivePlayer } from "./modes.js";
-import { goadersOf, attackTaxPerCreature, extraTurnSkippedBy, maxOneCreature, maxAttackersOnPlayer, combatDuties } from "./statics.js";
+import { grantedTo, goadersOf, attackTaxPerCreature, extraTurnSkippedBy, maxOneCreature, maxAttackersOnPlayer, combatDuties } from "./statics.js";
 import { canAttack, canAttackFree, cantAttackPlayer } from "./combat.js";
 import { STEP_PHRASES, TURN_STEPS, stepIndex, type TurnStep } from "./turn.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PendingAdvance, type PlayerState } from "./types.js";
@@ -77,8 +77,19 @@ export function forcedAttackFor(g: GameState, playerId: PlayerId, creatureId?: C
 export function forcedPlayerAttackFor(g: GameState, creatureId: CardInstanceId): PlayerId | undefined {
   const c = g.cards[creatureId];
   if (!c || !isActivePlayer(g, c.controllerId)) return undefined;
+  const permis = (id: PlayerId | undefined): id is PlayerId => !!id && !!g.players[id] && !g.players[id]!.hasConceded && id !== c.controllerId;
   const f = (g.forcedPlayerAttacks ?? []).find((x) => x.creatureId === creatureId && (x.turn === g.turn.number || (x.eachCombat && c.zone === "battlefield")));
-  return f && !g.players[f.defender]?.hasConceded && f.defender !== c.controllerId ? f.defender : undefined;
+  if (f) return permis(f.defender) ? f.defender : undefined;
+  if (c.zone !== "battlefield") return undefined;
+  // The Brothers' War : l'obligation d'un joueur (« each creature they control ») vaut aussi pour les créatures arrivées depuis (611.2c).
+  const joueur = (g.obligationsAttaque ?? []).find((o) => o.controllerId === c.controllerId && permis(o.defender));
+  if (joueur) return joueur.defender;
+  for (const k of grantedTo(g, c).keywords) {
+    if (!k.startsWith(ATTACKS_THAT_PLAYER)) continue;
+    const vise = g.turnOrder.find((id) => id.toLowerCase() === k.slice(ATTACKS_THAT_PLAYER.length));
+    if (permis(vise)) return vise;
+  }
+  return undefined;
 }
 
 type SingleAttack = { cardId: CardInstanceId; defender: PlayerId; permanent?: CardInstanceId };
@@ -101,7 +112,7 @@ export function attackRequirementsObeyed(g: GameState, actor: PlayerState, a: Si
     const others = foes.filter((f) => !goaders.includes(f) && !cantAttackPlayer(g, c, f) && attackTaxPerCreature(g, f) === 0);
     if (others.length > 0 && !a.permanent && !goaders.includes(a.defender)) n++;
   }
-  if (combatDuties(g, c).has(ATTACKS_EACH_COMBAT)) n++;
+  if (combatDuties(g, c).has(ATTACKS_A_PLAYER) ? !a.permanent : combatDuties(g, c).has(ATTACKS_EACH_COMBAT)) n++;
   const forcedPlayer = forcedPlayerAttackFor(g, a.cardId);
   if (forcedPlayer && !a.permanent && a.defender === forcedPlayer) n++;
   return n;
@@ -135,6 +146,9 @@ export function attackDutyBreach(g: GameState, actor: PlayerState, declared: Car
   if (declared.length === 0) {
     const must = actor.zones.battlefield.map((id) => g.cards[id]!).find((c) => { const forced = forcedAttackFor(g, actor.id, c.instanceId); return !!forced && canAttackFree(g, c) && !cantAttackPlayer(g, c, forced.controllerId) && attackTaxPerCreature(g, forced.controllerId, true) === 0; });
     if (must) return must;
+    // « attacks that player if able » : ne rien déclarer ne dispense pas de l'obligation.
+    const joueur = actor.zones.battlefield.map((id) => g.cards[id]!).find((c) => { const d = forcedPlayerAttackFor(g, c.instanceId); return !!d && canAttackFree(g, c) && !cantAttackPlayer(g, c, d) && attackTaxPerCreature(g, d) === 0; });
+    if (joueur) return joueur;
   }
   const foes = g.turnOrder.filter((id) => !g.players[id]!.hasConceded && !isActivePlayer(g, id));
   for (const id of actor.zones.battlefield) {

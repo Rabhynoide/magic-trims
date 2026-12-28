@@ -1390,14 +1390,14 @@ export function withEffectSource<T>(name: string | undefined, fn: () => T): T {
   }
 }
 
-/** Durée « for as long as … » imposée à tout ce que crée l'effet en cours (`Effect.tantQue`). */
-let dureeImposee: { duration: Extract<EffectDuration, { type: "tantQue" }>; sourceId: CardInstanceId } | undefined;
+/** Durée « for as long as … » (`Effect.tantQue`) ou « until your next … » (`Effect.duration`) imposée à tout ce que crée l'effet en cours. */
+let dureeImposee: { duration: EffectDuration; sourceId?: CardInstanceId } | undefined;
 
-/** Applique `fn` : ses effets continus « jusqu'à la fin du tour » ou sans fin durent tant que les conditions sont vraies ; rien si une condition est déjà fausse (611.2b). */
-export function withDuree(g: GameState, duration: Extract<EffectDuration, { type: "tantQue" }>, sourceId: CardInstanceId, fn: () => void): void {
-  if (!sourceTient(g, duration, sourceId)) return;
+/** Applique `fn` : ses effets continus « jusqu'à la fin du tour » ou sans fin ont cette durée ; rien si une condition « for as long as … » est déjà fausse (611.2b). */
+export function withDuree(g: GameState, duration: EffectDuration, sourceId: CardInstanceId, fn: () => void): void {
+  if (duration.type === "tantQue" && !sourceTient(g, duration, sourceId)) return;
   const previous = dureeImposee;
-  dureeImposee = { duration, sourceId };
+  dureeImposee = duration.type === "tantQue" ? { duration, sourceId } : { duration };
   try {
     fn();
   } finally {
@@ -1536,6 +1536,13 @@ export function endEffectsUntilTurnOf(g: GameState, playerId: string): void {
   }
   if (!g.continuousEffects) return;
   g.continuousEffects = g.continuousEffects.filter((e) => !(e.duration.type === "untilTurnOf" && e.duration.playerId === playerId));
+  if (g.continuousEffects.length === 0) delete g.continuousEffects;
+}
+
+/** Fin des effets « until your next upkeep » quand cet entretien commence. */
+export function endEffectsUntilUpkeepOf(g: GameState, playerId: string): void {
+  if (!g.continuousEffects?.some((e) => e.duration.type === "entretienDe" && e.duration.playerId === playerId)) return;
+  g.continuousEffects = g.continuousEffects.filter((e) => !(e.duration.type === "entretienDe" && e.duration.playerId === playerId));
   if (g.continuousEffects.length === 0) delete g.continuousEffects;
 }
 

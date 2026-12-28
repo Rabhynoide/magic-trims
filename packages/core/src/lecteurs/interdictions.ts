@@ -17,9 +17,11 @@ import { parseFlashClasses } from "../statics-filtres.js";
 import { CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, CANT_ATTACK, CANT_BLOCK } from "../text.js";
 import type { Lecture } from "./contexte.js";
 
-const SUJETS = "target player|target opponent|each opponent|your opponents|opponents|each player|players|you|defending player|attacking player|enchanted player|that player|that opponent|they|that creature's owner|its owner|that creature's controller|its controller|if a player is dealt damage this way, they";
+const SUJETS = "target player who was dealt combat damage by ~ this turn|target player|target opponent|each opponent|your opponents|opponents|each player|players|you|defending player|attacking player|enchanted player|that player|that opponent|they|that creature's owner|its owner|that creature's controller|its controller|if a player is dealt damage this way, they";
 
 export function lireInterdictions(c: Lecture): boolean {
+  // « Choose a card name. Until your next turn, … with the chosen name … » : le nom est demandé par l'interdiction qui suit (`nommer`).
+  if (/^choose an? (?:nonland |creature )?card name$/i.test(c.s) && /\bcan't .*with the chosen name\b|\bwith the chosen name can't\b/i.test(c.sentences[c.index + 1] ?? "")) return true;
   if (lireJoueurs(c) || lireObjets(c) || lireIncontrables(c)) return true;
   // Autumn's Veil : deux interdictions dans une phrase, chacune avec sa durée.
   const deux = /^(.+? can't .+? this turn), and (.+ can't .+ this turn)$/i.exec(c.s);
@@ -47,6 +49,8 @@ function lireJoueurs(c: Lecture): boolean {
   const { result, target } = c;
   // Une même phrase, deux verbes : « … and that player can't activate … ».
   let s = c.s.replace(/,? and (?:that player|they|you) can't /gi, " or ");
+  // Conjurer's Ban : « spells with the chosen name can't be cast and lands with the chosen name can't be played » (par personne).
+  s = s.replace(/\bspells with the chosen name can't be cast and lands with the chosen name can't be played\b/i, "players can't cast spells with the chosen name or play lands with the chosen name");
   const tete = /^(until your next turn|until end of turn|this turn|until the end of your next turn|for the rest of the game), (.+)$/i.exec(s);
   if (tete) s = `${tete[2]!} ${tete[1]!}`;
   let duree: DureeInterdiction | null = null;
@@ -60,8 +64,11 @@ function lireJoueurs(c: Lecture): boolean {
   const m = new RegExp(`^(${SUJETS}) can't (.+)$`, "i").exec(s);
   const quoi = m && lireInterdits(m[2]!);
   if (!m || !quoi) return false;
-  // Le nom choisi (« with the chosen name ») n'est demandé par aucun effet d'avant : la phrase reste à lire.
-  if (quoi.some((i) => i.quoi === "lancer" && i.sort.nom && i.sort.nom !== "cible")) return false;
+  // Le nom choisi (« Choose a card name. … with the chosen name … ») est demandé à la résolution par cet effet.
+  if (quoi.some((i) => i.quoi === "lancer" && i.sort.nom === "exilees")) return false;
+  const nomme = quoi.some((i) => (i.quoi === "lancer" && i.sort.nom === "choisi") || (i.quoi === "terrain" && !!i.nom));
+  const choix = nomme ? /^choose an? (nonland |creature )?card name\.?$/i.exec(c.sentences[c.index - 1] ?? "") : null;
+  if (nomme && !choix) return false;
   const vise = result.targets.findIndex((t) => t.player);
   const objet = result.targets.length - 1;
   if (quoi.some((i) => i.quoi === "lancer" && i.sort.nom === "cible") && (objet < 0 || result.targets[objet]!.player)) return false;
@@ -76,8 +83,8 @@ function lireJoueurs(c: Lecture): boolean {
   else if (/(?:owner|controller)$/.test(sujet)) {
     if (objet < 0 || result.targets[objet]!.player) return false;
     who = sujet.endsWith("owner") ? { ownerOf: objet } : { controllerOf: objet };
-  } else who = { target: target({ label: sujet === "target opponent" ? "adversaire" : "joueur", player: true, ...(sujet === "target opponent" ? { opponent: true } : {}) }) };
-  result.effects.push({ type: "interdire", who, quoi, duree });
+  } else who = { target: target({ label: sujet === "target opponent" ? "adversaire" : "joueur", player: true, ...(sujet === "target opponent" ? { opponent: true } : {}), ...(sujet.includes("dealt combat damage") ? { blesseParSource: true as const } : {}) }) };
+  result.effects.push({ type: "interdire", who, quoi, duree, ...(choix ? { nommer: choix[1] ? (choix[1].trim().toLowerCase() as "nonland" | "creature") : ("tous" as const) } : {}) });
   return true;
 }
 

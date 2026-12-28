@@ -1554,8 +1554,8 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     if (cond) return m[3] ? { kind: "attached", keywords, power: 0, toughness: 0, ifHost: { cond } } : { kind: "conditionalSelf", condition: cond, power: 0, toughness: 0, keywords };
   }
   // Kardur, Doomscourge : « Creatures your opponents control attack each combat if able and attack a player other than you if able. » (comme provoquées, 701.15).
-  if ((m = /^(.+?) attack each combat if able and attack a player other than you if able$/i.exec(l))) {
-    const filter = parsePermanentSubject(m[1]!);
+  if ((m = /^(.+?) attacks? each combat if able and attacks? a player other than you if able$/i.exec(l))) {
+    const filter = /^(?:all creatures|each creature)$/i.test(m[1]!) ? ({ types: ["creature"], whose: "all" } as PermFilter) : parsePermanentSubject(m[1]!);
     if (filter && filter.types.includes("creature")) return { kind: "groupDuty", duty: ATTACKS_EACH_COMBAT, filter, goad: true };
   }
   // Grand Melee, Warmonger Hellkite, Angler Turtle : « All creatures attack each combat if able. », « Creatures your opponents control attack each combat if able. »

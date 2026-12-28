@@ -314,6 +314,8 @@ export interface PermanentFilter {
   withKeyword?: string;
   /** « creature without flying » (Thunder Dragon) : n'a pas ce mot-clé (en minuscules). */
   withoutKeyword?: string;
+  /** « without first strike, double strike, or vigilance » : aucun de ces mots-clés. */
+  withoutAnyKeyword?: string[];
   /** « creature with flying or reach » : a l'un de ces mots-clés (en minuscules). */
   withAnyKeyword?: string[];
   /** « creature with flying and haste » : a tous ces mots-clés (en minuscules). */

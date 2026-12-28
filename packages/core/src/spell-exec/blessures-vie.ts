@@ -546,7 +546,18 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       if (joueurs.length === 0 && visee?.kind === "card" && legal[(effect.who as { target: number }).target] && g.cards[visee.id]) joueurs.push(g.players[g.cards[visee.id]!.controllerId]!);
       // Ce que la phrase désigne se fixe maintenant (608.2h) : la valeur de mana du sort de l'événement, le nom de la dernière cible.
       const quoi: Interdit[] = [];
+      const nomChoisi = effect.nommer ? source.choices?.[effects.indexOf(effect)]?.[0]?.slice(WORD_OPTION.length) : undefined;
+      if (nomChoisi) log(g, null, `${caster.name} choisit le nom « ${nomChoisi} » (${sourceName}).`);
       for (const i of effect.quoi) {
+        if (i.quoi === "terrain" && i.nom) {
+          if (nomChoisi) quoi.push({ quoi: "terrain", noms: [nomChoisi] });
+          continue;
+        }
+        if (i.quoi === "lancer" && i.sort.nom === "choisi") {
+          const { nom: _nom, ...sort } = i.sort;
+          if (nomChoisi) quoi.push({ ...i, sort: { ...sort, noms: [nomChoisi] } });
+          continue;
+        }
         if (i.quoi !== "lancer" || (!i.sort.memeMv && i.sort.nom !== "cible")) {
           quoi.push(i);
           continue;

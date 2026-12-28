@@ -1,3 +1,4 @@
+import type { Duration } from "./effects-types-condition.js";
 import type { GraveyardFilter, PermanentFilter } from "./effects-types-filtres.js";
 import type { Amount, Who } from "./effects-types-quantites.js";
 import type { CopyExcept } from "./effects-types-sorts.js";
@@ -83,7 +84,7 @@ export type EffectPart10 =
    * « loses all creature types » (`aucun`). Sur la cible `target` (`each` : et les suivantes), la source, le permanent enchanté, l'objet de
    * l'événement, ou le groupe `filter` (fixé à la résolution, 611.2c ; `ofTarget` : celui du joueur ciblé). `enPlus` : « in addition to its other types ».
    */
-  | { type: "changerTypes"; mode: "choisi" | "tous" | "aucun"; target?: number; each?: boolean; sur?: "source" | "hote" | "event"; filter?: PermanentFilter; player?: number; enPlus?: true; duration?: "forever" | "untilYourNextTurn" }
+  | { type: "changerTypes"; mode: "choisi" | "tous" | "aucun"; target?: number; each?: boolean; sur?: "source" | "hote" | "event"; filter?: PermanentFilter; player?: number; enPlus?: true; duration?: Duration }
   /** Sea Snidd : « Target land becomes the basic land type of your choice until end of turn » (305.7 : sans `enPlus`, il perd ses capacités imprimées). */
   | { type: "changerTerrain"; target?: number; each?: boolean; filter?: PermanentFilter; enPlus?: true; duration?: "forever" }
   /**
@@ -92,12 +93,12 @@ export type EffectPart10 =
    * mettre sur le champ de bataille (`sur: "arrives"`). `xDe` : « where X is … » ; `marqueur` : « for as long as it has a flood counter on it » ;
    * `siPas` : « If it isn't a creature, … » (seulement les objets qui n'ont pas ce type de carte) ; `siEst` : « If it's a creature, … ».
    */
-  | { type: "devientEnPlus"; forme: FormeEnPlus; target?: number; each?: boolean; sur?: "source" | "hote" | "event" | "arrives"; filter?: PermanentFilter; sauf?: "source"; player?: number; xDe?: Amount; marqueur?: string; siPas?: string; siEst?: string; duration?: "forever" | "untilYourNextTurn" }
+  | { type: "devientEnPlus"; forme: FormeEnPlus; target?: number; each?: boolean; sur?: "source" | "hote" | "event" | "arrives"; filter?: PermanentFilter; sauf?: "source"; player?: number; xDe?: Amount; marqueur?: string; siPas?: string; siEst?: string; duration?: Duration }
   /**
    * Brique « devient une copie » (707.2, couche 1 ; lecture : `lecteurs/devient-copie.ts`, exécution : `spell-exec/devient-copie.ts`) : « [sujet] becomes a copy of
    * [modele] [durée][, except …] » pour les formes que `becomeCopy` et `othersBecomeCopy` ne disent pas. `optional` : « you may have … become … ».
    */
-  | { type: "devientCopie"; sujet: SujetCopie; modele: ModeleCopie; optional?: true; except?: CopyExcept; duration?: "forever" | "untilYourNextTurn" }
+  | { type: "devientCopie"; sujet: SujetCopie; modele: ModeleCopie; optional?: true; except?: CopyExcept; duration?: Duration }
   /**
    * Brique « remove … counters from … » (122.1 ; lecture : `lecteurs/retrait-marqueurs.ts`, exécution : `spell-exec/retrait-marqueurs.ts`). `sorte` absente : n'importe
    * quelle sorte, au choix marqueur par marqueur ; `jusqua` : « up to N », « any number of » ; `fois` : « twice X ». `ouMettre` : en mettre un ou en retirer un, au

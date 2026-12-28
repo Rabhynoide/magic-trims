@@ -1,3 +1,4 @@
+import type { Duration } from "./effects-types-condition.js";
 import type { DureeInterdiction, Interdit } from "./interdictions.js";
 import type { SpellClass } from "./statics-filtres.js";
 import type { PermanentFilter } from "./effects-types-filtres.js";
@@ -171,14 +172,14 @@ export type EffectPart9 =
    */
   | { type: "changerCouleur"; filter?: PermanentFilter; target?: number; soi?: true; auChoix?: true | "plusieurs"; colors: string[] }
   /** Turf Wound, Living Breakthrough, Single Combat, Skullcrack : ce que ces joueurs ne peuvent pas faire, et combien de temps (`interdictions.ts`). `ownerOf` : le propriétaire de cette cible. */
-  | { type: "interdire"; who: Who | { ownerOf: number }; quoi: Interdit[]; duree: DureeInterdiction }
+  | { type: "interdire"; who: Who | { ownerOf: number }; quoi: Interdit[]; duree: DureeInterdiction; /** « Choose a [nonland] card name » : le nom demandé pendant la résolution (`nom: "choisi"`). */ nommer?: "tous" | "nonland" | "creature" }
   /** Domri, Insist (`prochain`), Autumn's Veil (`par` : ces couleurs seulement) : les sorts de ces catégories que le contrôleur lance ce tour ne peuvent pas être contrecarrés. */
   | { type: "sortsIncontrables"; classes: SpellClass[]; prochain?: true; par?: string[] }
   /**
    * « It gains haste. », « The token created this way gains … », « If it would leave the battlefield, exile it instead … », « Put three +1/+1 counters on that token » :
    * ce que reçoivent les objets d'effets précédents encore sur le champ de bataille (`avant` : rangs comptés depuis celui-ci, 1 = le précédent). Sans `duration` : jusqu'à la fin du tour.
    */
-  | { type: "gainPrecedents"; avant: number[]; keywords?: string[]; textes?: string[]; exilSiPart?: true; marqueurs?: { kind: string; n: number }; duration?: "forever" | "untilYourNextTurn" }
+  | { type: "gainPrecedents"; avant: number[]; keywords?: string[]; textes?: string[]; exilSiPart?: true; marqueurs?: { kind: string; n: number }; duration?: Duration }
   /**
    * Swift Warkite, Hellkite Courser, Emperor of Bones, Command Beacon : une carte de ces zones, choisie sans cibler à la résolution (608.2d), va sur le champ de bataille
    * ou en main. `commandant` : un commandant dont on est le propriétaire (903.3) ; `toutes` : toutes les cartes qui conviennent, sans choix.

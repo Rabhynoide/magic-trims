@@ -343,7 +343,7 @@ function parsePermanentFilterCore(text: string): PermanentFilter | null {
   }
   // Wave Goodbye : « creature without a +1/+1 counter on it » ; Damning Verdict : « creatures with no counters on them » ; « creature with a counter on it ».
   // Mutational Advantage : « permanents you control with counters on them » ; « creatures with +1/+1 counters on them ».
-  const counterSuffix = / (?:without an? (\+1\/\+1|-1\/-1|[a-z]+) counter on (?:it|them)|with (no counters|an? counter|counters|an? (\+1\/\+1|-1\/-1|[a-z]+) counter|(\+1\/\+1|-1\/-1|(?!(?:no|one|two|three|four|five|six|seven|eight|nine|ten)\b)[a-z]+) counters|no (\+1\/\+1|-1\/-1|[a-z]+) counters) on (?:it|them))$/.exec(t);
+  const counterSuffix = / (?:without an? (\+1\/\+1|-1\/-1|[a-z]+) counter on (?:it|them)|with (no counters|an? counter|counters|one or more counters|an? (\+1\/\+1|-1\/-1|[a-z]+) counter|(\+1\/\+1|-1\/-1|(?!(?:no|one|two|three|four|five|six|seven|eight|nine|ten)\b)[a-z]+) counters|no (\+1\/\+1|-1\/-1|[a-z]+) counters) on (?:it|them))$/.exec(t);
   if (counterSuffix) {
     if (counterSuffix[1]) filter.withoutCounter = counterSuffix[1];
     else if (counterSuffix[3] ?? counterSuffix[4]) filter.withCounter = (counterSuffix[3] ?? counterSuffix[4])!;
@@ -358,6 +358,12 @@ function parsePermanentFilterCore(text: string): PermanentFilter | null {
     t = t.slice(0, ofChosen.index);
   }
   // « creature without flying ».
+  // Grand Master of Flowers : « creature without first strike, double strike, or vigilance ».
+  const sansAucun = / without ((?:flying|reach|trample|haste|vigilance|deathtouch|lifelink|menace|first strike|double strike|defender)(?:, (?:flying|reach|trample|haste|vigilance|deathtouch|lifelink|menace|first strike|double strike|defender))*,? or (?:flying|reach|trample|haste|vigilance|deathtouch|lifelink|menace|first strike|double strike|defender))$/.exec(t);
+  if (sansAucun) {
+    filter.withoutAnyKeyword = sansAucun[1]!.split(/,? or |, /);
+    t = t.slice(0, sansAucun.index);
+  }
   const withoutKw = / without (flying|reach|trample|haste|vigilance|deathtouch|lifelink|menace|first strike|double strike|hexproof|indestructible|defender|infect|wither|shroud|fear|intimidate|skulk|shadow)$/.exec(t);
   if (withoutKw) {
     filter.withoutKeyword = withoutKw[1]!;
@@ -875,6 +881,7 @@ export function permanentLabel(f: PermanentFilter): string {
   if (f.enchanted !== undefined) label += f.enchanted ? " enchanté(e)" : " non enchanté(e)";
   if (f.attackingYou) label += f.attackingYou === "opponent" ? " qui attaque un adversaire" : " qui t'attaque";
   if (f.dealtDamageToYou) label += " qui t'a blessé ce tour";
+  if (f.withoutAnyKeyword) label += ` sans ${f.withoutAnyKeyword.map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k).join(", ni ")}`;
   if (f.withoutKeyword) label += ` sans ${KEYWORD_HELP[f.withoutKeyword]?.name.toLowerCase() ?? f.withoutKeyword}`;
   if (f.withKeyword) label += ` avec ${KEYWORD_HELP[f.withKeyword]?.name.toLowerCase() ?? f.withKeyword}`;
   if (f.controller === "you") label += " que tu contrôles";

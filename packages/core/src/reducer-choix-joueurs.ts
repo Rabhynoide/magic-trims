@@ -94,12 +94,13 @@ export function choixJoueurs(c: ContexteChoix, effect: Effect, index: number): b
     return true;
   }
   // Slaughter Games, Lost Legacy, Infinite Obliteration… : nommer une carte parmi celles de la partie, selon le filtre du texte (« nonland », « creature »…).
-  if (effect.type === "exileNamedAll" && "choose" in effect.name) {
+  if ((effect.type === "exileNamedAll" && "choose" in effect.name) || (effect.type === "interdire" && effect.nommer)) {
     if (card.choices?.[index]) return false;
-    const kind = effect.name.choose;
+    const kind = effect.type === "interdire" ? effect.nommer : (effect.name as { choose: string }).choose;
     const names = [...new Set(Object.values(g.cardData).filter((d) => {
       if (d.id.startsWith("token:")) return false;
       const tl = d.faces?.[0]?.typeLine ?? d.typeLine;
+      if (kind === "tous") return true;
       if (kind === "creature") return /\bCreature\b/.test(tl);
       if (kind === "notBasicLand") return !/\bBasic\b.*\bLand\b/.test(tl);
       if (kind === "nonartifactNonland") return !/\bLand\b/.test(tl) && !/\bArtifact\b/.test(tl);

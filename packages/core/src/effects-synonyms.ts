@@ -229,6 +229,8 @@ export const LINE_SYNONYMS: Synonym[] = [
 ];
 
 export const SENTENCE_SYNONYMS: Synonym[] = [
+  // Elspeth Conquers Death : le genre du marqueur est choisi à la résolution (608.2d).
+  { id: "un-marqueur-ou-un-autre", example: "Return target creature card from your graveyard to the battlefield. Put a +1/+1 counter or a loyalty counter on it.", from: /^put (an?) (\S+) counter or an? (\S+) counter on (.+)$/i, to: "Put your choice of $1 $2 or $3 counter on $4" },
   // « another » : une pioche de plus, après celle d'avant.
   { id: "encore-une-carte", example: "Draw another card if you've completed a dungeon.", from: /\bdraw another card\b/i, to: "draw a card" },
   { id: "chacune-sauf-elle", example: "Put a +1/+1 counter on each creature you control other than this creature.", from: /\beach creature you control other than (?:~|this creature)(?=\.?$)/i, to: "each other creature you control" },

@@ -208,6 +208,7 @@ export function parseConditionTour(t: string, lire: Lire): StaticCondition | nul
     return m[1] ? { kind: "not", cond: c } : c;
   }
   if (/^~ dealt damage to an opponent this turn$/i.test(t)) return { kind: "etatSource", etat: "blesseAdversaire" };
+  if (/^~ is a creature$/i.test(t)) return { kind: "etatSource", etat: "creature" };
   if ((m = /^~ isn't an? (creature)$/i.exec(t))) return { kind: "not", cond: { kind: "etatSource", etat: "creature" } };
   if (/^~ is enchanted or equipped$/i.test(t)) return { kind: "any", conds: [{ kind: "self", state: "enchanted" }, { kind: "self", state: "equipped" }] };
   if ((m = /^~ doesn't have an? ([^ ]+) counter on it$/i.exec(t))) return { kind: "selfCounters", counter: m[1]!.toLowerCase(), max: 0 };

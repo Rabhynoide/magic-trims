@@ -276,15 +276,17 @@ export function lireAnimation(c: Lecture): boolean {
   // Wrenn and Realmbreaker : « Up to one target land you control becomes a 3/3 Elemental creature with vigilance, hexproof, and haste until your next turn. » ;
   // Nissa, Who Shakes the World : « Put three +1/+1 counters on up to one target noncreature land you control. Untap it. It becomes a 0/0 Elemental
   // creature with vigilance and haste that's still a land. » (« it » : la cible précédente, un terrain ; sans durée : pour toujours, 611.2a).
-  const sl = s.replace(/ that's still a land$/, "");
+  // Nissa, Vital Force : « Untap target land you control. Until your next turn, it becomes a 5/5 Elemental creature with haste. »
+  const enTete = /^until your next turn, it (?=becomes )/i.test(s);
+  const sl = s.replace(/ that's still a land$/, "").replace(/^until your next turn, it (?=becomes )/i, "It ");
   if (
     (m = /^(?:[Uu]ntil end of turn, )?(?:[Hh]ave )?(~|[Tt]hat land|It|(?:[Uu]p to one |[Aa]nother )?[Tt]arget (.+?)) becom(?:es|e) an? (\d+|X)\/(\d+|X) ((?:(?:white|blue|black|red|green)(?:,? and (?:white|blue|black|red|green))* )?)((?:[A-Z][a-z]+ )*)(artifact )?creature(?: with ([a-z ,]+?))?( until end of turn| until your next turn)?$/.exec(sl)) &&
     keywordList(m[8] ?? "").every(knownKeyword) &&
     (m[3] === m[4] || (m[3] !== "X" && m[4] !== "X")) &&
     (sl === s || m[1] !== "~")
   ) {
-    const nextTurn = m[9] === " until your next turn";
-    const timed = RE_JUSQU_A_LA_FIN_DU_TOUR_VIRGULE.test(s) || !!m[9];
+    const nextTurn = enTete || m[9] === " until your next turn";
+    const timed = RE_JUSQU_A_LA_FIN_DU_TOUR_VIRGULE.test(s) || enTete || !!m[9];
     const who = m[1]!;
     const filter = m[2] ? parsePermanentFilter(m[2]) : null;
     const lastTarget = result.targets.length - 1;
@@ -295,7 +297,7 @@ export function lireAnimation(c: Lecture): boolean {
         : /^that land$/i.test(who)
           ? lastTarget >= 0 && !timed
           : who === "It"
-            ? lastIsLand && !timed
+            ? lastIsLand && (!timed || (enTete && !m[9]))
             : !!filter;
     if (ok) {
       const colors = (m[5] ?? "").trim().split(/,? and |, /).filter(Boolean).map((c) => COLORS[c]!);

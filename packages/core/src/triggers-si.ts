@@ -38,7 +38,7 @@ export type SiDeclencheur = (
   /** « if it has greater power or toughness than ~ », « if that creature's power is greater than ~'s ». */
   | { de: "plusFort"; endurance?: true }
   /** Comment l'objet de l'événement a été lancé : « if you cast it from your hand », « if it wasn't cast », « if at least four mana was spent to cast it », « if that spell was kicked ». */
-  | { de: "lance"; pasLance?: true; deLaMain?: boolean; /** Arrivé de ton cimetière, ou lancé par toi depuis ton cimetière. */ duCimetiere?: true; minMana?: number; minMemeCouleur?: number; sansCouleur?: true; kicke?: true; /** Ink-Treader Nephilim : « if that spell targets only ~ ». */ cibleSoiSeul?: true; /** Alania : « if it's the first instant spell, the first sorcery spell, or the first Otter spell other than ~ you've cast this turn ». */ premier?: { filtre: CastFilter; saufSoi?: true }[] }
+  | { de: "lance"; pasLance?: true; pasDeLaMain?: true; deLaMain?: boolean; /** Arrivé de ton cimetière, ou lancé par toi depuis ton cimetière. */ duCimetiere?: true; minMana?: number; minMemeCouleur?: number; sansCouleur?: true; kicke?: true; /** Ink-Treader Nephilim : « if that spell targets only ~ ». */ cibleSoiSeul?: true; /** Alania : « if it's the first instant spell, the first sorcery spell, or the first Otter spell other than ~ you've cast this turn ». */ premier?: { filtre: CastFilter; saufSoi?: true }[] }
   /** Comment la capacité de l'événement a été activée : « if life was paid to activate it » (Verrak), « if one or more permanents were sacrificed to activate it » (Ashnod). */
   | { de: "activee"; vie?: true; sacrifie?: true }
 ) & { /** « while » : vérifiée au déclenchement seulement. */ seulementAuDeclenchement?: true };
@@ -101,7 +101,7 @@ function sujetDeLaCondition(evenement: string, si: string, corps: string): strin
   // Éminence (Inalla) : la condition ne dit que la zone de la source ; « exile it » parle du jeton créé.
   if (/^~ is (?:in the command zone|on the battlefield or in the command zone)\b/i.test(si)) return corps;
   const sujet = /^(~|(?:enchanted|equipped) (?:creature|permanent|land|artifact)|fortified land)(?='s | )/i.exec(si)?.[1] ?? (/^the beginning /.test(evenement) && /(?:^| )~(?='s | )/.test(si) ? "~" : undefined);
-  if (sujet === "~") corps = corps.replace(/^(?:he|she|it) phases out\b/i, "~ phases out").replace(/^its owner shuffles it into their library\b/i, "~'s owner shuffles ~ into their library").replace(/^it deals (?=[^.]+$|[^.]+\.$)/i, "~ deals ").replace(/ unless it came under your control this turn\b/i, " unless ~ came under your control this turn");
+  if (sujet === "~") corps = corps.replace(/^(?:he|she) (?=gets |gains |becomes )/i, "~ ").replace(/^(?:he|she|it) phases out\b/i, "~ phases out").replace(/^its owner shuffles it into their library\b/i, "~'s owner shuffles ~ into their library").replace(/^it deals (?=[^.]+$|[^.]+\.$)/i, "~ deals ").replace(/ unless it came under your control this turn\b/i, " unless ~ came under your control this turn");
   if (!sujet || evenement.toLowerCase().startsWith(sujet.toLowerCase())) return corps;
   const pronom = /\b(?:it|that (?:creature|permanent|land|artifact))\b(?!'s)/i;
   if (!pronom.test(corps)) return corps;
@@ -295,6 +295,8 @@ export function lireSi(texte: string, evenement: string, c: TriggerCondition): S
       if (/^(?:it|he|she|they)(?: isn't|'s not|'re not| is not| aren't) a token$/i.test(t)) return [{ de: "objet", filtre: { types: [], notTypes: [], token: true }, non: true }];
       if (/^it wasn't cast$/i.test(t)) return [{ de: "lance", pasLance: true }];
       if (/^you cast it from your hand$/i.test(t)) return [{ de: "lance", deLaMain: true }];
+      // Chainer : « if you didn't cast it from your hand » : pas lancé, ou lancé d'ailleurs, ou par un autre joueur.
+      if (/^you didn't cast it from your hand$/i.test(t)) return [{ de: "lance", pasDeLaMain: true }];
       if (/^you cast it from anywhere other than your hand$/i.test(t)) return [{ de: "lance", deLaMain: false }];
       if (/^it has greater power or toughness than ~$|^its power is greater than ~'s power or its toughness is greater than ~'s toughness$/i.test(t) && !soi) return [{ de: "plusFort", endurance: true }];
     }
@@ -341,7 +343,7 @@ export function lireSi(texte: string, evenement: string, c: TriggerCondition): S
 /** Un filtre que la dernière information connue sait vérifier (types, couleur, jeton, force…). */
 function filtreParti(texte: string): PermanentFilter | null {
   const f = /^token$/i.test(texte) ? { types: [], notTypes: [], token: true } : parsePermanentFilterText(texte);
-  const exclus: (keyof PermanentFilter)[] = ["withKeyword", "withoutKeyword", "withAnyKeyword", "withAllKeywords", "modified", "state", "commander", "named", "status", "enchanted", "equipped", "attackingYou", "threshold", "chosenType", "faceDown"];
+  const exclus: (keyof PermanentFilter)[] = ["withKeyword", "withoutKeyword", "withoutAnyKeyword", "withAnyKeyword", "withAllKeywords", "modified", "state", "commander", "named", "status", "enchanted", "equipped", "attackingYou", "threshold", "chosenType", "faceDown"];
   return f && !exclus.some((k) => f[k] !== undefined) ? f : null;
 }
 
@@ -442,6 +444,7 @@ function unSiTient(g: GameState, s: SiDeclencheur, ctx: ContexteSi): boolean {
         const lance = !!ctx.event.cast;
         if (s.pasLance) return !lance;
         if (s.duCimetiere) return objet.ownerId === ctx.controllerId && (lance ? !!objet.castFromGraveyard && objet.controllerId === ctx.controllerId : ctx.event.fromZone === "graveyard");
+        if (s.pasDeLaMain) return !(lance && ctx.event.castFromHand && objet.controllerId === ctx.controllerId);
         if (!lance) return false;
         if (s.deLaMain !== undefined && !!ctx.event.castFromHand !== s.deLaMain) return false;
         // « you cast it » : celui qui l'a lancé est celui sous le contrôle de qui il arrive.

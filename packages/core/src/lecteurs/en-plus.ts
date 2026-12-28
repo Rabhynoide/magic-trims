@@ -22,7 +22,7 @@ const RE_PRONOM = /^(?:it|he|she|they|that (?:creature|permanent|land|artifact|c
 /** Une phrase qui met des cartes sur le champ de bataille : le pronom qui suit les désigne. */
 const RE_ARRIVEE = /\b(?:return|returns|put|puts)\b[^"]*\b(?:to|onto) the battlefield\b/i;
 /** Effets sur la source elle-même : « Put a charge counter on ~. It becomes … ». */
-const surLaSource = (e: Effect | undefined): boolean => !!e && (e.type === "counterSelf" || e.type === "pumpSelf" || (e as { self?: boolean }).self === true || (e as { sur?: string }).sur === "source");
+const surLaSource = (e: Effect | undefined): boolean => !!e && (e.type === "counterSelf" || e.type === "pumpSelf" || e.type === "untapSelf" || (e as { self?: boolean }).self === true || (e as { sur?: string }).sur === "source");
 
 export function sujetDe(c: Lecture, texte: string, autres: () => readonly Lecteur[]): Sujet | null {
   const { result } = c;

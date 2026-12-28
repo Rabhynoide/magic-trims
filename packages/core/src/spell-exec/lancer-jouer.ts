@@ -5,6 +5,7 @@ import { depuis, rangsDepuis, type Effect, graveyardLabel, isLegalTarget, matche
 import { spellEffectsOf } from "../effects-match.js";
 import { askReplacementChoice } from "../replacement.js";
 import { counterLabel } from "../counters.js";
+import { ATTACKS_THAT_PLAYER } from "../text.js";
 import { legalTargets, attackDefender, addRevealed, currentTypeLine, applySpellEffects, copyTokenKind, copyTokenReplacement, tokenCount, shuffleLibrary, eachSearchKey, sacrificeOrder, removeCounters, cardName, emit, emitEnters, faceTypeLine, grantAbilityText, grantKeywords, log, moveCardTo, names, newInstance, opponentsOf, plural, prepare, unprepare } from "../reducer.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import { isSuspended, landPlaysAllowed, madnessCost, miracleCostFor, suspendInfo } from "../statics.js";
@@ -767,10 +768,24 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       log(g, null, effect.lifeForMv ? `${caster.name} peut lancer ${cardName(g, c)} en payant ${data.manaValue} PV au lieu de son coût de mana (${sourceName}).` : effect.energyForMv ? `${caster.name} peut lancer ${cardName(g, c)} en payant ${data.manaValue} {E} au lieu de son coût de mana (${sourceName}).` : `${caster.name} peut lancer ${cardName(g, c)} sans payer son coût de mana (${sourceName}).`);
       break;
     }
+    case "attaquesCroisees": {
+      const [a, b] = effect.players.map((i) => (legal[i] ? player(i) : undefined));
+      for (const [qui, vise] of [[a, b], [b, a]] as const) {
+        if (!qui || !vise || qui.hasConceded || vise.hasConceded) continue;
+        (g.obligationsAttaque ??= []).push({ controllerId: qui.id, defender: vise.id, jusqua: caster.id });
+        log(g, null, `Jusqu'au prochain tour de ${caster.name}, chaque créature de ${qui.name} attaque ${vise.name} à chaque combat si elle le peut (${sourceName}).`);
+      }
+      break;
+    }
     case "forceAttackPlayer": {
       const creature = card(effect.creature);
-      const foe = player(effect.player);
+      const foe = effect.player === "event" ? eventPlayer : player(effect.player);
       if (!creature || creature.zone !== "battlefield" || !foe || foe.hasConceded) break;
+      if (effect.duration) {
+        grantKeywords(g, creature, [`${ATTACKS_THAT_PLAYER}${foe.id}`]);
+        log(g, null, `${cardName(g, creature)} attaque ${foe.name} à chaque combat si elle le peut, jusqu'à la fin du tour.`);
+        break;
+      }
       g.forcedPlayerAttacks = [...(g.forcedPlayerAttacks ?? []).filter((f) => f.turn === g.turn.number || (f.eachCombat && g.cards[f.creatureId]?.zone === "battlefield")), { creatureId: creature.instanceId, defender: foe.id, turn: g.turn.number }];
       log(g, null, `${cardName(g, creature)} attaque ${foe.name} ce tour si elle le peut.`);
       break;

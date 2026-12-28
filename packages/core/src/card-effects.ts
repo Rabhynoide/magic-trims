@@ -7,7 +7,7 @@ import { interditObjetFr } from "./interdits-objet.js";
 import { restrictionsDeGroupe } from "./combat.js";
 import { restrictionFr } from "./restrictions-combat.js";
 import { characteristics } from "./layers.js";
-import { BLOCKS_EACH_ATTACKER, CAN_BLOCK_ANY, extraBlocksOf, CANT_BE_BLOCKED_EXCEPT_TYPE_PREFIX, CANT_ATTACK_ONLY_PLAYER, CANT_ATTACK_PLAYER, CANT_BE_BLOCKED, CANT_ATTACK, CANT_BLOCK, CANT_BLOCK_PREFIX, CANT_BLOCK_THIS, DETAINED, GOADED_BY, OPPONENT_UNTARGETABLE } from "./text.js";
+import { ATTACKS_THAT_PLAYER, BLOCKS_EACH_ATTACKER, CAN_BLOCK_ANY, extraBlocksOf, CANT_BE_BLOCKED_EXCEPT_TYPE_PREFIX, CANT_ATTACK_ONLY_PLAYER, CANT_ATTACK_PLAYER, CANT_BE_BLOCKED, CANT_ATTACK, CANT_BLOCK, CANT_BLOCK_PREFIX, CANT_BLOCK_THIS, DETAINED, GOADED_BY, OPPONENT_UNTARGETABLE } from "./text.js";
 import type { CardInstance, ContinuousEffect, EffectDuration, GameState, TantQue } from "./types.js";
 
 /** Un effet affiché sur une carte. */
@@ -73,6 +73,7 @@ function keywordLabelFr(keyword: string): string {
   const interdit = interditObjetFr(k);
   if (interdit) return interdit;
   if (k.startsWith(GOADED_BY)) return "Provoquée";
+  if (k.startsWith(ATTACKS_THAT_PLAYER)) return "Attaque un joueur désigné à chaque combat";
   if (k.startsWith(CANT_ATTACK_ONLY_PLAYER)) return "Ne peut pas attaquer le contrôleur de l'Aura";
   if (k.startsWith(CANT_ATTACK_PLAYER)) return "Ne peut pas attaquer le contrôleur de l'Aura ni ses planeswalkers";
   if (k.startsWith(OPPONENT_UNTARGETABLE)) return "Ne peut pas être ciblée par ses adversaires";
@@ -124,6 +125,8 @@ function durationLabel(g: GameState, d: EffectDuration, sourceName?: string): st
       return `jusqu'au début du prochain tour de ${g.players[d.playerId]?.name ?? "ce joueur"}`;
     case "finDuTourDe":
       return `jusqu'à la fin du prochain tour de ${g.players[d.playerId]?.name ?? "ce joueur"}`;
+    case "entretienDe":
+      return `jusqu'au prochain entretien de ${g.players[d.playerId]?.name ?? "ce joueur"}`;
     case "source":
       return `tant que ${sourceName ?? "la source"} reste attachée`;
     case "sourceOnBattlefield":
