@@ -575,6 +575,10 @@ function blockerMatches(g: GameState, blocker: CardInstance, source: CardInstanc
 
 /** Nombre minimal de bloqueurs d'un attaquant (509.1b) : 2 pour la menace, N pour « can't be blocked except by N or more creatures ». */
 export function minBlockersOf(g: GameState, attacker: CardInstance): number {
+  return withReadOnlyLayers(g, () => minBlockersOfIn(g, attacker));
+}
+
+function minBlockersOfIn(g: GameState, attacker: CardInstance): number {
   let n = hasKeyword(g, attacker, "Menace") ? 2 : 0;
   for (const s of staticsOf(g, attacker)) if (s.kind === "minBlockers") n = Math.max(n, s.toutes ? creaturesDe(g, g.combat?.attackers[attacker.instanceId] ?? "").length : s.n);
   for (const k of restrictionsDe(g, attacker)) {
@@ -586,6 +590,10 @@ export function minBlockersOf(g: GameState, attacker: CardInstance): number {
 
 /** Nombre maximal de bloqueurs d'un attaquant (« can't be blocked by more than one creature »), ou `Infinity`. */
 export function maxBlockersOf(g: GameState, attacker: CardInstance): number {
+  return withReadOnlyLayers(g, () => maxBlockersOfIn(g, attacker));
+}
+
+function maxBlockersOfIn(g: GameState, attacker: CardInstance): number {
   let n = Infinity;
   for (const s of staticsOf(g, attacker)) if (s.kind === "maxBlockers" && !s.subject) n = Math.min(n, s.n);
   for (const k of restrictionsDe(g, attacker)) {

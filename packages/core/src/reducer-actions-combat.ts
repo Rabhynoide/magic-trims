@@ -359,9 +359,10 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
     for (const [attackerId, defender] of Object.entries(combat.attackers)) {
       if (!defendingSide(g, defender).includes(actor.id)) continue;
       const count = blockersOf(combat, attackerId).length;
+      if (count === 0) continue;
       const attacker = g.cards[attackerId]!;
       const min = minBlockersOf(g, attacker);
-      if (count > 0 && count < min) {
+      if (count < min) {
         throw new ActionError(hasKeyword(g, attacker, "Menace") && min === 2 ? `${cardName(g, attacker)} a la menace : il faut au moins deux bloqueurs.` : `${cardName(g, attacker)} ne peut être bloqué(e) que par ${min} créatures ou plus.`);
       }
       if (count > maxBlockersOf(g, attacker)) throw new ActionError(`${cardName(g, attacker)} ne peut pas être bloqué(e) par plus de ${maxBlockersOf(g, attacker)} créature${maxBlockersOf(g, attacker) > 1 ? "s" : ""}.`);

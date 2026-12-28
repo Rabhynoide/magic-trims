@@ -1,3 +1,4 @@
+import { withReadOnlyLayers } from "./layers.js";
 /**
  * Interdictions faites aux joueurs par un permanent (101.2) : « Players can't cast creature spells », « Each player can't cast more than one spell each
  * turn », « During combat, players can't cast instant spells or activate abilities that aren't mana abilities ». Ce qui est interdit : `interdictions.ts`.
@@ -107,6 +108,10 @@ interface Pese {
 
 /** Toutes les interdictions de ce genre qui pèsent sur ce joueur : permanents, emblèmes, puis effets en cours. */
 export function interditsSur(g: GameState, playerId: PlayerId, quoi: Interdit["quoi"]): Pese[] {
+  return withReadOnlyLayers(g, () => interditsSurIn(g, playerId, quoi));
+}
+
+function interditsSurIn(g: GameState, playerId: PlayerId, quoi: Interdit["quoi"]): Pese[] {
   const out: Pese[] = [];
   const voir = (card: CardInstance, statics: StaticAbility[]) => {
     for (const s of statics) {
