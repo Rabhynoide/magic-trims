@@ -479,21 +479,16 @@
         "targets": [],
         "effects": [
          {
-          "type": "mayPayCost",
-          "cost": {
-           "text": "return another creature you control to its owner's hand",
-           "returnToHand": {
-            "count": 1,
-            "filter": {
-             "types": [
-              "creature"
-             ],
-             "notTypes": [],
-             "controller": "you"
-            },
-            "another": true
-           }
-          }
+          "type": "bounceOwnChoose",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          },
+          "optional": true,
+          "other": true
          },
          {
           "type": "pumpSelf",
@@ -1976,20 +1971,15 @@
         "targets": [],
         "effects": [
          {
-          "type": "mayPayCost",
-          "cost": {
-           "text": "return an enchantment you control to its owner's hand",
-           "returnToHand": {
-            "count": 1,
-            "filter": {
-             "types": [
-              "enchantment"
-             ],
-             "notTypes": [],
-             "controller": "you"
-            }
-           }
-          }
+          "type": "bounceOwnChoose",
+          "filter": {
+           "types": [
+            "enchantment"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          },
+          "optional": true
          },
          {
           "type": "life",
@@ -2580,19 +2570,14 @@
         "targets": [],
         "effects": [
          {
-          "type": "mayPayCost",
-          "cost": {
-           "text": "return another permanent you control to its owner's hand",
-           "returnToHand": {
-            "count": 1,
-            "filter": {
-             "types": [],
-             "notTypes": [],
-             "controller": "you"
-            },
-            "another": true
-           }
-          }
+          "type": "bounceOwnChoose",
+          "filter": {
+           "types": [],
+           "notTypes": [],
+           "controller": "you"
+          },
+          "optional": true,
+          "other": true
          },
          {
           "type": "token",

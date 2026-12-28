@@ -1,7 +1,7 @@
 {
  "lot": "mana-depense-1",
  "titre": "Mana dépensé pour lancer le sort, lot 1 (#52)",
- "moteur": 234,
+ "moteur": 287,
  "cartes": [
   {
    "carte": {
@@ -1114,15 +1114,10 @@
        "b": 1
       },
       {
-       "type": "grantAll",
-       "filter": {
-        "types": [
-         "creature"
-        ],
-        "notTypes": [],
-        "controller": "you",
-        "subtype": "The"
-       },
+       "type": "pumpTarget",
+       "target": 0,
+       "power": 0,
+       "toughness": 0,
        "keywords": [
         "indestructible"
        ],

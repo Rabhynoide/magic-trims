@@ -498,14 +498,6 @@ export function resolutionCostOf(text: string): ResolutionCost | null {
       out.tapOthers = { count: 1, another: true, filter: { ...filter, controller: "you", state: "untapped" } };
       continue;
     }
-    // Biblioplex Kraken : « return another creature you control to its owner's hand ».
-    const retour = /^return (an?|another) (.+? you control) to its owner's hand$/i.exec(part);
-    if (retour) {
-      const filter = parsePermanentFilterText(retour[2]!);
-      if (!filter || out.returnToHand) return null;
-      out.returnToHand = { count: 1, filter: { ...filter, controller: "you" }, ...(/^another$/i.test(retour[1]!) ? { another: true } : {}) };
-      continue;
-    }
     const c = parseActivationCost(part.charAt(0).toUpperCase() + part.slice(1));
     if (!c || c.mana || c.tap || c.loyalty !== undefined || c.loyaltyX || c.sacrificeSelf || c.exert || c.exileSelf || c.discardSelf || c.libraryBottomSelf || c.fromGraveyard || c.fromHand || c.craft || c.crew !== undefined || c.station || c.untapSelf || c.unattachSelf || c.energyX || c.lifeCommanderColors || c.revealSecretPlayer || c.discardRandom || c.discardToTop || c.exileTopLibrary || c.exileTopGraveyard || c.discardHand || c.discardX || c.sacrificeExile || c.sacrificeReturn || c.sacrificeAny || c.sacrificeX || c.lifeX || c.returnSelf || c.revealCards || c.tapOthers?.countX || c.removeCountersAmong?.countX || c.exileFromGraveyard?.countX || c.removeCounter?.any || c.removeCountersAmong) return null;
     if (c.life) out.life = (out.life ?? 0) + c.life;

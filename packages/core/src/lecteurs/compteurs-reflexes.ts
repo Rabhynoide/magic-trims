@@ -174,10 +174,10 @@ export function lireCompteursReflexes(c: Lecture): boolean {
       return true;
     }
   }
-  // Gravelgill Scoundrel, Biblioplex Kraken : « You may tap another untapped creature / return another creature you control to its owner's hand. If you do, … » (la suite ne reprend pas l'objet du coût).
+  // Gravelgill Scoundrel, Raff : « You may tap another untapped creature you control. If you do, … » (la suite ne reprend pas l'objet du coût).
   if ((m = RE_ENGAGER_OU_RENDRE.exec(`${s}. ${afterSac}`))) {
     const cost = resolutionCostOf(m[1]!);
-    if (cost && (cost.tapOthers || cost.returnToHand)) {
+    if (cost?.tapOthers) {
       result.effects.push({ type: "mayPayCost", cost });
       return true;
     }

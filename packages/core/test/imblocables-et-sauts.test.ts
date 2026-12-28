@@ -34,6 +34,11 @@ function regler(g: GameState, oui = true, choix?: string): GameState {
       g = act(g, regard.controllerId, { type: "scry", cardId: regard.instanceId, top: g.players[regard.controllerId]!.zones.library.slice(0, regard.scry!.count), bottom: [] } as GameAction);
       continue;
     }
+    const main = g.stack.map((id) => g.cards[id]!).find((c) => c.cardChoice);
+    if (main) {
+      g = act(g, main.cardChoice!.playerId ?? main.controllerId, { type: "chooseCards", cardId: main.instanceId, cardIds: oui ? main.cardChoice!.options.slice(0, 1) : [] } as GameAction);
+      continue;
+    }
     const attente = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.awaitingDecision);
     if (attente) g = act(g, attente.ability!.decider ?? attente.controllerId, { type: "decideOptional", cardId: attente.instanceId, accept: oui, ...(choix ? { choice: choix } : {}) });
     else g = act(g, g.priority!.playerId, { type: "passPriority" });

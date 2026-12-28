@@ -216,7 +216,8 @@ function lireCorps(text: string): { effects: SpellEffects; optional: boolean; pa
   // Gravelgill Scoundrel, Biblioplex Kraken, Raff : « you may tap another untapped creature you control. If you do, … » (même principe).
   if (RE_ENGAGER_OU_RENDRE.test(bare)) {
     const lu = parseSpellEffects(cap(bare), "~");
-    if (lu.unknown.length === 0 && lu.effects[0]?.type === "mayPayCost") return { effects: lu, optional: false };
+    // Renvoyer en main : `bounceOwnChoose` facultatif (Temur Sabertooth), le choix de la créature vaut acceptation.
+    if (lu.unknown.length === 0 && (lu.effects[0]?.type === "mayPayCost" || (lu.effects[0]?.type === "bounceOwnChoose" && lu.effects[0].optional))) return { effects: lu, optional: false };
   }
   // Ogre Marauder : « … unless defending player sacrifices a creature of their choice » ; Shrouded Serpent : « defending player may pay {4}. If that player doesn't, … ».
   const defenseur = /^([^.]+) unless defending player (?:pays ((?:\{[^}]+\})+)|sacrifices an? ([a-z]+) of their choice)$/i.exec(bare.replace(/^defending player may pay ((?:\{[^}]+\})+)\. If that player doesn't, ([^.]+)$/i, "$2 unless defending player pays $1"));
