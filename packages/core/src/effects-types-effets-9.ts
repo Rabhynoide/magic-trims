@@ -1,3 +1,5 @@
+import type { DureeInterdiction, Interdit } from "./interdictions.js";
+import type { SpellClass } from "./statics-filtres.js";
 import type { PermanentFilter } from "./effects-types-filtres.js";
 import type { Amount, BorneMv, Who } from "./effects-types-quantites.js";
 
@@ -165,4 +167,10 @@ export type EffectPart9 =
    * Aisling Leprechaun : « that creature becomes green » (couche 5) : un groupe (`filter`), une cible, ou la source (`soi`). Tam : « becomes all colors » ;
    * `auChoix` : « becomes the color of your choice », choisie à la résolution (608.2d).
    */
-  | { type: "changerCouleur"; filter?: PermanentFilter; target?: number; soi?: true; auChoix?: true; colors: string[] };
+  | { type: "changerCouleur"; filter?: PermanentFilter; target?: number; soi?: true; auChoix?: true; colors: string[] }
+  /** Turf Wound, Living Breakthrough, Single Combat, Skullcrack : ce que ces joueurs ne peuvent pas faire, et combien de temps (`interdictions.ts`). `ownerOf` : le propriétaire de cette cible. */
+  | { type: "interdire"; who: Who | { ownerOf: number }; quoi: Interdit[]; duree: DureeInterdiction }
+  /** Domri, Insist (`prochain`), Autumn's Veil (`par` : ces couleurs seulement) : les sorts de ces catégories que le contrôleur lance ce tour ne peuvent pas être contrecarrés. */
+  | { type: "sortsIncontrables"; classes: SpellClass[]; prochain?: true; par?: string[] }
+  /** Vexing Shusher : « Target spell can't be countered ». */
+  | { type: "sortIncontrable"; target: number };

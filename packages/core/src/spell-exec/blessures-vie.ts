@@ -1,3 +1,5 @@
+import { type InterdictionEnCours, type Interdit, interditFr } from "../interdictions.js";
+import { nomsDe } from "../statics-interdits.js";
 import { donnerEmblemeAnneau } from "../anneau.js";
 import { withDamageEvent } from "../reducer-effets.js";
 import { editCard } from "../etat-copie.js";
@@ -530,12 +532,51 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       }
       break;
     }
-    case "banWho": {
-      const quoi = effect.whats.length > 1 ? "sort" : effect.whats[0] === "creatureSpells" ? "sort de créature" : "sort non-créature";
-      for (const p of whoOf(effect.who)) {
-        for (const what of effect.whats) (g.playerBans ??= []).push({ playerId: p.id, what, turn: g.turn.number, source: sourceName });
-        log(g, null, `${p.name} ne peut pas lancer de ${quoi} ce tour (${sourceName}).`);
+    case "interdire": {
+      const cible = typeof effect.who === "object" && "ownerOf" in effect.who ? g.cards[targets[effect.who.ownerOf]?.id ?? ""] : undefined;
+      const joueurs = typeof effect.who === "object" && "ownerOf" in effect.who ? (cible ? [g.players[cible.ownerId]!] : []) : whoOf(effect.who);
+      // Ce que la phrase désigne se fixe maintenant (608.2h) : la valeur de mana du sort de l'événement, le nom de la dernière cible.
+      const quoi: Interdit[] = [];
+      for (const i of effect.quoi) {
+        if (i.quoi !== "lancer" || (!i.sort.memeMv && i.sort.nom !== "cible")) {
+          quoi.push(i);
+          continue;
+        }
+        const { memeMv, nom, ...sort } = i.sort;
+        const evenement = ability?.eventCardId ? (g.cards[ability.eventCardId] ?? ability.sortParti) : undefined;
+        const lance = evenement ? g.players[evenement.controllerId]?.castHistory?.spells.find((r) => r.cardId === evenement.instanceId) : undefined;
+        const objet = nom ? [...targets].reverse().find((t) => t.kind === "card") : undefined;
+        const carte = objet ? g.cards[objet.id] : undefined;
+        if ((memeMv && !lance) || (nom && !carte)) continue;
+        quoi.push({ ...i, sort: { ...sort, ...(memeMv ? { mv: lance!.manaValue } : {}), ...(nom ? { noms: nomsDe(g, carte!) } : {}) } });
       }
+      if (quoi.length === 0) break;
+      const duree = (): InterdictionEnCours["duree"] => {
+        if (effect.duree === "turn") return { type: "tour", tour: g.turn.number };
+        if (effect.duree === "game") return { type: "partie" };
+        if (effect.duree === "theirNextTurn") return { type: "sonProchainTour" };
+        return { type: effect.duree === "untilYourNextTurn" ? "avant" : "fin", de: caster.id };
+      };
+      const quand = { turn: "ce tour", game: "pour le reste de la partie", theirNextTurn: "pendant son prochain tour", untilYourNextTurn: `jusqu'au prochain tour de ${caster.name}`, endOfYourNextTurn: `jusqu'à la fin du prochain tour de ${caster.name}` }[effect.duree];
+      for (const p of joueurs) {
+        if (p.hasConceded) continue;
+        (g.interdictions ??= []).push({ playerId: p.id, quoi, source: sourceName, duree: duree() });
+        log(g, null, `${p.name} ne peut pas ${quoi.map(interditFr).join(" ni ")} ${quand} (${sourceName}).`);
+      }
+      break;
+    }
+    case "sortsIncontrables": {
+      (caster.sortsIncontrables ??= []).push({ turn: g.turn.number, classes: effect.classes, ...(effect.prochain ? { prochain: true as const } : {}), ...(effect.par ? { par: effect.par } : {}) });
+      caster.sortsIncontrables = caster.sortsIncontrables.filter((x) => x.turn === g.turn.number);
+      log(g, null, effect.prochain ? `Le prochain sort de ce type que ${caster.name} lance ce tour ne peut pas être contré (${sourceName}).` : `Les sorts${effect.classes.length > 0 ? " de ce type" : ""} de ${caster.name} ne peuvent pas être contrés ce tour${effect.par ? " par des sorts de ces couleurs" : ""} (${sourceName}).`);
+      break;
+    }
+    case "sortIncontrable": {
+      const vise = legal[effect.target] ? g.cards[targets[effect.target]?.id ?? ""] : undefined;
+      if (!vise || vise.zone !== "stack" || vise.ability) break;
+      const sort = editCard(g, vise.instanceId);
+      sort.spellGrants = [...new Set([...(sort.spellGrants ?? []), "Can't be countered"])];
+      log(g, null, `${cardName(g, sort)} ne peut pas être contré(e) (${sourceName}).`);
       break;
     }
     case "chooseChampion": {

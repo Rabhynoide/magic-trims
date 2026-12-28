@@ -6,6 +6,7 @@
  */
 
 import type { GameAction } from "./actions.js";
+import type { InterdictionEnCours } from "./interdictions.js";
 import type { CombatState } from "./combat.js";
 import type { Effect, PermanentFilter, PreventPart, SpellEffects, Target } from "./effects.js";
 import type { TriggerEvent } from "./triggers.js";
@@ -1117,6 +1118,8 @@ export interface PlayerState {
   nextSpellCascade?: number;
   /** Archway of Innovation, Mistrise Village : « the next spell you cast this turn has improvise / can't be countered » : mots-clés donnés au prochain sort lancé ce tour (`spellGrants`). */
   nextSpellGrants?: { turn: number; grants: string[] };
+  /** Domri, Anarch of Bolas : « Creature spells you cast this turn can't be countered » ; `prochain` : Insist, « The next creature spell you cast this turn … » ; `par` : Autumn's Veil, « … by blue or black spells ». */
+  sortsIncontrables?: { turn: number; classes: SpellClass[]; prochain?: true; par?: string[] }[];
   /** « You may cast spells this turn as though they had flash », « The next creature spell you cast this turn can be cast as though it had flash » : dons valables ce tour (`classes` vide = tous les sorts). */
   flashGrants?: { turn: number; classes: SpellClass[]; next: boolean }[];
   /** Noms des sorts lancés pendant la partie (Approach of the Second Sun). */
@@ -1537,6 +1540,10 @@ export interface GameState {
   attackBans?: { attacker: PlayerId; protectedId: PlayerId; source: string; /** Champions of Minas Tirith : « this combat » (tour et numéro du combat, `turn.combats`). */ combat?: { turn: number; n: number }; /** « can't attack you » : le joueur seul, pas ses planeswalkers. */ playerOnly?: boolean }[];
   /** Know Evil, Choose Your Champion : ce que `playerId` ne peut pas faire jusqu'au prochain tour de `untilTurnOf`, ou pendant le tour `turn` (508.1c, 601.3). */
   playerBans?: { playerId: PlayerId; what: PlayerBan; untilTurnOf?: PlayerId; /** Silence : « this turn » (514.2), le numéro de ce tour. */ turn?: number; /** Épique (702.50a) : « for the rest of the game ». */ forever?: true; source: string }[];
+  /** Interdictions des sorts et capacités résolus : « Target player can't play lands this turn », « … until your next turn » (`interdictions.ts`). */
+  interdictions?: InterdictionEnCours[];
+  /** Le dernier sort lancé, ce tour-là, et ses couleurs (Mana Maze). */
+  dernierSort?: { turn: number; colors: string[] };
   /** Teyo, Geometric Tactician : « each player may attack only the nearest opponent in the last chosen direction » jusqu'au prochain tour de `controllerId` (gauche : le joueur suivant dans l'ordre du tour, 101.4). */
   attackDirection?: { dir: "left" | "right"; controllerId: PlayerId; source: string };
   /**

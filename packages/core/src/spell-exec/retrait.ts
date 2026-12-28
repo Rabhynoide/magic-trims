@@ -12,7 +12,7 @@ import { colorsOf, creatureStats, isCreature, sacrificedInfo, protectedFromObjec
 import { depuis, rangsDepuis, type Effect, KEYWORD_HELP, matchesPermanent, auraTarget, typeLineMatches } from "../effects.js";
 import { addCounters, shuffleLibrary, discardCard, releasePhased, confirmKey, askOrderByChoice, attackDefender, addDelayedAction, addRevealed, applySpellEffects, cardName, copiable, currentTypeLine, dealDamage, drawCards, emit, grantAbilityText, log, moveCardTo, names, phaseOut, plural, keepSeatKey, sacrificeKey, sacrificeOrder, sacrificePermanent, setMonarch, tapCard } from "../reducer.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
-import { foretellCostFor, hasSuspend, sharesCreatureType } from "../statics.js";
+import { foretellCostFor, hasSuspend, sharesCreatureType, attacheInterdite } from "../statics.js";
 import type { CardInstance, CardInstanceId, PlayerId, PlayerState } from "../types.js";
 import type { EffectContext } from "./context.js";
 import { attachByEffect, enchanter, peutEnchanter } from "./modifications.js";
@@ -413,7 +413,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       // 303.4i : une Aura qui ne peut pas enchanter ce permanent (« Enchant », protection) reste au cimetière.
       const data = g.cardData[aura.cardId];
       const spec = auraTarget(currentTypeLine(g, aura), data?.faces?.[aura.faceIndex]?.oracleText ?? data?.oracleText ?? "");
-      if (!spec?.permanent || !matchesPermanent(g, host, spec.permanent, aura.ownerId) || protectedFromObject(g, host, aura)) break;
+      if (!spec?.permanent || !matchesPermanent(g, host, spec.permanent, aura.ownerId) || protectedFromObject(g, host, aura) || attacheInterdite(g, host, aura)) break;
       const back = moveCardTo(g, aura.instanceId, "battlefield", "top", { controllerId: aura.ownerId });
       back.attachedTo = host.instanceId;
       emitAttache(g, back);

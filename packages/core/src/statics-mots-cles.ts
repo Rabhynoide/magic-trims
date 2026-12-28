@@ -1,3 +1,4 @@
+import { spellClassMatches } from "./statics-filtres.js";
 import { areTeammates, isActivePlayer } from "./modes.js";
 import { characteristicsBeforePT } from "./layers.js";
 import { MAX_HAND_SIZE } from "./turn.js";
@@ -126,13 +127,13 @@ export function controls(g: GameState, playerId: PlayerId, kind: StaticAbility["
 
 
 /** Un sort sur la pile ne peut pas être contré : son propre texte, un permanent de son contrôleur (Benevolent Geist) ou un effet du tour (Veil of Summer). */
-export function cantBeCountered(g: GameState, spell: CardInstance): boolean {
+export function cantBeCountered(g: GameState, spell: CardInstance, /** Le sort ou la capacité qui le contrecarre (Autumn's Veil : « by blue or black spells »). */ par?: CardInstance): boolean {
   const data = g.cardData[spell.cardId];
   // Seulement « This spell can't be countered » (Toski, Carnage Tyrant), pas un permanent qui protège d'autres sorts (Rhythm of the Wild).
   const name = data?.faces?.[spell.faceIndex]?.name ?? data?.name ?? "";
   if (/(?:^|\. )(?:this spell|~) can't be countered/im.test(selfToTilde(data?.faces?.[spell.faceIndex]?.oracleText ?? data?.oracleText ?? "", name))) return true;
   // Banefire : « If X is 5 or more, this spell can't be countered … » ; Demonfire : « Hellbent — If you have no cards in hand, … ».
-  const si = /^(?:[A-Z]\w+ — )?if ([^,\n]+), (?:this spell|~) can't be countered\b/im.exec(selfToTilde(data?.faces?.[spell.faceIndex]?.oracleText ?? data?.oracleText ?? "", name));
+  const si = /^(?:[A-Z]\w+(?: \w+)? — )?if ([^,\n]+), (?:this spell|~) can't be countered\b/im.exec(selfToTilde(data?.faces?.[spell.faceIndex]?.oracleText ?? data?.oracleText ?? "", name));
   if (si) {
     // Dragonlord's Prerogative : coût supplémentaire facultatif payé (`extraPaid`).
     if (spell.extraPaid && new RegExp(`^${COND_EXTRA}$`, "i").test(si[1]!)) return true;
@@ -144,18 +145,32 @@ export function cantBeCountered(g: GameState, spell: CardInstance): boolean {
   const owner = g.players[spell.controllerId];
   if (owner?.uncounterableTurn === g.turn.number) return true;
   const creature = /\bCreature\b/.test(data?.faces?.[spell.faceIndex]?.typeLine ?? data?.typeLine ?? "");
+  const face = data?.faces?.[spell.faceIndex];
+  const vu = { typeLine: spell.faceDown ? "Creature" : (face?.typeLine ?? data?.typeLine ?? ""), colors: spell.faceDown ? [] : (data?.colors ?? []), oracleText: spell.faceDown ? "" : (face?.oracleText ?? data?.oracleText ?? "") };
+  const parCouleur = (cs: string[] | undefined) => !cs || (!!par && !par.ability && (g.cardData[par.cardId]?.colors ?? []).some((c) => cs.includes(c)));
+  if (owner?.sortsIncontrables?.some((x) => x.turn === g.turn.number && !x.prochain && parCouleur(x.par) && (x.classes.length === 0 || x.classes.some((c) => spellClassMatches(c, vu))))) return true;
+  const protege = (s: Extract<StaticAbility, { kind: "uncounterable" }>): boolean => {
+    if (s.classes && !s.classes.some((c) => spellClassMatches(c, vu))) return false;
+    if (s.forceMin !== undefined && (parseInt((spell.faceDown ? "2" : (face?.power ?? data?.power)) ?? "0", 10) || 0) < s.forceMin) return false;
+    if (s.mvMin !== undefined && (spell.faceDown ? 0 : (data?.manaValue ?? 0) + (spell.xValue ?? 0) * ((face?.manaCost ?? data?.manaCost ?? "").match(/\{X\}/g)?.length ?? 0)) < s.mvMin) return false;
+    return !s.flash || /^Flash\b/m.test(vu.oracleText) || !!spell.spellGrants?.includes("Flash");
+  };
   for (const id of owner?.zones.battlefield ?? []) {
     for (const s of staticsOfKind(g, g.cards[id]!, "uncounterable")) {
-      if (s.kind !== "uncounterable" || (s.noncreature && creature) || (s.creature && !creature)) continue;
+      if (s.kind !== "uncounterable" || (s.noncreature && creature) || (s.creature && !creature) || !protege(s)) continue;
       if (s.color && !(data?.colors ?? []).includes(s.color)) continue;
       if (s.types && !s.types.some((ty) => new RegExp(`\\b${ty}\\b`).test(data?.faces?.[spell.faceIndex]?.typeLine ?? data?.typeLine ?? ""))) continue;
       return true;
     }
   }
   // Lier : « Spells can't be countered » (un permanent de n'importe quel joueur).
-  if (battlefield(g).some((c) => staticsOfKind(g, c, "uncounterable").some((s) => s.kind === "uncounterable" && s.all))) return true;
+  if (battlefield(g).some((c) => staticsOfKind(g, c, "uncounterable").some((s) => s.kind === "uncounterable" && s.all && protege(s)))) return true;
   return false;
 }
+
+
+/** Spider-Punk : « Spells and abilities can't be countered » : une capacité sur la pile ne se contrecarre pas non plus. */
+export const capacitesIncontrables = (g: GameState): boolean => battlefield(g).some((c) => staticsOfKind(g, c, "uncounterable").some((s) => s.kind === "uncounterable" && s.capacites));
 
 
 /**

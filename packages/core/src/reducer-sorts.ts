@@ -1,3 +1,5 @@
+import { objetInterdit } from "./interdits-objet.js";
+import { grantedTo } from "./statics.js";
 import { editCard, editCardOf, memoEtatGele } from "./etat-copie.js";
 import { askReplacementChoice } from "./replacement.js";
 import { counterLabel } from "./counters.js";
@@ -87,7 +89,7 @@ export function noteAbilityResolution(g: GameState, ability: CardInstance["abili
  * ou un rituel manifesté ou masqué est seulement révélé et reste face cachée (aucun déclenchement). `false` s'il reste face cachée.
  */
 export function turnFaceUpByEffect(g: GameState, card: CardInstance): boolean {
-  if (card.zone !== "battlefield" || !card.faceDown) return false;
+  if (card.zone !== "battlefield" || !card.faceDown || objetInterdit(grantedTo(g, card).keywords, "retourner")) return false;
   const tl = faceTypeLine(g, card, 0);
   if (RE_EPHEMERE_RITUEL.test(tl)) {
     addRevealed(g, card, g.turnOrder);

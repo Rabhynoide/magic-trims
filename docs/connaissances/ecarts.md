@@ -118,6 +118,9 @@ Faits (PR 928) : objets désignés par l'effet précédent (« dealt damage this
 - 106 / 401 : voir `regles.md` pour les affichages liés.
 
 ## 9. Divers (cartes isolées, d, S)
+- 608.2h Reflector Mage sur un jeton : le jeton a cessé d'exister, son nom n'est plus connu ; aucun nom interdit (attendu : les sorts de ce nom) (PR 1115).
+- 702.103 « can't be the target of Aura spells » : un sort lancé pour son bestow n'est pas vu comme une Aura à cet endroit (PR 1115).
+- 502.3 plusieurs limites de dégagement à la fois (Smoke + Static Orb) : le joueur choisit pour l'une, puis pour l'autre ; attendu : un seul choix qui les respecte toutes (PR 1115).
 - « {B}, Reveal this card from your hand » hors prévision (Tetzimoc, 701.20) : la carte reste montrée aux adversaires jusqu'à l'étape suivante, au lieu du seul temps du paiement (PR 1109).
 - 603.6a réanimations multiples (Afterlife from the Loam, Chaos Is My Plaything…, `reanimateTargets`) : les cartes arrivent l'une après l'autre ; attendu : en même temps (PR Sauron).
 - 702.19b deux piétineurs bloqués par la même créature : la règle vérifie la répartition des deux ensemble ; ici le joueur les répartit l'un après l'autre, le second compte les blessures déjà attribuées par le premier. Le total infligé au joueur est le même, mais on ne peut pas compter sur un attaquant pas encore réparti (PR 997).

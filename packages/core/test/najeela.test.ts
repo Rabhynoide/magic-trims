@@ -190,7 +190,7 @@ describe("Interdictions de lancer", () => {
     // p1 lance un sort : p2 ne peut pas répondre.
     [g] = cast(g, "p1", bear(), {}, 1);
     g = act(g, "p1", { type: "passPriority" });
-    expect(refuse(g, "p2", { type: "castSpell", cardId: id, targets: [player("p1")] })).toMatch(/Silence t'empêche .* ce tour/);
+    expect(refuse(g, "p2", { type: "castSpell", cardId: id, targets: [player("p1")] })).toMatch(/Silence : tu ne peux pas lancer/);
     g = endTurn(settle(g), "p1");
     expect(g.turn.activePlayerId).toBe("p2");
     g = act(g, "p2", { type: "nextStep", to: "main1" });
@@ -209,7 +209,7 @@ describe("Interdictions de lancer", () => {
     g = mana(g, "p2", "RG");
     [g] = cast(g, "p1", bear(), {}, 1);
     g = act(g, "p1", { type: "passPriority" });
-    expect(refuse(g, "p2", { type: "castSpell", cardId: e, targets: [player("p1")] })).toMatch(/ce tour/);
+    expect(refuse(g, "p2", { type: "castSpell", cardId: e, targets: [player("p1")] })).toMatch(/Ranger-Captain of Eos : tu ne peux pas lancer/);
     act(g, "p2", { type: "castSpell", cardId: f });
   });
 });

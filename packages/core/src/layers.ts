@@ -14,6 +14,7 @@ import { editCardOf, liveCard } from "./etat-copie.js";
  * marqueurs de mot-clé et des champs d'état `animated`, `crewed`, `ptBoost`, `ptSwitches`.
  */
 import { evaluateLayers, evaluateLayersUpTo6, finishLayers, type Layer, type LayerEffect, type LayerProgress } from "./layer-engine.js";
+import { interditPour } from "./interdits-objet.js";
 import { CANT_ATTACK_ONLY_PLAYER, CANT_ATTACK_PLAYER, CANT_ATTACK_SOURCE_CONTROLLER, CANT_ATTACK_SOURCE_CONTROLLER_ONLY, GOADED, GOADED_BY, oracleLines, RE_TEXTE_A_PALIERS, selfToTilde, stationText } from "./text.js";
 import { countAtLeast, countValue, type CountSpec, isCreatureSubtype, matchesFilter, matchesFilterState, rawStaticsOf, type PermFilter, staticConditionHolds, type StaticAbility, type StaticCondition, partagentUnType, typesDeCreatureDe } from "./statics.js";
 import type { StatiqueEnPlus } from "./statics-types.js";
@@ -299,7 +300,7 @@ const evaluating = new Set<string>();
 type Eff = LayerEffect<CardState> & { donne?: string[] };
 
 /** « is goaded » : le mot-clé devient « goaded by <contrôleur de la source> » (701.15). */
-const sourceKeywords = (keywords: string[], src: CardInstance) => keywords.map((k) => (k === GOADED ? `${GOADED_BY}${src.controllerId}` : k === CANT_ATTACK_SOURCE_CONTROLLER ? `${CANT_ATTACK_PLAYER}${src.controllerId}` : k === CANT_ATTACK_SOURCE_CONTROLLER_ONLY ? `${CANT_ATTACK_ONLY_PLAYER}${src.controllerId}` : k));
+const sourceKeywords = (keywords: string[], src: CardInstance) => keywords.map((k) => (k === GOADED ? `${GOADED_BY}${src.controllerId}` : k === CANT_ATTACK_SOURCE_CONTROLLER ? `${CANT_ATTACK_PLAYER}${src.controllerId}` : k === CANT_ATTACK_SOURCE_CONTROLLER_ONLY ? `${CANT_ATTACK_ONLY_PLAYER}${src.controllerId}` : interditPour(k, src.controllerId)));
 const addKeywords = (keywords: string[]) => (o: CardState): CardState => {
   // « can't have or gain » (Archetypes) : un mot-clé interdit ne revient pas, quel que soit l'horodatage.
   const add = lower(keywords).filter((k) => !o.forbid?.includes(k));

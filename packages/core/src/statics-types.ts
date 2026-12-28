@@ -11,6 +11,8 @@ import type { ManaOrigin } from "./mana.js";
 import type { CardInstance, FaitDuTour, GameState, PlayerId, Zone } from "./types.js";
 import { entersTapped } from "./statics-couts-alternatifs.js";
 import { type SpellClass } from "./statics-filtres.js";
+import type { Interdit } from "./interdictions.js";
+import type { QuiInterdit } from "./statics-interdits.js";
 
 /** « Creatures can't attack you » : aucune limite de force (statique `cantAttackYou`). */
 export const CANT_ATTACK_YOU_ANY = 1_000_000;
@@ -164,11 +166,13 @@ export type StaticAbility =
   /** Sunspine Lynx : « Damage can't be prevented. » (615.12, toute blessure). */
   | { kind: "allDamageUnpreventable"; /** Frenzied Baloth : « Combat damage can't be prevented. » (seulement les blessures de combat, de toutes les créatures). */ combat?: boolean }
   /** Narset, Parter of Veils : « Each opponent can't draw more than one card each turn. » */
-  | { kind: "opponentsDrawOne" }
+  | { kind: "opponentsDrawOne"; /** Spirit of the Labyrinth : chaque joueur, contrôleur compris. */ tous?: true }
+  /** Platinum Emperion : « Your life total can't change. » (ni gain, ni perte, ni paiement de PV). */
+  | { kind: "pvFiges" }
   /** Transcendence : « You don't lose the game for having 0 or less life. » (704.5a ne s'applique plus à vous). */
   | { kind: "noLoseAtZeroLife" }
   /** Platinum Angel, Herald of Eternal Dawn : « You can't lose the game and your opponents can't win the game. » (104.3b, 104.2b). */
-  | { kind: "gameShield"; lose?: boolean; opponentsCantWin?: boolean }
+  | { kind: "gameShield"; lose?: boolean; opponentsCantWin?: boolean; /** Abyssal Persecutor : « You can't win the game and your opponents can't lose the game. » */ persecuteur?: true }
   /** Trouble in Pairs : « If an opponent would begin an extra turn, that player skips that turn instead. » (614.10) */
   | { kind: "opponentsSkipExtraTurns" }
   /** Ugin's Nexus, Gerrard's Hourglass Pendant : « If a player would begin an extra turn, that player skips that turn instead. » */
@@ -533,7 +537,7 @@ export type StaticAbility =
    */
   | { kind: "doesntUntap"; entersTapped?: boolean; attached?: boolean; /** Fall from Favor : « … unless that player is the monarch » (le contrôleur du permanent). */ unlessControllerMonarch?: boolean; /** Veldt : « …doesn't untap during your untap step if it has a depletion counter on it ». */ when?: StaticCondition }
   /** Winter Orb : « As long as this artifact is untapped, players can't untap more than one land during their untap steps » (`what`), 502.3 : le joueur choisit lequel. */
-  | { kind: "untapOnlyOne"; what: "land" | "permanent"; /** « As long as ~ is untapped » : la source doit être dégagée. */ sourceUntapped?: boolean }
+  | { kind: "untapOnlyOne"; /** Les permanents limités (Smoke : les créatures ; Winter Moon : les terrains non de base). */ filter: PermFilter; max: number; /** Mungha Wurm : seulement le contrôleur de la source. */ you?: true; /** « As long as ~ is untapped » : la source doit être dégagée. */ sourceUntapped?: boolean }
   /** Meekstone, Hokori, Intruder Alarm : « Creatures with power 4 or greater don't untap during their controllers' untap steps » (tous les permanents du filtre, quel que soit leur contrôleur). */
   /** `chosenPlayer` : Imprison This Insolent Wretch, « Permanents the chosen player controls don't untap during their untap step » (`chosenPlayers` de la source). */
   | { kind: "noUntapGroup"; filter: PermFilter; chosenPlayer?: boolean }
@@ -586,6 +590,8 @@ export type StaticAbility =
   | { kind: "cantActivateChosenName" }
   /** Damping Engine : « A player who controls more permanents than each other player can't play lands or cast artifact, creature, or enchantment spells. That player may sacrifice a permanent of their choice for that player to ignore this effect until end of turn. » */
   | { kind: "cantWhileMostPermanents"; land: boolean; spells: string[]; sacrificeToIgnore: boolean }
+  /** Ce que des joueurs ne peuvent pas faire (`interdictions.ts`, lu et jugé par `statics-interdits.ts`) : Rule of Law, Drannith Magistrate, Basandra, Damping Matrix… */
+  | { kind: "interdit"; qui: QuiInterdit; quoi: Interdit[]; pendant?: "combat"; when?: StaticCondition }
   /** « You can't cast creature spells. » */
   | { kind: "cantCast"; types: string[] }
   | { kind: "cantPlayLands" }
@@ -763,7 +769,7 @@ export type StaticAbility =
    */
   /** « The "legend rule" doesn't apply to permanents (tokens) you control » (Sakashima, Cadric). */
   /** Benevolent Geist : « Noncreature spells you control can't be countered. » */
-  | { kind: "uncounterable"; noncreature: boolean; /** Rhythm of the Wild : « Creature spells you control can't be countered ». */ creature?: boolean; /** Allosaurus Shepherd : « Green spells you control can't be countered ». */ color?: string; /** Lier, Disciple of the Drowned : « Spells can't be countered » (les sorts de tous les joueurs). */ all?: boolean; /** Destiny Spinner : « Creature and enchantment spells you control … » (le sort a au moins un de ces types). */ types?: string[] }
+  | { kind: "uncounterable"; noncreature: boolean; /** « Creature spells can't be countered » (Gaea's Herald), « Creature spells you control with power 5 or greater … », « Spells with flash you cast … » : ces catégories, leur force, leur valeur de mana ou leur flash. */ classes?: SpellClass[]; forceMin?: number; mvMin?: number; flash?: true; /** Spider-Punk : les capacités non plus. */ capacites?: true; /** Rhythm of the Wild : « Creature spells you control can't be countered ». */ creature?: boolean; /** Allosaurus Shepherd : « Green spells you control can't be countered ». */ color?: string; /** Lier, Disciple of the Drowned : « Spells can't be countered » (les sorts de tous les joueurs). */ all?: boolean; /** Destiny Spinner : « Creature and enchantment spells you control … » (le sort a au moins un de ces types). */ types?: string[] }
 /** Thousand-Year Elixir, Tyvar : « You may activate abilities of creatures you control as though those creatures had haste. » (302.6 : ne vaut pas pour attaquer) */
   | { kind: "abilitiesAsHaste" }
   /** Realmwalker, Bolas's Citadel : « You may look at the top card of your library any time. » (601.? / 400.? : la carte du dessus est visible de son propriétaire) */

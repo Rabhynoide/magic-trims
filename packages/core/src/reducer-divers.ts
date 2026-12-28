@@ -1,7 +1,8 @@
 import { editCardOf } from "./etat-copie.js";
 import { areTeammates, teamOf } from "./modes.js";
 import { parseSpellEffects, parseToken, matchesPermanent, resolveAmount, type Amount, type TokenSpec } from "./effects.js";
-import { aStatiqueImprime, staticConditionHolds, drawsLimitedToOne, partySize, topPlayOption, graveyardPlayOption, hasNoMaxHandSize, maxHandSizeOf, staticsOf, staticsOfKind, staticsOfData, miracleCostFor, countValue } from "./statics.js";
+import { objetInterdit } from "./interdits-objet.js";
+import { aStatiqueImprime, grantedTo, staticConditionHolds, drawsLimitedToOne, partySize, topPlayOption, graveyardPlayOption, hasNoMaxHandSize, maxHandSizeOf, staticsOf, staticsOfKind, staticsOfData, miracleCostFor, countValue } from "./statics.js";
 import { DUNGEON_TEXTS, INITIATIVE_TEXT, VENTURE_DUNGEONS, dungeonRooms } from "./dungeons.js";
 import { characteristicsBeforePT } from "./layers.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
@@ -149,6 +150,8 @@ export function transformPermanent(g: GameState, card: CardInstance, dayNight = 
   const faces = g.cardData[card.cardId]?.faces;
   if (card.zone !== "battlefield" || card.faceDown || !faces || faces.length !== 2 || faces[1]!.manaCost !== "") return false;
   if (!dayNight && dayNightBound(g, card)) return false;
+  // Immerwolf : « Non-Human Werewolves you control can't transform ».
+  if (objetInterdit(grantedTo(g, card).keywords, "transformer")) return false;
   const before = cardName(g, card);
   card = editCardOf(g, card);
   card.faceIndex = card.faceIndex === 0 ? 1 : 0;

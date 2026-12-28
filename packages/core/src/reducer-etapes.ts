@@ -1,8 +1,9 @@
+import { avancerInterdictions } from "./statics-interdits.js";
 import { editCardOf, editCard, liveCard } from "./etat-copie.js";
 import { isActivePlayer, isArchenemy } from "./modes.js";
 import { emptyPool, type ManaOrigin, type ManaPool, type ManaType } from "./mana.js";
 import { sagaChapters } from "./triggers.js";
-import { cardTypeLine, doesntUntap, untapOnlyOneLimit, untapDuringOthers, hasNoMaxHandSize, maxHandSizeOf, mayStayTapped, staticsOf, staticsOfKind, typeLineHasCreatureType } from "./statics.js";
+import { cardTypeLine, doesntUntap, limitesDeDegagement, matchesFilter, untapDuringOthers, hasNoMaxHandSize, maxHandSizeOf, mayStayTapped, staticsOf, staticsOfKind, typeLineHasCreatureType } from "./statics.js";
 import { endCombatEffects, endEffectsUntilTurnOf, endTurnEffects } from "./layers.js";
 import { canAttack, canBlock, hasKeyword } from "./combat.js";
 import { type TurnStep } from "./turn.js";
@@ -36,6 +37,7 @@ function endTableEffectsUntilTurnOf(g: GameState, active: PlayerId[]): void {
     g.playerBans = g.playerBans.filter((b) => b.forever || (b.untilTurnOf ? !active.includes(b.untilTurnOf) : b.turn === g.turn.number));
     if (g.playerBans.length === 0) delete g.playerBans;
   }
+  avancerInterdictions(g, active);
   if (g.manaTapEffects) {
     g.manaTapEffects = g.manaTapEffects.filter((e) => !active.includes(e.controllerId));
     if (g.manaTapEffects.length === 0) delete g.manaTapEffects;
@@ -472,7 +474,8 @@ export function enterStep(g: GameState, step: TurnStep): void {
         else delete other.skipUntap;
       }
       // Winter Orb : « players can't untap more than one land during their untap steps » : le joueur choisit lequel (502.3).
-      const onlyOne = untapOnlyOneLimit(g);
+      // Les limites sont celles du début de l'étape : tous les permanents se dégagent en même temps.
+      const limites = new Map(players.map((p) => [p.id, limitesDeDegagement(g, p.id)]));
       for (const p of players) {
         const canUntap: string[] = [];
         for (const id of p.zones.battlefield) {
@@ -493,14 +496,21 @@ export function enterStep(g: GameState, step: TurnStep): void {
           }
           canUntap.push(id);
         }
-        const limited = onlyOne ? canUntap.filter((id) => g.cards[id]!.tapped && (onlyOne === "permanent" || /\bLand\b/.test(cardTypeLine(g, g.cards[id]!)))) : [];
-        let allowed: string | undefined;
-        if (limited.length > 1) {
-          allowed = askReplacementChoice(p.id, `Étape de dégagement : quel ${onlyOne === "land" ? "terrain" : "permanent"} dégager (un seul) ?`, limited.map((id) => ({ id, label: cardName(g, g.cards[id]!) })), limited[0]!);
-          log(g, null, `${p.name} ne peut dégager qu'un seul ${onlyOne === "land" ? "terrain" : "permanent"} : ${cardName(g, g.cards[allowed]!)}.`);
-        } else allowed = limited[0];
+        const refuses = new Set<string>();
+        for (const l of limites.get(p.id)!) {
+          const concernes = canUntap.filter((id) => !refuses.has(id) && g.cards[id]!.tapped && matchesFilter(g, g.cards[id]!, l.filter, l.source));
+          if (concernes.length <= l.max) continue;
+          const nom = cardName(g, l.source);
+          const gardes: string[] = [];
+          for (let n = 1; n <= l.max; n++) {
+            const reste = concernes.filter((id) => !gardes.includes(id));
+            gardes.push(askReplacementChoice(p.id, `Étape de dégagement : quel permanent dégager (${l.max > 1 ? `${n} sur ${l.max}` : "un seul"}, ${nom}) ?`, reste.map((id) => ({ id, label: cardName(g, g.cards[id]!) })), reste[0]!));
+          }
+          for (const id of concernes) if (!gardes.includes(id)) refuses.add(id);
+          log(g, null, `${p.name} ne dégage que ${gardes.map((id) => cardName(g, g.cards[id]!)).join(", ")} (${nom}).`);
+        }
         for (const id of canUntap) {
-          if (limited.length > 1 && limited.includes(id) && id !== allowed) continue;
+          if (refuses.has(id)) continue;
           untap(g, g.cards[id]!);
         }
       }

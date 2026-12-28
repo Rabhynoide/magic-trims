@@ -163,7 +163,7 @@ export function emettreMarqueursArrivee(g: GameState, card: CardInstance): void 
 /** Met des marqueurs sur un permanent (rien si Solemnity l'interdit) ; rend le nombre de marqueurs mis. */
 export function addCounters(g: GameState, card: CardInstance, kind: string, n: number): number {
   card = liveCard(g, card);
-  if (!(n > 0) || !Number.isFinite(n) || countersForbiddenOn(g, card)) return 0;
+  if (!(n > 0) || !Number.isFinite(n) || countersForbiddenOn(g, card, kind)) return 0;
   // Un permanent qui arrive n'est pas encore sur le champ de bataille : les remplacements valent déjà pour lui (614.12), l'événement part une fois arrivé.
   const arrive = V.arrivee === card.instanceId && card.zone !== "battlefield";
   if (arrive || card.zone === "battlefield") n = counterCount(g, card, kind, n);

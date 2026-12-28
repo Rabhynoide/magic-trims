@@ -2,7 +2,9 @@ import { areTeammates, setCannotLoseHook, isActivePlayer } from "./modes.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
 import type { StaticAbility } from "./statics-types.js";
 import { battlefield, commandObjectsOf, emblems, staticsOf, staticsOfKind, staticsOfData, staticsOfOrEmblem } from "./statics-acces.js";
-import { controls } from "./statics-mots-cles.js";
+import { type SortLance, activerInterdit, gainInterdit, lancerInterdit, terrainInterdit } from "./statics-interdits.js";
+import { controls, grantedTo } from "./statics-mots-cles.js";
+import { objetInterdit } from "./interdits-objet.js";
 import { staticConditionHolds } from "./statics-conditions.js";
 import { spellClassMatches } from "./statics-filtres.js";
 import { cardTypeLine, countValue, matchesFilter } from "./statics-comptage.js";
@@ -59,8 +61,27 @@ export function typeLineOf(g: GameState, card: CardInstance): string {
 }
 
 
+/** Cet Équipement ou cette Aura ne peut pas être attaché(e) à ce permanent : « can't be equipped », « can't be enchanted by other Auras » (celle qui le dit reste). */
+export function attacheInterdite(g: GameState, host: CardInstance, objet: CardInstance): boolean {
+  const keywords = grantedTo(g, host).keywords;
+  if (/\bEquipment\b/.test(typeLineOf(g, objet))) return objetInterdit(keywords, "equiper");
+  if (!objetInterdit(keywords, "enchanter")) return false;
+  const donneuses = battlefield(g).filter((c) => c.attachedTo === host.instanceId && staticsOf(g, c).some((s) => s.kind === "attached" && objetInterdit(s.keywords, "enchanter")));
+  return donneuses.length === 0 || donneuses.some((c) => c.instanceId !== objet.instanceId);
+}
+
+
+/** Un effet restreint-il l'activation des capacités d'un joueur ou d'un nom de carte (`activationRestriction` a quelque chose à dire) ? */
+export function activationsRestreintes(g: GameState): boolean {
+  const genres: StaticAbility["kind"][] = ["interdit", "cantActivateChosenName", "opponentsCantCastOnYourTurn"];
+  return !!g.interdictions?.length || [...battlefield(g), ...emblems(g)].some((c) => staticsOfOrEmblem(g, c).some((s) => genres.includes(s.kind)));
+}
+
+
 /** Grand Abolisher : pourquoi ce joueur ne peut pas activer les capacités de ce permanent (pendant le tour de l'adversaire qui le contrôle), ou `null`. */
-export function activationRestriction(g: GameState, playerId: PlayerId, card: CardInstance): string | null {
+export function activationRestriction(g: GameState, playerId: PlayerId, card: CardInstance, /** La capacité ; par défaut, une capacité de mana. */ cap: { mana: boolean; loyaute: boolean } = { mana: true, loyaute: false }): string | null {
+  const interdit = activerInterdit(g, playerId, { ...cap, zone: card.zone });
+  if (interdit) return interdit;
   const type = typeLineOf(g, card).toLowerCase();
   // Phyrexian Revoker : « Activated abilities of sources with the chosen name can't be activated. »
   const nom = g.cardData[card.cardId]?.faces?.[card.faceIndex]?.name ?? g.cardData[card.cardId]?.name;
@@ -109,8 +130,10 @@ export function mostPermanentsBan(g: GameState, playerId: PlayerId, what: "land"
 
 
 /** Pourquoi ce joueur ne peut pas lancer ce sort (Steel Golem, Moderation…), ou `null`. */
-export function castRestriction(g: GameState, playerId: PlayerId, typeLine: string, spellsThisTurn: number, spellName?: string): string | null {
+export function castRestriction(g: GameState, playerId: PlayerId, typeLine: string, spellsThisTurn: number, spellName?: string, /** Le sort tel qu'il sera sur la pile (couleurs, valeur de mana, zone d'où il part). */ sort?: SortLance): string | null {
   const type = typeLine.toLowerCase();
+  const interdit = lancerInterdit(g, playerId, sort ?? { typeLine, colors: [], manaValue: 0, zone: "hand", ...(spellName ? { name: spellName } : {}) });
+  if (interdit) return interdit;
   // Nevermore : « Spells with the chosen name can't be cast. »
   if (spellName) {
     for (const owner of g.turnOrder) {
@@ -208,8 +231,8 @@ export function landPlaysAllowed(g: GameState, playerId: PlayerId): number {
 
 
 /** Un permanent empêche-t-il ce joueur de jouer des terrains (Aggressive Mining) ? */
-export function cantPlayLands(g: GameState, playerId: PlayerId): boolean {
-  return controls(g, playerId, "cantPlayLands") || mostPermanentsBan(g, playerId, "land") !== null;
+export function cantPlayLands(g: GameState, playerId: PlayerId, /** D'où viendrait le terrain. */ zone?: string): boolean {
+  return terrainInterdit(g, playerId, zone) || controls(g, playerId, "cantPlayLands") || mostPermanentsBan(g, playerId, "land") !== null;
 }
 
 
@@ -321,6 +344,8 @@ export function cantLoseGame(g: GameState, playerId: PlayerId): boolean {
   const p = g.players[playerId];
   if (!p || p.hasConceded) return false;
   if (p.cantLoseGameTurn === g.turn.number) return true;
+  // Abyssal Persecutor : ses adversaires ne peuvent pas perdre.
+  if (battlefield(g).some((c) => c.controllerId !== playerId && !areTeammates(g, c.controllerId, playerId) && staticsOfKind(g, c, "gameShield").some((s) => s.persecuteur))) return true;
   return p.zones.battlefield.some((id) => staticsOfKind(g, g.cards[id]!, "gameShield").some((s) => s.lose));
 }
 
@@ -328,6 +353,7 @@ export function cantLoseGame(g: GameState, playerId: PlayerId): boolean {
 /** 104.2b : ce joueur ne peut pas gagner la partie (un adversaire contrôle Platinum Angel, Herald of Eternal Dawn…, ou un effet du tour). */
 export function cantWinGame(g: GameState, playerId: PlayerId): boolean {
   if (g.players[playerId]?.cantWinGameTurn === g.turn.number) return true;
+  if (g.players[playerId]?.zones.battlefield.some((id) => staticsOfKind(g, g.cards[id]!, "gameShield").some((s) => s.persecuteur))) return true;
   return g.turnOrder.some((id) => id !== playerId && !g.players[id]!.hasConceded && !areTeammates(g, id, playerId)
     && g.players[id]!.zones.battlefield.some((cid) => staticsOfKind(g, g.cards[cid]!, "gameShield").some((s) => s.opponentsCantWin)));
 }
@@ -340,8 +366,10 @@ export function playersCantGetCounters(g: GameState): boolean {
 
 
 /** Solemnity : des marqueurs peuvent-ils être mis sur ce permanent (artefact, créature, enchantement, terrain) ? */
-export function countersForbiddenOn(g: GameState, card: CardInstance): boolean {
+export function countersForbiddenOn(g: GameState, card: CardInstance, /** La sorte de marqueur (Blightbeetle n'interdit que les +1/+1). */ sorte?: string): boolean {
   if (card.zone !== "battlefield") return false;
+  // Melira's Keepers, Blossombind : « can't have counters put on it ».
+  if (objetInterdit(grantedTo(g, card).keywords, "marqueurs", sorte)) return true;
   const types = cardTypeLine(g, card).split("—")[0]!;
   for (const pid of g.turnOrder) {
     for (const id of g.players[pid]!.zones.battlefield) {
@@ -356,7 +384,7 @@ export function countersForbiddenOn(g: GameState, card: CardInstance): boolean {
 
 /** Narset, Parter of Veils : un adversaire du joueur l'empêche-t-il de piocher plus d'une carte par tour ? */
 export function drawsLimitedToOne(g: GameState, playerId: PlayerId): boolean {
-  return g.turnOrder.some((id) => id !== playerId && !areTeammates(g, id, playerId) && !g.players[id]!.hasConceded && controls(g, id, "opponentsDrawOne"));
+  return g.turnOrder.some((id) => id !== playerId && !areTeammates(g, id, playerId) && !g.players[id]!.hasConceded && controls(g, id, "opponentsDrawOne")) || battlefield(g).some((c) => staticsOfKind(g, c, "opponentsDrawOne").some((s) => s.kind === "opponentsDrawOne" && s.tous));
 }
 
 
@@ -372,6 +400,7 @@ export function costPaymentBarred(g: GameState, what: "life" | "sacrificeCreatur
 /** Un adversaire du joueur l'empêche-t-il de gagner des points de vie ? */
 export function cantGainLife(g: GameState, playerId: PlayerId): boolean {
   return (
+    gainInterdit(g, playerId) ||
     g.turnOrder.some((id) => id !== playerId && !areTeammates(g, id, playerId) && !g.players[id]!.hasConceded && controls(g, id, "opponentsCantGainLife")) ||
     g.turnOrder.some((id) => !g.players[id]!.hasConceded && controls(g, id, "playersCantGainLife"))
   );

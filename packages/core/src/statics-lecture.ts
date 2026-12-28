@@ -14,6 +14,7 @@ import { isCreatureSubtype } from "./statics-couts.js";
 import { parseAbilityCostMod, parseAbilityCostModPair } from "./statics-lecture-couts-capacites.js";
 import { parseAltKeywordGrant } from "./statics-lecture-mots-cles-cout.js";
 import { parseStatiqueEnPlus } from "./statics-en-plus.js";
+import { parseLigneInterdit } from "./statics-interdits.js";
 import { parseTantQue } from "./statics-tant-que.js";
 import { RE_TANT_QUE_SI } from "./motifs-phrases.js";
 import type { Effect, SpellEffects } from "./effects-types.js";
@@ -100,6 +101,11 @@ function parseCastWhen(rest: string): StaticAbility | null {
 export function parseStaticPair(line: string): StaticAbility[] | null {
   const l = line.replace(/\.$/, "").trim();
   let m: RegExpExecArray | null;
+  // Thryx, Cunning Nightbonder : « Spells … you cast … cost {1} less to cast and can't be countered ».
+  if ((m = /^(.*\bspells\b.*) (cost \{\d+\} less to cast) and (can't be countered)$/i.exec(l))) {
+    const deux = [parseStaticLine(`${m[1]!} ${m[2]!}`), parseStaticLine(`${m[1]!} ${m[3]!}`)];
+    if (deux.every((s): s is StaticAbility => !!s)) return deux;
+  }
   const coutCapacites = parseAbilityCostModPair(l, (x) => parseStaticLine(x));
   if (coutCapacites) return coutCapacites;
   // Incarnations (Wonder) : « As long as this card is in your graveyard and you control an Island, creatures you control have flying. »
@@ -282,6 +288,8 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
   if (read) return read;
   const enPlus = parseStatiqueEnPlus(line);
   if (enPlus) return enPlus;
+  const interdit = parseLigneInterdit(line, (x) => parseStaticLine(x, opts));
+  if (interdit) return interdit;
   // Barbara Wright : « History Teacher — Sagas you control have read ahead. » : un mot de capacité (207.2c) sans effet de jeu, quel que soit le texte qui suit.
   const word = /^(?!Revolt\b|Metalcraft\b|Max speed\b)[A-Z][A-Za-z'!?,.]*(?: [A-Za-z'!?,.]+)* — (.+)$/.exec(line);
   return word ? parseStaticLineRaw(word[1]!, opts) : null;
@@ -655,7 +663,11 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     if (filter && filter.whose === "you") return { kind: "untapEachOtherTurn", filter, ...(m[2]!.toLowerCase() === "opponent" ? { opponentsOnly: true } : {}) };
   }
   // Winter Orb, Static Orb : « As long as this artifact is untapped, players can't untap more than one land during their untap steps. »
-  if ((m = /^(as long as ~ is untapped, )?players can't untap more than one (land|permanent) during their untap steps$/i.exec(l))) return { kind: "untapOnlyOne", what: m[2]!.toLowerCase() as "land" | "permanent", ...(m[1] ? { sourceUntapped: true } : {}) };
+  if ((m = /^(as long as ~ is untapped, )?(players|you) can't untap more than (one|two|three) (.+?) during (?:their|your) untap steps?$/i.exec(l))) {
+    // Smoke, Damping Field, Winter Moon, Static Orb (« two permanents »), Mungha Wurm (« You can't … »).
+    const filter = parsePermanentGroup(/^one$/i.test(m[3]!) ? `${m[4]!}s` : m[4]!, "all");
+    if (filter) return { kind: "untapOnlyOne", filter, max: NUMBER_WORDS[m[3]!.toLowerCase()]!, ...(m[1] ? { sourceUntapped: true } : {}), ...(/^you$/i.test(m[2]!) ? { you: true as const } : {}) };
+  }
   if ((m = /^~ (enters tapped and )?doesn't untap during your untap step$/i.exec(l))) return { kind: "doesntUntap", ...(m[1] ? { entersTapped: true } : {}) };
   // Veldt : « This land doesn't untap during your untap step if it has a depletion counter on it. » ; Walking Dream : « …if an opponent controls two or more creatures ».
   if ((m = /^~ doesn't untap during your untap step if (.+)$/i.exec(l))) {
@@ -921,8 +933,13 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if (/^damage can't be prevented$/i.test(l)) return { kind: "allDamageUnpreventable" };
   if (/^combat damage can't be prevented$/i.test(l)) return { kind: "allDamageUnpreventable", combat: true };
   if (/^each opponent can't draw more than one card each turn$/i.test(l)) return { kind: "opponentsDrawOne" };
+  // Spirit of the Labyrinth : tous les joueurs.
+  if (/^each player can't draw more than one card each turn$/i.test(l)) return { kind: "opponentsDrawOne", tous: true };
+  // Platinum Emperion (119.7, 119.8).
+  if (/^your life total can't change$/i.test(l)) return { kind: "pvFiges" };
   if (/^players can't get counters$/i.test(l)) return { kind: "playersNoCounters" };
   if (/^you don't lose the game for having 0 or less life$/i.test(l)) return { kind: "noLoseAtZeroLife" };
+  if (/^you can't win the game and your opponents can't lose the game$/i.test(l)) return { kind: "gameShield", persecuteur: true };
   if ((m = /^(you can't lose the game)?(?: and )?(your opponents can't win the game)?$/i.exec(l)) && (m[1] || m[2])) return { kind: "gameShield", ...(m[1] ? { lose: true } : {}), ...(m[2] ? { opponentsCantWin: true } : {}) };
   if (/^if a player would begin an extra turn, that player skips that turn instead$/i.test(l)) return { kind: "allSkipExtraTurns" };
   if (/^if an opponent would begin an extra turn, that player skips that turn instead$/i.test(l)) return { kind: "opponentsSkipExtraTurns" };
@@ -1132,6 +1149,15 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   {
     const gr = /^if /i.test(l) ? parseGraveyardReplace(l) : null;
     if (gr && !gr.turn) return { kind: "graveyardReplace", rep: gr.rep };
+  }
+  // Gaea's Herald, Root Sliver, Spellbreaker Behemoth, Cunning Nightbonder, Thryx, Spider-Punk.
+  if (/^spells and abilities can't be countered$/i.test(l)) return { kind: "uncounterable", noncreature: false, all: true, capacites: true };
+  if ((m = /^(.*?spells)(?: (you (?:control|cast)))?(?: with (power|mana value) (\d+) or greater| (with flash))?(?: (you (?:control|cast)))? can't be countered$/i.exec(l)) && !(m[2] && m[6]) && (m[5] || m[3] || (!m[2] && !m[6]))) {
+    const classes = parseFlashClasses(m[1]!);
+    if (classes && (classes.length > 0 || m[3] || m[5]) && (m[2] || m[6] || classes.length > 0)) {
+      const n = m[4] ? parseInt(m[4], 10) : 0;
+      return { kind: "uncounterable", noncreature: false, ...(m[2] || m[6] ? {} : { all: true }), ...(classes.length > 0 ? { classes } : {}), ...(m[3] ? (/power/i.test(m[3]) ? { forceMin: n } : { mvMin: n }) : {}), ...(m[5] ? { flash: true as const } : {}) };
+    }
   }
   if (/^spells can't be countered$/i.test(l)) return { kind: "uncounterable", noncreature: false, all: true };
   // Destiny Spinner : « Creature and enchantment spells you control can't be countered. »

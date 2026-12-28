@@ -3,6 +3,7 @@
  * Le joueur décide alors s'il paie, puis choisit les objets qui paient (une question par objet, `askReplacementChoice`) ;
  * la capacité réflexe qui suit (`reflexive` avec `afterCost`) n'existe que si le coût a été payé (`state.paid`).
  */
+import { capacitesIncontrables } from "../statics.js";
 import { editCardOf } from "../etat-copie.js";
 import { sacrificedInfo } from "../combat.js";
 import { isLegalTarget, matchesCardInHand, matchesPermanent, permanentLabel } from "../effects.js";
@@ -340,7 +341,7 @@ export function applyChacunSauf(c: EffectContext, effect: Extract<Effect, { type
           moveCardTo(g, k.instanceId, "hand", "top");
         } else {
           const nom = k.ability ? `La capacité de ${k.ability.sourceName}` : cardName(g, k);
-          if (!k.ability && cantBeCountered(g, k)) {
+          if (k.ability ? capacitesIncontrables(g) : cantBeCountered(g, k, c.source)) {
             log(g, null, `${nom} ne peut pas être contré(e).`);
             continue;
           }

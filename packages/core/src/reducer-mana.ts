@@ -1,3 +1,6 @@
+import { activationRestriction, activationsRestreintes, grantedTo } from "./statics.js";
+import { CANT_ACTIVATE, DETAINED } from "./text.js";
+import { objetInterdit } from "./interdits-objet.js";
 import { secondDamageStepNext } from "./reducer-combat.js";
 import { editCardOf, memoEtatGele } from "./etat-copie.js";
 import { isActivePlayer, turnDriverId } from "./modes.js";
@@ -145,9 +148,13 @@ function findManaSourceIn(
   // Une source qui finit seule le paiement, avec le moins de mana perdu (Vedalken Engineer pour un sort à {2}, plutôt
   // qu'un terrain puis l'Engineer, qui laisserait un mana inutile dans la réserve) ; à égalité, le même ordre que plus bas.
   let finishing: { card: CardInstance; choice: number; waste: number; score: number } | null = null;
+  // Les capacités de mana qu'un effet interdit d'activer (605.1a : « activated abilities can't be activated ») ne paient rien.
+  const verrous = activationsRestreintes(g);
   for (const id of actor.zones.battlefield) {
     const card = g.cards[id]!;
     if (card.tapped || id === exclude || card.controllerId !== actor.id || manaTapSick(g, card)) continue;
+    const muet = grantedTo(g, card).keywords;
+    if (muet.includes(CANT_ACTIVATE) || muet.includes(DETAINED) || objetInterdit(muet, "activerEngager") || (verrous && activationRestriction(g, actor.id, card))) continue;
     const options = cardManaOptions(g, card);
     const restrictions = cardManaRestrictions(g, card);
     options.forEach((mana, choice) => {

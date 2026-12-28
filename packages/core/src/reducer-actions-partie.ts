@@ -1,3 +1,4 @@
+import { objetInterdit } from "./interdits-objet.js";
 import { DETAINED, CANT_ACTIVATE } from "./text.js";
 import { areTeammates, playersChoosingOpeningHand } from "./modes.js";
 import { manaValueOfCost } from "./triggers.js";
@@ -200,7 +201,7 @@ export const actions_partie: { [T in "mulligan" | "bottomMulligan" | "keepHand" 
     if (card.zone !== "battlefield") throw new ActionError("Seuls les permanents produisent du mana.");
     if (card.tapped) throw new ActionError(`${cardName(g, card)} est déjà engagé.`);
     const mute = grantedTo(g, card).keywords;
-    if (mute.includes(DETAINED) || mute.includes(CANT_ACTIVATE)) throw new ActionError(`${cardName(g, card)} ne peut pas activer de capacité.`);
+    if (mute.includes(DETAINED) || mute.includes(CANT_ACTIVATE) || objetInterdit(mute, "activerEngager")) throw new ActionError(`${cardName(g, card)} ne peut pas activer de capacité.`);
     const locked = activationRestriction(g, actor.id, card);
     if (locked) throw new ActionError(locked);
     const options = cardManaOptions(g, card);

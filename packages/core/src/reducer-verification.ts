@@ -2,7 +2,7 @@ import { editCard } from "./etat-copie.js";
 import { eliminationReason, areTeammates, teamOf } from "./modes.js";
 import { isLegalTarget, matchesPermanent, auraTarget } from "./effects.js";
 import { sagaChapters } from "./triggers.js";
-import { cantLoseGame, noLoseAtZeroLife, staticsOf, staticsOfKind, legendRuleApplies } from "./statics.js";
+import { attacheInterdite, cantLoseGame, noLoseAtZeroLife, staticsOf, staticsOfKind, legendRuleApplies } from "./statics.js";
 import { withLayerScope } from "./layers.js";
 import { protectedFromObject, creatureStats, hasLethalDamage, isCreature } from "./combat.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerState } from "./types.js";
@@ -160,6 +160,7 @@ function legendGroups(g: GameState, groups: NonNullable<GameState["legendChoices
  * (ou « … doesn't remove Auras », 702.16n) : on vérifie alors la protection sans cette Aura-là.
  */
 function auraProtegee(g: GameState, host: CardInstance, aura: CardInstance): boolean {
+  if (attacheInterdite(g, host, aura)) return true;
   if (!protectedFromObject(g, host, aura)) return false;
   const gardiennes = Object.values(g.cards).filter((c) => c.zone === "battlefield" && c.attachedTo === host.instanceId && staticsOf(g, c).some((s) => s.kind === "attached" && (s.keepsAttached === "auras" || (s.keepsAttached === "self" && c.instanceId === aura.instanceId))));
   if (gardiennes.length === 0) return true;
@@ -245,7 +246,7 @@ function illegalAttachmentActions(g: GameState, actions: (() => void)[]): void {
     } else if (/\bEquipment\b/.test(typeLine) || /\bFortification\b/.test(typeLine)) {
       // Équipement : créature ; Fortification : terrain.
       const legalHost = /\bFortification\b/.test(typeLine) ? /\bLand\b/.test(currentTypeLine(g, host)) : isCreature(g, host);
-      if (!legalHost || protectedFromObject(g, host, card)) {
+      if (!legalHost || protectedFromObject(g, host, card) || attacheInterdite(g, host, card)) {
         actions.push(() => {
           if (!unchanged()) return;
           delete editCard(g, id).attachedTo;

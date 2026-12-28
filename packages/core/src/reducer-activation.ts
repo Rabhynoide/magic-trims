@@ -1,3 +1,5 @@
+import { objetInterdit } from "./interdits-objet.js";
+import { activerInterdit } from "./statics-interdits.js";
 import { editCard, editCardOf, liveCard } from "./etat-copie.js";
 import { type ManaSource } from "./actions.js";
 import { counterLabel } from "./counters.js";
@@ -65,12 +67,17 @@ export function activateAbility(
   const name = cardName(g, card);
   if (ability.zone === "battlefield") {
     if (card.zone !== "battlefield" || (card.controllerId !== actor.id && !ability.anyPlayer)) throw new ActionError(`Tu ne contrôles pas ${name}.`);
-    const locked = activationRestriction(g, actor.id, card);
+    const locked = activationRestriction(g, actor.id, card, { mana: !!ability.mana, loyaute: ability.cost.loyalty !== undefined });
     if (locked) throw new ActionError(locked);
     const mute = grantedTo(g, card).keywords;
     if (mute.includes(DETAINED) || mute.includes(CANT_ACTIVATE) || mute.includes(CANT_ACTIVATE_NONMANA)) throw new ActionError(`${name} ne peut pas activer de capacité : ses capacités activées ne peuvent pas être activées.`);
+    if (ability.cost.tap && objetInterdit(mute, "activerEngager")) throw new ActionError(`${name} : ses capacités avec {T} dans leur coût ne peuvent pas être activées.`);
   } else if ((card.zone !== ability.zone && !(ability.commandZone && card.zone === "command" && card.isCommander)) || card.ownerId !== actor.id) {
     throw new ActionError(ability.zone === "hand" ? "Cette capacité s'active depuis ta main." : ability.zone === "command" ? "Cette capacité s'active depuis ta zone de commandement." : `Cette capacité s'active depuis ton cimetière.`);
+  }
+  if (ability.zone !== "battlefield") {
+    const locked = activerInterdit(g, actor.id, { mana: !!ability.mana, loyaute: false, zone: card.zone });
+    if (locked) throw new ActionError(locked);
   }
   // Moment : vitesse de rituel, ou dès qu'on a la priorité (les capacités de mana, à tout moment).
   if (ability.ownTurn && !isActivePlayer(g, actor.id)) throw new ActionError("Cette capacité ne s'active que pendant ton tour.");
