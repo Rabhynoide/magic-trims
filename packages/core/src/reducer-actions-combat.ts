@@ -6,6 +6,9 @@ import { goadersOf, attackTaxPerCreature, attackTaxFor, combatTaxOn, blockTaxFor
 import { withLayerScope } from "./layers.js";
 import { blockersOf, blockLimit, blockRestriction, cantAttackAlone, canOnlyAttackAlone, cantBlockAlone, maxBlockersOf, minBlockersOf, canAttack, canAttackFree, defenderBlocksAttack, cantAttack, cantAttackPlayer, cantBlock, creatureStats, hasKeyword, isCreature } from "./combat.js";
 import { type CardInstanceId } from "./types.js";
+import type { ResolutionCost } from "./effects-types-cibles.js";
+import type { CardInstance } from "./types.js";
+import { payerCoutsDeCombat } from "./spell-exec/cout-resolution.js";
 import { ActionError, type Handler } from "./reducer-types.js";
 import { assertActive, currentTypeLine } from "./reducer-mana.js";
 import { assertStackEmpty, emit } from "./reducer-instances.js";
@@ -155,6 +158,7 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
     let tax = 0;
     let taxMana = "";
     let taxLife = 0;
+    const coutsDus: { card: CardInstance; cout: ResolutionCost }[] = [];
     for (const { cardId, defender, permanent } of attackers) {
       const attacker = g.cards[cardId]!;
       const t = attackTaxFor(g, defender, !!permanent && /\bPlaneswalker\b/.test(currentTypeLine(g, g.cards[permanent]!)), attacker);
@@ -163,6 +167,7 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
       tax += t.generic + own.generic;
       taxMana += t.mana;
       taxLife += t.life;
+      for (const cout of own.couts) coutsDus.push({ card: attacker, cout });
     }
     if (taxLife > 0) {
       if (actor.life < taxLife) throw new ActionError(`Tu n'as que ${actor.life} PV : tu ne peux pas payer ${taxLife} PV pour la taxe d'attaque.`);
@@ -185,6 +190,9 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
       payLife(g, actor, taxLife);
       log(g, actor.id, `${actor.name} paie ${taxLife} PV pour attaquer.`);
     }
+    payerCoutsDeCombat(g, actor, coutsDus);
+    // 508.1j : un attaquant parti pour payer un coût n'attaque plus.
+    if (coutsDus.length > 0) for (let i = attackers.length - 1; i >= 0; i--) if (g.cards[attackers[i]!.cardId]?.zone !== "battlefield") attackers.splice(i, 1);
     const combat = g.combat;
     combat.attackersDeclared = true;
     combat.attackTargets ??= {};
@@ -318,10 +326,12 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
     // Taxes de blocage (509.1d, 509.1h) : « ~ can't block unless you pay … » (Qal Sisma Behemoth), Archangel of Tithes, Heat Wave. Payées d'office.
     let blockTax = 0;
     let blockLife = 0;
+    const coutsDus: { card: CardInstance; cout: ResolutionCost }[] = [];
     for (const [cardId, bloques] of seen) {
       // Une fois par bloqueur, même s'il bloque plusieurs attaquants (« for each blocking creature »).
       const blocker = g.cards[cardId]!;
-      const own = combatTaxOn(g, blocker, "block");
+      const own = combatTaxOn(g, blocker, "block", bloques.map((a) => g.cards[a]!));
+      for (const cout of own.couts) coutsDus.push({ card: blocker, cout });
       const taxes = bloques.map((a) => blockTaxFor(g, blocker, g.cards[a]!));
       blockTax += own.generic + Math.max(...taxes.map((t) => t.generic));
       blockLife += Math.max(...taxes.map((t) => t.life));
@@ -335,6 +345,7 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
       payLife(g, actor, blockLife);
       log(g, actor.id, `${actor.name} paie ${blockLife} PV pour bloquer.`);
     }
+    payerCoutsDeCombat(g, actor, coutsDus);
     for (const [cardId, bloques] of seen) combat.blockers[cardId] = bloques;
     for (const { cardId, attackerId } of blocks) {
       const bloques = seen.get(cardId)!;

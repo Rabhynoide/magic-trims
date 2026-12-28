@@ -38,6 +38,7 @@ Faits (PR 930) : `CardInstance.pause` interrompt la résolution avant chaque cho
 - Copies, lot 2 (moteur 284, PR 1093) : une **capacité** qui a quitté la pile avant « copy that ability » n'est plus copiée (608.2h ; fait pour les sorts, `sortParti`) ; Beamsplitter Mage et Exterminator Magmarch : « if you control … that spell could target » vérifié seulement à la résolution, pas au déclenchement (603.4) ; Double Major : la copie perd « legendary » sans vérifier que l'original l'est (même résultat).
 - Copies, lot 3 (moteur 286, PR 1106) : Kambal, un jeton adverse qui a quitté le champ de bataille avant la résolution n’est pas copié (attendu : ses dernières valeurs connues, 608.2h) ; Myrkul, la copie d’une créature-artefact garde ses sous-types d’artefact (Equipment…) en perdant le type artefact (205.1a).
 - 800.4g Torment of Hailfire : le joueur interrogé abandonne pendant son choix : un autre joueur est interrogé à sa place (sans effet), au lieu de passer au suivant.
+- « … unless … » (moteur 291, PR 1114) : « each opponent … unless they pay » (101.4), chacun paie dès sa réponse au lieu que tous paient ensemble après les réponses ; le mana dû pendant la résolution (605.3a) engage les terrains automatiquement ; taxes de combat sans mana (508.1h) payées créature par créature. Bot : il n'attaque ni ne bloque avec une créature taxée.
 - 701.25 Eye of Duskmantle (jouer depuis le cimetière les cartes surveillées ce tour) non gérée.
 
 ## 3. Mots-clés et coûts alternatifs partiels (d, L)

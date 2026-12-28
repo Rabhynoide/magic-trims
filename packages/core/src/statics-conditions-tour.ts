@@ -123,6 +123,14 @@ export function parseConditionTour(t: string, lire: Lire): StaticCondition | nul
   if (/^you(?:'ve| have) activated a loyalty ability this turn$/i.test(t)) return { kind: "player", whose: "you", stat: "loyaltyActivatedThisTurn", min: 1 };
   // The End : « costs {2} less to cast if your life total is 5 or less ».
   if ((m = /^your life total is (\d+) or (less|fewer|more|greater)$/i.exec(t))) return { kind: "player", whose: "you", stat: "life", ...(/^(?:less|fewer)$/i.test(m[2]!) ? { max: parseInt(m[1]!, 10) } : { min: parseInt(m[1]!, 10) }) };
+  // Skullcage : « … unless they have exactly three or exactly four cards in hand ».
+  if ((m = /^you have exactly (\w+)(?: or exactly (\w+))? cards in hand$/i.exec(t))) {
+    const ns = [m[1]!, m[2]].filter((w): w is string => !!w).map(nombre);
+    if (ns.every((n) => n !== undefined)) {
+      const conds = ns.map((n): StaticCondition => ({ kind: "player", whose: "you", stat: "hand", min: n!, max: n! }));
+      return conds.length === 1 ? conds[0]! : { kind: "any", conds };
+    }
+  }
   if ((m = /^you have exactly (\w+) life$/i.exec(t)) && nombre(m[1]!) !== undefined) return { kind: "player", whose: "you", stat: "life", min: nombre(m[1]!)!, max: nombre(m[1]!)! };
   // Bhaal, Bane, Myrkul : « your life total is less than or equal to half your starting life total » ; Path of Bravery : « … greater than or equal to your starting life total ».
   if (/^your life total is less than or equal to half your starting life total$/i.test(t)) return { kind: "player", whose: "you", stat: "atMostHalfStartingLife", min: 1 };
@@ -190,6 +198,10 @@ export function parseConditionTour(t: string, lire: Lire): StaticCondition | nul
   if (/^(?:~|it) (?:was|wasn't) blocking$/i.test(t)) return /wasn't/i.test(t) ? { kind: "not", cond: { kind: "self", state: "blocking" } } : { kind: "self", state: "blocking" };
   if (/^(?:~|it) was blocked this turn$/i.test(t)) return { kind: "self", state: "blockedThisTurn" };
   if (/^~ attacked this combat$/i.test(t)) return { kind: "self", state: "attackedThisCombat" };
+  // Moon-Circuit Hacker : « unless this creature entered this turn ».
+  if (/^~ entered(?: the battlefield)? this turn$/i.test(t)) return { kind: "self", state: "enteredThisTurn" };
+  // Erg Raiders : « unless it came under your control this turn » (302.6 : le contrôle continu depuis le début du tour).
+  if (/^it came under your control this turn$/i.test(t)) return { kind: "self", state: "controleCeTour" };
   if (/^~ didn't enter(?: the battlefield)? this turn$/i.test(t)) return { kind: "not", cond: { kind: "self", state: "enteredThisTurn" } };
   if ((m = /^~ is(n't| not)? (renowned|suspected)$/i.exec(t))) {
     const c: StaticCondition = { kind: "etatSource", etat: m[2]!.toLowerCase() as "renowned" | "suspected" };

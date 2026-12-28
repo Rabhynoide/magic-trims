@@ -40,7 +40,13 @@ export type EffectPart5 =
    * 603.12 / 608.2c : « you may <coût>. When you do, … » (Kitt Kanto, Grist −2, Kishla Trawlers) : un coût facultatif (non de mana) payé pendant
    * la résolution ; le joueur choisit alors s'il le paie et les objets qui le paient. La capacité réflexe qui suit (`afterCost`) n'existe que s'il l'a été.
    */
-  | { type: "mayPayCost"; cost: ResolutionCost; /** Chain of Vapor : « that permanent's controller may … » : le joueur qui décide et paie (absent : le contrôleur). */ who?: Who }
+  | { type: "mayPayCost"; cost: ResolutionCost; /** Chain of Vapor : « that permanent's controller may … » : le joueur qui décide et paie (absent : le contrôleur). */ who?: Who; /** « … unless … » (118.12a) : la suite (`ifPaid: false`) n'a lieu que si personne n'a payé. `quiconque` : « unless any player pays » : chacun des joueurs de `who`, dans l'ordre du tour, jusqu'au premier qui paie. */ sauf?: "un" | "quiconque"; /** « pays {1} or 1 life », « sacrifices a creature or discards a card » : les autres façons de payer. */ ou?: ResolutionCost[] }
+  /**
+   * « Each opponent sacrifices a permanent of their choice unless they pay {1} », « For each creature, its controller sacrifices it unless they pay X life »
+   * (118.12a, 101.4) : une fois par joueur, par permanent, par sort ou capacité de la pile, ou `fois` fois pour le contrôleur. Chacun décide et paie d'abord,
+   * dans l'ordre du tour ; les sanctions de ceux qui n'ont pas payé ont ensuite lieu ensemble.
+   */
+  | { type: "chacunSauf"; pour: { joueurs: Who } | { permanents: PermanentFilter } | { detruits: true } | { pile: "opponents" } | { fois: Amount }; quiconque?: true; cost: ResolutionCost; ou?: ResolutionCost[]; sinon: SanctionSauf }
   /**
    * 608.2d : « you may pay {1}{G} » pendant la résolution (Springheart Nantuko) : le contrôleur répond (et paie) avant les effets ; « If you do, … » (`ifPaid`).
    * `ifAttached` : « … if ~ is attached to a creature you control » : le paiement n'est proposé que si la source est attachée à un permanent de ce genre.
@@ -213,3 +219,12 @@ export type EffectPart5 =
       /** Curse of Unbinding : « That player puts the rest of the revealed cards into their graveyard » (au lieu du dessous de la bibliothèque). */
       restGraveyard?: boolean;
     };
+
+/** Ce qui arrive à celui qui n'a pas payé (`chacunSauf`) : à lui, ou à l'objet concerné (`objet`). */
+export type SanctionSauf =
+  | { perte: Amount }
+  | { degats: Amount }
+  | { sacrifie: PermanentFilter; another?: boolean }
+  | { defausse: number }
+  | { renvoie: PermanentFilter }
+  | { objet: "sacrifier" | "detruire" | "main" | "contrer" };

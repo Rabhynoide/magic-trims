@@ -432,6 +432,8 @@ export interface SpellFilter {
   notColors?: string[];
   /** Lithoform Engine : « target instant or sorcery spell you control ». */
   youControl?: boolean;
+  /** Frontline Medic : « target spell with {X} in its mana cost ». */
+  avecX?: true;
   /** Smirking Spelljacker : « target spell an opponent controls » (le contrôleur du sort est un adversaire du contrôleur de la capacité). */
   opponentControls?: boolean;
   /** Errant, Street Artist : « target spell you control that wasn't cast » (une copie de sort, 707.10). */

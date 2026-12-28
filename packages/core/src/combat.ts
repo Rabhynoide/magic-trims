@@ -595,7 +595,7 @@ export function cantAttackPlayer(g: GameState, card: CardInstance, defenderId: P
   // « ~ can't attack unless defending player controls an Island » (508.1c).
   for (const s of staticsOfKind(g, card, "attackDefender")) {
     if (s.kind !== "attackDefender") continue;
-    const has = defender.zones.battlefield.some((id) => matchesFilter(g, g.cards[id]!, s.filter, card));
+    const has = defender.zones.battlefield.some((id) => matchesFilter(g, g.cards[id]!, s.filter, card) || (!!s.ou && matchesFilter(g, g.cards[id]!, s.ou, card)));
     if (has === s.unless) continue;
     return s.unless ? `${defender.name} doit contrôler un tel permanent.` : `${defender.name} contrôle un permanent qui l'en empêche.`;
   }
@@ -663,12 +663,14 @@ export function defenderBlocksAttack(g: GameState, card: CardInstance): boolean 
 export function canAttack(...args: Parameters<typeof canAttackIn>): ReturnType<typeof canAttackIn> {
   return withReadOnlyLayers(args[0], () => canAttackIn(...args));
 }
+const sansTaxe = (t: ReturnType<typeof combatTaxOn>): boolean => t.generic === 0 && t.couts.length === 0;
+
 /**
  * Peut attaquer sans rien payer : une taxe d'attaque n'est jamais obligatoire (508.1d), donc une créature taxée (Qal Sisma Behemoth, Brainwash…)
  * n'est ni forcée d'attaquer ni choisie par un bot.
  */
 export function canAttackFree(g: GameState, card: CardInstance): boolean {
-  return canAttack(g, card) && combatTaxOn(g, card, "attack").generic === 0;
+  return canAttack(g, card) && sansTaxe(combatTaxOn(g, card, "attack"));
 }
 function canAttackIn(g: GameState, card: CardInstance): boolean {
   return (
@@ -775,7 +777,7 @@ export function canBlock(...args: Parameters<typeof canBlockIn>): ReturnType<typ
 export function canBlockFree(g: GameState, card: CardInstance, attacker: CardInstance): boolean {
   if (!canBlock(g, card, attacker)) return false;
   const t = blockTaxFor(g, card, attacker);
-  return combatTaxOn(g, card, "block").generic === 0 && t.generic === 0 && t.life === 0 && !t.mana;
+  return sansTaxe(combatTaxOn(g, card, "block", [attacker])) && t.generic === 0 && t.life === 0 && !t.mana;
 }
 function canBlockIn(g: GameState, card: CardInstance, attacker?: CardInstance): boolean {
   if (card.zone !== "battlefield" || !isCreature(g, card) || card.tapped || cantBlock(g, card)) return false;

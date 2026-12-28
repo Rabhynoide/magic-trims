@@ -16,7 +16,7 @@ import { foretellCostFor, hasSuspend, sharesCreatureType } from "../statics.js";
 import type { CardInstance, CardInstanceId, PlayerId, PlayerState } from "../types.js";
 import type { EffectContext } from "./context.js";
 import { attachByEffect, enchanter, peutEnchanter } from "./modifications.js";
-import { applyMayPayCost } from "./cout-resolution.js";
+import { applyChacunSauf, applyMayPayCost } from "./cout-resolution.js";
 import { RE_TYPE_PERMANENT } from "../motifs-types.js";
 
 /** Destruction, exil, renvoi en main, sacrifice et contre-sorts. Retourne faux si l'effet n'est pas de cette famille. */
@@ -352,7 +352,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       if (ids.length === 0) break;
       // Satya : une capacité retardée par jeton (chacun sa valeur de mana).
       const energyMv = effect.unless?.energy === "manaValue";
-      for (const group of energyMv ? ids.map((id) => [id]) : [ids]) addDelayedAction(g, { action: effect.action, ...(effect.then ? { then: effect.then, ...(effect.thenGrant ? { thenGrant: effect.thenGrant } : {}) } : {}), cardIds: [...group], controllerId: caster.id, player: "any", ...(effect.tapped ? { tapped: true } : {}), ...(energyMv ? { unlessEnergyMv: true } : {}), ...(effect.extraCounters ? { extraCounters: true } : {}), ...(effect.atUpkeep ? { atUpkeep: true } : {}), ...(effect.discardToughness ? { discardToughness: true } : {}) });
+      for (const group of energyMv ? ids.map((id) => [id]) : [ids]) addDelayedAction(g, { action: effect.action, ...(effect.then ? { then: effect.then, ...(effect.thenGrant ? { thenGrant: effect.thenGrant } : {}) } : {}), cardIds: [...group], controllerId: caster.id, player: "any", ...(effect.tapped ? { tapped: true } : {}), ...(energyMv ? { unlessEnergyMv: true } : {}), ...(effect.sauf ? { sauf: effect.sauf, sourceId: ability?.sourceId ?? source.instanceId } : {}), ...(effect.extraCounters ? { extraCounters: true } : {}), ...(effect.atUpkeep ? { atUpkeep: true } : {}), ...(effect.discardToughness ? { discardToughness: true } : {}) });
       const verb = { toGraveyard: "mis au cimetière (s'ils sont encore exilés)", exile: "exilé(s)", sacrifice: "sacrifié(s)", returnBattlefield: "remis sur le champ de bataille", returnHand: "remis en main", phaseOut: "mis hors phase" }[effect.action];
       log(g, null, `${plural(ids.length, "objet")} seront ${verb} au début ${effect.atUpkeep ? "de ton prochain entretien" : "de la prochaine étape de fin"}.`);
       break;
@@ -1447,6 +1447,9 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
     }
     case "mayPayCost":
       applyMayPayCost(c, effect);
+      break;
+    case "chacunSauf":
+      applyChacunSauf(c, effect);
       break;
     case "mayPayMana":
       // Le paiement a eu lieu au moment du choix (`choixPermanents`) : « If you do, … » (`ifPaid`).

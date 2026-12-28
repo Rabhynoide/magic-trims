@@ -15,6 +15,7 @@ import { parseReferentSentence } from "./effects-referent.js";
 import { rewriteSentence } from "./effects-synonyms.js";
 import type { Effect, SpellEffects, TargetSpec } from "./effects-types.js";
 import { nouvelleLecture } from "./lecteurs/contexte.js";
+import { lireAMoinsQue } from "./lecteurs/a-moins-que.js";
 import { LECTEURS, lireFace } from "./lecteurs/index.js";
 import { AWAKEN_RE, splitSentencesOutsideQuotes } from "./lecteurs/outils.js";
 import { COND_EXTRA, RE_REGLE_DE_CONSTRUCTION, joinModes, selfToTilde, stripAbilityWord } from "./text.js";
@@ -172,6 +173,15 @@ function lireTexte(oracleText: string, cardName: string, options: { alternative?
       return lu.unknown.length === 0 && !lu.modes && lu.effects.length > snap.effects.length && pareil(snap.effects, lu.effects) && pareil(snap.targets, lu.targets) ? lu : null;
     });
   };
+  /** Relit les phrases d'avant suivies de `texte` ; rend toutes les cibles et les seuls effets nouveaux, si rien d'autre n'a changé. */
+  const relireAvec = (snap: NonNullable<typeof c.current>, texte: string): { targets: TargetSpec[]; effects: Effect[] } | null => {
+    if ((options.relecture ?? 0) >= 3) return null;
+    // Fin d'un découpage : la phrase entière est au rang d'avant ses morceaux.
+    const avant = sentences.slice(0, "end" in snap ? snap.index - 1 : snap.index);
+    const lu = parseSpellEffects([...avant.map((p) => (/[."”)]$/.test(p.trim()) ? p : `${p.trim()}.`)), `${texte.charAt(0).toUpperCase()}${texte.slice(1)}.`].join(" "), cardName, { ...options, relecture: (options.relecture ?? 0) + 1 });
+    const pareil = (a: unknown[], b: unknown[]) => JSON.stringify(b.slice(0, a.length)) === JSON.stringify(a);
+    return lu.unknown.length === 0 && !lu.modes && lu.effects.length > snap.effects.length && pareil(snap.effects, lu.effects) && pareil(snap.targets, lu.targets) ? { targets: lu.targets, effects: lu.effects.slice(snap.effects.length) } : null;
+  };
   /** Dernier recours de tous, sur la phrase entière ; non lue, elle est gardée dans `unknown`. */
   const dernierRecours = (snap: NonNullable<typeof c.current>): void => {
     // Rien n'est lu : tout est remis comme avant l'essai (Frost Bite : la phrase d'avant garde « sinon » de son « instead »).
@@ -181,6 +191,17 @@ function lireTexte(oracleText: string, cardName: string, options: { alternative?
     const phrase = stripAbilityWord(snap.sentence.replace(/\.$/, ""));
     // « that creature » d'un déclencheur, lu comme un groupe d'un seul objet (Dead-Iron Sledge, Talruum Champion).
     c.s = phrase;
+    const sauf = lireAMoinsQue(phrase, {
+      cibles: () => result.targets,
+      avant: () => result.effects.slice(debuts.at(-2) ?? 0),
+      lire: (texte) => relireAvec(snap, texte),
+    });
+    if (sauf) {
+      result.targets.push(...sauf.targets.slice(result.targets.length));
+      if (sauf.sinon) for (const e of result.effects.slice(debuts.at(-2) ?? 0)) e.ifCond = { kind: "not", cond: sauf.sinon };
+      result.effects.push(...sauf.effects);
+      return;
+    }
     if (lireFace(c)) return;
     // « sacrifice it at the beginning of the next end step », « … at end of combat » (capacité retardée sur un objet, 603.7).
     const retardee = lireRetardesObjet(phrase, snap.effects.at(-1), cardName, snap.targets.length, sentences[snap.index + 1]);

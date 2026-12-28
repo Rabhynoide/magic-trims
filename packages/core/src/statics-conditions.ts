@@ -562,6 +562,8 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
           return !!source.tapped;
         case "untapped":
           return !source.tapped;
+        case "controleCeTour":
+          return !!source.summoningSick;
         case "enteredThisTurn":
           return source.enteredTurn === g.turn.number;
         case "attackedThisTurn":

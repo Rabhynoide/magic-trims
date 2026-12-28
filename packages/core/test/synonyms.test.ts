@@ -111,6 +111,12 @@ describe("synonymes de phrase", () => {
   });
 });
 
+it("« Counter target spell or ability » : un sort, une capacité activée ou déclenchée", () => {
+  const s = parseSpellEffects("Counter target spell or ability.", "Exemple");
+  expect(s.unknown).toEqual([]);
+  expect(s.targets[0]).toMatchObject({ spell: {}, stackAbility: { activated: true, triggered: true } });
+});
+
 describe("synonyme « for each opponent dealt damage » (Malcolm)", () => {
   it("Malcolm, Keen-Eyed Navigator : un Trésor par adversaire blessé, lu sans phrase inconnue", () => {
     const a = parsePermanentAbilities("Whenever one or more Pirates you control deal damage to your opponents, you create a Treasure token for each opponent dealt damage.", "Malcolm, Keen-Eyed Navigator", "Legendary Creature — Siren Pirate");
