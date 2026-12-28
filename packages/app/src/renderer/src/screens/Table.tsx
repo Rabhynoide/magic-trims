@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import "./table/table.css";
 import { Chat } from "../components/Chat";
-import { StackTargetsProvider } from "../components/StackTargets";
+import { StackTargetsProvider, TraitsPrevus } from "../components/StackTargets";
 import { turnDriverId } from "@magic-trims/core";
 import { Overlays } from "../components/Overlays";
 import { MusicPlayer } from "../components/MusicPlayer";
@@ -83,6 +83,11 @@ function SpectatorTable() {
             <span>👁 Tu regardes la partie : tu vois la table et le journal, jamais les mains ni les bibliothèques.</span>
             <button onClick={() => session.leave()}>Quitter</button>
           </div>
+          {!logOpen && (
+            <div className="communes-spectateur">
+              <SharedZones view={view} />
+            </div>
+          )}
           <div className="board">
             <div className={`opponents opponents-${players.length}`}>
               {players.map((id) => (
@@ -260,6 +265,7 @@ function PlayerTable() {
       <CardZoom view={view} />
       <AnimationLayer view={view} />
       <AutoAim view={view} />
+      <TraitsPrevus attaques={combatUi.attackPlan} blocages={combatUi.blockPlan} />
       <MusicPlayer />
       <Overlays />
     </div>

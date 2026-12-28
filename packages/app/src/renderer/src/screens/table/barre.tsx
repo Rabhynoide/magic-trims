@@ -366,8 +366,8 @@ export function Toolbar(props: { view: GameView; isActive: boolean }) {
         </div>
       )}
       {isArchenemy(view, view.viewerId) && (
-        <span className="hint" title="Une machination est mise en marche automatiquement au début de ta première phase principale (règle 904.9).">
-          Machinations : {me.zones.schemes.length}
+        <span className="hint" data-testid="pioche-machinations" title="Une machination est mise en marche automatiquement au début de ta première phase principale (règle 904.9).">
+          Machinations {me.zones.schemes.length}
         </span>
       )}
       {!choosing && (oui !== null || non !== null) ? (

@@ -64,10 +64,23 @@ interface Trait {
   y: number;
 }
 
+/** Partie visible d'un élément : une carte défilée hors de son champ de bataille ou de la colonne est ramenée à leur bord. */
+function cadreVisible(el: Element): { left: number; right: number; top: number; bottom: number; width: number; height: number } {
+  const r = el.getBoundingClientRect();
+  const zone = el.closest(".battlefield, .colonne-haut")?.getBoundingClientRect();
+  if (!zone) return r;
+  const borne = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
+  const left = borne(r.left, zone.left, zone.right);
+  const right = borne(r.right, zone.left, zone.right);
+  const top = borne(r.top, zone.top, zone.bottom);
+  const bottom = borne(r.bottom, zone.top, zone.bottom);
+  return { left, right, top, bottom, width: right - left, height: bottom - top };
+}
+
 /** Courbe d'un élément à un autre, du bord de l'un au bord de l'autre pour ne pas couvrir leurs cartes. */
 function courbe(key: string, depuis: Element, vers: Element): Trait {
-  const a = depuis.getBoundingClientRect();
-  const b = vers.getBoundingClientRect();
+  const a = cadreVisible(depuis);
+  const b = cadreVisible(vers);
   const ax = a.left + a.width / 2;
   const ay = a.top + a.height / 2;
   const bx = b.left + b.width / 2;
@@ -148,11 +161,18 @@ function StackArrows(props: { view: GameView; hovered: string | null }) {
   );
 }
 
+interface TraitCombat {
+  key: string;
+  from: string;
+  to: { kind: "card" | "player"; id: string };
+  blocked: boolean;
+}
+
 /** Traits du combat : attaquant → joueur ou permanent attaqué ; un attaquant bloqué perd ce trait, ses bloqueurs viennent à lui. */
-function combatArrowSpecs(view: GameView): { key: string; from: string; to: { kind: "card" | "player"; id: string }; blocked: boolean }[] {
+function combatArrowSpecs(view: GameView): TraitCombat[] {
   const combat = view.combat;
   if (!combat) return [];
-  const specs: { key: string; from: string; to: { kind: "card" | "player"; id: string }; blocked: boolean }[] = [];
+  const specs: TraitCombat[] = [];
   const blockersOf = new Map<string, string[]>();
   for (const blocker of Object.keys(combat.blockers)) {
     for (const attacker of blockedBy(combat, blocker)) blockersOf.set(attacker, [...(blockersOf.get(attacker) ?? []), blocker]);
@@ -175,7 +195,28 @@ function combatArrowSpecs(view: GameView): { key: string; from: string; to: { ki
 }
 
 function CombatArrows(props: { view: GameView }) {
-  const specs = combatArrowSpecs(props.view);
+  return <TraitsCombat specs={combatArrowSpecs(props.view)} />;
+}
+
+/**
+ * Attaques et blocages choisis mais pas encore déclarés (visibles de ce joueur seulement) : dans une petite fenêtre, les
+ * vignettes n'ont pas la place d'écrire qui est attaqué ou bloqué, le trait le montre.
+ */
+export function TraitsPrevus(props: { attaques: Record<string, string>; blocages: Record<string, string[]> }) {
+  const specs: TraitCombat[] = [
+    ...Object.entries(props.attaques).map(([from, cle]): TraitCombat => ({
+      key: `${from}>${cle}`,
+      from,
+      to: cle.startsWith("perm:") ? { kind: "card", id: cle.slice(5) } : { kind: "player", id: cle },
+      blocked: false,
+    })),
+    ...Object.entries(props.blocages).flatMap(([from, attaquants]) => attaquants.map((id): TraitCombat => ({ key: `${from}>${id}`, from, to: { kind: "card", id }, blocked: true }))),
+  ];
+  return <TraitsCombat specs={specs} />;
+}
+
+function TraitsCombat(props: { specs: TraitCombat[] }) {
+  const { specs } = props;
   const [arrows, setArrows] = useState<(Trait & { blocked: boolean })[]>([]);
   const specsKey = JSON.stringify(specs);
   useEffect(() => {

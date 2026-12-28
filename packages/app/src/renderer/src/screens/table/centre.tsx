@@ -8,21 +8,36 @@ import { ManaText } from "../../components/ManaText";
 import { cardData, cardImage, cardName, cardText, abilityText, localizeLogMessage } from "../../cards";
 import { ui, useUi } from "../../ui-store";
 import { localizer } from "../../localization";
-import { type ZoneTarget, useDrop, findCard, targetProps, openCardMenu, stackOffset, ZONE_TITLES } from "./utils";
+import { type ZoneTarget, useDrop, estMachination, findCard, targetProps, openCardMenu, stackOffset, ZONE_TITLES } from "./utils";
 import { Pile } from "./joueur";
 
-/** Plan actif (Planechase) : ses effets touchent toute la table, il reste visible journal fermé ; la carte entière au survol. */
+/**
+ * Cartes dont les effets touchent toute la table : plan actif (Planechase) et machinations en marche (Archenemy, 904.8).
+ * Elles restent visibles journal fermé, sans couvrir les commandants ; la carte entière au survol.
+ */
 export function SharedZones(props: { view: GameView }) {
   const { view } = props;
-  if (view.plane.length === 0) return null;
+  const { targeting } = useUi();
+  const machinations = Object.values(view.players).flatMap((p) => p.zones.command.filter((c) => estMachination(view, c)).map((c) => ({ c, joueur: p.name })));
+  if (view.plane.length === 0 && machinations.length === 0) return null;
   return (
-    <div className="shared-zones" data-testid="plan-actif">
-      <div className="plane">
-        <span className="zone-label">Plan actif</span>
-        {view.plane.map((c) => (
-          <Card key={c.instanceId} view={view} card={c} vignette />
-        ))}
-      </div>
+    <div className="shared-zones">
+      {view.plane.length > 0 && (
+        <div className="plane" data-testid="plan-actif">
+          <span className="zone-label">Plan actif</span>
+          {view.plane.map((c) => (
+            <Card key={c.instanceId} view={view} card={c} vignette />
+          ))}
+        </div>
+      )}
+      {machinations.map(({ c, joueur }) => (
+        <div className="plane" key={c.instanceId}>
+          <span className="zone-label" data-testid="machination-en-cours" title="Machination en marche (zone de commandement, règle 904.8)">
+            {/\bOngoing\b/.test(cardData(view, c)?.typeLine ?? "") ? "Machination permanente" : "Machination en cours"} {de(joueur)}
+          </span>
+          <Card view={view} card={c} vignette onMenu={(e) => openCardMenu(e, view, c)} {...(targeting ? targetProps(view, targeting, c) : {})} />
+        </div>
+      ))}
     </div>
   );
 }
