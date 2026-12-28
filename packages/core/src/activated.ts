@@ -34,6 +34,8 @@ export interface ActivationCost {
   energyX?: boolean;
   /** War Room : « Pay life equal to the number of colors in your commanders' color identity » (903.4). */
   lifeCommanderColors?: boolean;
+  /** Murderous Betrayal : « Pay half your life, rounded up » (107.1a). */
+  lifeHalf?: "up" | "down";
   sacrificeSelf: boolean;
   /** Arena of Glory : « Exert this land » (la source ne se dégage pas à la prochaine étape de dégagement de son contrôleur, 701.43). */
   exert?: boolean;
@@ -126,7 +128,7 @@ export interface ActivationCost {
    * Tekuthal : « Remove three counters from among other artifacts, creatures, and planeswalkers you control » ; O'aka : « Remove a counter from a nonland
    * permanent you control » : des marqueurs de ses permanents du filtre (`kind` : d'une seule sorte), choisis à l'activation (`counters` de l'action, un par marqueur).
    */
-  removeCountersAmong?: { /** Ooze Flux : « Remove one or more … » : au moins un marqueur. */ min1?: boolean; count: number; filter: PermanentFilter; kind?: string; other?: boolean; /** Retribution of the Ancients : « Remove X +1/+1 counters from among creatures you control ». */ countX?: boolean; /** Moxite Refinery : « from an artifact or creature you control » : tous du même permanent. */ single?: boolean };
+  removeCountersAmong?: { /** Ooze Flux : « Remove one or more … » : au moins un marqueur. */ min1?: boolean; count: number; filter: PermanentFilter; kind?: string; other?: boolean; /** Hovel Hurler : « Remove a counter from this creature » : de la source seulement. */ soi?: boolean; /** Retribution of the Ancients : « Remove X +1/+1 counters from among creatures you control ». */ countX?: boolean; /** Moxite Refinery : « from an artifact or creature you control » : tous du même permanent. */ single?: boolean };
   removeCounter?: { /** Simic Manipulator : « Remove one or more … counters from ~ » : au moins un. */ min1?: boolean; /** Torture Chamber, Essence Bottle : « Remove all pain counters from ~ » : tous, leur nombre est le X de la capacité (« removed this way »). */ all?: boolean; kind: string; count: number; /** « Remove any number of storage counters » / « Remove X … » : le joueur choisit le nombre retiré (`x` de l'action) ; il devient le X de la capacité (« removed this way »). */ any?: boolean };
   /** Équipage (« Crew 3 ») : engager d'autres créatures dégagées de force totale au moins égale, choisies à l'activation. */
   crew?: number;
@@ -219,6 +221,8 @@ function parseActivationCost(text: string): ActivationCost | null {
     cost.loyalty = loyalty[1] === "+" ? n : loyalty[1] ? -n : 0;
     return cost;
   }
+  // Zombie Assassin : « Exile two cards from your graveyard and ~ » : deux coûts.
+  text = text.replace(/\b(exile (?:an?|two|three|four|five|\d+) (?:[a-z]+ )?cards? from your graveyard) and ~/i, "$1, Exile ~").replace(/\bpay half your life, rounded (up|down)\b/i, "Pay half your life rounded $1");
   // Le filtre peut contenir des virgules (« artifacts, creatures, and planeswalkers ») : la partie est lue avant le découpage.
   const among = /(?:^|,\s*)remove (x|one or more|a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+) (?:([\w+/-]+) )?counters? from (among )?(other |another )?(?:an? )?(.+?) you control$/i.exec(text.trim());
   if (among) {
@@ -249,6 +253,7 @@ function parseActivationCost(text: string): ActivationCost | null {
     }
     else if ((m = /^pay (\d+) life$/i.exec(part))) cost.life += parseInt(m[1]!, 10);
     else if (/^pay x life$/i.test(part)) cost.lifeX = true;
+    else if ((m = /^pay half your life rounded (up|down)$/i.exec(part))) cost.lifeHalf = m[1]!.toLowerCase() as "up" | "down";
     else if (/^return ~ to its owner's hand$/i.test(part)) cost.returnSelf = true;
     // Martyr of Frost : « Reveal X blue cards from your hand ».
     else if ((m = /^reveal x (white|blue|black|red|green) cards from your hand$/i.exec(part))) cost.revealCards = { filter: { types: [], notTypes: [], colors: [COLORS[m[1]!.toLowerCase()]!] } };
@@ -355,6 +360,12 @@ function parseActivationCost(text: string): ActivationCost | null {
       // Hourglass of the Lost : « Remove X time counters from this artifact and exile it ».
       if (m[3] && /sacrifice/i.test(m[4]!)) cost.sacrificeSelf = true;
       if (m[3] && /exile/i.test(m[4]!)) cost.exileSelf = true;
+    }
+    // Hovel Hurler, Burdened Stoneback : « Remove a counter from this creature » (n'importe quelle sorte, choisie à l'activation) ; Reaping Willow : « Remove two counters … ».
+    else if (!cost.removeCountersAmong && (m = /^remove (a|one|two|three|four|five|x|one or more) counters? from ~$/i.exec(part))) {
+      const mot = m[1]!.toLowerCase();
+      const countX = /^(?:x|one or more)$/.test(mot);
+      cost.removeCountersAmong = { count: countX ? 0 : NUMBER_WORDS[mot]!, filter: { types: [], notTypes: [] }, soi: true, ...(countX ? { countX, single: true, ...(mot === "x" ? {} : { min1: true }) } : {}) };
     }
     else if (/^discard x cards$/i.test(part)) cost.discardX = true;
     else if (RE_DEFAUSSER_SA_MAIN.test(part)) cost.discardHand = true;
@@ -490,11 +501,12 @@ export function resolutionCostOf(text: string): ResolutionCost | null {
       continue;
     }
     // Sanctuary Warden : « remove a counter from a creature or planeswalker you control » (un marqueur de n'importe quelle sorte, sur le permanent choisi).
-    const parmi = /^remove a counter from an? (.+? you control)$/i.exec(part);
+    // Dyadrine : « remove a +1/+1 counter from each of two creatures you control » ; Mister Hyde.
+    const parmi = /^remove an? (?:([+-]\d\/[+-]\d|[a-z]+) )?counter from (?:an?|each of (two|three)) (.+? you control)$/i.exec(part);
     if (parmi) {
-      const filter = parsePermanentFilterText(parmi[1]!);
+      const filter = parsePermanentFilterText(parmi[2] ? parmi[3]!.replace(/s (you control)$/i, " $1") : parmi[3]!);
       if (!filter || out.removeCounterFrom) return null;
-      out.removeCounterFrom = { filter: { ...filter, controller: "you" } };
+      out.removeCounterFrom = { filter: { ...filter, controller: "you" }, ...(parmi[1] ? { kind: counterKey(parmi[1]) } : {}), ...(parmi[2] ? { count: NUMBER_WORDS[parmi[2].toLowerCase()]! } : {}) };
       continue;
     }
     // Meanders Guide : « tap another untapped Merfolk you control » (la source n'est jamais choisie).
@@ -506,7 +518,12 @@ export function resolutionCostOf(text: string): ResolutionCost | null {
       continue;
     }
     const c = parseActivationCost(part.charAt(0).toUpperCase() + part.slice(1));
-    if (!c || c.discardSameName || c.mana || c.tap || c.loyalty !== undefined || c.loyaltyX || c.sacrificeSelf || c.exert || c.exileSelf || c.discardSelf || c.libraryBottomSelf || c.fromGraveyard || c.fromHand || c.craft || c.crew !== undefined || c.station || c.untapSelf || c.unattachSelf || c.energyX || c.lifeCommanderColors || c.revealSecretPlayer || c.discardRandom || c.discardToTop || c.exileTopLibrary || c.exileTopGraveyard || c.discardHand || c.discardX || c.sacrificeExile || c.sacrificeReturn || c.sacrificeAny || c.sacrificeX || c.lifeX || c.returnSelf || c.revealCards || c.tapOthers?.countX || c.removeCountersAmong?.countX || c.exileFromGraveyard?.countX || c.removeCounter?.any || c.removeCountersAmong) return null;
+    if (!c || c.lifeHalf || c.discardSameName || c.mana || c.tap || c.loyalty !== undefined || c.loyaltyX || c.sacrificeSelf || c.exert || c.exileSelf || c.discardSelf || c.libraryBottomSelf || c.fromGraveyard || c.fromHand || c.craft || c.crew !== undefined || c.station || c.untapSelf || c.unattachSelf || c.energyX || c.lifeCommanderColors || c.revealSecretPlayer || c.discardRandom || c.discardToTop || c.exileTopLibrary || c.exileTopGraveyard || c.discardHand || c.discardX || c.sacrificeExile || c.sacrificeReturn || c.sacrificeAny || c.sacrificeX || c.lifeX || c.returnSelf || c.revealCards || c.tapOthers?.countX || c.removeCountersAmong?.countX || c.exileFromGraveyard?.countX || c.removeCounter?.any || (c.removeCountersAmong && !c.removeCountersAmong.soi)) return null;
+    // Biting-Palm Ninja, Leatherhead : « remove a counter from it » (n'importe quelle sorte).
+    if (c.removeCountersAmong) {
+      if (out.removeCounter) return null;
+      out.removeCounter = { count: c.removeCountersAmong.count };
+    }
     if (c.life) out.life = (out.life ?? 0) + c.life;
     if (c.energy) out.energy = (out.energy ?? 0) + c.energy;
     if (c.sacrifice) {
@@ -527,7 +544,7 @@ export function resolutionCostOf(text: string): ResolutionCost | null {
     }
     if (c.removeCounter) {
       if (out.removeCounter) return null;
-      out.removeCounter = { kind: c.removeCounter.kind, count: c.removeCounter.count };
+      out.removeCounter = { kind: c.removeCounter.kind, count: c.removeCounter.count, ...(c.removeCounter.all ? { all: true as const } : {}) };
     }
   }
   return Object.keys(out).length > 1 ? out : null;

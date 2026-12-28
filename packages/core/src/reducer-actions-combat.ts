@@ -74,9 +74,10 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
         if (forbidden) throw new ActionError(`${name} ne peut pas attaquer ${target.name}. ${forbidden}`);
       }
       // « ~ can't attack alone » (508.1c) : une autre créature doit aussi attaquer.
-      if (attackers.length === 1) {
-        const solo = g.cards[attackers[0]!.cardId];
-        if (solo && cantAttackAlone(g, solo)) throw new ActionError(`${cardName(g, solo)} ne peut pas attaquer seule.`);
+      const attaquantes = attackers.flatMap((a) => g.cards[a.cardId] ?? []);
+      for (const c of attaquantes) {
+        const autres = attaquantes.filter((a) => a !== c);
+        if (cantAttackAlone(g, c, autres)) throw new ActionError(autres.length === 0 ? `${cardName(g, c)} ne peut pas attaquer seule.` : `${cardName(g, c)} ne peut attaquer qu'avec une autre créature du genre demandé par sa capacité.`);
       }
       // « ~ can only attack alone » (508.1c) : elle ne peut pas attaquer avec d'autres créatures.
       if (attackers.length > 1) {

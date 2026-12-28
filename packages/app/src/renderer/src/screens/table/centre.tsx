@@ -28,7 +28,7 @@ export function SharedZones(props: { view: GameView }) {
 }
 
 /**
- * Cartes révélées (#366) : montrées à tous à gauche de la pile, jusqu'à ce que le joueur ferme le panneau
+ * Cartes révélées (#366) : montrées à tous au-dessus de la pile (colonne de droite, sans rien couvrir), jusqu'à ce que le joueur ferme le panneau
  * (ou qu'une nouvelle révélation arrive). Les cartes viennent de la vue : copies figées au moment de la révélation.
  */
 export function RevealPanel(props: { view: GameView }) {

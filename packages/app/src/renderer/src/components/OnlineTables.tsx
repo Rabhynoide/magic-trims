@@ -157,13 +157,18 @@ export function OnlineTables(props: { community: Community; tables: TablesEnLign
           );
         })}
       </ul>
+      {!versionProblem && !mine && autreType && (
+        <p className="hint" data-testid="table-autre-espace">
+          Tu as déjà une table ouverte {campagne ? "en Partie libre" : "en Campagne"} : retourne-y, ou attends sa fermeture (quelques minutes après le départ du dernier joueur).
+        </p>
+      )}
       {data && (
         <div className="row">
           <button
             className="hp-lancer"
             data-testid="creer-table"
             disabled={busy || !!versionProblem || (!mine && !!autreType) || (!mine && (!!maintenance || data.tables.filter((t) => !t.finished).length >= data.max))}
-            title={mine ? "Tu as déjà une table ouverte" : autreType ? "Tu as déjà une table ouverte dans l'autre espace" : undefined}
+            title={mine ? "Tu as déjà une table ouverte" : undefined}
             onClick={() => void create()}
           >
             {mine ? "Retourner à ma table" : campagne ? "Créer une partie de Campagne" : "Créer une table en ligne"}

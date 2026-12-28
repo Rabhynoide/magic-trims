@@ -936,10 +936,10 @@ function activationVariants(ctx: Ctx, card: CardInstance): void {
       }
       // Tekuthal, O'aka : les marqueurs à retirer, un élément par marqueur ; les combinaisons identiques (même permanent, même sorte) ne comptent qu'une fois.
       if (cost.removeCountersAmong) {
-        const { filter, kind, other, single } = cost.removeCountersAmong;
+        const { filter, kind, other, single, soi } = cost.removeCountersAmong;
         const count = cost.removeCountersAmong.countX ? x : cost.removeCountersAmong.count;
         const pool = mine
-          .filter((id) => !(other && id === card.instanceId) && matchesPermanent(g, g.cards[id]!, filter, playerId))
+          .filter((id) => (!soi || id === card.instanceId) && !(other && id === card.instanceId) && matchesPermanent(g, g.cards[id]!, filter, playerId))
           .flatMap((id) => Object.entries(g.cards[id]!.counters).filter(([k, n]) => n > 0 && (!kind || k === kind)).flatMap(([k, n]) => Array.from({ length: Math.min(n, count) }, () => ({ id, kind: k }))));
         const seen = new Set<string>();
         const picks: { id: CardInstanceId; kind: string }[][] = [];

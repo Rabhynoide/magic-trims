@@ -257,15 +257,20 @@ export function lireCompteursReflexes(c: Lecture): boolean {
       const i = sentences.indexOf(sentence);
       while (SUITE_DE_LA_CIBLE.test(sentences[i + 1]?.trim() ?? "")) m[1] += `. ${sentences.splice(i + 1, 1)[0]!.trim().replace(/\.$/, "")}`;
     }
+    // Earthbender Ascension : « When you do, if it has four or more quest counters on it, … » : la condition vaut pour toute la capacité, au déclenchement et à la résolution (603.4).
+    const seuil = result.effects.at(-1)?.type === "counterSelf" ? new RegExp(`^if (?:it|~) has ${NUM} or more ([a-z]+|[+-]\\d\\/[+-]\\d) counters on it, (.+)$`, "i").exec(m[1]!) : null;
+    const ifSelfCounters = seuil ? { kind: seuil[2]!.toLowerCase(), atLeast: amount(seuil[1]!) as number } : null;
+    if (seuil) m[1] = seuil[3]!;
     const may = /^you may (.+)$/i.exec(m[1]!);
     const mayBody = may ? parseSpellEffects(may[1]!.charAt(0).toUpperCase() + may[1]!.slice(1), "~") : undefined;
     const optional = !!mayBody && mayBody.unknown.length === 0 && mayBody.effects.length > 0;
     const body = optional ? mayBody! : parseSpellEffects(m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1), "~");
     // Back for More : « When you do, it fights … » : « it » est l'objet de l'effet précédent, pas la créature d'un événement (non lu).
     if (body.effects.some((e) => e.type === "fightSelf" && e.event)) return false;
+    if (ifSelfCounters) for (const e of body.effects) e.ifSelfCounters ??= ifSelfCounters;
     // Regenerations Restored : « Then if ~ has no time counters on it, exile it. When you do, … » : la capacité réflexe suit la même condition.
     const before = result.effects.at(-1);
-    result.effects.push({ type: "reflexive", effects: { targets: body.targets, effects: body.effects, ...(body.modes ? { modes: body.modes } : {}), unknown: [] }, ...(before?.type === "exileSelfPermanent" || before?.type === "payEnergy" || before?.type === "mayPayCost" ? { afterCost: true } : {}), ...(optional ? { optional: true as const } : {}) });
+    result.effects.push({ type: "reflexive", effects: { targets: body.targets, effects: body.effects, ...(body.modes ? { modes: body.modes } : {}), unknown: [] }, ...(before?.type === "exileSelfPermanent" || before?.type === "payEnergy" || before?.type === "mayPayCost" || before?.type === "retirerMarqueurs" ? { afterCost: true } : {}), ...(optional ? { optional: true as const } : {}), ...(ifSelfCounters ? { ifSelfCounters } : {}) });
     result.unknown.push(...body.unknown);
     return true;
   }

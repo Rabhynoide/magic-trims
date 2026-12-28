@@ -46,6 +46,8 @@ import { lirePermanentsChoisis } from "./permanents-choisis.js";
 import { lireControle } from "./controle.js";
 import { lireEnPlus } from "./en-plus.js";
 import { lireCibleDuJoueur, lireTantQue } from "./tant-que.js";
+import { lireInterdictionsSuite, lireObligationsEtRegeneration } from "./interdictions-suite.js";
+import { lireRetraitMarqueurs } from "./retrait-marqueurs.js";
 import { lireSauts } from "./sauts.js";
 import { lireImblocables } from "./imblocables.js";
 import { lireRestrictionsSuite } from "./restrictions-suite.js";
@@ -74,6 +76,7 @@ export const LECTEURS: Lecteur[] = [
   lireDessus,
   lireNombreSelonSousType,
   lireTete,
+  lireObligationsEtRegeneration,
   lireEarthbend,
   lireVotesDesSalles,
   lireManaSuites,
@@ -111,6 +114,8 @@ export const LECTEURS: Lecteur[] = [
   lireCiblesEnNombre,
   lireRestrictionsSuite,
   lireSauts,
+  lireRetraitMarqueurs,
+  lireInterdictionsSuite,
   lirePlus,
   lireDurees,
   lirePrises,

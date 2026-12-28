@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { lancer, lancerAccueil, menuDeCarte, nouvellePartie, ouvrirDecks, type AppliLancee } from "./lancer-appli.js";
 import { fakeDeck } from "../../core/test/helpers.js";
-import { raccordEnCartes, choixHorsTour, coutsMotsCles, blocageMultiple, activableParTous, activerDepuisCommandement, cibleParCouleur, archenemy, aventureExilee, badges, boardRempli, capacitesCreatures, cinqJoueurs, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, creatureEnX, mainTropPleine, coutFacultatif, coutFacultatifPermanent, offrande, modesJoueursDifferents, sacrificeFacultatif } from "./scenarios.js";
+import { raccordEnCartes, choixHorsTour, coutsMotsCles, blocageMultiple, activableParTous, activerDepuisCommandement, cibleParCouleur, archenemy, aventureExilee, badges, boardRempli, capacitesCreatures, cinqJoueurs, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, cibleChoisie, cartesRevelees, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, creatureEnX, mainTropPleine, coutFacultatif, coutFacultatifPermanent, offrande, modesJoueursDifferents, sacrificeFacultatif } from "./scenarios.js";
 
 
 let appli: AppliLancee | null = null;
@@ -636,6 +636,32 @@ test("cible choisie d'office : la source, la cible et la bande s'affichent même
   await expect(bande).toBeHidden({ timeout: 6000 });
 });
 
+test("cible choisie par le joueur : la bande la montre sans dire que c'était la seule possible", async () => {
+  appli = await lancer(cibleChoisie());
+  const { page } = appli;
+  await page.getByRole("button", { name: /Passer/ }).first().click();
+  await page.getByRole("button", { name: "Cibler" }).first().click();
+  const bande = page.getByTestId("cible-auto");
+  await expect(bande).toContainText("Sentinelle du caveau");
+  await page.screenshot({ path: "e2e-captures/cible-choisie.png" });
+  await expect(bande).not.toContainText("seule cible possible");
+});
+
+test("cartes révélées : le panneau reste dans la colonne de droite et ne couvre aucune carte en jeu", async () => {
+  appli = await lancer(cartesRevelees());
+  const { page } = appli;
+  for (const taille of [{ width: 1920, height: 1080 }, { width: 1024, height: 680 }]) {
+    await page.setViewportSize(taille);
+    const panneau = page.getByTestId("reveal-panel");
+    await page.screenshot({ path: `e2e-captures/cartes-revelees-${taille.width}.png` });
+    await expect(panneau.locator('[data-testid="carte"]')).toHaveCount(3);
+    const boite = (await panneau.boundingBox())!;
+    const colonne = (await page.locator(".colonne-droite").boundingBox())!;
+    expect(boite.x).toBeGreaterThanOrEqual(colonne.x);
+    expect(boite.x + boite.width).toBeLessThanOrEqual(colonne.x + colonne.width + 1);
+  }
+});
+
 test("« up to one target » : « Passer cette cible » laisse la première vide et vise quand même la suivante", async () => {
   appli = await lancer(ciblesFacultatives());
   await appli.page.getByTestId("bouton-journal").click();
@@ -953,7 +979,7 @@ test("salon : table « préconstruit aléatoire pour tous », tranche choisie av
   const tires = page.locator('[data-testid^="deck-tire-"]');
   await expect(tires).toHaveCount(2, { timeout: 20_000 });
   await expect(page.getByTestId("mon-deck-tire")).toContainText("Deck tiré au sort");
-  await expect(page.getByTestId("tirer-decks")).toContainText("Retirer les decks");
+  await expect(page.getByTestId("tirer-decks")).toContainText("Tirer d'autres decks");
   await expect(page.getByRole("button", { name: "Lancer la partie" })).toBeEnabled();
   await page.locator(".lobby").screenshot({ path: "e2e-captures/salon-deck-aleatoire.png" });
 });
@@ -996,6 +1022,33 @@ test("salon Supervillain Rumble : une pioche de machinations est tirée pour cha
   await page.locator(".lobby").screenshot({ path: "e2e-captures/salon-supervillain-rumble.png" });
   await page.getByRole("button", { name: "Lancer la partie" }).click();
   await expect(page.getByTestId("pioche-machinations")).toHaveCount(3, { timeout: 20_000 });
+});
+
+test("salon Archenemy : pas de départ tant que l'archenemy n'a pas sa pioche de machinations", async () => {
+  const deck = fakeDeck("Perso");
+  appli = await lancerAccueil({
+    "magic-trims.decks": [{ id: "deck-perso", name: "Mon deck", text: "", deck, importedAt: 0 }],
+    "magic-trims.selectedDeck": "deck-perso",
+  });
+  const { page, app } = appli;
+  await app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler("cards:search");
+    ipcMain.handle("cards:search", () =>
+      Array.from({ length: 12 }, (_, i) => ({ id: `m${i}`, name: `Machination ${i}`, typeLine: "Scheme", manaCost: "", manaValue: 0, colors: [], colorIdentity: [], keywords: [], oracleText: "When you set this scheme in motion, draw a card." })),
+    );
+  });
+  await nouvellePartie(page);
+  for (let n = 2; n <= 3; n++) {
+    await page.getByLabel("Ajouter un bot").selectOption("deck-perso", { timeout: 20_000 });
+    await expect(page.locator(".player-list li")).toHaveCount(n);
+  }
+  const lancerPartie = page.getByRole("button", { name: "Lancer la partie" });
+  await expect(lancerPartie).toBeEnabled();
+  await page.getByLabel("Mode de jeu").selectOption("archenemy");
+  await expect(page.getByText(/En attente de la pioche de machinations/)).toBeVisible();
+  await expect(lancerPartie).toBeDisabled();
+  await page.getByRole("button", { name: /Tirer une pioche de machinations/ }).click();
+  await expect(lancerPartie).toBeEnabled();
 });
 
 test("accueil sans deck : les préconstruits sont montrés, leur bouton visible sans défiler de côté", async () => {

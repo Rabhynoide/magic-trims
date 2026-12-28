@@ -7,7 +7,7 @@ const card = (name: string, typeLine: string, oracleText: string) => ({ name, ty
 
 describe("Test aller-retour (#845) : lignes lues en partie", () => {
   it("une ligne dont une partie reste non lue n'est plus « full » (capacité donnée d'un Équipement)", () => {
-    const s = cardSupport(card("Dire Flail", "Artifact — Equipment", 'Equipped creature gets +3/+0 and has "Whenever this creature attacks, you may sacrifice an artifact other than Dire Flail. When you do, this creature deals damage equal to its power to target creature."\nEquip {1}'));
+    const s = cardSupport(card("Dire Flail", "Artifact — Equipment", 'Equipped creature gets +3/+0 and has "Whenever this creature attacks, you may sacrifice an artifact other than Dire Flail. When you do, frobnicate target creature."\nEquip {1}'));
     expect(s.level).toBe("partial");
   });
 
@@ -18,23 +18,28 @@ describe("Test aller-retour (#845) : lignes lues en partie", () => {
 });
 
 describe("Test aller-retour (#845) : phrases ajoutées", () => {
+  /** La capacité entre guillemets appartient à la créature équipée (613.1f) : aucune ne se déclenche en plus depuis l'équipement. */
+  const donnee = (text: string, name: string) => {
+    expect(parsePermanentAbilities(text, name, "Artifact — Equipment").triggers).toEqual([]);
+    return parsePermanentAbilities(/"(.+)"/.exec(text)![1]!, name, "Creature").triggers[0]!;
+  };
   it("Quintessential Katana : « untap it and you gain 2 life » (la créature équipée)", () => {
     const text = 'Equipped creature gets +1/+1 and has "Whenever this creature deals combat damage, untap it and you gain 2 life."\nEquip {2}';
     expect(cardSupport(card("Quintessential Katana", "Artifact — Equipment", text)).level).toBe("full");
-    const t = parsePermanentAbilities(text, "Quintessential Katana", "Artifact — Equipment").triggers[0]!;
+    const t = donnee(text, "Quintessential Katana");
     expect(t.effects.effects).toEqual([{ type: "untapSelf", event: true }, { type: "life", who: "you", amount: 2 }]);
   });
 
   it("Hunter's Axe : « it gains your choice of trample or deathtouch » (choix à la résolution)", () => {
     const text = 'Equipped creature gets +2/+0 and has "Whenever this creature attacks, it gains your choice of trample or deathtouch until end of turn."\nEquip {2}';
-    const t = parsePermanentAbilities(text, "Hunter's Axe", "Artifact — Equipment").triggers[0]!;
+    const t = donnee(text, "Hunter's Axe");
     expect(t.effects.effects[0]).toMatchObject({ type: "pumpEvent", chooseKeyword: ["trample", "deathtouch"] });
   });
 
   it("Voltaic Whip : « Whenever equipped creature attacks alone »", () => {
     const text = 'Equipped creature gets +2/+0 and has "Whenever this creature attacks alone, you draw a card and lose 1 life."\nEquip {2}';
-    const t = parsePermanentAbilities(text, "Voltaic Whip", "Artifact — Equipment").triggers[0]!;
-    expect(t.condition).toMatchObject({ on: "combat", attacks: true, attached: true, alone: true });
+    const t = donnee(text, "Voltaic Whip");
+    expect(t.condition).toMatchObject({ on: "combat", attacks: true, alone: true });
   });
 
   it("Frontier Siege : « each of your main phases » = deux déclencheurs, et « you may have it fight » = la créature arrivée", () => {

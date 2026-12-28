@@ -92,6 +92,14 @@ export function parseTriggerBody(text: string): ReturnType<typeof lireCorps> {
     const relu = parseSpellEffects(text.charAt(0).toUpperCase() + text.slice(1), "~");
     if (relu.unknown.length === 0 && relu.effects[0]?.type === "mayPayCost") return { effects: relu, optional: false };
   }
+  // Marqueurs (lecteurs/retrait-marqueurs.ts) : « you may remove a counter from it. If you do / When you do, … », « you may remove up to three … » : choix et suite
+  // pendant la résolution (608.2d) ; chaque « may » du texte est porté par un effet, la capacité n'est pas facultative.
+  if ((!lu || lu.effects.unknown.length > 0) && /\bremove [^."]*\bcounters?\b|\bcounters? on\b/i.test(text)) {
+    const relu = parseSpellEffects(text.charAt(0).toUpperCase() + text.slice(1), "~");
+    const portes = relu.effects.filter((e) => e.type === "mayPayCost" || (e.type === "retirerMarqueurs" && e.jusqua) || (e.type === "reflexive" && e.optional)).length;
+    const mays = (text.replace(/"[^"]*"/g, "").match(/\bmay\b/gi) ?? []).length;
+    if (relu.unknown.length === 0 && relu.effects.length > 0 && mays <= portes) return { effects: relu, optional: false };
+  }
   // Brique « … unless … » (lecteurs/a-moins-que.ts) : coût proposé pendant la résolution, ou condition niée.
   if ((!lu || lu.effects.unknown.length > 0) && /\bunless\b/i.test(text)) {
     const relu = parseSpellEffects(text.charAt(0).toUpperCase() + text.slice(1), "~");

@@ -2,7 +2,7 @@ import { counterKey } from "./counters.js";
 import { parseDamageModify, parseDamagePrevent } from "./damage-modify.js";
 import { parseDamageRedirect } from "./damage-redirect.js";
 import { parseDrawReplace, parseLifeGainReplace } from "./life-draw-replace.js";
-import { COND_EXTRA, blockMoreKeyword, extraBlocksOf, ASSIGNS_TOUGHNESS, ASSIGNS_TOUGHNESS_IF_GREATER, CAN_ATTACK_DESPITE_DEFENDER, ALL_MUST_BLOCK, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, expandKeywordReminders, keywordList, NUMBER_WORDS, oracleLines, selfToTilde, stripAbilityWord } from "./text.js";
+import { COND_EXTRA, blockMoreKeyword, capaciteNommantLEquipement, extraBlocksOf, ASSIGNS_TOUGHNESS, ASSIGNS_TOUGHNESS_IF_GREATER, CAN_ATTACK_DESPITE_DEFENDER, ALL_MUST_BLOCK, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, expandKeywordReminders, keywordList, NUMBER_WORDS, oracleLines, selfToTilde, stripAbilityWord } from "./text.js";
 import { CANT_ATTACK_YOU_ANY, type CountSpec, type PermFilter, type StaticAbility, type StaticCondition, filterHooks, parseCopyExceptHook, parseGraveyardReplace, parsePermanentFilter } from "./statics-types.js";
 import { parseStaticCondition } from "./statics-conditions.js";
 import { COLOR_WORDS, NOT_SUBTYPES, PERMANENT_TYPES, capitalize, grant, parseAnthem, parseBlockerMatch, parseCount, parseFlashClasses, parsePermanentGroup, parsePermanentSubject, parseSpellClass, parseSujetsCombat, parseXValue, quotedGrants, singularSubtype } from "./statics-filtres.js";
@@ -123,6 +123,23 @@ export function parseStaticPair(line: string): StaticAbility[] | null {
     const b = parseStaticLine(`${m[1]!} gets +0/+0 and its activated abilities can't be activated`);
     if (a && b) return [a, b];
   }
+  // Enchanted River's Grasp, Stop Cold : « Enchanted permanent loses all abilities and doesn't untap during its controller's untap step. »
+  if ((m = /^((?:enchanted|equipped) \w+) (.+?) and (doesn't untap during its controller's untap step)$/i.exec(l))) {
+    const deux = [parseStaticLine(`${m[1]!} ${m[2]!}`), parseStaticLine(`${m[1]!} ${m[3]!}`)];
+    if (deux.every((x): x is StaticAbility => !!x)) return deux;
+  }
+  // De-evolve, Fog on the Barrow-Downs : « Enchanted creature gets -4/-0, can't block, and is a Salamander », « … is a Spirit and can't attack or block » : le type remplace ses types de créature (205.1a).
+  if ((m = /^enchanted creature (?:(gets [+-]\d+\/[+-]\d+), )?(can't (?:attack or block|attack|block)),? and is an? ([A-Z][a-z]+)$/i.exec(l)) || (m = /^enchanted creature ()is an? ([A-Z][a-z]+) and (can't (?:attack or block|attack|block))$/i.exec(l))) {
+    const [verbe, type] = /^can't/i.test(m[2]!) ? [m[2]!, m[3]!] : [m[3]!, m[2]!];
+    const st = isCreatureSubtype(type) ? parseStaticLine(`Enchanted creature ${m[1] || "gets +0/+0"} and ${verbe}`) : null;
+    if (st?.kind === "attached") return [{ ...st, addTypes: [type], remplaceTypesCreature: true }];
+  }
+  // Retro-Mutation : « Enchanted creature is a Turtle with base power and toughness 0/1. It can't attack and loses all abilities. »
+  if ((m = /^(enchanted creature is an? \w+ with base power and toughness \d+\/\d+)\. it (can't (?:attack or block|attack|block)) and loses all abilities$/i.exec(l))) {
+    const a = parseStaticLine(`${m[1]!} and loses all abilities`);
+    const b = parseStaticLine(`Enchanted creature ${m[2]!}`);
+    if (a && b) return [a, b];
+  }
   // Dance of the Dead : « Enchanted creature gets +1/+1 and doesn't untap during its controller's untap step. »
   if ((m = /^((?:enchanted|equipped) (?:creature|permanent|artifact|land|planeswalker)) gets ([+-]\d+\/[+-]\d+) and doesn't untap during its controller's untap step$/i.exec(l))) {
     const a = parseStaticLine(`${m[1]!} gets ${m[2]!}`);
@@ -226,6 +243,10 @@ function parseRestrictionDeGroupe(l: string): StaticAbility | null {
     const when = parseStaticCondition(cond);
     return when && { kind: "groupRestriction", filters: [], hote: true, keywords: [/blocked/i.test(verbe) ? CANT_BE_BLOCKED : /block/i.test(verbe) ? CANT_BLOCK : CANT_ATTACK], when };
   }
+  // Medomai the Ageless : « ~ can't attack during extra turns » ; Giant Turtle, Halls of Mist : ce qui a attaqué au dernier tour de son contrôleur.
+  if (/^~ can't attack during extra turns$/i.test(l)) return { kind: "groupRestriction", filters: [{ types: [], whose: "all", self: true }], keywords: [CANT_ATTACK], when: { kind: "self", state: "tourSupplementaire" } };
+  if (/^~ can't attack if (?:it|he|she) attacked during your last turn$/i.test(l)) return { kind: "groupRestriction", filters: [{ types: [], whose: "all", self: true, attaqueAuDernierTour: true }], keywords: [CANT_ATTACK] };
+  if (/^creatures that attacked during their controller's last turn can't attack$/i.test(l)) return { kind: "groupRestriction", filters: [{ types: ["creature"], whose: "all", attaqueAuDernierTour: true }], keywords: [CANT_ATTACK] };
   // Animate Wall : « Enchanted Wall can attack … » ; Warmonger's Chariot : la condition « has defender » n'ajoute rien (702.3b).
   if (/^(?:enchanted Wall|as long as equipped creature has defender, it) can attack as though it didn't have defender$/i.test(l)) return { kind: "attached", keywords: [CAN_ATTACK_DESPITE_DEFENDER], power: 0, toughness: 0 };
   // Karsus Depthguard : « As long as ~'s power is 5 or greater, it can attack as though it didn't have defender » (la force : au combat, hors des couches).
@@ -1383,6 +1404,11 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if ((m = /^~ can't (attack|block) unless you control more creatures than (?:defending|attacking) player$/i.exec(l))) {
     return { kind: "restriction", [m[1]!.toLowerCase()]: true, unlessMoreCreatures: true } as StaticAbility;
   }
+  // Scarred Puma : « ~ can't attack unless a black or green creature also attacks ».
+  if ((m = /^~ can't attack unless an? (.+) also attacks$/i.exec(l))) {
+    const avec = parseSujetsCombat(m[1]!.replace(/creature\b/i, "creatures").replace(/^(\w+) or (\w+) (creatures)$/i, "$1 $3 and $2 $3"));
+    if (avec) return { kind: "attackAlone", avec };
+  }
   // Loyal Pegasus : « ~ can't attack or block alone. »
   if ((m = /^~ can't (attack|block)(?: or (attack|block))? alone$/i.exec(l))) {
     const what = [m[1]!, m[2] ?? ""].map((w) => w.toLowerCase());
@@ -1520,7 +1546,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   // Godhunter Octopus : « … controls an enchantment or an enchanted permanent ».
   if ((m = /^~ can't attack unless defending player controls an? ([a-z ]+) or an? ([a-z ]+)$/i.exec(l))) {
     const a = parsePermanentGroup(m[1]!, "all");
-    const b = parsePermanentGroup(m[2]!, "all");
+    const b = /^enchanted permanent$/i.test(m[2]!) ? { types: [], whose: "all" as const, enchanted: true } : parsePermanentGroup(m[2]!, "all");
     if (a && b) return { kind: "attackDefender", filter: a, ou: b, unless: true };
   }
   if ((m = /^~ can't attack (unless|if) defending player controls an? (.+)$/i.exec(l))) {
@@ -1536,6 +1562,8 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if ((m = /^creatures with (flying|trample|menace|haste|deathtouch|reach) can't attack you or planeswalkers you control$/i.exec(l))) return { kind: "cantAttackYouWith", keyword: m[1]!.toLowerCase() };
   // Bow to My Command : le joueur choisi en mettant la machination en marche (607.2d).
   if (/^creatures the chosen player controls can't attack you or planeswalkers you control$/i.test(l)) return { kind: "cantAttackYou", maxPower: CANT_ATTACK_YOU_ANY, chosenPlayer: true };
+  // Eriette of the Charmed Apple : « Each creature that's enchanted by an Aura you control can't attack you or planeswalkers you control ».
+  if (/^each creature that's enchanted by an aura you control can't attack you or planeswalkers you control$/i.test(l)) return { kind: "cantAttackYou", maxPower: CANT_ATTACK_YOU_ANY, filter: { types: ["creature"], whose: "all", enchantedByYou: true }, planeswalkers: true };
   // Chronomantic Escape (« Until your next turn, creatures can't attack you », par un emblème temporaire) : toute force.
   if (/^creatures can't attack you$/i.test(l)) return { kind: "cantAttackYou", maxPower: CANT_ATTACK_YOU_ANY };
   if ((m = /^(as long as you're the monarch, )?creatures with power (\d+) or less can't attack you$/i.exec(l))) {
@@ -2065,6 +2093,8 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   }
   // Faith's Fetters, Silken Strength : « Enchanted permanent can't attack or block … » : la même lecture que pour une créature (613.4c ne touche que les créatures).
   if ((m = /^(?:equipped|enchanted) (?:creature|permanent|artifact(?= can't attack or block\b)) (.+)$/i.exec(l))) {
+    // Enchanted River's Grasp : « Enchanted creature loses all abilities. » (613.1f)
+    if (/^loses all abilities$/i.test(m[1]!)) return { kind: "attached", keywords: [], power: 0, toughness: 0, loseAll: true };
     // La capacité déclenchée donnée (« and "Whenever this creature … " ») est lue comme une capacité de l'équipement (voir triggers.ts).
     const g = grant(m[1]!.replace(/(?: and|,) "(?:When|Whenever|At) (?:this creature|~) [^"]+"\.?$/i, ""), true);
     return g ? { kind: "attached", ...g } : null;
@@ -2186,7 +2216,8 @@ export function parseStatics(oracleText: string, cardName: string): StaticAbilit
   const cached = cache.get(key);
   if (cached) return cached;
   const result: StaticAbility[] = [];
-  for (const line of oracleLines(selfToTilde(expandKeywordReminders(oracleText), cardName))) {
+  const sansNommees = oracleText.includes('"') ? oracleText.split("\n").map((l) => capaciteNommantLEquipement(l, cardName)?.[0] ?? l).join("\n") : oracleText;
+  for (const line of oracleLines(selfToTilde(expandKeywordReminders(sansNommees), cardName))) {
     const stripped = stripAbilityWord(line);
     const pair = parseStaticPair(stripped);
     if (pair) { result.push(...pair); continue; }

@@ -427,3 +427,15 @@ export function stripAbilityWord(line: string): string {
 
 /** Les conditions d'un coût supplémentaire facultatif payé (`ifExtra`). */
 export const COND_EXTRA = "(?:(?:this spell's|~'s|its|her|his) additional cost was paid|evidence was collected|an? [a-z]+ was beheld|you revealed an? [a-z]+ card or controlled an? [a-z]+ as you cast (?:this spell|~)|(?:this spell|~) was cast using teamwork)";
+
+/**
+ * Spare Dagger, Dire Blunderbuss : « Equipped creature gets +1/+0 and has "Whenever this creature attacks, you may sacrifice Spare Dagger. When you do, this creature deals …" » :
+ * la capacité donnée nomme l'équipement (201.5a), elle se lit donc comme une capacité de l'équipement sur « equipped creature » (« it » : la créature).
+ * Rend la ligne sans la capacité, puis la capacité ; `null` si elle ne parle que de la créature (elle lui est alors donnée telle quelle, 613.1f).
+ * `meme` : même sans ce nom, quand la ligne entière n'est pas lue comme un don (« Equipped creature is a Shaman in addition to … and has "…" »).
+ */
+export function capaciteNommantLEquipement(ligne: string, cardName: string, meme = false): [string, string] | null {
+  const m = /^(Equipped creature .+?)(?: and(?: has)?|,) "((?:When|Whenever|At) this creature .+?)\.?"\.?$/.exec(ligne.trim());
+  if (!m || (!meme && (!cardName || !m[2]!.includes(cardName)))) return null;
+  return [`${m[1]!}.`, `${m[2]!.replace(/ this creature/, " equipped creature").replace(/^(Whenever equipped creature attacks, .*)\bthis creature (?=deals )/i, "$1it ")}.`];
+}

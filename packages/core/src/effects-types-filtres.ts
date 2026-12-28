@@ -387,9 +387,10 @@ export interface PermanentFilter {
   face?: LienDeBlocage;
   /**
    * « that creature », « both creatures » d'un déclencheur (`lecteurs/face-a-face.ts`) : l'objet de l'événement, la source ; `choisis` : les permanents
-   * retenus par `choisirPermanents` plus tôt dans la même résolution (`lecteurs/permanents-choisis.ts`) ; résolu en `ids`.
+   * retenus par `choisirPermanents` plus tôt dans la même résolution (`lecteurs/permanents-choisis.ts`) ; `blesses` : « dealt damage this way », ceux que la source
+   * vient de blesser ; résolu en `ids`.
    */
-  objets?: ("event" | "source" | "choisis")[];
+  objets?: ("event" | "source" | "choisis" | "blesses")[];
   /** Treefolk Mystic : « all Auras attached to that creature » : attaché à l'objet de l'événement ; résolu en `ids`. */
   attacheA?: "event";
   /** Seulement ces objets (`face`, `objets`, `attacheA` résolus). */

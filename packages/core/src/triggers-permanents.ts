@@ -4,8 +4,8 @@ import { rewriteLine, rewriteLineForced } from "./effects-synonyms.js";
 import { parseActivatedLine } from "./activated.js";
 import { manaOptionsDetailed } from "./mana.js";
 import { parsePermanentFilterText, selfToTilde } from "./effects.js";
-import { COND_EXTRA, joinModes, keywordReminderLines, stripAbilityWord, texteDeHantise } from "./text.js";
-import { squadCost, offspringCost, parseStaticLine, parseStaticPair, parseStaticCondition } from "./statics.js";
+import { COND_EXTRA, capaciteNommantLEquipement, joinModes, keywordReminderLines, stripAbilityWord, texteDeHantise } from "./text.js";
+import { squadCost, offspringCost, parseStaticLine, parseStaticPair, parseStatics, parseStaticCondition } from "./statics.js";
 import { type PermanentAbilities, type TriggeredAbility } from "./triggers-lancer.js";
 import { V } from "./triggers-variables.js";
 import { EXPLOIT, cache, parseTriggerBody, parseWard, simpleKeywordTriggers } from "./triggers-corps.js";
@@ -43,8 +43,8 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
   if (cached) return cached;
   const result: PermanentAbilities = { triggers: [], activated: [], statics: [], unknown: [] };
   const planeswalker = /\bPlaneswalker\b/.test(typeLine);
-  // Vibranium Strike Gauntlets : « Equipped creature gets +3/+0 and has trample and "Whenever this creature deals combat damage…, … " » :
-  // la capacité donnée est lue comme une capacité de l'équipement sur « equipped creature ».
+  // « Equipped creature gets +3/+0 and has trample and "Whenever this creature deals combat damage…, … " » (Vibranium Strike Gauntlets) : la capacité est donnée
+  // à la créature (`grantText`, 613.1f) ; la relire aussi comme une capacité de l'équipement la ferait se déclencher deux fois. Seule celle qui nomme l'équipement est lue à part.
   const rawLines = joinModes(oracleText.replace(/ \([^)]*\)(?=[ .,])/g, "")).split("\n").flatMap((rawOrig) => {
     // Synonymes (effects-synonyms.ts) : « When ~ enters or dies, X » devient deux déclencheurs.
     // Dernier recours : seulement si la ligne n'est pas déjà lue telle quelle (une lecture existante ne change jamais).
@@ -78,8 +78,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       // Frontier Siege : le texte d'un choix passe aussi par les synonymes de ligne (« each of your main phases » → deux déclencheurs).
       if (bullets.every((b) => b)) return [choice[1]!, ...bullets.flatMap((b) => (V.noLineRewrite ? [b![2]!] : rewriteLine(b![2]!)).map((l) => `\u0001${b![1]!}\u0001${l}`))];
     }
-    const given = /^(Equipped creature .+?)(?: and(?: has)?|,) "((?:When|Whenever|At) (?:this creature|~) .+?)\.?"\.?$/.exec(raw.trim());
-    return given ? [`${given[1]!}.`, `${given[2]!.replace(/ (?:this creature|~)/, " equipped creature")}.`] : [raw];
+    return capaciteNommantLEquipement(raw, cardName, parseStatics(raw, cardName).length === 0) ?? [raw];
   });
   const chosenLines = new Map<string, string>();
   for (const rawIn of rawLines) {
