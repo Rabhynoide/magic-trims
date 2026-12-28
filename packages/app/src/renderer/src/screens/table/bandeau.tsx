@@ -15,7 +15,7 @@ import { estCoequipier, numeroEquipe } from "./equipes";
 import { act, cibleJoueur, hasPriority, sameSide, useDrop, type ZoneTarget } from "./utils";
 
 /** Commandants d'un joueur, pour son portrait : carte, et exemplaire visible s'il y en a un (zoom au survol). */
-function useCommandants(view: GameView, playerId: PlayerId): { data: CardData; vue?: VisibleCardView }[] {
+export function useCommandants(view: GameView, playerId: PlayerId): { data: CardData; vue?: VisibleCardView }[] {
   useSyncExternalStore(commanderCards.subscribe, () => commanderCards.version);
   const noms = useSession().lobby?.players.find((j) => j.id === playerId)?.deck?.commanders ?? [];
   const visibles: { data: CardData; vue: VisibleCardView }[] = [];

@@ -11,6 +11,7 @@ import { AudioSettings } from "../../components/AudioSettings";
 import { AnimationSettings } from "../../components/AnimationSettings";
 import { session } from "../../session";
 import { BoutonRevanche } from "../../components/EndScreen";
+import { bilanDeFin, useBilanFerme } from "../../end-screen-store";
 import { questionAbandon, questionQuitterPartie } from "../../sortie";
 import { act, hasPriority, sameSide } from "./utils";
 import { ManualManaToggle } from "./panneaux";
@@ -217,6 +218,7 @@ export function Toolbar(props: { view: GameView; isActive: boolean }) {
   const choosing = playersChoosingOpeningHand(view).length > 0;
   const myPriority = hasPriority(view, view.viewerId);
   // Passages automatiques (2, 6, 0 ; 5 annule) : faits par l'arbitre, réglage privé (seule ma vue a `autoPass`).
+  const bilanRange = useBilanFerme(view.id);
   const canAuto = !choosing && !me.hasConceded;
   const auto = me.autoPass && me.autoPass.turn === view.turn.number ? me.autoPass.mode : null;
   const setAuto = (mode: AutoPassMode | null) => void act({ type: "setAutoPass", mode });
@@ -301,6 +303,11 @@ export function Toolbar(props: { view: GameView; isActive: boolean }) {
     return (
       <div className="toolbar" data-testid="barre-fin">
         <span className="spacer" />
+        {bilanRange && (
+          <button data-testid="voir-bilan" onClick={() => bilanDeFin.rouvrir()}>
+            Voir le bilan
+          </button>
+        )}
         <BoutonRevanche testid="revanche-barre" />
         <QuitButton finie />
       </div>
