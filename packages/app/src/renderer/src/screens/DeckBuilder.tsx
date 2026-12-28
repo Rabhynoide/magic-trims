@@ -1,3 +1,4 @@
+import { texteErreur } from "../erreurs";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   addCard,
@@ -149,7 +150,7 @@ export function DeckBuilder(props: {
           reset({ ...r.deck, name: props.draft.name });
           for (const w of r.warnings) session.toast(w);
         } catch (err) {
-          session.toast(`Reprise impossible : ${err instanceof Error ? err.message : String(err)}`);
+          session.toast(`Reprise impossible : ${texteErreur(err)}`);
           props.onClose();
           return;
         }

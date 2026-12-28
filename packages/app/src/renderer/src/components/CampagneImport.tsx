@@ -1,3 +1,4 @@
+import { texteErreur } from "../erreurs";
 import { useEffect, useMemo, useState } from "react";
 import { analyserImport, cartesAbsentes, clesPossedees, type AnalyseImport, type CarteCollection, type SourceDeCartes } from "@magic-trims/core";
 import { Modal } from "./Modal";
@@ -50,7 +51,7 @@ export function CampagneImport(props: {
       setResult(r);
       if (!name) setName(r.name ?? r.deck.commanders.map((c) => c.name).join(" & "));
     } catch (err) {
-      session.toast(`Import impossible : ${err instanceof Error ? err.message : String(err)}`);
+      session.toast(`Import impossible : ${texteErreur(err)}`);
     } finally {
       setBusy(false);
     }

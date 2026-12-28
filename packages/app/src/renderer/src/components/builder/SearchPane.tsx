@@ -1,3 +1,4 @@
+import { texteErreur } from "../../erreurs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   buildCardQuery,
@@ -105,7 +106,7 @@ export function SearchPane(props: {
       if (id !== asked.current) return;
       setResults((old) => ({ query, cards: page > 1 && old ? [...old.cards, ...r.cards] : r.cards, total: page > 1 && old ? old.total : r.total, page, more: r.more }));
     } catch (err) {
-      if (id === asked.current) setError(`Scryfall ne répond pas : ${err instanceof Error ? err.message : String(err)}`);
+      if (id === asked.current) setError(`Recherche impossible : ${texteErreur(err)}`);
     } finally {
       if (id === asked.current) setBusy(false);
     }

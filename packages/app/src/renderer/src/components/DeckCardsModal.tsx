@@ -1,3 +1,4 @@
+import { texteErreur } from "../erreurs";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import {
   CARD_TYPE_GROUPS,
@@ -54,7 +55,7 @@ export function DeckCardsModal(props: {
     let alive = true;
     props.load().then(
       (c) => alive && setContent(c),
-      (e) => alive && setError(e instanceof Error ? e.message : String(e)),
+      (e) => alive && setError(texteErreur(e)),
     );
     return () => {
       alive = false;

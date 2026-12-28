@@ -1,3 +1,4 @@
+import { texteErreur } from "../erreurs";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { deckSupportPercent, GAME_MODES, type CardData, type DeckBracket, type DeckSupport, type GameModeType } from "@magic-trims/core";
 import { commanderCards } from "../commander-cards";
@@ -127,7 +128,7 @@ export function usePrecons(props: {
       refresh((n) => n + 1);
       props.onAdded(deck);
     } catch (err) {
-      session.toast(`Ajout impossible : ${err instanceof Error ? err.message : String(err)}`);
+      session.toast(`Ajout impossible : ${texteErreur(err)}`);
     } finally {
       setBusy(null);
     }

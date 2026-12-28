@@ -1,3 +1,4 @@
+import { texteErreur } from "./erreurs";
 import { useCallback, useEffect, useState } from "react";
 import type { CarteCollection } from "@magic-trims/core";
 import { loadPrecons, preconText } from "./precons";
@@ -68,7 +69,7 @@ export function useCampagneDecks(actif = true): CampagneDecks {
       let [infos, cartes] = await Promise.all([api.campagneListDecks(conn), api.campagneCollection(conn)]);
       if (!live) return;
       if (!infos.ok || !cartes.ok) return setError(!infos.ok ? infos.error : !cartes.ok ? cartes.error : null);
-      const depart = await creerDeckDepart(conn, infos.value).catch((err: unknown) => ({ cree: false, erreur: err instanceof Error ? err.message : String(err) }));
+      const depart = await creerDeckDepart(conn, infos.value).catch((err: unknown) => ({ cree: false, erreur: texteErreur(err) }));
       if (depart.cree) infos = await api.campagneListDecks(conn);
       if (!live) return;
       if (!infos.ok) return setError(infos.error);
