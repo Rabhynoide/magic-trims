@@ -360,6 +360,15 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
         ...(ability?.sacrificedStats ? { sacrificedStats: ability.sacrificedStats } : {}),
         ...repriseDe(state, effect.effects),
       };
+      // Tester of the Tangential : « you may pay {X}. When you do, move X … » : le X payé en acceptant la capacité (107.3).
+      if (source.xValue !== undefined) reflex.xValue = source.xValue;
+      // Intrepid Adversary : « When you pay this cost one or more times, put that many … » : la capacité réflexe connaît le nombre payé.
+      if (state.nombrePaye !== undefined) {
+        reflex.xValue = state.nombrePaye;
+        reflex.ability.eventAmount = state.nombrePaye;
+        const { modes } = effect.effects;
+        if (effect.modesPayes && modes) reflex.ability.reflexive = { ...effect.effects, modes: { ...modes, max: Math.min(state.nombrePaye, modes.list.length) } };
+      }
       // Nyssa of Traken : « up to that many target creatures » : le nombre de cibles est fixé maintenant.
       if (effect.sacrificedThisWay && effect.effects.targets.some((t) => t.maxEvent)) {
         reflex.ability.reflexive = { ...effect.effects, targets: effect.effects.targets.map((t) => (t.maxEvent ? { ...t, max: state.sacrificedCount ?? 0 } : t)) };

@@ -288,6 +288,10 @@ export function keywordReminderLines(line: string): string[] | null {
   const n = (w: string) => NUMBER_WORDS[w.toLowerCase()] ?? parseInt(w, 10);
   const words = (k: number) => (k === 1 ? "a" : (Object.entries(NUMBER_WORDS).find(([, v]) => v === k)?.[0] ?? String(k)));
   const counters = (k: number, kind: string) => `${words(k)} ${kind} counter${k === 1 ? "" : "s"}`;
+  // Leonin Arbiter : « Players can't search libraries. Any player may pay {2} for that player to ignore this effect until end of turn. » : l'interdiction, puis l'action spéciale (116.2c).
+  if ((m = /^(Players can't search libraries)\. Any player may pay ((?:\{[^}]+\})+) for that player to ignore this effect until end of turn$/i.exec(l))) {
+    return [`${m[1]!}.`, `${m[2]!}: Ignore this effect until end of turn.`];
+  }
   if ((m = /^afterlife (\d+)$/i.exec(l))) {
     const k = n(m[1]!);
     return [`When this creature dies, create ${k === 1 ? "a" : words(k)} 1/1 white and black Spirit creature token${k === 1 ? "" : "s"} with flying.`];

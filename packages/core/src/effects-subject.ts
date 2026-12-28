@@ -197,7 +197,7 @@ function parseVerb(rest: string, who: () => Who, lastTarget: () => number, subje
   if ((m = /^gets? ((?:\{E\})+)\s*$/i.exec(rest))) return [{ type: "playerCounters", who: who(), kind: "energy", count: m[1]!.length / 3 }];
   if (/^gets? that many \{E\}\s*$/i.test(rest)) return [{ type: "playerCounters", who: who(), kind: "energy", count: "event" }];
   // Aethertide Whale : « you get six {E} ».
-  if ((m = new RegExp(`^gets? ${NUM} \\{E\\}\\s*$`, "i").exec(rest)) && typeof amount(m[1]!) === "number") return [{ type: "playerCounters", who: who(), kind: "energy", count: amount(m[1]!) }];
+  if ((m = new RegExp(`^gets? ${NUM} \\{E\\}\\s*$`, "i").exec(rest)) && amount(m[1]!) !== null) return [{ type: "playerCounters", who: who(), kind: "energy", count: amount(m[1]!) }];
   // Marqueurs de joueur : « gets a poison counter' (poison, 104.3d), « gets two rad counters » (radiation).
   if ((m = new RegExp(`^gets? ${NUM} (poison|rad|experience) counters?$`, "i").exec(rest)) && typeof amount(m[1]!) === "number") {
     // Expérience (122.1) : « you get an experience counter » (Meren, Azlask, Katara).

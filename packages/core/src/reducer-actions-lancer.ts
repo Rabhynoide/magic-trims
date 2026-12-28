@@ -1,3 +1,4 @@
+import type { CoutDonne } from "./statics-zones-de-jeu.js";
 import { spellClassMatches } from "./statics.js";
 import { RE_CHANGELIN } from "./motifs-phrases.js";
 import { editCardOf, liveCard } from "./etat-copie.js";
@@ -37,7 +38,7 @@ import { noteManaSpentCasting, payMana, spellsCastThisTurn } from "./reducer-pil
 export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
 
 
-  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, altTap, altPay, escalateTap, conspire, replicateTap, squadCards, discardCost, extraCosts, alternative, castAlt, chapter, evoke, evokeExile, lifeOpponent, topPayLife, grantedAlt, chosenType, protector, modes, improvise, delve, counterCost, exileCost, convoke, graveyardCast, grantedCost, escapeExile, kicked, kickCount, kickers, gift, payOptional, bargain, offering, casualty, payWith, splice, fuse, assist }) {
+  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, altTap, altPay, escalateTap, conspire, replicateTap, squadCards, discardCost, extraCosts, alternative, castAlt, chapter, evoke, evokeExile, lifeOpponent, topPayLife, grantedAlt, grantedBy, chosenType, protector, modes, improvise, delve, counterCost, exileCost, convoke, graveyardCast, grantedCost, escapeExile, kicked, kickCount, kickers, gift, payOptional, bargain, offering, casualty, payWith, splice, fuse, assist }) {
     const card = getCardToEdit(g, cardId);
     // 702.61a seconde scindée : aucun sort ne peut être lancé tant qu'un sort à seconde scindée est sur la pile.
     const split = splitSecondSpell(g);
@@ -167,7 +168,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     }
     // 107.3b : sans payer le coût de mana, le {X} de ce coût vaut 0 ; un X annoncé pour un coût supplémentaire (Toxic Deluge, Skeletal Scrying) reste au choix.
     // 107.3b : X vaut 0 quand le coût payé (sans payer, ou un mot-clé à coût alternatif) n'en contient pas.
-    const xValue = (permission?.free || (isAltKeyword(castAlt) && altCost && !/\{X\}/.test(altCost))) && /\{X\}/.test(faceData?.manaCost ?? data.manaCost) ? 0 : (x ?? 0);
+    const xValue = (permission?.free || grantedAlt || (isAltKeyword(castAlt) && altCost && !/\{X\}/.test(altCost))) && /\{X\}/.test(faceData?.manaCost ?? data.manaCost) ? 0 : (x ?? 0);
     if (!Number.isInteger(xValue) || xValue < 0 || xValue > 100) throw new ActionError("Valeur de X invalide.");
     const castThisTurn = actor.spellsCast?.turn === g.turn.number ? actor.spellsCast.count : 0;
     offerIgnoreMostPermanents(g, actor.id, typeLine);
@@ -350,11 +351,11 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     const returned = isAltKeyword(castAlt) ? altPaid?.[0]?.[0] : undefined;
     const returnedAttack = returned && castAlt === "sneak" && g.combat?.attackers[returned.instanceId] ? { player: g.combat.attackers[returned.instanceId]!, ...(g.combat.attackTargets?.[returned.instanceId] ? { target: g.combat.attackTargets[returned.instanceId]! } : {}) } : undefined;
     // Omniscience, One with the Multiverse, Demon of Fate's Design : un coût alternatif donné par un permanent (118.9a : un seul à la fois).
-    let grant: { source: CardInstance; cost: "free" | "lifeForMv" } | undefined;
+    let grant: CoutDonne | undefined;
     if (grantedAlt) {
       if (permission?.free || permission?.altCost || permission?.foretell || gyCast || evoke || alternative || castAlt || topPayLife) throw new ActionError("Un seul coût alternatif à la fois (118.9a).");
-      grant = grantedAltCosts(g, actor.id, card, faceData?.typeLine ?? data.typeLine).find((o) => o.cost === (grantedAlt === "free" ? "free" : "lifeForMv"));
-      if (!grant) throw new ActionError(grantedAlt === "free" ? "Aucun effet ne permet de lancer ce sort sans payer son coût de mana." : "Aucun effet ne permet de lancer ce sort en payant des points de vie.");
+      grant = grantedAltCosts(g, actor.id, card, faceData?.typeLine ?? data.typeLine).find((o) => o.cost === (grantedAlt === "life" ? "lifeForMv" : grantedAlt) && (!grantedBy || o.source.instanceId === grantedBy));
+      if (!grant) throw new ActionError(grantedAlt === "mana" || grantedAlt === "energy" ? "Aucun effet ne donne ce coût alternatif à ce sort." : grantedAlt === "free" ? "Aucun effet ne permet de lancer ce sort sans payer son coût de mana." : "Aucun effet ne permet de lancer ce sort en payant des points de vie.");
       editCardOf(g, grant.source).altGrantTurn = g.turn.number;
     }
     // Bolas's Citadel : PV égaux à la valeur de mana ; si Realmwalker permet aussi de la lancer, le joueur choisit (`topPayLife`).
@@ -363,10 +364,10 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     // Nashi : « pay life equal to its mana value rather than paying its mana cost ».
     const topLife = topByLife || permission?.lifeForMv ? (data.manaValue ?? 0) : 0;
     // Amped Raptor : des {E} égaux à la valeur de mana (X = 0, 202.3e) au lieu du coût de mana.
-    const permEnergy = permission?.energyForMv ? (data.manaValue ?? 0) : 0;
+    const permEnergy = grant?.cost === "energy" ? (grant.energy ?? 0) : permission?.energyForMv ? (data.manaValue ?? 0) : 0;
     if (permEnergy > (actor.counters.energy ?? 0)) throw new ActionError(`Tu n'as pas assez d'énergie (${permEnergy} {E} à payer).`);
     if (topLife > actor.life) throw new ActionError(`Tu n'as pas assez de points de vie (${topLife} à payer).`);
-    const costText = permission?.free || permission?.energyForMv || permission?.lifeForMv || topByLife || grant?.cost === "free" ? "" : permission?.altCost ? permission.altCost : altCost ? altCost : permission?.foretell ? permission.foretell : gyCast ? gyCast.mana : evokeCost ? evokeCost.mana : alternative ? effects!.alternativeCost! : faceData?.manaCost || data.manaCost;
+    const costText = permission?.free || permission?.energyForMv || permission?.lifeForMv || topByLife || grant?.cost === "free" || grant?.cost === "energy" ? "" : grant?.cost === "mana" ? grant.mana! : permission?.altCost ? permission.altCost : altCost ? altCost : permission?.foretell ? permission.foretell : gyCast ? gyCast.mana : evokeCost ? evokeCost.mana : alternative ? effects!.alternativeCost! : faceData?.manaCost || data.manaCost;
     const tax = (fromCommand ? 2 * (actor.commanderCasts[card.instanceId] ?? 0) : 0) + (permission?.costMore ?? 0);
     const name = cardName(g, card);
     // Kicker (702.33) : combien de fois il est payé (Multikicker : autant de fois qu'on veut, 702.33c) ; coût en mana ou autre (sacrifier, engager).
@@ -799,7 +800,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     if (delved.length > 0) log(g, actor.id, `${actor.name} exile ${delved.map((c) => cardName(g, liveCard(g, c))).join(", ")} de son cimetière (fouille).`);
     if (permEnergy > 0) {
       spendEnergy(g, actor, permEnergy);
-      log(g, actor.id, `${actor.name} paie ${permEnergy} {E} (valeur de mana de ${name}) à la place du coût de mana.`);
+      log(g, actor.id, `${actor.name} paie ${permEnergy} {E} (${grant ? cardName(g, grant.source) : `valeur de mana de ${name}`}) à la place du coût de mana.`);
     }
     if (topLife > 0) {
       payLifeCost(g, actor, topLife);
@@ -1023,6 +1024,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     consumeFlashGrant(g, actor.id, spellInfo);
     if (offTiming && selfFlash?.sacrifice) cast.sacrificeAtCleanup = true;
     if (tardisCascade) delete actor.nextSpellCascade;
+    delete actor.prochainSortEnPv;
     if (nextGrants.length > 0) delete actor.nextSpellGrants;
     if (incontrable >= 0) actor.sortsIncontrables = actor.sortsIncontrables!.filter((_, i) => i !== incontrable);
     if (spellGrants.length > 0) cast.spellGrants = spellGrants;

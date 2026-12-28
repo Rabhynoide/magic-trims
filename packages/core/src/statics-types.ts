@@ -504,7 +504,12 @@ export type StaticAbility =
    * One with the Multiverse (« Once during each of your turns, … from your hand or the top of your library without paying its mana cost »),
    * Demon of Fate's Design (« Once during each of your turns, … an enchantment spell by paying life equal to its mana value »).
    */
-  | { kind: "castAltGrant"; cost: "free" | "lifeForMv"; zones: ("hand" | "top" | "exile")[] | "any"; spellTypes?: string[]; /** Rooftop Storm : « Zombie creature spells you cast » (sous-type du sort). */ spellSubtype?: string; oncePerTurn?: boolean; /** « Once each turn » (As Foretold) : aussi pendant le tour des autres. */ anyTurn?: boolean; /** « with mana value X or less, where X is the number of time counters on ~ ». */ maxMvCounters?: string; /** Darksteel Monolith : « … for a colorless spell you cast from your hand » (le sort n'a aucune couleur). */ colorless?: boolean }
+  | { kind: "castAltGrant"; /** `mana` : Fist of Suns, Jodah (« pay {W}{U}{B}{R}{G} rather than pay the mana cost ») ; `energy` : Nissa, Worldsoul Speaker. */ cost: "free" | "lifeForMv" | "mana" | "energy"; /** Le mana du coût `mana` ; absent : du générique égal à la valeur de mana du sort (Kentaro). */ mana?: string; /** Le nombre de {E} du coût `energy`. */ energy?: number; zones: ("hand" | "top" | "exile")[] | "any"; spellTypes?: string[]; /** Rooftop Storm : « Zombie creature spells you cast » (sous-type du sort). */ spellSubtype?: string; oncePerTurn?: boolean; /** « Once each turn » (As Foretold) : aussi pendant le tour des autres. */ anyTurn?: boolean; /** « with mana value X or less, where X is the number of time counters on ~ ». */ maxMvCounters?: string; /** Darksteel Monolith : « … for a colorless spell you cast from your hand » (le sort n'a aucune couleur). */ colorless?: boolean }
+  /**
+   * « You may pay {0} rather than pay the <mot-clé> cost … » (118.9) : Gavi (`premier` : la première carte recyclée chaque tour), New Perspectives (`when`),
+   * Advancing the Spirit (`premier`, `tonTour`), Thick-Skinned Goblin (écho). Demandé au joueur au moment de payer (`coutZeroPermis`).
+   */
+  | { kind: "coutZero"; motCle: "cycling" | "powerUp" | "echo"; premier?: true; tonTour?: true; when?: StaticCondition }
   /** Barbara Wright : « Sagas you control have read ahead. » (702.155 : le chapitre de départ est choisi en lançant la Saga). */
   | { kind: "sagasReadAhead" }
   /** Jo Grant : « Each historic card in your hand has cycling {2}{W}. » : capacité donnée aux cartes de la main du contrôleur (`handGrantedAbilities`). */
