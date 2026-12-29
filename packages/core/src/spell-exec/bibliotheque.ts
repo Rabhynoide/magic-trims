@@ -509,6 +509,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         if (effect.downTo !== undefined) state.discardedThisWay = [...(state.discardedThisWay ?? []), ...chosen];
         state.paid = true;
         log(g, null, `${p.name} défausse ${names.join(", ")}${effect.random ? " (au hasard)" : ""}.`);
+        if (effect.random) emit(g, { type: "action", action: "hasard", playerId: p.id });
       }
       break;
     }

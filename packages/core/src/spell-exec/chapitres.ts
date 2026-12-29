@@ -10,6 +10,7 @@ import { transformPermanent } from "../reducer-divers.js";
 import { WORD_OPTION, applySpellEffects, creatureTypesInGame } from "../reducer-effets.js";
 import { currentTypeLine } from "../reducer-mana.js";
 import { mouvementsDe } from "../reducer-sorts.js";
+import { shuffleInPlace } from "../rng.js";
 import { askReplacementChoice } from "../replacement.js";
 import { sagaChapters } from "../triggers-acces.js";
 import type { CardInstance, CardInstanceId, PlayerId, PlayerState } from "../types.js";
@@ -21,7 +22,7 @@ import { attachByEffect } from "./modifications.js";
 const FIN = "fin";
 
 /** Le joueur choisit jusqu'à `max` cartes, une à la fois ; `min` : le nombre à partir duquel il peut s'arrêter. `conseil` donne la meilleure en tête. */
-function choisir(c: EffectContext, joueur: PlayerId, question: string, ids: CardInstanceId[], max: number, options: { min?: number; secret?: boolean; conseil?: (id: CardInstanceId) => number; arret?: boolean } = {}): CardInstanceId[] {
+export function choisir(c: EffectContext, joueur: PlayerId, question: string, ids: CardInstanceId[], max: number, options: { min?: number; secret?: boolean; conseil?: (id: CardInstanceId) => number; arret?: boolean } = {}): CardInstanceId[] {
   const { g } = c;
   const min = options.min ?? max;
   const choisies: CardInstanceId[] = [];
@@ -126,7 +127,9 @@ export function applyChapitresEffect(c: EffectContext, effect: Effect): boolean 
         }
         return true;
       }
-      const choisies = effect.nombre === undefined ? ids : choisir(c, caster.id, `${sourceName} : quelle carte exilée ${effect.vers === "hand" ? "reprendre en main" : "renvoyer sur le champ de bataille"} ?`, ids, effect.nombre, { conseil: (id) => (g.cards[id]!.ownerId === caster.id ? 100 : 0) + mv(c, id) });
+      if (effect.hasard) g.rngState = shuffleInPlace(ids, g.rngState);
+      const voulues = effect.nombre === undefined ? ids.length : c.amountOf(effect.nombre);
+      const choisies = effect.nombre === undefined ? ids : effect.hasard ? ids.slice(0, voulues) : choisir(c, caster.id, `${sourceName} : quelle carte exilée ${effect.vers === "hand" ? "reprendre en main" : "renvoyer sur le champ de bataille"} ?`, ids, voulues, { ...(effect.jusqua ? { min: 0 } : {}), conseil: (id) => (g.cards[id]!.ownerId === caster.id ? 100 : 0) + mv(c, id) });
       for (const id of choisies) {
         const nom = cardName(g, g.cards[id]!);
         const proprietaire = g.cards[id]!.ownerId;

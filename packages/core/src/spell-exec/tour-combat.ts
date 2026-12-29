@@ -337,6 +337,10 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
       if (effect.revealedNonland && state.revealedNonlandMv === undefined) break;
       // Narset of the Ancient Way : seulement si une carte défaussée a le bon type ; elle devient « that card ».
       let discarded: string | undefined;
+      if (effect.revelee) {
+        if (!state.revelee) break;
+        discarded = state.revelee;
+      }
       if (effect.ifDiscarded) {
         const types = (id: string) => (g.cardData[g.cards[id]!.cardId]?.typeLine ?? "").split("—")[0]!;
         discarded = (state.discardedThisWay ?? []).find((id) => g.cards[id] && (!effect.ifDiscarded!.type || new RegExp(`\\b${effect.ifDiscarded!.type}\\b`, "i").test(types(id))) && effect.ifDiscarded!.notTypes.every((t) => !new RegExp(`\\b${t}\\b`, "i").test(types(id))));
@@ -376,6 +380,11 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
       // Nyssa of Traken : « up to that many target creatures » : le nombre de cibles est fixé maintenant.
       if (effect.sacrificedThisWay && effect.effects.targets.some((t) => t.maxEvent)) {
         reflex.ability.reflexive = { ...effect.effects, targets: effect.effects.targets.map((t) => (t.maxEvent ? { ...t, max: state.sacrificedCount ?? 0 } : t)) };
+      }
+      // Ancient Brass Dragon (« total mana value X or less »), Slight Malfunction (« up to X target creatures ») : X, le résultat du dé, est fixé maintenant.
+      if (effect.effects.targets.some((t) => t.duResultat)) {
+        const x = state.dieRoll ?? 0;
+        reflex.ability.reflexive = { ...effect.effects, targets: effect.effects.targets.map(({ duResultat, ...t }) => (duResultat === "valeur" ? { ...t, maxTotalManaValue: x } : duResultat === "nombre" ? { ...t, max: x } : t)) };
       }
       // 700.2b / 603.12 : capacité réflexe modale (Voltstorm Angel) : ses modes, puis ses cibles, sont choisis en la mettant sur la pile.
       if (modalAtStack(g, reflex, reflex.ability.reflexive ?? effect.effects)) {

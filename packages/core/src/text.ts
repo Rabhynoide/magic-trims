@@ -60,7 +60,7 @@ export function joinModes(oracleText: string): string {
   // Tables de dé (706.2) : « 1—9 | … » se rattache à la ligne qui lance le dé ; « 15+ | … » aussi, après une ligne de table de dé
   // (pas les paliers de station « 9+ | », 702.184). Comet, Stellar Pup : « 1 or 2 — … » (lignes liées au dé, sans barre).
   // Those Old Scientists : un rappel coupé par un retour à la ligne au milieu de sa phrase.
-  return oracleText.replace(/(\([^()\n]*[a-z,])\n(?=[a-z][^()\n]*\))/g, "$1 ").replace(/\n\s*•/g, " •").replace(/\n(?=\d+(?:\s*[—–-]\s*\d+)? \| )/g, " ").replace(/\n(?=\d+(?: or \d+)? — )/g, " ").replace(/(\broll (?:a|an|one or more) d\d+[^\n]*? \d+(?:\s*[—–-]\s*\d+)? \| [^\n]*)\n(?=\d+\+ \| )/gi, "$1 ");
+  return oracleText.replace(/(\([^()\n]*[a-z,])\n(?=[a-z][^()\n]*\))/g, "$1 ").replace(/\n\s*•/g, " •").replace(/\n(?=\d+(?:\s*[—–-]\s*\d+| or less)? \| )/g, " ").replace(/\n(?=\d+(?: or \d+)? — )/g, " ").replace(/(\broll (?:a|an|one or more) d\d+[^\n]*? \d+(?:\s*[—–-]\s*\d+| or less)? \| [^\n]*)\n(?=\d+\+ \| )/gi, "$1 ");
 }
 
 export function oracleLines(oracleText: string): string[] {
@@ -441,7 +441,7 @@ export function stripAbilityWord(line: string): string {
   // Converge (Prismatic Ending, Arcane Omens…) : mot de capacité devant n'importe quel effet (« Target … », « Return up to X … », « Gain control … »).
   const converge = /^\s*(?:Converge|Fathomless descent|Domain) — (?=\S)/.exec(line);
   if (converge) return line.slice(converge[0].length);
-  const m = /^\s*(?!Revolt — (?!When|Whenever|At)\b)(?![IVX]+(?:, [IVX]+)* — )(?!(?:At|If|When|Whenever)\b[^—]*,)(?!(?:Exhaust|Power-up|Boast|Forecast|Max [Ss]peed) — (?:\{|Sacrifice|Exile|Discard|Pay|Tap|Remove))(?:[A-Z][A-Za-zÀ-ſ0-9'.!-]*|~)(?:,? (?:[A-Za-zÀ-ſ'.!-]+|~))*(?: \d+)? — (?=(?:When|Whenever|At|If|As long as|Artifacts?|Creatures?|Other|Each|You may|Search your|Equipped creature|Enchanted creature|Whenever)\b|~ |(?:\{[^}]+\}|Sacrifice|Exile|Discard|Pay|Tap|Remove)[^.:"—]{0,80}: )/.exec(line);
+  const m = /^\s*(?!Revolt — (?!When|Whenever|At)\b)(?![IVX]+(?:, [IVX]+)* — )(?!(?:At|If|When|Whenever)\b[^—]*,)(?!(?:Exhaust|Power-up|Boast|Forecast|Max [Ss]peed) — (?:\{|Sacrifice|Exile|Discard|Pay|Tap|Remove))(?:[A-Z][A-Za-zÀ-ſ0-9'.!-]*|~)(?:,? (?:[A-Za-zÀ-ſ'.!-]+|~))*(?: \d+)? — (?=(?:When|Whenever|At|If|As long as|Artifacts?|Creatures?|Other|Each|You may|Search your|Equipped creature|Enchanted creature|Whenever|The first time you flip)\b|~ |(?:\{[^}]+\}|Sacrifice|Exile|Discard|Pay|Tap|Remove)[^.:"—]{0,80}: )/.exec(line);
   return m ? line.slice(m[0].length) : line;
 }
 

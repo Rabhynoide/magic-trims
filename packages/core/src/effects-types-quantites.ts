@@ -99,6 +99,16 @@ export type Quantity =
   | { milledMv: true }
   /** Goblin Traprunner : « for each flip you win » (tirages gagnés par l'effet de pile ou face précédent). */
   | { flipsWon: true }
+  /** Yusri, Mutalith Vortex Beast : « for each flip you lose ». */
+  | { flipsLost: true }
+  /** Iron Mastiff : « for each player being attacked » (508.1). */
+  | { joueursAttaques: true }
+  /** Danse Macabre : « the toughness of the creature you sacrificed this way » (608.2h ; 0 si aucune). */
+  | { enduranceSacrifiee: true }
+  /** Gale's Redirection, Song of Inspiration : « that spell's mana value », « the total mana value of those cards » : les cibles, telles qu'au début de la résolution. */
+  | { mvDesCibles: true }
+  /** Revivify : « the number of creature cards in your graveyard that were put there from the battlefield this turn ». */
+  | { creaturesMortesCeTour: true }
   /** Satya : « its mana value » (l'objet de la capacité retardée ou de l'événement, 707.2 : une copie a la valeur de mana de l'original). */
   | { eventManaValue: true }
   /** Myr Battlesphere : le X de « tap X untapped Myr you control » (permanents engagés ainsi). */

@@ -499,6 +499,10 @@ export interface CardInstance {
   pairedWith?: CardInstanceId;
   /** 701.27f : nombre de fois où ce permanent s'est transformé (une capacité de lui-même ne le transforme que s'il ne l'a pas fait depuis sa mise sur la pile). */
   transforms?: number;
+  /** Night Shift of the Living Dead : « Do this only once each turn » : le tour où ce permanent a changé un résultat de dé (`des.ts`). */
+  deModifie?: { turn: number; moves: number };
+  /** Centaur of Attention : les résultats de dés gardés par ce permanent (706.8), liés à cet objet (`moves`). */
+  desGardes?: { moves: number; des: { faces: number; valeur: number }[] };
   cardChoice?: { index: number; /** Présentation dédiée côté interface : séparation en deux tas, choix d'un tas (cartes de chaque tas dans `piles`), vote (votes déjà exprimés dans `votes`, publics, 701.38), donjon (701.49 : choix du donjon ou de la salle suivante), ordre (401.4 : toutes les options, rangées de la plus haute à la plus basse). */ kind?: "pilesSplit" | "pilesPick" | "vote" | "venture" | "order"; piles?: CardInstanceId[][]; votes?: { name: string; option: string }[]; options: CardInstanceId[]; /** Cartes regardées, montrées à côté des options (non choisissables). */ shown?: CardInstanceId[]; min: number; max: number; label: string; playerId?: PlayerId; perPlayer?: boolean; sameLandType?: boolean; /** Shared Summons : les cartes choisies ont toutes un nom différent. */ differentNames?: boolean; /** Moins de cartes que `max` n'est permis que si c'est une seule carte de ce type (Tezzeret). */ lessIfType?: string; /** Prolifération : les options peuvent être des joueurs (« joueur:<id> »). */ proliferate?: boolean; /** Oui / non (Ad Nauseam : « répéter ? ») : l'unique option est le sort lui-même, la choisir répond « oui ». */ confirm?: boolean; /** Répondre « oui » paie ce coût de mana (« unless its controller pays {3} ») ; un paiement impossible est refusé. */ payMana?: string; /** Seasons Past : les cartes choisies ont toutes une valeur de mana différente. */ differentManaValues?: boolean; /** Magnetic Mountain : ce coût de mana est payé pour chaque carte choisie. */ payManaPer?: string; /** 609.7a : la source de blessures dont la prévention est choisie (le bot prend une source adverse). */ damageSource?: boolean; /** Mount Doom : les créatures choisies sont épargnées (le bot choisit les siennes). */ keepOwn?: boolean; /** Grave Sifter : le bot prend toutes les options. */ botTout?: boolean; /** Birthing Ritual : rien n'est avantageux, le bot ne choisit rien. */ botRien?: boolean; /** 800.4g : le joueur qui devait choisir a quitté la partie ; le contrôleur de l'objet choisit (options « joueur:<id> ») qui fait ce choix-là à sa place. */ reassign?: Omit<NonNullable<CardInstance["cardChoice"]>, "reassign"> };
   /** Cartes choisies pour chaque effet (par son index). */
   choices?: Record<number, CardInstanceId[]>;
@@ -941,6 +945,8 @@ export interface StackAbility {
   /** Capacité donnée à la source (« that creature gains "When this creature dies, …" ») : son texte. */
   grantedText?: string;
   eventAmount?: number;
+  /** Farideh : tous les résultats des dés de l'événement (« If any of those results was 10 or higher »). */
+  eventDes?: number[];
   /** « Whenever players finish voting » : ce pour quoi chacun a voté. */
   voteBy?: Record<PlayerId, string[]>;
   /** Mr. House : mana produit par des Trésors pour payer cette activation (« for each mana from Treasures spent »). */
@@ -1093,6 +1099,12 @@ export interface PlayerState {
   /** Terrains arrivés sous son contrôle ce tour (Smuggler's Share). */
   /** Nombre de dés lancés ce tour (« your third die each turn »). */
   desDuTour?: { turn: number; n: number };
+  /** Bamboozling Beeble : « The next time target player would roll one or more dice this turn, instead they roll that many dice plus one and you choose one … to ignore » (`par`). */
+  desEnPlus?: { turn: number; par: PlayerId; sourceName: string }[];
+  /** Yusri, Fortune's Flame : les sorts de sa main se lancent sans payer leur coût de mana pendant ce tour. */
+  mainGratuite?: { turn: number; sourceId: CardInstanceId };
+  /** Pile ou face : ce joueur a déjà tiré ce tour (Edgar, King of Figaro : « the first time you flip one or more coins each turn »). */
+  piecesDuTour?: { turn: number; /** Ce tirage-là était gagné d'avance (toutes ses pièces le sont). */ gagnees: boolean };
   landsEnteredThisTurn?: { turn: number; count: number };
   /** Créatures arrivées sous son contrôle ce tour (Diamond City). */
   creaturesEnteredThisTurn?: { turn: number; count: number };

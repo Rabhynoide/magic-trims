@@ -12,8 +12,9 @@ import { addCounters, emitMilled, WORD_OPTION, NO_CREATURE_VOTE, annoncerDes, se
 import { nextRandom } from "../rng.js";
 import { tapCard } from "../reducer-permanents.js";
 import { chooseOpponent } from "../reducer-machinations.js";
+import { lancerDes } from "../des.js";
 import { flipCoin } from "../pile-ou-face.js";
-import { countValue, extraDiceFor, sacrifiables, resolveChosenSource, sharesCreatureType, staticConditionHolds, staticsOf } from "../statics.js";
+import { countValue, sacrifiables, resolveChosenSource, sharesCreatureType, staticConditionHolds, staticsOf } from "../statics.js";
 import type { EffectContext } from "./context.js";
 import { damageOpLabel } from "../damage-modify.js";
 import { withDamageEvent, typeFr } from "../reducer-effets.js";
@@ -662,7 +663,7 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       // 705 : chaque pièce est un tirage gagné ou perdu (« Whenever you win a coin flip » se déclenche pour chacun).
       state.flipsWon = 0;
       for (let i = 0; i < effect.count; i++) {
-        if (flipCoin(g, caster.id, { label: `pour ${sourceName}` })) state.flipsWon++;
+        if (flipCoin(g, caster.id, { label: `pour ${sourceName}`, ...(i > 0 ? { suite: true } : {}) })) state.flipsWon++;
       }
       break;
     }
@@ -696,8 +697,10 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
     case "flipCoinEach": {
       // 705.2 : pile ou face seulement ; la pièce est lancée par le contrôleur de l'effet, qui préfère « pile » pour ses créatures et « face » pour les autres.
       state.coinTails = [];
+      let premiere = true;
       for (const p of allMatching(effect.filter)) {
-        const heads = flipCoin(g, caster.id, { headsTails: true, prefer: p.controllerId === caster.id, label: `pour ${cardName(g, p)}` });
+        const heads = flipCoin(g, caster.id, { headsTails: true, ...(premiere ? {} : { suite: true }), prefer: p.controllerId === caster.id, label: `pour ${cardName(g, p)}` });
+        premiere = false;
         if (!heads) state.coinTails.push(p.instanceId);
       }
       break;
@@ -712,7 +715,8 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
     }
     case "flipCoin": {
       // 705.1 : chaque issue a une chance égale ; le joueur qui tire « gagne » s'il obtient le côté annoncé.
-      state.flipWon = flipCoin(g, effect.eventPlayer && c.eventPlayer ? c.eventPlayer.id : caster.id);
+      if (effect.siEnJeu && g.cards[ability?.sourceId ?? source.instanceId]?.zone !== "battlefield") break;
+      state.flipWon = flipCoin(g, effect.eventPlayer && c.eventPlayer ? c.eventPlayer.id : caster.id, effect.pileOuFace ? { headsTails: true } : {});
       break;
     }
     case "flipUntilLose": {
@@ -930,16 +934,9 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       // le plus faible ignoré à chaque fois (706.6 : un dé ignoré n'a jamais été lancé).
       const plusieurs = effect.count !== undefined || !!effect.plusTreasureMana;
       const n = (effect.count !== undefined ? amountOf(effect.count) : 1) + (effect.plusTreasureMana ? (ability?.treasureMana ?? 0) : 0);
-      const extra = n > 0 ? extraDiceFor(g, caster.id) : 0;
-      const rolls: number[] = [];
-      for (let i = 0; i < n + extra; i++) {
-        const r = nextRandom(g.rngState);
-        g.rngState = r.state;
-        rolls.push(1 + Math.floor(r.value * effect.sides));
-      }
-      const gardes = [...rolls];
-      for (let i = 0; i < extra; i++) gardes.splice(gardes.indexOf(Math.min(...gardes)), 1);
-      const kept = extra > 0 ? ` (${rolls.join(", ")} : ${plural(extra, "plus faible ignoré", "plus faibles ignorés")})` : "";
+      const lance = lancerDes(g, caster, effect.sides, n, sourceName, effect.garder);
+      const gardes = lance.resultats;
+      const kept = lance.note;
       if (plusieurs) {
         state.diceResults = gardes;
         if (gardes.length > 0) state.dieRoll = gardes[gardes.length - 1];
@@ -954,12 +951,12 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       } else {
         // 706.2 : le modificateur s'ajoute au résultat naturel.
         const natural = gardes[0]!;
-        const bonus = effect.add !== undefined ? amountOf(effect.add) : 0;
+        const bonus = effect.add !== undefined ? amountOf(effect.add) * (effect.moins ? -1 : 1) : 0;
         state.dieRoll = natural + bonus;
         log(g, null, `${caster.name} lance un d${effect.sides} : ${natural}${kept}${bonus ? ` + ${bonus} = ${state.dieRoll}` : ""}.`);
         state.diceResults = [state.dieRoll];
       }
-      annoncerDes(g, caster, state.diceResults!);
+      annoncerDes(g, caster, state.diceResults!, lance.naturels, effect.sides);
       break;
     }
     case "coinFlipDamage": {

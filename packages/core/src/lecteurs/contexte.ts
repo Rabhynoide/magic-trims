@@ -380,7 +380,7 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
   const isCastTrigger = (line: string) =>
     /^(?:storm|gravestorm|demonstrate|haunt|ripple \d+|recover\b.+|when the creature ~ haunts dies, .+)$/i.test(line.trim()) ||
     /^(?:[A-Z][\w' ]* — )?When you cast ~[ ,]/i.test(line.trim()) && parsePermanentAbilities(line.trim(), cardName).triggers.some((t) => t.condition.on === "cast" && t.condition.self) ||
-    (/^Whenever /i.test(line.trim()) && /\bfrom your graveyard\b/i.test(line) && ((r) => r.unknown.length === 0 && r.triggers.length === 1 && !!r.triggers[0]!.fromGraveyard)(parsePermanentAbilities(line.trim(), cardName)));
+    (/^When(?:ever)? /i.test(line.trim()) && /\bfrom your graveyard\b/i.test(line) && ((r) => r.unknown.length === 0 && r.triggers.length === 1 && !!r.triggers[0]!.fromGraveyard)(parsePermanentAbilities(line.trim(), cardName)));
   const text = normaliserVotesEtDes(selfToTilde(oracleText, cardName))
     .split("\n")
     .filter((line) => !isCastTrigger(line))

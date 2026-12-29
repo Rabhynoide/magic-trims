@@ -67,6 +67,7 @@ export function conditionMatches(
       if (c.on !== "enters") return false;
       if (c.fromGraveyard && event.fromZone !== "graveyard") return false;
       if (c.fromExile && event.fromZone !== "exile") return false;
+      if (c.pasDepuis && event.fromZone && c.pasDepuis.some((z) => z === event.fromZone)) return false;
       if (c.fromYourGraveyard && g.cards[event.cardId]?.ownerId !== source.controllerId) return false;
       if (c.ifCast && !event.cast) return false;
       if (c.tapped && !event.tapped) return false;
@@ -587,6 +588,7 @@ export function conditionMatches(
     case "diceRolled":
       if (c.on !== "diceRolled") return false;
       if (c.groupe && event.rang) return false;
+      if (c.naturel !== undefined && (event.naturel === undefined || event.naturel !== (c.naturel === "max" ? event.faces : c.naturel))) return false;
       if (c.rangDuTour !== undefined && event.duTour !== c.rangDuTour) return false;
       if (c.min !== undefined && (event.amount ?? 0) < c.min) return false;
       if (c.max !== undefined && (event.amount === undefined || event.amount > c.max)) return false;

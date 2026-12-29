@@ -1,3 +1,4 @@
+import { flipCoin } from "./pile-ou-face.js";
 import { verserMana } from "./mana-verse.js";
 import { editCardOf, editCard, liveCard } from "./etat-copie.js";
 import { counterKey, counterLabel } from "./counters.js";
@@ -180,6 +181,7 @@ export const actions_divers: { [T in "revealCards" | "nextStep" | "passTurn" | "
           const name = cardName(g, picked);
           discardCard(g, picked.instanceId, { cost: true });
           log(g, actor.id, `${actor.name} défausse ${name} (au hasard).`);
+          emit(g, { type: "action", action: "hasard", playerId: actor.id });
         } else if (u.discard && u.orLife && !choice) {
           // Fear My Authority : sans carte choisie, le payeur paie les PV à la place.
           if (actor.life < u.orLife) throw new ActionError("Tu n'as pas assez de points de vie.");
@@ -193,6 +195,8 @@ export const actions_divers: { [T in "revealCards" | "nextStep" | "passTurn" | "
           discardCard(g, chosen.instanceId, { cost: true });
           log(g, actor.id, `${actor.name} défausse ${name}.`);
         }
+        // Des lancers séparés, un par marqueur d'âge.
+        if (u.pieces) for (let i = 0; i < u.pieces * age; i++) flipCoin(g, actor.id, { label: `pour ${ability.sourceName}` });
         // Coûts de permanent, de cimetière ou de marqueur : vérifiés avant tout paiement, puis payés.
         const src = (g.cards[ability.sourceId] && editCard(g, ability.sourceId));
         // Tajuru Preserver : « unless you sacrifice » d'un adversaire (Ward—Sacrifice a creature) : ce paiement ne peut pas être choisi.

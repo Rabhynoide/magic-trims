@@ -312,7 +312,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       continue;
     }
     // Entretien cumulatif : un marqueur d'âge, puis payer autant de fois le coût ou sacrifier.
-    const cumulative = /^Cumulative upkeep(?: |—)(?:((?:\{[^}]+\})+)|Pay (\d+) life)\.?$/i.exec(line);
+    const cumulative = /^Cumulative upkeep(?: |—)(?:((?:\{[^}]+\})+)|Pay (\d+) life|(Flip a coin))\.?$/i.exec(line);
     if (cumulative) {
       result.triggers.push({
         text: line,
@@ -320,7 +320,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         effects: { targets: [], effects: [{ type: "sacrificeSelf" }], unknown: [] },
         ifUntapped: false,
         optional: false,
-        unless: { payer: "you", perAge: true, ...(cumulative[1] ? { mana: cumulative[1] } : { life: parseInt(cumulative[2]!, 10) }) },
+        unless: { payer: "you", perAge: true, ...(cumulative[1] ? { mana: cumulative[1] } : cumulative[3] ? { pieces: 1 } : { life: parseInt(cumulative[2]!, 10) }) },
       });
       continue;
     }
@@ -374,12 +374,14 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       });
       continue;
     }
+    // Chira, All In : la liste d'actions au hasard contient des virgules.
+    const hasard = tilde.replace(/^Whenever you discard one or more cards at random, select one or more targets at random, choose one or more modes at random, flip one or more coins, or roll one or more dice, /i, "Whenever you act at random, ");
     // Sram : la liste « an Aura, Equipment, or Vehicle spell » contient des virgules : la condition va jusqu'à « spell, ».
     // April O'Neil : « a Mutant, Ninja, or Turtle you control enters, … » : la liste de sous-types contient des virgules.
     // Waste Not : « discards a noncreature, nonland card, » : la virgule fait partie de la condition.
     // River Song : « Whenever an opponent scries, surveils, or searches their library, … » (la liste de verbes contient des virgules).
     // Harsh Mentor : « Whenever an opponent activates an ability of an artifact, creature, or land on the battlefield, if it isn't a mana ability, … ».
-    const m = /^(Whenever) ((?:you|an opponent|a player) activates? an ability of an? [a-z]+, [a-z]+, or [a-z]+(?: on the battlefield| that isn't a mana ability)),(?: if it isn't a mana ability,)? (.+)$/.exec(tilde) ?? /^(Whenever) ((?:you|an opponent|a player) scr(?:y|ies), surveils?, or searche?s? (?:their|your) library), (.+)$/.exec(tilde) ?? /^(When|Whenever) ((?:you|an opponent|a player) (?:attacks|draws|casts|gains|loses|sacrifices|discards|plays) [^,]+?, (?:attacks|draws|casts|gains|loses|sacrifices|discards|plays) [^,]+?,? or (?:attacks|draws|casts|gains|loses|sacrifices|discards|plays) [^,]+?), (.+)$/.exec(tilde) ?? /^(When|Whenever) (you cast .+? spell with mana value \d+(?:, \d+)*,? or \d+), (.+)$/.exec(tilde) ?? /^(When|Whenever) ((?:you cast|an opponent casts|a player casts) (?:(?!, (?:for each|copy) )[^.])+? spell), (.+)$/.exec(tilde) ?? /^(When|Whenever) (.+? discards? an? non\w+(?:, non\w+)+ card), (.+)$/.exec(tilde) ?? /^(When|Whenever) ((?:an?|another|you put (?:an?|one or more) (?:\S+ )?counters? on an?) [A-Z][a-z]+(?:, [A-Z][a-z]+)+,? or [A-Z][a-z]+(?:(?: you control| an opponent controls)? (?:enters(?: the battlefield)?|attacks|dies)| you control(?=, ))), (.+)$/.exec(tilde) ?? /^(When|Whenever|At) (.+?), (.+)$/.exec(tilde);
+    const m = /^(Whenever) ((?:you|an opponent|a player) activates? an ability of an? [a-z]+, [a-z]+, or [a-z]+(?: on the battlefield| that isn't a mana ability)),(?: if it isn't a mana ability,)? (.+)$/.exec(tilde) ?? /^(Whenever) ((?:you|an opponent|a player) scr(?:y|ies), surveils?, or searche?s? (?:their|your) library), (.+)$/.exec(tilde) ?? /^(When|Whenever) ((?:you|an opponent|a player) (?:attacks|draws|casts|gains|loses|sacrifices|discards|plays) [^,]+?, (?:attacks|draws|casts|gains|loses|sacrifices|discards|plays) [^,]+?,? or (?:attacks|draws|casts|gains|loses|sacrifices|discards|plays) [^,]+?), (.+)$/.exec(tilde) ?? /^(When|Whenever) (you cast .+? spell with mana value \d+(?:, \d+)*,? or \d+), (.+)$/.exec(tilde) ?? /^(When|Whenever) ((?:you cast|an opponent casts|a player casts) (?:(?!, (?:for each|copy) )[^.])+? spell), (.+)$/.exec(tilde) ?? /^(When|Whenever) (.+? discards? an? non\w+(?:, non\w+)+ card), (.+)$/.exec(tilde) ?? /^(When|Whenever) ((?:an?|another|you put (?:an?|one or more) (?:\S+ )?counters? on an?) [A-Z][a-z]+(?:, [A-Z][a-z]+)+,? or [A-Z][a-z]+(?:(?: you control| an opponent controls)? (?:enters(?: the battlefield)?|attacks|dies)| you control(?=, ))), (.+)$/.exec(tilde) ?? /^(When|Whenever|At) (.+?), (.+)$/.exec(hasard);
     // « Whenever ~ enters or attacks » : deux capacités déclenchées au même effet.
     const both = m && /^~ enters or (?:attacks|transforms into ~|becomes monstrous)$/i.test(m[2]!) ? parseTriggerBody(m[3]!.replace(/^it deals\b(?! \d+ damage divided)/i, "~ deals")) : null;
     if (both && both.effects.unknown.length === 0 && both.effects.effects.length > 0) {
@@ -406,6 +408,8 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         body = body.replace(/\s*This ability triggers only once each turn\.?$/i, "");
       }
       let onceIfDone = false;
+      // Priority Boarding : la limite est dite au milieu (« you may reveal … . Do this only once each turn. Whenever you reveal … »).
+      body = body.replace(/^(you may [^.]+\.) (Do this only once each turn)\. (Whenever .+)$/i, "$1 $3 $2.");
       // Sauf si l'effet le lit déjà lui-même (Cosmic Crucible : « copy it … Do this only once each turn »).
       if (/\s*Do this only once each turn\.?$/i.test(body) && (parseTriggerBody(body)?.effects.unknown.length ?? 1) > 0) {
         onceIfDone = true;

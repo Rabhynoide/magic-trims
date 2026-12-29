@@ -1,4 +1,5 @@
 import type { Effect } from "./effects-types-condition.js";
+import type { Amount } from "./effects-types-quantites.js";
 import type { PermanentFilter } from "./effects-types-filtres.js";
 
 /** Chapitres de Sagas : lecture `lecteurs/chapitres.ts`, exécution `spell-exec/chapitres.ts`. Tous les choix se font à la résolution (608.2d). */
@@ -14,7 +15,7 @@ export type EffectPart13 =
    * under their owners' control and put the rest on the bottom … » (`reste`), « Return ~ and the exiled card to their owner's hand » (`avecSource`), « You may put the
    * exiled card onto the battlefield if it's a creature card. If you don't … hand » (`siCreature`), toutes si `nombre` est absent.
    */
-  | { type: "liees"; vers: "hand" | "battlefield"; nombre?: number; reste?: true; avecSource?: true; siCreature?: true }
+  | { type: "liees"; vers: "hand" | "battlefield"; nombre?: Amount; /** Bag of Devouring : « up to X cards ». */ jusqua?: true; /** Negative Zone Portal : « a card exiled with it at random ». */ hasard?: true; reste?: true; avecSource?: true; siCreature?: true }
   /** The Creation of Avacyn : « Turn the exiled card face up. If it's a creature card, you lose life equal to its mana value. » */
   | { type: "retournerLiee" }
   /** The Aesir Escape Valhalla : « You gain life equal to its mana value » : la carte que l'effet précédent vient d'exiler. */

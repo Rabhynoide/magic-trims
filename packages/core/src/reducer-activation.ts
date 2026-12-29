@@ -1,3 +1,5 @@
+import { annoncerDes } from "./reducer-divers.js";
+import { lancerDes } from "./des.js";
 import { poserHote } from "./hote-evenement.js";
 import { objetInterdit } from "./interdits-objet.js";
 import { activerInterdit } from "./statics-interdits.js";
@@ -242,6 +244,7 @@ export function activateAbility(
     const hand = [...actor.zones.hand];
     g.rngState = shuffleInPlace(hand, g.rngState);
     toDiscard = hand.slice(0, cost.discardCards).map((id) => getCard(g, id));
+    emit(g, { type: "action", action: "hasard", playerId: actor.id });
   } else if (cost.discardCards) {
     const ids = [...new Set(discardIds)];
     if (ids.length !== cost.discardCards || ids.length !== discardIds.length) throw new ActionError(`Choisis ${plural(cost.discardCards, "carte")} de ta main ${cost.discardToTop ? "à mettre sur ta bibliothèque" : cost.discardToExile ? "à exiler" : "à défausser"}.`);
@@ -570,7 +573,14 @@ export function activateAbility(
   if (ability.mana && cost.exileSelf && card.zone === "hand") costParts.push("en l'exilant de sa main");
   // Les cartes défaussées ou exilées du cimetière pour le coût, qu'il s'agisse ou non d'une capacité de mana (Skirge Familiar : « Discard a card: Add {B}. »).
   const costExiledIds: CardInstanceId[] = [];
+  let resultatDuCout: number | undefined;
   const payerCartes = (): void => {
+    if (cost.de) {
+      const lance = lancerDes(g, actor, cost.de, 1, name);
+      resultatDuCout = lance.resultats[0];
+      annoncerDes(g, actor, lance.resultats, lance.naturels, cost.de);
+      costParts.push(`en lançant un d${cost.de} : ${resultatDuCout}${lance.note}`);
+    }
     if (cost.mill) {
       const meulees = Array.from({ length: cost.mill }, () => millTop(g, actor)).flatMap((c) => (c ? [cardName(g, c)] : []));
       costParts.push(`en meulant ${meulees.join(" et ")}`);
@@ -666,6 +676,7 @@ export function activateAbility(
   instance.faceIndex = sourceFaceIndex;
   instance.revealedTo = [...g.turnOrder];
   instance.ability = costExiledIds.length > 0 ? { ...stackAbility, costExiledIds } : stackAbility;
+  if (resultatDuCout !== undefined) instance.ability = { ...instance.ability, reprise: { moves: [], dieRoll: resultatDuCout } };
   // Story Circle : la couleur ou le type choisi par la source reste connu si elle quitte le champ de bataille avant la résolution (113.7a).
   const chosenBySource = g.cards[card.instanceId]?.chosenType;
   if (chosenBySource) instance.chosenType = chosenBySource;

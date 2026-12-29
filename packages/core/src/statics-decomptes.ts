@@ -76,6 +76,7 @@ export function parseValeur(text: string): CountSpec | null {
   if (/\bdefending player\b/i.test(t)) return parseChez(t, "defenseur");
   if (/^the total amount of noncombat damage dealt to your opponents this turn$/i.test(t)) return { kind: "blessuresHorsCombat" };
   if ((m = /^the highest life total among (?:all )?(players|your opponents)$/i.exec(t))) return { kind: "most", stat: "life", ...(/opp/i.test(m[1]!) ? { opponents: true } : {}) };
+  if (/^the greatest number of stored results on (?:it|~) of the same value$/i.test(t)) return { kind: "desGardesPareils" };
   if (/^the number of cards in the hand of the opponent with the most cards in hand$/i.test(t)) return { kind: "most", stat: "hand", opponents: true };
   if (/^the greatest number of cards an opponent has drawn this turn$/i.test(t)) return { kind: "most", stat: "drawn", opponents: true };
   // Investigator's Journal : « the greatest number of creatures a player controls ».

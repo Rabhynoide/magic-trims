@@ -58,6 +58,8 @@ export interface TargetSpec {
   maxTotalPower?: number;
   /** Patch Up : « with total mana value 3 or less » (valeur de mana totale des cibles de cette spécification). */
   maxTotalManaValue?: number;
+  /** Capacité réflexe : X est le résultat du dé (« total mana value X or less », « up to X target … »), fixé quand elle se déclenche (603.12). */
+  duResultat?: "valeur" | "nombre";
   /** Behold the Sinister Six! : « with different names ». */
   differentNames?: boolean;
   /** Agadeem's Awakening : « any number of target creature cards that each have a different mana value » : valeurs de mana deux à deux différentes. */
@@ -88,6 +90,8 @@ export interface TargetSpec {
   exiledFaceUp?: boolean;
   /** Bladegriff Prototype : « target … of that player's choice » : le joueur de l'événement (le joueur blessé) choisit la cible, pas le contrôleur de la capacité (601.2c). */
   chosenByEvent?: boolean;
+  /** Karplusan Minotaur : « any target of an opponent's choice » : le contrôleur désigne l'adversaire, qui choisit la cible. */
+  parAdversaire?: true;
   /** Bronzebeak Foragers : « target card with mana value X exiled with this creature » (carte en exil liée à la source, `exiledWith`) ; `manaValueX` : de valeur de mana égale au X payé. */
   exiledWithSource?: { manaValueX?: boolean; /** The Darkness Crystal : « target creature card exiled with ~ » (types imprimés de la carte). */ types?: string[] };
   /** « for each opponent, … up to one target … that player controls » : un exemplaire de cette cible par adversaire (une cible par adversaire au plus). */

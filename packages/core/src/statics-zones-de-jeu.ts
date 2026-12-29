@@ -339,6 +339,8 @@ export function grantedAltCosts(g: GameState, playerId: PlayerId, card: CardInst
   // World War Hulk : le prochain sort de créature rouge ou vert, sans payer son coût de mana.
   const offert = g.players[playerId]?.prochainSortGratuit;
   if (offert && g.cards[offert.sourceId] && sortOffert(g, playerId, typeLine, g.cardData[card.cardId]?.colors ?? [])) out.push({ source: g.cards[offert.sourceId]!, cost: "free" });
+  const main = g.players[playerId]?.mainGratuite;
+  if (zone === "hand" && main?.turn === g.turn.number && g.cards[main.sourceId] && !/\bLand\b/.test(typeLine)) out.push({ source: g.cards[main.sourceId]!, cost: "free" });
   for (const id of g.players[playerId]?.zones.battlefield ?? []) {
     const source = g.cards[id]!;
     for (const st of staticsOf(g, source)) {

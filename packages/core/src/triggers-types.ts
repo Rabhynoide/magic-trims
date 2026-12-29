@@ -47,7 +47,7 @@ export type TriggerEvent =
   /** Pile ou face gagné ou perdu (705.2) : Tavern Scoundrel, Chance Encounter (« whenever you win a coin flip »). */
   | { type: "coinFlip"; playerId: PlayerId; won: boolean }
   /** Dés lancés (706) : « whenever you roll one or more dice » ; aussi le dé planaire (706.7). Un seul événement par instruction de lancer. */
-  | { type: "diceRolled"; playerId: PlayerId; /** Résultat du dé (706.2), pour « whenever you roll a 4 or higher ». */ amount?: number; /** Rang du dé dans l'instruction (« one or more dice » : le premier seulement) et dans le tour (« your third die each turn »), et tous les résultats. */ rang?: number; duTour?: number; resultats?: number[] }
+  | { type: "diceRolled"; playerId: PlayerId; /** Résultat du dé (706.2), pour « whenever you roll a 4 or higher ». */ amount?: number; /** Rang du dé dans l'instruction (« one or more dice » : le premier seulement) et dans le tour (« your third die each turn »), et tous les résultats. */ rang?: number; duTour?: number; resultats?: number[]; /** Le résultat naturel (706.2) et le nombre de faces : « a natural 20 », « a die's highest natural result ». */ naturel?: number; faces?: number }
   /** 701.38 : tous les votes d'un effet sont exprimés (« whenever players finish voting »). */
   | { type: "voteFini"; voteBy: Record<PlayerId, string[]> }
   /** L'Anneau tente un joueur (701.54) ; `bearer` : la créature choisie comme porteur, s'il y en a une. */
@@ -276,6 +276,8 @@ type TriggerConditionBase =
       /** Brainstealer Dragon : « a nonland permanent an opponent owns enters the battlefield under your control » (propriétaire adverse ; « they » = ce propriétaire). */
       nonland?: boolean;
       ownedByOpponent?: boolean;
+      /** « enters from anywhere other than a graveyard or exile ». */
+      pasDepuis?: Zone[];
       /** Triarch Praetorian : « enters from a graveyard » (la zone d'où le permanent arrive). */
       fromGraveyard?: boolean;
       /** Flayer of the Hatebound : « enters from your graveyard » (le propriétaire de la carte est le contrôleur de la source). */
@@ -321,7 +323,7 @@ type TriggerConditionBase =
   /** « Whenever you win a coin flip » (`won`) / « Whenever you lose a coin flip » (`won: false`) / « Whenever a player flips a coin ». */
   | { on: "coinFlip"; whose: Whose; won?: boolean }
   | { on: "voteFini" }
-  | { on: "diceRolled"; whose: Whose; /** « one or more dice » : une fois par instruction de lancer. */ groupe?: true; /** « your third die each turn ». */ rangDuTour?: number; /** Mr. House : « whenever you roll a 4 or higher ». */ min?: number; /** Atomwheel Acrobats : « you roll a 1 or 2 ». */ max?: number }
+  | { on: "diceRolled"; whose: Whose; /** « one or more dice » : une fois par instruction de lancer. */ groupe?: true; /** « your third die each turn ». */ rangDuTour?: number; /** Mr. House : « whenever you roll a 4 or higher ». */ min?: number; /** Atomwheel Acrobats : « you roll a 1 or 2 ». */ max?: number; /** Critical Hit : « a natural 20 » ; Netherese Puzzle-Ward : « a die's highest natural result ». */ naturel?: number | "max" }
   /** « Whenever the Ring tempts you » ; `chosen` : « Whenever you choose a creature as your Ring-bearer ». */
   | { on: "ringTempted"; whose: Whose; chosen?: boolean }
   /** Capacité de salle de donjon : « When you venture into this room ». */

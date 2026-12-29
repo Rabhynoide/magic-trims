@@ -211,6 +211,7 @@ export function startModes(g: GameState, card: CardInstance, effects: SpellEffec
     const i = Math.floor(r.value * effects.modes.list.length);
     card.modes = { chosen: [i] };
     log(g, null, `Mode tiré au hasard pour ${cardName(g, card)} : « ${effects.modes.list[i]!.label} ».`);
+    emit(g, { type: "action", action: "hasard", playerId: card.controllerId });
     return false;
   }
   card = editCardOf(g, card);
