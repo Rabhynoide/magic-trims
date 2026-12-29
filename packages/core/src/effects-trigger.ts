@@ -153,13 +153,13 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   }
   if ((m = /^double the number of (\+1\/\+1|-1\/-1) counters on (?:enchanted|equipped) creature$/i.exec(s))) return [{ type: "counterAttached", kind: m[1]!, count: 0, double: true }];
   // Suspecter (701.60) : « suspect it », « suspect target creature an opponent controls », « suspect enchanted creature ».
-  if ((m = /^(?:then )?suspect (it|~|enchanted creature|(up to one )?target (.+))$/i.exec(s))) {
+  if ((m = /^(?:then )?suspect (it|~|enchanted creature|(up to one )?(other |another )?target (.+))$/i.exec(s))) {
     const w = m[1]!.toLowerCase();
     if (w === "it") return [{ type: "suspect", on: lastTarget() >= 0 ? { target: lastTarget() } : "event" }];
     if (w === "~") return [{ type: "suspect", on: "self" }];
     if (w === "enchanted creature") return [{ type: "suspect", on: "enchanted" }];
-    const filter = parsePermanentFilter(m[3]!);
-    if (filter) return [{ type: "suspect", on: { target: target({ label: permanentLabel(filter), permanent: filter, ...(m[2] ? { upTo: true } : {}) }) } }];
+    const filter = parsePermanentFilter(m[4]!);
+    if (filter) return [{ type: "suspect", on: { target: target({ label: permanentLabel(filter), permanent: filter, ...(m[2] ? { upTo: true } : {}), ...(m[3] ? { another: true } : {}) }) } }];
   }
   if (/^flip a coin$/i.test(s)) return [{ type: "flipCoin" }];
   if (/^that player flips a coin$/i.test(s)) return [{ type: "flipCoin", eventPlayer: true }];

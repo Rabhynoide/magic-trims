@@ -1,7 +1,7 @@
 {
  "lot": "dessus-bibliotheque-2",
  "titre": "Dessus de la bibliothèque, lot 2 (#51)",
- "moteur": 168,
+ "moteur": 312,
  "cartes": [
   {
    "carte": {
@@ -226,16 +226,14 @@
           "keywords": [],
           "x": {
            "amount": {
-            "q": {
-             "count": {
-              "kind": "permanents",
-              "filter": {
-               "types": [],
-               "whose": "you",
-               "token": true,
-               "subtype": "Blood"
-              }
-             }
+            "perPermanent": {
+             "types": [
+              "artifact"
+             ],
+             "notTypes": [],
+             "controller": "you",
+             "subtype": "Blood",
+             "token": true
             },
             "times": 2,
             "negative": true

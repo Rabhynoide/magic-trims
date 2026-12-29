@@ -8,6 +8,8 @@
  * appliquer à la main, et le journal le rappelle.
  */
 import { lireNoms, relireNoms } from "./lecteurs/noms.js";
+import { lireCiblesEnNombre } from "./lecteurs/cibles-en-nombre.js";
+import { lireFacultatives, relireFacultatives } from "./lecteurs/cibles-facultatives.js";
 import { parseStaticCondition } from "./statics.js";
 import { splitSentence } from "./effects-clauses.js";
 import { cleavedText, overloadCost, overloadedText, parseEscalate } from "./effects-helpers.js";
@@ -65,7 +67,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   // Paiements proposés à la résolution et leurs suites, sur plusieurs phrases (lecteurs/peut-payer.ts).
   if ((options.relecture ?? 0) >= 3) return lu;
   const relire = (texte: string) => parseSpellEffects(texte, cardName, { ...options, relecture: (options.relecture ?? 0) + 1 });
-  return relireEntier(oracleText, relire) ?? lireSelonCondition(oracleText, relire) ?? relireChapitre(oracleText, relire) ?? relireTirages(oracleText, cardName, relire) ?? relireNoms(oracleText, cardName, relire) ?? lu;
+  return relireEntier(oracleText, relire) ?? lireSelonCondition(oracleText, relire) ?? relireChapitre(oracleText, relire) ?? relireTirages(oracleText, cardName, relire) ?? relireNoms(oracleText, cardName, relire) ?? relireFacultatives(oracleText, cardName, relire) ?? lu;
 }
 
 type OptionsLecture = { alternative?: boolean; /** Brique « dessus de la bibliothèque » en premier (voir `parseSpellEffects`) ; `false` : jamais, même en relecture. */ dessus?: boolean; relecture?: number };
@@ -184,6 +186,8 @@ function lireTexte(oracleText: string, cardName: string, options: { alternative?
   // lecteurs de lecteurs/*.ts, dans l'ordre de LECTEURS (lecteurs/index.ts) : le premier qui reconnaît la phrase la consomme.
   const c = nouvelleLecture(oracleText, cardName, options);
   const { result, sentences, flushIf, snapshot, oneOrTwo, restore, readAlone } = c;
+  /** Les morceaux ajoutés après chaque phrase découpée. */
+  const decoupes: { debut: number; fin: number }[] = [];
   // La phrase relue à la suite des précédentes, sa quantité (« that card's mana value », « … this way ») mise à part (effects-referent.ts).
   const lireALaSuite = (snap: NonNullable<typeof c.current>, index = snap.index) => {
     // Phabine, Boss's Confidant : une phrase dont la relecture ramène à elle-même.
@@ -199,8 +203,9 @@ function lireTexte(oracleText: string, cardName: string, options: { alternative?
   /** Relit les phrases d'avant suivies de `texte` ; rend toutes les cibles et les seuls effets nouveaux, si rien d'autre n'a changé. */
   const relireAvec = (snap: NonNullable<typeof c.current>, texte: string): { targets: TargetSpec[]; effects: Effect[] } | null => {
     if ((options.relecture ?? 0) >= 3) return null;
-    // Fin d'un découpage : la phrase entière est au rang d'avant ses morceaux.
-    const avant = sentences.slice(0, "end" in snap ? snap.index - 1 : snap.index);
+    // Fin d'un découpage : la phrase entière est au rang d'avant ses morceaux ; les morceaux d'un découpage déjà fini la redisent (Dreamdew Entrancer).
+    const fin = "end" in snap ? snap.index - 1 : snap.index;
+    const avant = sentences.slice(0, fin).filter((_, i) => !decoupes.some((d) => i >= d.debut && i <= d.fin && fin > d.fin));
     const lu = parseSpellEffects([...avant.map((p) => (/[."”)]$/.test(p.trim()) ? p : `${p.trim()}.`)), `${texte.charAt(0).toUpperCase()}${texte.slice(1)}.`].join(" "), cardName, { ...options, relecture: (options.relecture ?? 0) + 1 });
     const pareil = (a: unknown[], b: unknown[]) => JSON.stringify(b.slice(0, a.length)) === JSON.stringify(a);
     return lu.unknown.length === 0 && !lu.modes && lu.effects.length > snap.effects.length && pareil(snap.effects, lu.effects) && pareil(snap.targets, lu.targets) ? { targets: lu.targets, effects: lu.effects.slice(snap.effects.length) } : null;
@@ -248,6 +253,7 @@ function lireTexte(oracleText: string, cardName: string, options: { alternative?
       for (const p of sentences.slice(snap.index + 1, snap.index + 1 + suite.absorbees)) c.followUps.push(new RegExp(`^${p.trim().replace(/\.$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i"));
       return;
     }
+    if (lireCiblesEnNombre(c, true) || lireFacultatives(c, phrase, (texte) => relireAvec(snap, texte))) return;
     Object.assign(c, etat);
     result.effects.splice(0, result.effects.length, ...avant.effects);
     result.targets.splice(0, result.targets.length, ...avant.targets);
@@ -302,8 +308,9 @@ function lireTexte(oracleText: string, cardName: string, options: { alternative?
         if (pieces) {
           restore(c.current);
           // « one or two target … » (115.1) : lu « up to two », mais la première cible est obligatoire.
-          if (/\bone or two target\b/i.test(c.current.sentence)) oneOrTwo.push(result.targets.length);
+          if (/\bone or two (?:other )?target\b/i.test(c.current.sentence)) oneOrTwo.push(result.targets.length);
           sentences.splice(c.current.index + 1, 0, ...pieces);
+          decoupes.push({ debut: c.current.index + 1, fin: c.current.index + pieces.length });
           c.group = { ...c.current, index: c.current.index + 1, end: c.current.index + pieces.length };
         } else {
           const relu = lireALaSuite(c.current);
@@ -369,7 +376,10 @@ function lireTexte(oracleText: string, cardName: string, options: { alternative?
   for (const i of oneOrTwo) {
     const first = result.targets[i];
     const second = result.targets[i + 1];
-    if (first?.upTo && second?.upTo && first.label === second.label) delete first.upTo;
+    if (first?.upTo && second?.upTo && first.label === second.label) {
+      const { upTo: _facultatif, ...premiere } = first;
+      result.targets[i] = premiere;
+    }
   }
   return result;
 }

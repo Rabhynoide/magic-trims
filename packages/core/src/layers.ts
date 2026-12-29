@@ -285,7 +285,7 @@ export function printedState(g: GameState, card: CardInstance): CardState {
 const lower = (keywords: string[]) => keywords.map((k) => k.toLowerCase());
 
 /** Les marqueurs qui donnent leur mot-clé (règle 122.1b). */
-const KEYWORD_COUNTERS = new Set(["flying", "first strike", "double strike", "deathtouch", "haste", "hexproof", "indestructible", "lifelink", "menace", "reach", "trample", "vigilance"]);
+export const KEYWORD_COUNTERS = new Set(["flying", "first strike", "double strike", "deathtouch", "haste", "hexproof", "indestructible", "lifelink", "menace", "reach", "trample", "vigilance"]);
 
 /** Ces statiques jouent dans les couches 3 à 7 (une source qui en porte entre dans le monde). */
 function isLayerStatic(s: StaticAbility): boolean {
@@ -811,9 +811,9 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
     });
   }
 
-  // Marqueurs de mot-clé (122.1b) : couche 6.
+  // Marqueurs de mot-clé (122.1b) : couche 6, horodatés quand ils sont mis (613.7c : Abigale fait perdre les capacités, puis met ses marqueurs).
   for (const [kind, n] of Object.entries(card.counters ?? {})) {
-    if (n > 0 && KEYWORD_COUNTERS.has(kind)) out.push({ id: `marqueur:${kind}`, layer: 6, timestamp: stamp(card), affects: () => target, donne: [kind], apply: addKeywords([kind]) });
+    if (n > 0 && KEYWORD_COUNTERS.has(kind)) out.push({ id: `marqueur:${kind}`, layer: 6, timestamp: card.marqueursPoses?.[kind] ?? stamp(card), affects: () => target, donne: [kind], apply: addKeywords([kind]) });
   }
 
   // « Devient une créature » (animate) et pilotage d'un Véhicule : couche 4 ; force et endurance de base en 7b.

@@ -1223,7 +1223,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         // The Curse of Fenric : « destroy up to one target creature that player controls. For each creature destroyed this way, its controller creates … ».
         if (effect.destroy && effect.tokenForController) {
           const controllerId = c.controllerId;
-          if (destroy(c)) tokenOwners.push(controllerId);
+          if (destroy(c) || effect.jetonToujours) tokenOwners.push(controllerId);
           continue;
         }
         if (effect.tokenForController) {
@@ -1265,8 +1265,8 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
           const back = g.cards[id];
           if (!back || back.zone !== "exile" || back.isToken) continue;
           const name = cardName(g, back);
-          moveCardTo(g, id, "battlefield", "top", { controllerId: back.ownerId });
-          log(g, null, `${name} revient sur le champ de bataille.`);
+          moveCardTo(g, id, "battlefield", "top", { controllerId: back.ownerId, ...(effect.tapped ? { tapped: true } : {}) });
+          log(g, null, `${name} revient sur le champ de bataille${effect.tapped ? " engagé(e)" : ""}.`);
         }
       }
       // Curse of the Swine : chaque contrôleur crée un jeton par créature exilée (un jeton exilé cesse d'exister mais compte, 111.7).

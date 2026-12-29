@@ -85,10 +85,10 @@ export const lireEffetsIsoles: Lecteur = (c) => {
   if (/^(?:return|put) ~ from your graveyard (?:to|onto) the battlefield transformed$/i.test(s)) return pousser({ type: "returnSelfToBattlefield", faceChoice: false, transformed: true });
   if ((m = /^put ~ from exile onto the battlefield( tapped)?$/i.exec(s))) return pousser({ type: "returnSelfToBattlefield", faceChoice: false, depuisExil: true, ...(m[1] ? { tapped: true } : {}) });
   // Codsworth : « Attach target Aura or Equipment you control to target creature you control ».
-  if ((m = /^attach target (aura or equipment|aura|equipment)( you control)? to (?:another )?target (creature(?: you control)?)$/i.exec(s))) {
+  if ((m = /^attach target (aura or equipment|aura|equipment)( you control)? to (?:another )?target ([^.,]+)$/i.exec(s))) {
     const f = parsePermanentFilter(`${m[1]!.replace(/\baura\b/i, "Aura").replace(/\bequipment\b/i, "Equipment")}${m[2] ?? ""}`);
     const hote = parsePermanentFilter(m[3]!);
-    if (!f || !hote) return false;
+    if (!f || !hote || !(hote.types.includes("creature") || hote.subtype || hote.anySubtype)) return false;
     const poser = (x: PermanentFilter) => c.target({ label: permanentLabel(x), permanent: x });
     const target = poser(f);
     return pousser({ type: "attachTargetTo", target, to: poser(hote) });

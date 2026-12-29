@@ -515,6 +515,15 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
     const inner = parsePermanentFilter(text.slice(0, creeAvec.index));
     return inner?.token ? { ...inner, createdWithSource: true } : null;
   }
+  // Attentive Skywarden : « Incubator token you control » ; Voldaren Bloodcaster : « Blood token you control » (un sous-type et un jeton).
+  const jeton = /^([A-Z][a-z]+) tokens? you control$/.exec(text);
+  if (jeton) {
+    const inner = parsePermanentFilter(`${jeton[1]!} you control`);
+    if (inner && !inner.token && !inner.nontoken && (inner.subtype || inner.anySubtype)) return { ...inner, token: true };
+  }
+  // Drillworks Mole : « commander creature you control ».
+  const creatureCommandant = /^commander (creatures?(?: you control)?)$/i.exec(text);
+  if (creatureCommandant) return { ...parsePermanentFilter(creatureCommandant[1]!)!, commander: true };
   const partage = / that (?:doesn't )?shares? (?:a|at least one) creature type with (it|~|this creature|that creature|enchanted creature|equipped creature|the sacrificed creature)$/i.exec(text);
   if (partage && !/doesn't/i.test(partage[0])) {
     const inner = parsePermanentFilter(text.slice(0, partage.index));

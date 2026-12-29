@@ -16,6 +16,8 @@ export function applySuitesDObjetEffect(c: EffectContext, effect: Effect): boole
   if (effect.type === "gainPrecedents") {
     const ids = c.objetsAvant(effect.avant).filter((id) => g.cards[id]?.zone === "battlefield");
     if (ids.length === 0) return true;
+    // « They gain haste. Sacrifice them at the beginning of the next end step. » : la phrase suivante parle des mêmes objets.
+    for (const id of ids) c.noteObject(id);
     // Objets fixés à la résolution (611.2c).
     const duration: ContinuousEffect["duration"] = effect.duration === "untilYourNextTurn" ? { type: "untilTurnOf", playerId: caster.id } : { type: effect.duration === "forever" ? "forever" : "endOfTurn" };
     if (effect.keywords) addContinuousEffect(g, { layer: 6, duration, affected: ids, mod: { kind: "keywords", keywords: effect.keywords } });

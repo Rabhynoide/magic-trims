@@ -14,9 +14,10 @@ import { offsetTargets } from "../effects-match.js";
 import type { Effect, TargetSpec } from "../effects-types.js";
 import { parseSpellEffects } from "../effects.js";
 import { quantityOf } from "../effects-variable.js";
+import { NUMBER_WORDS } from "../text.js";
 import type { Lecture } from "./contexte.js";
 
-const NOMBRE_DE_CIBLES = /\b(?:each of )?(up to X|X|any number of) ((?:other )?)(targets?)\b/i;
+const NOMBRE_DE_CIBLES = /\b(?:each of )?(up to (?:X|that many|two|three|four|five|six|seven|eight|nine|ten)|X|any number of) ((?:other )?)(targets?)\b/i;
 
 /** Le nom (et le verbe) qui suit « target », ramené au singulier : « creatures each get +1/+1 » → « creature gets +1/+1 ». */
 export function auSingulier(texte: string): string {
@@ -28,6 +29,9 @@ export function auSingulier(texte: string): string {
     .replace(/\b(creature|artifact|enchantment|land|permanent|planeswalker|card|spell|token|battle|player|opponent|Vehicle|Aura|Swamp|Forest|Island|Plain|Mountain)s\b/g, "$1")
     .replace(/\b(?:to|into) their owners?'s? hands?\b/i, "to its owner's hand")
     .replace(/\b(?:each )?(get|gain|connive|explore)\b(?=[ .]|$)/g, "$1s")
+    .replace(/\babilities\b(?= ?$)/g, "ability")
+    .replace(/\beach (draw|discard)\b/g, "$1s")
+    .replace(/\btheir controllers?'s?\b/i, "its controller's")
     .replace(/\bthat have (an? )?(-1\/-1|\+1\/\+1) counters on them\b/g, "that has a $2 counter on it")
     .replace(/\bthat (have|don't have)\b/g, (_, v: string) => `that ${v === "have" ? "has" : "doesn't have"}`)
     .replace(/\bdon't\b/g, "doesn't");
@@ -70,6 +74,7 @@ function pourChacune(e: Effect): Effect | null {
     case "damage":
       return typeof e.target === "number" ? { ...e, fromIndex: true } : null;
     case "exile":
+      if (e.untilLeaves && Object.keys(e).length === 3) return { type: "exileTargets", first: e.target, draw: false, untilLeaves: true };
       return Object.keys(e).length === 2 ? { type: "exileTargets", first: e.target, draw: false } : null;
     case "exileGraveyardCard":
       return Object.keys(e).length === 2 ? { type: "graveyardCards", first: e.target, to: "exile" } : null;
@@ -122,7 +127,7 @@ function lireSuiteDesCibles(c: Lecture): boolean {
   const nom = spec.permanent.types.length === 1 && spec.permanent.types[0] === "creature" ? "creature" : "permanent";
   const reste = "(?:creatures|permanents|artifacts|lands)";
   // Lost in the Maze : « Put a stun counter on each of those creatures you don't control. » : une partie des cibles.
-  const tri = /\beach of those \w+ (you control|you don't control|(?:an opponent|your opponents) controls?)$/i.exec(c.s);
+  const tri = /\beach of those \w+ (you control|you don't control|(?:an opponent|your opponents) controls?|with(?:out)? [a-z]+)$/i.exec(c.s);
   const parmi = tri ? parsePermanentFilter(`${nom} ${tri[1]!}`) : undefined;
   if (tri && !parmi) return false;
   const texte = tri ? c.s.slice(0, -tri[1]!.length - 1) : c.s;
@@ -132,6 +137,8 @@ function lireSuiteDesCibles(c: Lecture): boolean {
   phrase = auSingulier(phrase).replace(/\btheir controllers?'s?\b/i, "its controller's").replace(/\buntap steps\b/i, "untap step").replace(/\bbecome\b/i, "becomes").replace(/\btheir\b/gi, "its");
   const lu = parseSpellEffects(`${phrase.charAt(0).toUpperCase()}${phrase.slice(1)}.`, cardName);
   if (lu.unknown.length > 0 || lu.modes || lu.targets.length !== 1 || Object.keys(lu.targets[0]!).some((k) => k !== "label" && k !== "permanent")) return false;
+  // « each of those creatures with flying » (Winter Blast) : une restriction de plus ne se perd pas.
+  if (JSON.stringify(lu.targets[0]!.permanent) !== JSON.stringify(parsePermanentFilter(nom))) return false;
   const effets = lu.effects.map(pourChacune);
   if (effets.length === 0 || effets.some((e) => !e || !vise(e))) return false;
   if (parmi && effets.some((e) => e!.type !== "counterTarget")) return false;
@@ -144,7 +151,8 @@ function vise(e: Effect): boolean {
   return JSON.stringify(offsetTargets(e, 1)) !== JSON.stringify(e);
 }
 
-export function lireCiblesEnNombre(c: Lecture): boolean {
+/** `dernier` : en dernier recours, « up to three target … » aussi (les lecteurs habituels en font autant d'emplacements facultatifs, que les phrases suivantes connaissent). */
+export function lireCiblesEnNombre(c: Lecture, dernier = false): boolean {
   if (lirePourChaqueAdversaire(c) || lireSuiteDesCibles(c)) return true;
   const { result, readAlone } = c;
   // Cauldron of Souls : « Choose any number of target creatures. Each of those creatures gains persist … » : la phrase ne fait que désigner les cibles, la suivante agit sur chacune.
@@ -169,6 +177,7 @@ export function lireCiblesEnNombre(c: Lecture): boolean {
   }
   const m = NOMBRE_DE_CIBLES.exec(phrase);
   if (!m || (phrase.replace(/"[^"]*"/g, "").match(/\btargets?\b/gi) ?? []).length > 1 || /•/.test(phrase)) return false;
+  if (!dernier && /^up to (?!X$|that many$)/i.test(m[1]!)) return false;
   const libre = /^any/i.test(m[1]!);
   const avant = phrase.slice(0, m.index);
   const apres = phrase.slice(m.index + m[0].length);
@@ -181,9 +190,29 @@ export function lireCiblesEnNombre(c: Lecture): boolean {
   const lu = readAlone(`${avant}${m[2] ? "another " : ""}${cible}${auSingulier(apres)}`, true);
   if (!lu || lu.targets.length !== 1) return false;
   const effets = lu.effects.map(pourChacune);
-  if (effets.some((e) => !e)) return false;
   const { upTo: _u, ...spec } = lu.targets[0]!;
   if (spec.anyNumber || spec.perOpponent || spec.perPlayer || spec.choice) return false;
+  // Yosei, the Morning Star : « that player » est le joueur visé juste avant, pas celui de l'événement : non géré plutôt que faux.
+  if (spec.eventPlayer && result.targets.some((t) => t.player)) return false;
+  if (effets.some((e) => !e)) {
+    // Double Negative, Whirlwind Technique, Invert : un effet qui ne connaît qu'une cible, redit pour chacun des emplacements facultatifs (601.2c : tous différents).
+    const n = NUMBER_WORDS[/^up to (.+)$/i.exec(m[1]!)?.[1]?.toLowerCase() ?? ""];
+    if (!n || n > 6 || maxOf !== undefined) return false;
+    for (let i = 0; i < n; i++) {
+      result.targets.push({ ...spec, upTo: true, distinct: true });
+      for (const e of lu.effects) result.effects.push(i === 0 ? e : offsetTargets(structuredClone(e), i));
+    }
+    return true;
+  }
+  // « up to three target … » : au plus ce nombre ; « up to that many target … » : le nombre de l'événement, fixé en mettant la capacité sur la pile (603.3d).
+  const mot = /^up to (.+)$/i.exec(m[1]!)?.[1]?.toLowerCase();
+  const fixe = mot === "that many" ? { maxEventAmount: true } : mot && NUMBER_WORDS[mot] ? { max: NUMBER_WORDS[mot] } : null;
+  if (fixe && maxOf !== undefined) return false;
+  if (fixe) {
+    result.targets.push({ ...spec, anyNumber: true, distinct: true, ...fixe });
+    result.effects.push(...(effets as Effect[]));
+    return true;
+  }
   result.targets.push({ ...spec, anyNumber: true, distinct: true, ...(libre ? {} : maxOf !== undefined ? { maxOf } : { maxX: true }), ...(/^X$/i.test(m[1]!) ? { exactX: true } : {}) });
   result.effects.push(...(effets as Effect[]));
   return true;
