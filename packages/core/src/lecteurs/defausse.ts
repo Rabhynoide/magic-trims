@@ -228,7 +228,7 @@ export function lireDefausse(c: Lecture, phrase: string, lire: (texte: string) =
 
   // « If COND, target player reveals their hand and discards … » : la condition, lue sur une phrase connue, est portée par chaque effet (608.2c) ;
   // Devour Intellect, Gruesome Discovery : « If COND, instead … » : la phrase d'avant n'a lieu que si elle est fausse.
-  if ((m = /^if (?!(?:you|they|that player|the player|a player) (?:do|don't|does|doesn't),)([^,]+), (instead )?(.+)$/i.exec(phrase)) && /\bdiscards?\b/i.test(m[3]!)) {
+  if ((m = /^if (?!(?:you|they|that player|the player|a player) (?:do|don't|does|doesn't),)([^,]+), (instead )?(.+)$/i.exec(phrase)) && /\bdiscards?\b/i.test(m[3]!) && !(/^a player is dealt damage this way$/i.test(m[1]!) && /^(?:they|that player)\b/i.test(m[3]!))) {
     const essai = lire(`If ${m[1]!}, you gain 1 life`);
     if (essai?.effects.length !== 1) return false;
     const cond = structuredClone(essai.effects[0]) as unknown as Record<string, unknown>;

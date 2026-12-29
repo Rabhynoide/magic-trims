@@ -246,9 +246,13 @@ export function marqueursDonnesAuSort(card: CardInstance): ReturnType<typeof ent
 
 /** Dévorer (702.82a) : « Devour 1 » : le nombre de marqueurs +1/+1 par créature sacrifiée, 0 sans cette capacité. */
 export function devourCount(data: CardData | undefined, faceIndex: number): number {
-  const m = /^Devour (\d+)(?:\s*\(|$)/m.exec(data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "");
-  return m ? parseInt(m[1]!, 10) : 0;
+  const m = /^Devour (?:(\d+)|X, where X is the number of creatures devoured this way)(?:\s*\(|$)/m.exec(data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "");
+  return !m ? 0 : m[1] ? parseInt(m[1], 10) : DEVORE_X;
 }
+
+/** Thromok the Insatiable : « Devour X, where X is the number of creatures devoured this way » : X marqueurs pour chacune. */
+const DEVORE_X = -1;
+export const marqueursDevores = (devour: number, mangees: number): number => (devour === DEVORE_X ? mangees : devour) * mangees;
 
 /** Amplification N (702.38a) et tribut N (702.104a) : le nombre de marqueurs +1/+1 imprimé, 0 sans cette capacité. */
 export function marqueursDArrivee(data: CardData | undefined, faceIndex: number, motCle: "Amplify" | "Tribute"): number {

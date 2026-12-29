@@ -167,6 +167,22 @@ export function parseGraveyardReplace(sentence: string): { rep: GraveyardReplace
 }
 
 
+/** « If you cast a spell this way, … » : ce que la permission ajoute au sort lancé, ou au permanent qu'il devient. */
+export interface AvecPermission {
+  /** Elsha : « you may cast it as though it had flash ». */
+  flash?: true;
+  /** Edgar, Master Machinist : « that artifact enters tapped ». */
+  engage?: true;
+  /** Leonardo, Overflow Submatrix : « that creature enters with a finality counter on it » ; Mikey & Don : un marqueur +1/+1 de plus, pour une créature. */
+  marqueur?: string;
+  /** Thundermane Dragon : « it gains haste until end of turn ». */
+  celerite?: true;
+  /** Galea : « When you cast an Equipment spell this way, it gains "…" » : la capacité donnée, pour ce sous-type. */
+  capacite?: { sousType: string; texte: string };
+  /** Noctis : « by paying 3 life in addition to paying their other costs » (601.2f). */
+  vie?: number;
+}
+
 export type StaticAbility =
   | import("./statics-remplacements.js").StatiqueRemplacement
   /** Ascension (702.131b) : dix permanents ou plus → bénédiction de la cité (vérifiée avec les actions d'état). */
@@ -841,6 +857,8 @@ export type StaticAbility =
   | { kind: "abilitiesAsHaste" }
   /** Realmwalker, Bolas's Citadel : « You may look at the top card of your library any time. » (601.? / 400.? : la carte du dessus est visible de son propriétaire) */
   | { kind: "lookTop" }
+  /** Primitive Etchings, Keranos, God-Eternal Kefnet : « Reveal the first card you draw each turn » ; `facultatif` : « You may reveal … as you draw it » ; `tonTour` : « on each of your turns ». */
+  | { kind: "revelePremiere"; facultatif?: true; tonTour?: true }
   /** Oracle of Mul Daya : « Play with the top card of your library revealed. » (visible de tous les joueurs). */
   | { kind: "topRevealed" }
   /** Bohn, Beguiling Balladeer : « Each nonland card in your hand without foretell has foretell. Its foretell cost is equal to its mana cost reduced by {2}. » */
@@ -851,9 +869,9 @@ export type StaticAbility =
    * from the top of your library. » (`chosenType`, sans terrains).
    */
   /** One with the Multiverse : « You may play lands and cast spells … » ; Verge Rangers : terrains seulement (`noSpells`), sous condition (`when`) ; « cast creature spells » : `spellTypes`. */
-  | { kind: "playFromTop"; lands: boolean; chosenType?: boolean; /** Traveling Chocobo : « cast Bird spells » (ce type de créature). */ spellSubtype?: string; lifeForMv?: boolean; noSpells?: boolean; spellTypes?: string[]; when?: StaticCondition; /** The Fourth Doctor : « a historic land or … a historic spell » (700.6). */ historic?: boolean; /** « Once each turn » (`turn`) / « Once during each of your turns » (`yourTurn`) : une fois par tour et par permanent (`altGrantTurn`). */ once?: "turn" | "yourTurn"; /** Assemble the Players : « a creature spell with power 2 or less » (force imprimée du sort). */ maxPower?: number; /** « When you do, create a Food token. » : capacité réflexe (603.12) mise sur la pile après le jeu. */ whenYouDo?: string }
+  | { kind: "playFromTop"; lands: boolean; /** Galea, Mikey & Don : « cast Aura and Equipment spells » : un de ces sous-types. */ sousTypes?: string[]; /** Thundermane Dragon : « creature spells with power 4 or greater » (force imprimée). */ minPower?: number; /** Elsha, Galea, Thundermane Dragon : ce que gagne le sort lancé ainsi. */ avec?: AvecPermission; chosenType?: boolean; /** Traveling Chocobo : « cast Bird spells » (ce type de créature). */ spellSubtype?: string; lifeForMv?: boolean; noSpells?: boolean; spellTypes?: string[]; when?: StaticCondition; /** The Fourth Doctor : « a historic land or … a historic spell » (700.6). */ historic?: boolean; /** « Once each turn » (`turn`) / « Once during each of your turns » (`yourTurn`) : une fois par tour et par permanent (`altGrantTurn`). */ once?: "turn" | "yourTurn"; /** Assemble the Players : « a creature spell with power 2 or less » (force imprimée du sort). */ maxPower?: number; /** « When you do, create a Food token. » : capacité réflexe (603.12) mise sur la pile après le jeu. */ whenYouDo?: string }
   /** The Eighth Doctor : « Once during each of your turns, you may play a historic land or cast a historic permanent spell from your graveyard. If you do, it gains "If this permanent would leave the battlefield, exile it instead…" » */
-  | { kind: "playFromGraveyard"; historic: boolean; permanentOnly: boolean; once: "turn" | "yourTurn" | /** Haakon : sans limite. */ "always"; exileIfLeaves: boolean; /** Muldrotha : « you may play a land and cast a permanent spell of each permanent type from your graveyard » : une fois par type de permanent (`graveyardTypesUsed` de la source), pas une fois par tour. */ perType?: boolean; /** Raul, Trouble Shooter : « cast a spell from among cards in your graveyard that were milled this turn » (sorts seulement, cartes meulées ce tour). */ milledThisTurn?: boolean; /** Gisa and Geralf : « cast a Zombie creature spell from your graveyard » (types de carte et sous-type du sort ; aucun terrain). */ spellTypes?: string[]; spellSubtype?: string; /** Lurrus of the Dream-Den : « a permanent spell with mana value 2 or less » (valeur de mana de la carte). */ maxManaValue?: number; /** Kess, Dissident Mage : « an instant or sorcery spell » : un seul des `spellTypes` suffit. */ spellTypesAny?: boolean; /** Kess : « If a spell cast this way would be put into your graveyard, exile it instead » (614.1a). */ exileSpell?: boolean; /** Serra Paragon : « play a land from your graveyard or cast a permanent spell with mana value 3 or less » (le terrain n'a pas de limite de valeur de mana, 305.1). */ orLand?: boolean; /** Serra Paragon : « If you do, it gains "…" » : la capacité donnée au permanent joué ainsi. */ gift?: string }
+  | { kind: "playFromGraveyard"; /** « During your turn, you may cast … » (Leonardo, Sewer Samurai) : sans limite de nombre, pendant ton tour. */ tonTour?: true; /** Leonardo, Sewer Samurai : « creature spells with power or toughness 1 or less » (valeurs imprimées). */ maxForceOuEndurance?: number; avec?: AvecPermission; historic: boolean; permanentOnly: boolean; once: "turn" | "yourTurn" | /** Haakon : sans limite. */ "always"; exileIfLeaves: boolean; /** Muldrotha : « you may play a land and cast a permanent spell of each permanent type from your graveyard » : une fois par type de permanent (`graveyardTypesUsed` de la source), pas une fois par tour. */ perType?: boolean; /** Raul, Trouble Shooter : « cast a spell from among cards in your graveyard that were milled this turn » (sorts seulement, cartes meulées ce tour). */ milledThisTurn?: boolean; /** Gisa and Geralf : « cast a Zombie creature spell from your graveyard » (types de carte et sous-type du sort ; aucun terrain). */ spellTypes?: string[]; spellSubtype?: string; /** Lurrus of the Dream-Den : « a permanent spell with mana value 2 or less » (valeur de mana de la carte). */ maxManaValue?: number; /** Kess, Dissident Mage : « an instant or sorcery spell » : un seul des `spellTypes` suffit. */ spellTypesAny?: boolean; /** Kess : « If a spell cast this way would be put into your graveyard, exile it instead » (614.1a). */ exileSpell?: boolean; /** Serra Paragon : « play a land from your graveyard or cast a permanent spell with mana value 3 or less » (le terrain n'a pas de limite de valeur de mana, 305.1). */ orLand?: boolean; /** Serra Paragon : « If you do, it gains "…" » : la capacité donnée au permanent joué ainsi. */ gift?: string }
   /** Benevolent Geist : « If ~ would be put into a graveyard from anywhere, exile it instead. » (614.1, remplacement de soi-même) */
   | { kind: "exileInsteadOfGraveyard" }
   /** 614.1a / 614.6 « would die / would be put into a graveyard … instead » (Possessed Skaab, Vren, Rest in Peace, Darksteel Colossus, Kumano) : `graveyard-replace`. */

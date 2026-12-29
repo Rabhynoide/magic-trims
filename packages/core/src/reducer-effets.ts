@@ -220,6 +220,8 @@ function effetALieu(c: EffectContext, effects: Effect[], at: number): boolean {
   if (effect.siBlesse && c.state.dealt <= 0) return false;
   if (effect.saufDetacheDe && c.ability?.detacheDe?.includes(effect.saufDetacheDe)) return false;
   const cibleEst = (is: NonNullable<Effect["ifTargetIs"]>): boolean => {
+    if (is.blesse && c.state.dealt <= 0) return false;
+    if (is.joueur) return !!c.legal[is.target] && c.targets[is.target]?.kind === "player";
     if (is.sansManaDepense) {
       const t = c.targets[is.target];
       const sort = t?.kind === "card" ? g.cards[t.id] : undefined;
@@ -325,9 +327,9 @@ function effetALieu(c: EffectContext, effects: Effect[], at: number): boolean {
   if (effect.ifCastFromExile !== undefined && !!(source.ability ? g.cards[source.ability.sourceId] : source)?.castFromExile !== effect.ifCastFromExile) return false;
   // « If the sacrificed creature was a Human, … » : l'objet sacrifié pour le coût, tel qu'il était (608.2h).
   if (effect.ifSacrificed) {
-    const { type, color, legendary, suspected, not } = effect.ifSacrificed;
+    const { type, parmi, color, legendary, suspected, not } = effect.ifSacrificed;
     const etait = source.ability?.sacrificedStats ?? source.sacrificedStats;
-    const oui = !!etait && (!type || new RegExp(`\\b${type}\\b`).test(etait.typeLine ?? "") || !!etait.typesCreature?.includes(type)) && (!color || !!etait.colors?.includes(color)) && (!legendary || /\bLegendary\b/.test(etait.typeLine ?? "")) && (!suspected || !!etait.suspected);
+    const oui = !!etait && (!type || new RegExp(`\\b${type}\\b`).test(etait.typeLine ?? "") || !!etait.typesCreature?.includes(type)) && (!parmi || parmi.some((t) => new RegExp(`\\b${t}\\b`).test(etait.typeLine ?? "") || !!etait.typesCreature?.includes(t))) && (!color || !!etait.colors?.includes(color)) && (!legendary || /\bLegendary\b/.test(etait.typeLine ?? "")) && (!suspected || !!etait.suspected);
     if (oui === !!not) return false;
   }
   if (effect.ifCastFromGraveyard !== undefined && !!(source.ability ? g.cards[source.ability.sourceId] : source)?.castFromGraveyard !== effect.ifCastFromGraveyard) return false;
@@ -771,7 +773,10 @@ export function villainFacingPlayers(g: GameState, card: CardInstance, facing: V
     const d = defendingPlayerOf(g, card, controller.id);
     players = live(d ? g.players[d] : undefined);
   } else if (facing === "adversairesDeLui") players = card.ability?.eventPlayerId ? opponentsOf(g, card.ability.eventPlayerId) : [];
-  else if (facing === "gift" || facing === "otherOpponents" || facing === "dealtThisWay" || facing === "impossibles" || facing === "adversairesImpossibles" || facing === "attackedBySource" || facing === "eventController" || facing === "mostLifeOpponent" || facing === "droite" || (typeof facing === "object" && ("choix" in facing || "enTete" in facing || "votants" in facing || "sansVote" in facing || "sansControle" in facing))) players = [];
+  else if (facing === "dealtThisWay") {
+    // Sonic Shrieker : les effets d'avant ont déjà eu lieu (608.2c), la résolution en pause sait qui a été blessé.
+    players = (card.pause?.etat.playersDealt ?? []).flatMap((id) => live(g.players[id]));
+  } else if (facing === "gift" || facing === "otherOpponents" || facing === "impossibles" || facing === "adversairesImpossibles" || facing === "attackedBySource" || facing === "eventController" || facing === "mostLifeOpponent" || facing === "droite" || (typeof facing === "object" && ("choix" in facing || "enTete" in facing || "votants" in facing || "sansVote" in facing || "sansControle" in facing))) players = [];
   else if (facing === "attacking") players = live(g.players[g.turn.activePlayerId]);
   else if (facing === "owner") players = live(g.players[(card.ability ? g.cards[card.ability.sourceId] : card)?.ownerId ?? card.ownerId]);
   else if (facing === "enchanted") {

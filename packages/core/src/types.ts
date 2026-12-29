@@ -370,6 +370,8 @@ export interface CardInstance {
   damage?: number;
   /** Bouclier de régénération jusqu'à la fin du tour (Rhys the Exiled). */
   regenerationShield?: boolean;
+  /** Matopi Golem, Debt of Loyalty : ce qui arrive si ce bouclier sert (« when it regenerates this way, … »). */
+  regenerationSuite?: { sourceId: CardInstanceId; sourceName: string; cardId: string; faceIndex: number; controllerId: PlayerId; controle?: true; effets?: import("./effects-types.js").Effect[]; joueurId?: PlayerId };
   /** Blessée par une source avec contact mortel ce tour. */
   deathtouched?: boolean;
   /** Les sources qui ont blessé cette créature ce tour-ci (Rot Wolf : « a creature dealt damage by ~ this turn dies »). */
@@ -561,6 +563,8 @@ export interface CardInstance {
   expireFinDe?: { playerId: PlayerId; apres: number };
   /** Arena of Glory : le mana dépensé pour ce sort de créature donne la célérité jusqu'à la fin du tour à son arrivée. */
   enterHaste?: boolean;
+  /** Burn at the Stake : le nombre de créatures engagées pour le coût supplémentaire du sort (« tapped this way »). */
+  engagesPourLeCout?: number;
   /** Sort de permanent qui a reçu des capacités sur la pile (Nalfeshnee : « the copy gains haste and "…" ») : le permanent qu'il devient les garde (400.7a). */
   enterGains?: { keywords: string[]; abilities?: string[] };
   enterExtraCounters?: { kind: string; n: number; ifType?: string }[];

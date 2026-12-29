@@ -4,6 +4,7 @@
  * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : « if you control … », coûts alternatifs conditionnels, maîtrise des sorts, cadeau, kicker, « if you do », monarque, initiative, coût {X}.
  * Effets produits : `damage`, `damageUnpreventableTurn`, `payEnergy`, `grantEscape`, `grantFlashback`, `grantJumpStart`, `tapUntappedX`, `takeControl`, `fromGraveyard`, `grantAll`, `counterAll`, `revealedDamagesOpponents`.
  */
+import { conditionDeCetteFacon } from "./de-cette-facon.js";
 import { amount, COLORS, parsePermanentFilter } from "../effects-filters.js";
 import { knownKeyword } from "../effects-support.js";
 import { type Effect, type SacrificeEtait, graveyardLabel, parseGraveyardTarget } from "../effects-types.js";
@@ -30,6 +31,7 @@ function sacrificeEtait(text: string): SacrificeEtait | null {
   const nom = /^an? ([A-Z][a-z]+|artifact|creature|land|enchantment|planeswalker)$/.exec(text.trim());
   if (nom) return { type: nom[1]!.charAt(0).toUpperCase() + nom[1]!.slice(1) };
   const mot = text.trim().toLowerCase();
+  if (mot === "an outlaw") return { parmi: ["Assassin", "Mercenary", "Pirate", "Rogue", "Warlock"] };
   if (mot === "legendary" || mot === "suspected") return { [mot]: true };
   return COLORS[mot] ? { color: COLORS[mot] } : null;
 }
@@ -132,10 +134,14 @@ export function lireConditions(c: Lecture): boolean {
       return true;
     }
   }
+  // Kaervek's Purge, The Black Arrow, Play with Fire : « If that creature dies / a Dragon is dealt damage / a player is dealt damage this way, … ».
+  if (conditionDeCetteFacon(c)) s = c.s;
   // Orbital Plunge : « If excess damage was dealt this way, … » (120.10), après des blessures ou un combat de la même résolution.
-  if ((m = /^if excess damage was dealt(?: to (?:that (?:creature|permanent|planeswalker)|a permanent))? this way, (.+)$/i.exec(s)) && result.effects.some((e) => /^(?:damage|bite|fight)/.test(e.type)) && !/\b(?:instead|that (?:many|much))\b/i.test(m[1]!)) {
+  if ((m = /^if excess damage was dealt(?: to (?:that (?:creature|permanent|planeswalker)|a permanent|(a creature)))? this way, (.+)$/i.exec(s)) && result.effects.some((e) => /^(?:damage|bite|fight)/.test(e.type)) && !/\b(?:instead|that (?:many|much))\b/i.test(m[2]!)) {
     c.pendingExces = { from: result.effects.length };
-    s = c.s = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1);
+    // Vikya : une cible quelconque : l'excès ne compte que sur une créature.
+    if (m[1] && result.targets.length > 0) c.pendingTargetIs = { from: result.effects.length, cond: { target: result.targets.length - 1, filtre: { types: ["creature"], notTypes: [] } } };
+    s = c.s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
   }
   // Boomerang Basics : « Return target nonland permanent to its owner's hand. If you controlled that permanent, draw a card. »
   if ((m = /^if you controlled that (?:creature|permanent|artifact|enchantment|land), (.+)$/i.exec(s)) && result.targets.at(-1)?.permanent && !/\binstead\b/i.test(m[1]!)) {

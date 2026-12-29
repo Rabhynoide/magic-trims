@@ -5,17 +5,18 @@ import { V } from "./reducer-variables.js";
 import { executerRemplacement, sansCesPioches, statiquesActifs } from "./remplacements-actifs.js";
 import { joueurDefenseur } from "./defenseur.js";
 import { editCardOf } from "./etat-copie.js";
-import { areTeammates, teamOf } from "./modes.js";
+import { areTeammates, isActivePlayer, teamOf } from "./modes.js";
 import { parseSpellEffects, parseToken, matchesPermanent, resolveAmount, type Amount, type TokenSpec } from "./effects.js";
 import { objetInterdit } from "./interdits-objet.js";
 import { grantedTo, staticConditionHolds, drawsLimitedToOne, partySize, topPlayOption, graveyardPlayOption, hasNoMaxHandSize, maxHandSizeOf, staticsOf, staticsOfKind, staticsOfData, miracleCostFor, countValue } from "./statics.js";
 import { DUNGEON_TEXTS, INITIATIVE_TEXT, VENTURE_DUNGEONS, dungeonRooms } from "./dungeons.js";
 import { characteristicsBeforePT } from "./layers.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
+import type { AvecPermission } from "./statics-types.js";
 import { creatureStats, isCreature } from "./combat.js";
 import { type CardData, type CardInstance, type CardInstanceId, type GameState, type LogEntry, type DrawShield, type PlayerId, type PlayerState, type Zone } from "./types.js";
 import { activePlayers } from "./reducer-verification.js";
-import { shuffleZone, addRevealed, emit, emitEnters, newInstance } from "./reducer-instances.js";
+import { shuffleZone, addRevealed, announceReveal, emit, emitEnters, newInstance } from "./reducer-instances.js";
 import { KEYWORD_HELP } from "./effects-support.js";
 import { copiable, addCounters, copyDataWith } from "./reducer-marqueurs.js";
 import { giveEmblem, millTop, moveCardTo, removeFromZone } from "./reducer-zones.js";
@@ -484,6 +485,7 @@ export function drawCards(g: GameState, player: PlayerState, count: number, stol
     const inStep = g.turn.step === "draw" ? (player.drawStepDraws?.turn === g.turn.number ? player.drawStepDraws.count : 0) + 1 : 0;
     if (inStep > 0) player.drawStepDraws = { turn: g.turn.number, count: inStep };
     emit(g, { type: "draw", playerId: player.id, nth: before + 1, ...(inStep > 0 ? { drawStepNth: inStep } : {}) });
+    if (before === 0) revelerPremiere(g, player, drawnId);
     // Miracle (702.94a) : la première carte piochée du tour peut être révélée (choix caché du joueur, action « revealMiracle »).
     if (before === 0 && miracleCostFor(g, g.cards[drawnId]!)) player.miracleOffer = { cardId: drawnId, turn: g.turn.number };
   }
@@ -499,6 +501,22 @@ export function drawCards(g: GameState, player: PlayerState, count: number, stol
 export function activeNames(g: GameState): string {
   const active = g.settings.sharedTurns ? teamOf(g, g.turn.activePlayerId) : [g.turn.activePlayerId];
   return names(active.map((id) => g.players[id]!).filter((p) => !p.hasConceded));
+}
+
+
+/** Primitive Etchings, Keranos, Inquisitor Eisenhorn : la première carte piochée du tour est révélée ; chaque source révèle pour elle-même (« this way »). */
+function revelerPremiere(g: GameState, player: PlayerState, cardId: CardInstanceId): void {
+  for (const id of player.zones.battlefield) {
+    const source = g.cards[id]!;
+    for (const s of staticsOfKind(g, source, "revelePremiere")) {
+      if (s.kind !== "revelePremiere" || (s.tonTour && !isActivePlayer(g, player.id))) continue;
+      const nom = cardName(g, g.cards[cardId]!);
+      if (s.facultatif && askReplacementChoice(player.id, `${cardName(g, source)} : révéler ${nom}, première carte piochée ce tour ?`, [{ id: "yes", label: "Révéler" }, { id: "no", label: "Ne pas révéler" }], "yes") !== "yes") continue;
+      announceReveal(g, player.id, [cardId]);
+      log(g, null, `${player.name} révèle ${nom}, première carte piochée ce tour (${cardName(g, source)}).`);
+      emit(g, { type: "premiereRevelee", playerId: player.id, cardId, sourceId: id });
+    }
+  }
 }
 
 
@@ -953,8 +971,25 @@ export function consumeOneOf(g: GameState, group: string | undefined, exceptId: 
   }
 }
 
+/** « If you cast a spell this way, … » : ce que la permission ajoute au sort (400.7a : le permanent qu'il devient l'a aussi). Les PV de Noctis se paient avec le coût (601.2f). */
+function avecPermission(g: GameState, actor: PlayerState, sort: CardInstance, sourceId: CardInstanceId, quoi: AvecPermission): void {
+  const data = g.cardData[sort.cardId];
+  const typeLine = data?.faces?.[sort.faceIndex]?.typeLine ?? data?.typeLine ?? "";
+  if (/\bLand\b/.test(typeLine)) return;
+  const nom = g.cards[sourceId] ? cardName(g, g.cards[sourceId]!) : "";
+  if (quoi.engage) sort.entersTappedOnce = true;
+  if (quoi.marqueur && (quoi.marqueur !== "+1/+1" || /\bCreature\b/.test(typeLine))) sort.enterExtraCounters = [...(sort.enterExtraCounters ?? []), { kind: quoi.marqueur, n: 1 }];
+  if (quoi.celerite && /\bCreature\b/.test(typeLine)) sort.enterHaste = true;
+  if (quoi.capacite && new RegExp(`\\b${quoi.capacite.sousType}\\b`).test(typeLine)) {
+    sort.graveyardGift = quoi.capacite.texte;
+    log(g, actor.id, `${nom} : ${cardName(g, sort)} gagne une capacité.`);
+  }
+}
+
 export function usePlayPermission(g: GameState, actor: PlayerState, played: CardInstance, top: ReturnType<typeof topPlayOption>, gy: ReturnType<typeof graveyardPlayOption>): void {
   if (gy?.self && !top) return;
+  if (top?.avec && !top.onceSource) for (const { sourceId, quoi } of top.avec) avecPermission(g, actor, played, sourceId, quoi);
+  if (!top && gy?.avec) avecPermission(g, actor, played, gy.sourceId, gy.avec);
   const sourceId = top?.onceSource ?? gy?.sourceId;
   let source = sourceId ? g.cards[sourceId] : undefined;
   if (!source) return;
@@ -967,9 +1002,10 @@ export function usePlayPermission(g: GameState, actor: PlayerState, played: Card
     log(g, actor.id, `${cardName(g, source)} : ${actor.name} joue ${cardName(g, played)} de son cimetière (type ${pick}).`);
     return;
   }
-  source.altGrantTurn = g.turn.number;
+  const sansLimite = !top && gy?.sansLimite;
+  if (!sansLimite) source.altGrantTurn = g.turn.number;
   const where = top ? "du dessus de sa bibliothèque" : "de son cimetière";
-  log(g, actor.id, `${cardName(g, source)} : ${actor.name} joue ${cardName(g, played)} ${where} (une fois par tour).`);
+  log(g, actor.id, `${cardName(g, source)} : ${actor.name} joue ${cardName(g, played)} ${where}${sansLimite ? "" : " (une fois par tour)"}.`);
   if (gy?.exileIfLeaves) played.exileIfLeavesBattlefield = true;
   if (gy?.exileSpell) played.exileIfLeaves = true;
   if (gy?.gift) played.graveyardGift = gy.gift;

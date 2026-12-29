@@ -1,7 +1,7 @@
 {
  "lot": "equipements-1",
  "titre": "Équipements, lot 1 (« equipped creature »)",
- "moteur": 311,
+ "moteur": 321,
  "cartes": [
   {
    "carte": {
@@ -4666,9 +4666,9 @@
           "creature"
          ],
          "notTypes": []
-        }
-       },
-       "siBlesse": true
+        },
+        "blesse": true
+       }
       }
      ],
      "unknown": []

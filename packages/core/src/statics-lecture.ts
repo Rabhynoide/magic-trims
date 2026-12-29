@@ -22,6 +22,7 @@ import { parseLigneInterdit } from "./statics-interdits.js";
 import { lireRemplacement } from "./statics-remplacements.js";
 import { parseStatiqueCouleur, parseTraverseeParType } from "./statics-couleurs.js";
 import { lireStatiqueNom } from "./statics-noms.js";
+import { lirePermissionAinsi } from "./statics-permission-ainsi.js";
 import { parseTantQue } from "./statics-tant-que.js";
 import { parseStatiqueHote } from "./statics-hote.js";
 import { RE_TANT_QUE_SI } from "./motifs-phrases.js";
@@ -1312,6 +1313,10 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
       if (sub && isCreatureSubtype(sub[2]!)) return { kind: "playFromTop", lands: !!sub[1], spellSubtype: sub[2]!, ...w };
     }
   }
+  const ainsi = lirePermissionAinsi(l);
+  if (ainsi) return ainsi;
+  // Primitive Etchings, Keranos, Inquisitor Eisenhorn : la révélation ; « Whenever you reveal … this way » est un déclencheur à part.
+  if ((m = /^(you may )?reveal the first card you draw (each turn|on each of your turns)( as you draw it)?$/i.exec(l))) return { kind: "revelePremiere", ...(m[1] ? { facultatif: true } : {}), ...(/your turns/i.test(m[2]!) ? { tonTour: true } : {}) };
   // Assemble the Players : « Once each turn, you may cast a creature spell with power 2 or less from the top of your library. »
   if ((m = /^once (each turn|during each of your turns), you may cast an? creature spell with power (\d+) or less from the top of your library$/i.exec(l))) {
     return { kind: "playFromTop", lands: false, spellTypes: ["creature"], once: /your turns/i.test(m[1]!) ? "yourTurn" : "turn", maxPower: parseInt(m[2]!, 10) };

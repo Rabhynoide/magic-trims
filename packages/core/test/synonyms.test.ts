@@ -105,6 +105,8 @@ describe("synonymes de phrase", () => {
     for (const s of [...LINE_SYNONYMS, ...SENTENCE_SYNONYMS]) {
       const text = s.example;
       const unknown = /^(?:When|Whenever|At|Enchanted|Equipped) /.test(text) || /^[^.]*: /.test(text)
+        // Une capacité statique suivie d'un déclencheur (première carte piochée révélée) : une ligne de permanent, pas un sort.
+        || /\. Whenever /.test(text)
         ? parsePermanentAbilities(text, "Exemple", "Enchantment").unknown
         : parseSpellEffects(text, "Exemple").unknown;
       expect(unknown, s.id).toEqual([]);

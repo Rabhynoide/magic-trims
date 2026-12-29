@@ -266,6 +266,10 @@ function quantityDeBase(text: string, lastTarget: number): Amount | null {
   if (/^the number of colors of mana spent to cast (?:it|~|this spell)$/i.test(t)) return { q: { colorsSpent: true } };
   // Surgehacker Mech : « twice the number of Vehicles you control ».
   // Siegfried, Famed Swordsman : « twice the number of creature cards in your graveyard » (tout décompte objet, doublé).
+  if ((m = /^three times (the number of .+)$/i.exec(t))) {
+    const q = quantityOf(m[1]!, lastTarget);
+    return q && typeof q === "object" && ("perPermanent" in q || "q" in q) ? { ...q, times: (q.times ?? 1) * 3 } : null;
+  }
   if ((m = /^twice (the number of .+)$/i.exec(t))) {
     const q = countOf(m[1]!.replace(/^the number of /i, "")) ?? quantityOf(m[1]!, lastTarget);
     return q && typeof q === "object" && ("perPermanent" in q || "q" in q) ? { ...q, times: (q.times ?? 1) * 2 } : null;
@@ -624,6 +628,10 @@ export function thisWayOf(text: string): ThisWay | null {
     const rest = thisWayOf(sub[2]!);
     return rest ? { ...rest, types: [...(rest.types ?? []), sub[1]!] } : null;
   }
+  // Devouring Greed : « each Spirit sacrificed this way » ; Kaima : « each creature goaded this way ».
+  const sousType = /^([A-Z][a-z]+?)s? sacrificed this way$/.exec(text.trim());
+  if (sousType && !/^(?:Creature|Artifact|Enchantment|Land|Permanent|Planeswalker|Token)$/.test(sousType[1]!)) return { from: "battlefield", to: "graveyard", types: [sousType[1]!] };
+  if (/^creatures? goaded this way$/i.test(text.trim())) return { provoque: true, types: ["Creature"] };
   // Kaya's Wrath : « creatures you controlled that were destroyed this way » ; Ceaseless Conflict : « nontoken creature you controlled that was destroyed this way ».
   const controlled = /^(nontoken )?(\w+) you controlled that (?:was|were) (destroyed|exiled|sacrificed) this way$/i.exec(text.trim());
   if (controlled) {

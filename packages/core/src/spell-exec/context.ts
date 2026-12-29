@@ -7,7 +7,7 @@ import { V } from "../reducer-variables.js";
 import { rangsDepuis, type Effect, type PermanentFilter, type SpellEffects, type Target, type ThisWay, type TokenSpec, type Who, matchesCardInHand, matchesPermanent, resolveAmount, resoudreTypes, typeLineMatches, withThresholdBounds } from "../effects.js";
 import { type Duration } from "../effects-types.js";
 import { symbolesDepenses, isManaType } from "../mana.js";
-import { attackDefender, defendingPlayerOf, cardName, villainChoosers, currentTypeLine, emit, emitEnters, grantKeywords, log, moveCardTo, newInstance, opponentsOf, playersWithMoreLands, replaceDestruction, tokenCount, tokenReplacement, registerTokenData } from "../reducer.js";
+import { copiable, attackDefender, defendingPlayerOf, cardName, villainChoosers, currentTypeLine, emit, emitEnters, grantKeywords, log, moveCardTo, newInstance, opponentsOf, playersWithMoreLands, replaceDestruction, tokenCount, tokenReplacement, registerTokenData } from "../reducer.js";
 import { bloquerLaBande } from "../reducer-combat.js";
 import { askReplacementChoice } from "../replacement.js";
 import { ATTACKS_EACH_COMBAT } from "../text.js";
@@ -189,6 +189,8 @@ export interface MoveRecord {
   discarded?: boolean;
   /** Parley : carte révélée (sans changer de zone) par l'effet ; ne compte que pour « revealed this way ». */
   revealed?: boolean;
+  /** Kaima : provoquée (sans changer de zone) ; ne compte que pour « goaded this way ». */
+  provoque?: true;
   /** Ses couleurs (W, U, B, R, G) juste avant : « for each blue card exiled this way ». */
   colors?: string[];
   /** Ses valeurs juste avant (608.2h). */
@@ -212,6 +214,8 @@ export interface DebutCibles {
   blessees: (boolean | undefined)[];
   /** « If it was a token » : la cible était un jeton. */
   jetons: (boolean | undefined)[];
+  /** Saw in Half : ses valeurs copiables (707.2), notées seulement quand un effet en a besoin. */
+  copiables?: ({ dataId: string; faceIndex: number } | undefined)[];
 }
 
 export function debutDesCibles(g: GameState, targets: Target[], legal: boolean[]): DebutCibles {
@@ -389,7 +393,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         if ("mvDesCibles" in q) return debut.valeurs.reduce<number>((n, v) => n + (v ?? 0), 0);
         if ("creaturesMortesCeTour" in q) return mortesCeTour(g, caster).length;
         if ("milledMv" in q) return (state.milledThisWay ?? []).reduce((n, id) => n + (g.cards[id] ? (g.cardData[g.cards[id]!.cardId]?.manaValue ?? 0) : 0), 0);
-        if ("tappedThisWay" in q) return state.tappedThisWay ?? 0;
+        if ("tappedThisWay" in q) return state.tappedThisWay ?? source.engagesPourLeCout ?? 0;
         if ("playerCounter" in q) return caster.counters[q.playerCounter] ?? 0;
         if ("toGraveyardThisTurnOfEnchanted" in q) {
           const src = (ability ? g.cards[ability.sourceId] : undefined) ?? source;
@@ -564,6 +568,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
     });
   // 608.2h : les valeurs des cibles au début de la résolution, gardées si elle est interrompue par un choix.
   const debut = source.pause && repris ? source.pause.debut : debutDesCibles(g, targets, legal);
+  if (!debut.copiables && effects.some((e) => e.type === "copiesDeMoitie")) debut.copiables = targets.map((t, i) => (legal[i] && t.kind === "card" && g.cards[t.id]?.zone === "battlefield" ? copiable(g, g.cards[t.id]!) : undefined));
   const { infos: infosAtStart, valeurs: manaValueAtStart, lignes: typeLinesAtStart, stats: statsAtStart, controleurs: controllers } = debut;
   const controlledMatching = (filter: PermanentFilter) => caster.zones.battlefield.map((id) => g.cards[id]!).filter((c) => matchesPermanent(g, c, resoudreTypes(g, { ...filter, controller: "you" }, source, targets), caster.id)).map((c) => editCard(g, c.instanceId));
   // La source de la capacité (« ~ ») : modifiable d'emblée (copie à l'écriture), la résolution y écrit souvent (marqueurs, monstruosité…).
@@ -880,7 +885,7 @@ export function repriseDe(state: EffectState, suite: SpellEffects): Pick<NonNull
 }
 
 /** Les déplacements de l'effet `i` et des effets du même type juste avant lui (Terastodon : une destruction par cible). */
-function deplaces(state: EffectState, i: number): MoveRecord[] {
+export function deplaces(state: EffectState, i: number): MoveRecord[] {
   const found = [...(state.moves[i] ?? [])];
   for (let j = i - 1; j >= 0 && state.kinds[j] === state.kinds[i]; j--) found.unshift(...(state.moves[j] ?? []));
   return found;
@@ -895,7 +900,7 @@ export function movedThisWay(state: EffectState, w: ThisWay, sourceId?: string, 
   return [];
 }
 
-const fitsThisWay =
+export const fitsThisWay =
   (w: ThisWay, sourceId?: string, playerId?: PlayerId) =>
   (m: MoveRecord): boolean =>
     !(w.other && m.cardId === sourceId) &&
@@ -905,6 +910,8 @@ const fitsThisWay =
     (!w.destroyed || !!m.destroyed) &&
     (!w.discarded || !!m.discarded) &&
     !!w.revealed === !!m.revealed &&
+    !!w.provoque === !!m.provoque &&
+    !(w.tienOuJeton && m.controllerId !== playerId && !m.token) &&
     (!w.colors || w.colors.every((x) => !!m.colors?.includes(x))) &&
     (!w.from || m.from === w.from) &&
     (!w.to || m.to === w.to) &&
@@ -925,6 +932,12 @@ export function countThisWay(state: EffectState, w: ThisWay, sourceId?: string, 
       if (found.length > 0) return sets.some((x, k) => sets.indexOf(x) !== k) ? 1 : 0;
       continue;
     }
+    if (w.partage) {
+      const traits = (m: MoveRecord): string[] => (w.partage === "couleur" ? (m.colors ?? []) : (m.typeLine.split("—")[0]!.match(/\b(?:Artifact|Battle|Creature|Enchantment|Instant|Kindred|Land|Planeswalker|Sorcery)\b/g) ?? []));
+      if (found.length > 0) return found.some((m, k) => found.slice(k + 1).some((n) => traits(n).some((t) => traits(m).includes(t)))) ? 1 : 0;
+      continue;
+    }
+    if (w.auMoins !== undefined && found.length > 0) return found.length >= w.auMoins ? found.length : 0;
     if (found.length > 0) return avant + found.length;
   }
   return avant;

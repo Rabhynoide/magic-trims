@@ -10,7 +10,7 @@ import { matchesPermanent } from "./effects.js";
 import { thresholdValue, withThresholdBounds } from "./effects-match.js";
 import { sagaChapters } from "./triggers.js";
 import { manaSpentCondHolds } from "./statics-couts-alternatifs.js";
-import { type GraveyardReplace, cantEnterFrom, isModified, enterAsCopyOf, devourCount, marqueursDArrivee, marqueursDonnesAuSort, sharesCreatureType, playsTopRevealed, countersForbiddenOn, entersTapped, entersTappedForRad, entersPrepared, entersTappedByOthers, entersUntappedByOthers, extraEnterCounters, enterAsByOthers, entersInstead, entersWithCounters, kickConditionHolds, looksAtTop, staticsOf, staticsOfData, chooseTypeOf, choosePlayersOf, chooseOptionsOf, madnessCost, controls, mostCommonCreatureType, countValue, staticConditionHolds, typesDeCreature, typeChoisiEnCout } from "./statics.js";
+import { type GraveyardReplace, cantEnterFrom, isModified, enterAsCopyOf, devourCount, marqueursDevores, marqueursDArrivee, marqueursDonnesAuSort, sharesCreatureType, playsTopRevealed, countersForbiddenOn, entersTapped, entersTappedForRad, entersPrepared, entersTappedByOthers, entersUntappedByOthers, extraEnterCounters, enterAsByOthers, entersInstead, entersWithCounters, kickConditionHolds, looksAtTop, staticsOf, staticsOfData, chooseTypeOf, choosePlayersOf, chooseOptionsOf, madnessCost, controls, mostCommonCreatureType, countValue, staticConditionHolds, typesDeCreature, typeChoisiEnCout } from "./statics.js";
 import { addContinuousEffect, grantedAbilityTexts, forgetEffectsOn, nextTimestamp } from "./layers.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
 import { colorsOf, COMBAT_KEYWORDS, creatureStats, forceHorsJeu, hasKeyword, isCreature, motsClesDeBlessures, objectInfo } from "./combat.js";
@@ -434,7 +434,7 @@ export function moveCardTo(
   cardId: CardInstanceId,
   to: Zone,
   position: "top" | "bottom" | number,
-  options: { controllerId?: PlayerId | undefined; tapped?: boolean | undefined; faceDown?: boolean | undefined; /** « They're 2/2 Cyberman artifact creatures » : ses caractéristiques face cachée (708.2a). */ faceDownAs?: FaceDownAs | undefined; untapChoice?: boolean | undefined; copyDataId?: string | undefined; /** Capacités déclenchées données en arrivant (évocation) : couche 6, 613.1f. */ grantAbilities?: string[] | undefined } = {},
+  options: { /** Desertion : le sort contrecarré arrive sans avoir été lancé avec succès (608.3, 400.7). */ contrecarre?: true; controllerId?: PlayerId | undefined; tapped?: boolean | undefined; faceDown?: boolean | undefined; /** « They're 2/2 Cyberman artifact creatures » : ses caractéristiques face cachée (708.2a). */ faceDownAs?: FaceDownAs | undefined; untapChoice?: boolean | undefined; copyDataId?: string | undefined; /** Capacités déclenchées données en arrivant (évocation) : couche 6, 613.1f. */ grantAbilities?: string[] | undefined } = {},
 ): CardInstance {
   // 712.21c, 730.3c : l'effet qui a fait partir un permanent fusionné retrouve toutes ses cartes : elles font le même déplacement.
   const scission = V.scissions?.get(cardId);
@@ -629,7 +629,7 @@ export function moveCardTo(
   if (to === "battlefield" && from !== "battlefield" && from !== "stack" && !card.ability && !card.faceDown && !options.faceDown) {
     const devour = devourCount(g.cardData[options.copyDataId ?? card.cardId], options.copyDataId ? 0 : card.faceIndex);
     const who = options.controllerId ?? card.controllerId;
-    if (devour > 0) {
+    if (devour !== 0) {
       const fodder = Object.values(g.cards).filter((c) => c.zone === "battlefield" && c.controllerId === who && c.instanceId !== card.instanceId && isCreature(g, c));
       const chosen = fodder.filter((c) => askReplacementChoice(who, `${cardName(g, card)} (dévorer) : sacrifier ${cardName(g, c)} en arrivant ?`, [{ id: "yes", label: "Sacrifier", cardId: c.instanceId }, { id: "no", label: "Garder" }], "no") === "yes");
       let eaten = 0;
@@ -641,7 +641,7 @@ export function moveCardTo(
         eaten++;
         (card.devoured ??= []).push(line);
       }
-      if (eaten > 0) card.enterExtraCounters = [...(card.enterExtraCounters ?? []), { kind: "+1/+1", n: devour * eaten }];
+      if (eaten > 0) card.enterExtraCounters = [...(card.enterExtraCounters ?? []), { kind: "+1/+1", n: marqueursDevores(devour, eaten) }];
     }
   }
   // 616.1b, c : contrôleur et copie d'abord (Gather Specimens, Essence of the Wild) ; les autres remplacements d'arrivée sont lus
@@ -1042,6 +1042,7 @@ export function moveCardTo(
     delete card.hasDefense;
     delete card.defeatTriggered;
     delete card.regeneree;
+    delete card.regenerationSuite;
     delete card.protectorId;
     delete card.damage;
     delete card.deathtouched;
@@ -1332,7 +1333,7 @@ export function moveCardTo(
     // Sigarda's Splendor : « As this enchantment enters, note your life total. »
     if (!entered.faceDown && staticsOfData(g.cardData[entered.cardId], entered.faceIndex).some((st) => st.kind === "noteLifeOnEnter")) editCardOf(g, entered).notedLife = g.players[entered.controllerId]!.life;
     emettreMarqueursArrivee(g, entered);
-    emitEnters(g, entered, from === "stack", spellX, true, from, castFromHand);
+    emitEnters(g, entered, from === "stack" && !options.contrecarre, spellX, true, from, castFromHand);
   }
   if (exileLinkTo && g.cards[id]?.zone === "exile" && !g.cards[id]!.isToken) editCard(g, id).exiledWith = exileLinkTo;
   if (exileCounters.length > 0 && g.cards[id]?.zone === "exile") {
