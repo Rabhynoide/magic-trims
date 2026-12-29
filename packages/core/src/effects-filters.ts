@@ -379,7 +379,7 @@ function parsePermanentFilterCore(text: string): PermanentFilter | null {
     t = t.slice(0, withoutKw.index);
   }
   // « creature with flying ».
-  const withKw = / with (flying|reach|trample|haste|vigilance|deathtouch|lifelink|menace|first strike|double strike|hexproof|indestructible|defender|infect|wither|shroud|fear|intimidate|skulk|shadow|toxic|flash|prowess|annihilator)$/.exec(t);
+  const withKw = / with (flying|reach|trample|haste|vigilance|deathtouch|lifelink|menace|first strike|double strike|hexproof|indestructible|defender|infect|wither|shroud|fear|intimidate|skulk|shadow|toxic|flash|prowess|annihilator|flanking)$/.exec(t);
   if (withKw) {
     filter.withKeyword = withKw[1]!;
     t = t.slice(0, withKw.index);
@@ -550,6 +550,15 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
     if (!enQuestion[1]) return { types: ["creature"], notTypes: [], objets: enQuestion[2] ? ["event", "source"] : ["event"] };
     const inner = enQuestion[2] ? null : parsePermanentFilter(enQuestion[1]);
     return inner && { ...inner, attacheA: "event" };
+  }
+  // « those creatures » d'une attaque, réécrit par `lecteurs/attaque.ts` ; « creature that saddled it this turn ».
+  const duLot = /^(.+?) (in that attack|that (saddled|crewed) (?:it|~) this turn|attacking (?:that player|the same player or planeswalker|(your opponents and\/or planeswalkers they control)))$/i.exec(text.trim());
+  if (duLot) {
+    const inner = parsePermanentFilter(duLot[1]!);
+    if (!inner || inner.objets || inner.anyOf) return null;
+    if (duLot[3]) return { ...inner, objets: [/^s/i.test(duLot[3]) ? "selleurs" : "equipage"] };
+    if (/^in/i.test(duLot[2]!)) return { ...inner, objets: ["lot"] };
+    return { ...inner, attaque: duLot[4] ? "adversaires" : /that player$/i.test(duLot[2]!) ? "joueur" : "memeCible" };
   }
   // Ice Cream Kitty : « another creature or token ».
   if (/^creature or token$/i.test(text.trim())) return { types: [], notTypes: [], anyOf: [{ types: ["creature"], notTypes: [] }, { types: [], notTypes: [], token: true }] };

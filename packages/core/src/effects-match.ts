@@ -8,6 +8,7 @@ import { CARD_TYPES, COLORS, parsePermanentFilter } from "./effects-filters.js";
 import { parseAdditionalCost, parseCopyExcept } from "./effects-helpers.js";
 import { type Amount, type FilterThreshold, type GraveyardFilter, type PermanentFilter, type PlayerCount, type Quantity, type SpellEffects, type SpellFilter, type Target, type TargetSpec, cibleAuRang, rangCible, rangsFiables, specAt } from "./effects-types.js";
 import { parseSpellEffects } from "./effects.js";
+import { attaquantsDe, joueurDefenseur } from "./defenseur.js";
 import { objetsLies } from "./face-a-face.js";
 import { areTeammates } from "./modes.js";
 import { abilitiesOfCard } from "./triggers-acces.js";
@@ -229,6 +230,8 @@ function nomActuel(g: GameState, card: CardInstance): string | undefined {
   return (card.zone === "battlefield" ? stateOf(g, card).name : undefined) ?? g.cardData[card.cardId]?.faces?.[card.faceIndex]?.name ?? g.cardData[card.cardId]?.name;
 }
 
+const porteurDe = (g: GameState, source: CardInstance | undefined): CardInstance | undefined => (source?.ability ? g.cards[source.ability.sourceId] : source);
+
 /** Le permanent auquel la source (ou celle de la capacité) est attachée, ou l'était en partant (608.2h). */
 function hoteDe(g: GameState, source: CardInstance | undefined): string | undefined {
   const p = source?.ability ? g.cards[source.ability.sourceId] : source;
@@ -246,7 +249,18 @@ export function resoudreTypes(g: GameState, filter: PermanentFilter, source: Car
   }
   if (filter.objets) {
     const { objets, ...autres } = filter;
-    filter = { ...autres, ids: objets.flatMap((o) => (o === "hote" ? hoteDe(g, source) : o === "choisis" || o === "blesses" ? undefined : o === "event" ? source?.ability?.eventCardId : laCreature(g, source?.ability ? g.cards[source.ability.sourceId] : source)) ?? []) };
+    filter = { ...autres, ids: objets.flatMap((o) => (o === "hote" ? hoteDe(g, source) : o === "choisis" || o === "blesses" ? undefined : o === "event" ? source?.ability?.eventCardId : o === "lot" ? source?.ability?.batch : o === "selleurs" || o === "equipage" ? porteurDe(g, source)?.[o === "selleurs" ? "saddledBy" : "crewedBy"] : laCreature(g, source?.ability ? g.cards[source.ability.sourceId] : source)) ?? []) };
+  }
+  // « each creature defending player controls » (508.5) : ce joueur seul, pas tous les adversaires.
+  if (filter.defendingPlayer) {
+    const { defendingPlayer: _d, ...autres } = filter;
+    const joueur = joueurDefenseur(g, source);
+    filter = { ...autres, ids: joueur ? g.players[joueur]!.zones.battlefield.filter((id) => !autres.ids || autres.ids.includes(id)) : [] };
+  }
+  if (filter.attaque) {
+    const { attaque, ...autres } = filter;
+    const moi = source?.controllerId ?? "";
+    filter = { ...autres, ids: attaquantsDe(g, attaque, source, (id) => id !== moi && !areTeammates(g, id, moi)) };
   }
   // Tombstone Stairwell : les jetons que la source de la capacité a créés (la source peut avoir quitté le champ de bataille : son identifiant reste).
   if (filter.createdWithSource) {
@@ -696,7 +710,7 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
   }
   if (card.zone === "graveyard" && !spec.choice && graveyardsUntargetable(g)) return false;
   if (card.zone === "battlefield") {
-    if (spec.permanent && (spec.permanent.chosenType || spec.permanent.couleurChoisie || spec.permanent.partage || spec.permanent.face || spec.permanent.saufHote || spec.permanent.sansNom === "~" || spec.permanent.named === "~" || spec.permanent.objets?.includes("hote") || spec.permanent.anyOf?.some((f) => f.face))) spec = { ...spec, permanent: resoudreTypes(g, spec.permanent, sourceId ? g.cards[sourceId] : undefined) };
+    if (spec.permanent && (spec.permanent.chosenType || spec.permanent.couleurChoisie || spec.permanent.partage || spec.permanent.face || spec.permanent.saufHote || spec.permanent.sansNom === "~" || spec.permanent.named === "~" || spec.permanent.objets?.some((o) => o !== "event" && o !== "source" && o !== "choisis" && o !== "blesses") || spec.permanent.attaque || spec.permanent.anyOf?.some((f) => f.face))) spec = { ...spec, permanent: resoudreTypes(g, spec.permanent, sourceId ? g.cards[sourceId] : undefined) };
     if (!spec.permanent || !matchesPermanent(g, card, spec.permanent.threshold ? withThresholdBounds(spec.permanent, thresholdValue(g, spec.permanent.threshold.amount, casterId, sourceId, xValue)) : spec.permanent, casterId)) return false;
     if (spec.crewedIt) {
       const src = sourceId ? g.cards[sourceId] : undefined;
@@ -705,11 +719,7 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
     }
     if (spec.plusPetiteValeur && spec.permanent && Object.values(g.cards).some((k) => k.zone === "battlefield" && objectInfo(g, k).manaValue < objectInfo(g, card).manaValue && matchesPermanent(g, k, spec.permanent!, casterId))) return false;
     if (spec.eventPlayer && card.controllerId !== (sourceId ? g.cards[sourceId]?.ability?.eventPlayerId : undefined)) return false;
-    if (spec.permanent.defendingPlayer) {
-      const src = sourceId ? g.cards[sourceId] : undefined;
-      const perm = src?.ability ? g.cards[src.ability.sourceId] : src;
-      if (!perm || g.combat?.attackers[perm.instanceId] !== card.controllerId) return false;
-    }
+    if (spec.permanent.defendingPlayer && joueurDefenseur(g, sourceId ? g.cards[sourceId] : undefined) !== card.controllerId) return false;
     if (spec.permanent.powerAtMostSource) {
       const src = sourceId ? g.cards[sourceId] : undefined;
       const perm = src?.ability ? g.cards[src.ability.sourceId] : src;

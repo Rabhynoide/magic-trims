@@ -166,7 +166,7 @@ export function resolveAbility(g: GameState, card: CardInstance): void {
       avecPoseur(card.controllerId, () => addCounters(g, source, "age", 1));
       ability.aged = true;
     }
-    const payerId = trigger.unless.payer === "event" ? ability.eventPlayerId : trigger.unless.payer === "defending" ? defendingPlayerOf(g, ability.sourceId, card.controllerId) : trigger.unless.payer === "eventController" ? (ability.eventCardId ? g.cards[ability.eventCardId]?.controllerId : undefined) : card.controllerId;
+    const payerId = trigger.unless.payer === "event" ? ability.eventPlayerId : trigger.unless.payer === "defending" ? defendingPlayerOf(g, card, card.controllerId) : trigger.unless.payer === "eventController" ? (ability.eventCardId ? g.cards[ability.eventCardId]?.controllerId : undefined) : card.controllerId;
     if (payerId && !g.players[payerId]!.hasConceded) {
       ability.awaitingDecision = true;
       if (payerId !== card.controllerId) ability.decider = payerId;

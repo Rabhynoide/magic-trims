@@ -117,7 +117,7 @@ export type EffectPart1 =
   /** Desdemona : « … gains escape until end of turn. The escape cost is equal to its mana cost plus exile N other cards from your graveyard » (702.138). */
   | { type: "grantEscape"; target: number; exile: number }
   /** Snapcaster Mage : « target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost » (702.34). */
-  | { type: "grantFlashback"; target: number }
+  | { type: "grantFlashback"; target: number; /** The Fugitive Doctor : « gains flashback {2}{R}{G} ». */ cout?: string }
   /** Past in Flames, Will of the Jeskai, Backdraft Hellkite : « Each instant and sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. »
    *  (611.2c : seulement les cartes présentes à la résolution). */
   | { type: "grantFlashbackAll"; types: string[] }

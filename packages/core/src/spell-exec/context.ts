@@ -639,7 +639,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
       return p && !p.hasConceded ? [p] : [];
     }
     if (who === "defending") {
-      const d = defendingPlayerOf(g, ability?.sourceId, caster.id);
+      const d = defendingPlayerOf(g, source, caster.id);
       const p = d ? g.players[d] : undefined;
       return p && !p.hasConceded ? [p] : [];
     }
@@ -665,6 +665,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
       return apnap((d.adversaires ? opponentsOf(g, caster.id) : g.turnOrder.map((id) => g.players[id]!)).filter((p) => !p.hasConceded && (d.main ? !!state.mainsJetees?.includes(p.id) : compte(p) >= (d.moins ?? 1)) !== !!d.not));
     }
     if ("votants" in who) return [...(who.toi ? [caster] : []), ...votantsDe(who.votants)];
+    if ("sansControle" in who) return apnap(opponentsOf(g, caster.id).filter((p) => !p.hasConceded && !p.zones.battlefield.some((id) => matchesPermanent(g, g.cards[id]!, who.sansControle, p.id))));
     if ("sansVote" in who) return apnap(g.turnOrder.map((id) => g.players[id]!).filter((p) => !p.hasConceded && !(state.votes?.[p.id] ?? 0)));
     if ("villain" in who) return villainChoosers(g, source, who);
     if ("opponentsExcept" in who) {

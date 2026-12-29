@@ -419,8 +419,8 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       let c = legal[effect.target] ? card(effect.target) : undefined;
       if (!c || c.zone !== "graveyard") break;
       c = editCardOf(g, c);
-      c.flashbackGrant = { turn: g.turn.number };
-      log(g, null, `${cardName(g, c)} gagne la rétrospective (flashback) jusqu'à la fin du tour (son coût de mana).`);
+      c.flashbackGrant = { turn: g.turn.number, ...(effect.cout ? { cout: effect.cout } : {}) };
+      log(g, null, `${cardName(g, c)} gagne la rétrospective (flashback) jusqu'à la fin du tour (${effect.cout ?? "son coût de mana"}).`);
       break;
     }
     case "grantFlashbackAll": {
@@ -1830,7 +1830,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
             if (c.zone === "battlefield") noteObject(c.instanceId);
             // Arthur : arrive engagée et attaquante (508.4) ; son contrôleur choisit le joueur attaqué.
             if (pick.attacking && c.zone === "battlefield" && g.combat) {
-              const defender = attackDefender(g, ability?.sourceId, caster.id, name);
+              const defender = pick.contreLui && ability?.eventPlayerId ? ability.eventPlayerId : attackDefender(g, ability?.sourceId, caster.id, name);
               if (defender) g.combat.attackers[c.instanceId] = defender;
             }
             if (pick.counter) addCounters(g, c, pick.counter, 1);

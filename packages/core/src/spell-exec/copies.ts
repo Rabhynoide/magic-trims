@@ -96,7 +96,7 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       for (const i of effect.each ? rangsDepuis(targets, effect.target) : [effect.target]) {
         const vise = card(i);
         if (!vise || vise.zone !== "battlefield") continue;
-        creerJetonsCopies(c, copiable(g, vise), { nombre: effect.siSousType?.sousTypes.some((t) => matchesPermanent(g, vise, { types: [], notTypes: [], subtype: t }, caster.id)) ? effect.siSousType.nombre : effect.count === undefined ? 1 : amountOf(effect.count), except: effect.except, haste: effect.gainsHaste, duration: effect.duration, tapped: effect.tapped, attaque: effect.attacking });
+        creerJetonsCopies(c, copiable(g, vise), { nombre: effect.siSousType?.sousTypes.some((t) => matchesPermanent(g, vise, { types: [], notTypes: [], subtype: t }, caster.id)) ? effect.siSousType.nombre : effect.count === undefined ? 1 : amountOf(effect.count), except: effect.except, haste: effect.gainsHaste, duration: effect.duration, tapped: effect.tapped, attaque: effect.contreLui && ability?.eventPlayerId ? { joueur: ability.eventPlayerId } : effect.attacking });
       }
       break;
     }
@@ -473,6 +473,11 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
         instance.isToken = true;
         instance.summoningSick = true;
         caster.zones.battlefield.push(instance.instanceId);
+        if (effect.attacking) {
+          instance.tapped = true;
+          const contre = isCreature(g, instance) ? attackDefender(g, self?.instanceId, caster.id, cardName(g, instance)) : undefined;
+          if (contre && g.combat) g.combat.attackers[instance.instanceId] = contre;
+        }
         emitEnters(g, instance);
         log(g, null, `${caster.name} peuple : un jeton copie de ${cardName(g, tok)}.`);
       }

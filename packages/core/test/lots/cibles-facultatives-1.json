@@ -1,7 +1,7 @@
 {
  "lot": "cibles-facultatives-1",
  "titre": "Cibles facultatives, lot 1 : « up to N target … »",
- "moteur": 317,
+ "moteur": 318,
  "cartes": [
   {
    "carte": {
@@ -4831,10 +4831,12 @@
            "types": [
             "creature"
            ],
-           "notTypes": []
+           "notTypes": [],
+           "objets": [
+            "equipage"
+           ]
           },
-          "upTo": true,
-          "crewedIt": true
+          "upTo": true
          }
         ],
         "effects": [

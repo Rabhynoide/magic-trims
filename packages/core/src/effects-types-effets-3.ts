@@ -122,7 +122,7 @@ export type EffectPart3 =
    * Affronter un adversaire choisi (Lash Out) : chacun révèle la carte du dessus de sa bibliothèque, puis choisit de la laisser
    * dessus ou de la mettre dessous ; on gagne si sa valeur de mana est plus grande. `optional` : « you may clash ».
    */
-  | { type: "clash"; optional?: boolean }
+  | { type: "clash"; optional?: boolean; /** Marvo : « clash with defending player ». */ avec?: "defending" }
   /** Vote (701.38) : « starting with you, each player votes for grace or condemnation » ; chacun vote à son tour (Magister of Worth). */
   | {
       type: "vote";
@@ -203,7 +203,7 @@ export type EffectPart3 =
    */
   | { type: "copyForEachOtherTarget"; target: number }
   /** Peupler (701.30) : créer un jeton copie d'un jeton de créature que l'on contrôle, choisi à la résolution (Rootborn Defenses). */
-  | { type: "populate" }
+  | { type: "populate"; /** Ghired : « The token enters tapped and attacking » (508.4). */ attacking?: true }
   /**
    * The Pieces Are Coming Together : « Artifact spells you cast this turn cost {2} less to cast » : une réduction de coût du lanceur,
    * jusqu'à la fin du tour (effet continu d'un sort ou d'une capacité résolus, 611.2).

@@ -97,7 +97,7 @@ export type TriggerEvent =
   | { type: "cast"; playerId: PlayerId; cardId: CardInstanceId; typeLine: string; spell?: CastRecord; copied?: boolean }
   | { type: "attacks"; cardId: CardInstanceId; /** Première déclaration de cette créature en attaquant ce tour (« attacks for the first time each turn »). */ first?: boolean }
   /** Les attaquants sont déclarés (« whenever you attack », « an opponent attacks you with two or more creatures ») : `attackers` → joueur attaqué. */
-  | { type: "attackDeclared"; playerId: PlayerId; attackers: Record<CardInstanceId, PlayerId> }
+  | { type: "attackDeclared"; playerId: PlayerId; attackers: Record<CardInstanceId, PlayerId>; /** La plus grande force totale déjà déclarée attaquante ce tour par ce joueur, avant celle-ci. */ forceAvant?: number }
   /** 508.3e « Whenever you attack a player » : une fois par joueur attaqué (pas un planeswalker ni une bataille) ; `playerId` = le joueur attaqué. */
   | { type: "playerAttacked"; playerId: PlayerId; attackerId: PlayerId; /** Les attaquants déclarés contre ce joueur (Akiri : « with one or more equipped creatures »). */ cardIds?: CardInstanceId[] }
   /** Un remplacement de mise au cimetière de ce permanent a exilé une carte (Valentin). */

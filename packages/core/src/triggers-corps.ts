@@ -1,5 +1,6 @@
 import { corpsPeutPayer } from "./lecteurs/peut-payer.js";
 import { corpsChapitres } from "./lecteurs/chapitres.js";
+import { corpsAttaque } from "./lecteurs/attaque.js";
 import { corpsDefausse } from "./lecteurs/defausse.js";
 import { corpsEntretien } from "./lecteurs/entretien.js";
 import { corpsEquipement } from "./lecteurs/equipement.js";
@@ -138,7 +139,7 @@ export function parseTriggerBody(text: string): ReturnType<typeof lireCorps> {
   if (defausse) return { effects: defausse, optional: false };
   if (lu && lu.effects.unknown.length === 0) return lu;
   // Début d'entretien (lecteurs/entretien.ts) : corps réécrit, ou ce que fait « that player ».
-  return corpsEntretien(text, parseTriggerBody) ?? lu;
+  return corpsEntretien(text, parseTriggerBody) ?? corpsAttaque(text, parseTriggerBody) ?? lu;
 }
 
 function lireCorps(text: string): { effects: SpellEffects; optional: boolean; payMana?: string; payMax?: Amount; payLife?: number; unless?: Unless } | null {

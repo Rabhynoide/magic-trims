@@ -226,6 +226,8 @@ export interface DigPick {
   /** `cast` : « You may cast a spell from among them without paying its mana cost » (Aetherworks Marvel), pendant la résolution (608.2g). */
   to: "hand" | "battlefield" | "cast";
   tapped?: boolean;
+  /** Owlbear Cub : « tapped and attacking that player » : le joueur de l'événement, sans choix (508.4). */
+  contreLui?: true;
   /** « with an indestructible counter on it » */
   counter?: string;
   /** Sylvan Messenger : « Put all Elf cards revealed this way into your hand » (pas de choix, toutes les cartes du type). */

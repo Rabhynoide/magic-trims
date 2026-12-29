@@ -4,7 +4,7 @@ import { halve } from "./effects-match.js";
 import { isCreature } from "./combat.js";
 import { type PlayerState } from "./types.js";
 import { NO_CREATURE_VOTE, NO_EXTRA_VOTE, VILLAIN_OPTIONS, WORD_OPTION, apnapRank, clashBottomKey, clashOpponentKey, clashResultKey, confirmKey, copyPerCreatureOptions, objetsDuVote, discardPlayerKey, sacrificeKey, sacrificeOrder, villainExtraTimes, villainFacingKey, villainFacingPlayers, villainKey, voteKey, voteOptionsFor, voteParticipants } from "./reducer-effets.js";
-import { atBottomRoom, cardName, drawFirstCount, log, names, plural, ventureOptions } from "./reducer-divers.js";
+import { atBottomRoom, cardName, defendingPlayerOf, drawFirstCount, log, names, plural, ventureOptions } from "./reducer-divers.js";
 import { addRevealed, announceReveal } from "./reducer-instances.js";
 import { moveCardTo } from "./reducer-zones.js";
 import { opponentsOf } from "./reducer-degats.js";
@@ -303,7 +303,8 @@ export function choixJoueurs(c: ContexteChoix, effect: Effect, index: number): b
     const finish = (result: string[]) => {
       card.choices = { ...(card.choices ?? {}), [index]: [], [clashResultKey(index)]: result };
     };
-    const opps = opponentsOf(g, controller.id).filter((p) => !p.hasConceded);
+    const contre = effect.avec ? defendingPlayerOf(g, card, controller.id) : undefined;
+    const opps = opponentsOf(g, controller.id).filter((p) => !p.hasConceded && (!effect.avec || p.id === contre));
     const oppKey = clashOpponentKey(index);
     if (!card.choices?.[oppKey]) {
       if (opps.length === 0) {

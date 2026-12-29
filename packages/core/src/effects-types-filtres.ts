@@ -439,7 +439,9 @@ export interface PermanentFilter {
    * retenus par `choisirPermanents` plus tôt dans la même résolution (`lecteurs/permanents-choisis.ts`) ; `blesses` : « dealt damage this way », ceux que la source
    * vient de blesser ; résolu en `ids`.
    */
-  objets?: ("event" | "source" | "choisis" | "blesses" | /** Betrothed of Fire : « Sacrifice enchanted creature » (coût) : le permanent auquel la source est attachée. */ "hote")[];
+  objets?: ("event" | "source" | "choisis" | "blesses" | /** Betrothed of Fire : « Sacrifice enchanted creature » (coût) : le permanent auquel la source est attachée. */ "hote" | /** « those creatures » : le lot de l'événement (« one or more creatures attack »). */ "lot" | /** « creature that saddled / crewed it this turn » (702.171c, 702.122d). */ "selleurs" | "equipage")[];
+  /** « attacking that player », « attacking your opponents and/or planeswalkers they control » (508.1b) ; résolu en `ids`. */
+  attaque?: import("./defenseur.js").CibleDAttaque;
   /** Kjeldoran Pride : « other than enchanted creature » : pas l'hôte de la source ; résolu en `saufIds`. */
   saufHote?: true;
   /** Aucun de ces objets (`saufHote` résolu). */

@@ -10,6 +10,7 @@ import { matchesPermanent } from "./effects-match.js";
 import { parsePermanentFilterText } from "./effects.js";
 import { areTeammates } from "./modes.js";
 import { creatureStats } from "./combat.js";
+import { reecrireLigneAttaque } from "./lecteurs/attaque.js";
 import { reecrireLigneEntretien } from "./lecteurs/entretien.js";
 import { parseStaticCondition, staticConditionHolds, type StaticCondition } from "./statics.js";
 import { lastKnownMatches } from "./trigger-pieces.js";
@@ -35,7 +36,11 @@ export type SiDeclencheur = (
   /** Suppressor Skyguard : « if that player has another opponent who isn't being attacked » (508.1b : un planeswalker ou une bataille attaqués ne comptent pas). */
   | { de: "adversaireNonAttaque" }
   /** Sword Coast Sailor : « Whenever this creature attacks a player, if no opponent has more life than that player, … » : aucun adversaire du contrôleur n'a plus de PV que le joueur attaqué. */
-  | { de: "attaqueLePlusHaut" }
+  | { de: "attaqueLePlusHaut"; /** Scourge of the Throne : « the player with the most life or tied for most life » : parmi tous les joueurs. */ tous?: true }
+  /** Breena : « if that opponent has more life than another of your opponents ». */
+  | { de: "plusDeVieQuUnAutre" }
+  /** Adrestia : « if an Assassin crewed it this turn » (la source). */
+  | { de: "pilotee"; filtre: PermanentFilter }
   /** « if it has greater power or toughness than ~ », « if that creature's power is greater than ~'s ». */
   | { de: "plusFort"; endurance?: true }
   /** Comment l'objet de l'événement a été lancé : « if you cast it from your hand », « if it wasn't cast », « if at least four mana was spent to cast it », « if that spell was kicked ». */
@@ -54,7 +59,7 @@ const NOMBRES: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, fiv
 export function relireDeclencheur(tilde: string, lire: Lire): TriggeredAbility[] | null {
   const m = /^(When|Whenever|At) (.+)$/s.exec(tilde);
   if (!m) return null;
-  const reecrite = reecrireLigneEntretien(tilde);
+  const reecrite = reecrireLigneAttaque(reecrireLigneEntretien(tilde));
   if (reecrite !== tilde) return lireLigne(reecrite, lire);
   const mot = m[1]!;
   const suite = m[2]!;
@@ -255,6 +260,12 @@ export function lireSi(texte: string, evenement: string, c: TriggerCondition): S
   if (AVEC_JOUEUR.has(c.on) && /^it(?:'s not| is not| isn't) (?:that player's|their) turn$/i.test(t)) return [{ de: "joueur", cond: { kind: "not", cond: { kind: "self", state: "yourTurn" } } }];
   if (c.on === "attack" && /^that player has another opponent who isn't being attacked$/i.test(t)) return [{ de: "adversaireNonAttaque" }];
   if (c.on === "combat" && c.attacks && !c.blocks && /^no opponent has more life than that player$/i.test(t)) return [{ de: "attaqueLePlusHaut" }];
+  if (c.on === "combat" && c.attacks && soi && /^it's attacking the player with the most life or tied for most life$/i.test(t)) return [{ de: "attaqueLePlusHaut", tous: true }];
+  if (c.on === "evenement" && c.quoi.ev === "assaut" && c.quoi.cible === "adversaire" && /^that opponent has more life than another of your opponents$/i.test(t)) return [{ de: "plusDeVieQuUnAutre" }];
+  if (soi && (m = /^(an? .+) crewed it this turn$/i.exec(t))) {
+    const filtre = parsePermanentFilterText(m[1]!.replace(/^an? /i, ""));
+    return filtre && [{ de: "pilotee", filtre }];
+  }
   if (/^(?:that player|they) /i.test(t) && !/\bopponents?\b/i.test(t)) {
     if (!AVEC_JOUEUR.has(c.on)) return null;
     const cond = parseStaticCondition(enVous(t));
@@ -409,8 +420,14 @@ function unSiTient(g: GameState, s: SiDeclencheur, ctx: ContexteSi): boolean {
     case "attaqueLePlusHaut": {
       const attaquant = ctx.eventCardId ?? ctx.sourceId;
       const attaque = g.players[g.combat?.attackers[attaquant] ?? g.combat?.formerAttackers?.[attaquant] ?? ""];
-      return !!attaque && g.turnOrder.every((id) => id === ctx.controllerId || areTeammates(g, id, ctx.controllerId) || g.players[id]!.hasConceded || g.players[id]!.life <= attaque.life);
+      return !!attaque && g.turnOrder.every((id) => (!s.tous && (id === ctx.controllerId || areTeammates(g, id, ctx.controllerId))) || g.players[id]!.hasConceded || g.players[id]!.life <= attaque.life);
     }
+    case "plusDeVieQuUnAutre": {
+      const vise = g.players[ctx.eventPlayerId ?? ""];
+      return !!vise && g.turnOrder.some((id) => id !== vise.id && id !== ctx.controllerId && !areTeammates(g, id, ctx.controllerId) && !g.players[id]!.hasConceded && g.players[id]!.life < vise.life);
+    }
+    case "pilotee":
+      return (ici?.crewedBy ?? []).some((id) => !!g.cards[id] && matchesPermanent(g, g.cards[id]!, s.filtre, ctx.controllerId));
     case "adversaireNonAttaque": {
       const attaquant = ctx.eventPlayerId;
       if (!attaquant) return false;

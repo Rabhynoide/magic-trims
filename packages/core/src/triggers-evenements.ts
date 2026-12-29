@@ -15,6 +15,7 @@ import { colorsOf } from "./combat.js";
 import { filtreDeCarteAuChoix, parsePermanentFilter } from "./effects-filters.js";
 import { matchesCardInHand, matchesPermanent, permanentMatches } from "./effects-match.js";
 import type { Effect, PermanentFilter } from "./effects-types.js";
+import { lireAssaut, lotsDAssaut, type Assaut } from "./evenement-assaut.js";
 import { areTeammates } from "./modes.js";
 import { cardTypeLine, isRingBearer, parseStaticCondition } from "./statics.js";
 import { needsBattlefield, parseSubject, precisionsTiennent, type ConditionPieces } from "./trigger-pieces.js";
@@ -69,6 +70,8 @@ export type Evenement =
   | { ev: "attache"; aura: Objet; hote: Objet }
   /** Arthur, Marigold Knight : « ~ and at least one other creature attack » ; Merry : « you attack with ~ and another legendary creature ». */
   | { ev: "avecAutres"; attache?: true; min: number; autres: PermanentFilter }
+  /** Une déclaration d'attaquants vue comme un tout (`evenement-assaut.ts`). */
+  | Assaut
   /** Party Dude : « one or more of your opponents are attacked ». */
   | { ev: "attaques" }
   /** Icewrought Sentry : « you tap an untapped creature an opponent controls » : l'effet d'un de tes sorts ou capacités (ou un coût) l'engage. */
@@ -168,7 +171,7 @@ export function lireEvenement(t: string, lire: (t: string) => TriggerCondition |
   // Party Dude : une fois pour toute la déclaration (603.2c).
   if (/^one or more of your opponents are attacked$/i.test(t)) return evt({ ev: "attaques" });
   if ((m = /^(one|two|three|four) or more creatures attack( you)?$/i.exec(t))) return { on: "attack", whose: "any", min: NOMBRES[m[1]!.toLowerCase()]!, ...(m[2] ? { defender: "you", playerOnly: true } : {}) };
-  if ((m = /^(~|equipped creature) and at least (one|two|three) other (.+?) attack$/i.exec(t))) {
+  if ((m = /^(~|equipped creature) and at least (one|two|three) (?:other )?(.+?) attack$/i.exec(t))) {
     const autres = parsePermanentFilter(m[3]!.replace(/s$/, ""));
     return autres ? evt({ ev: "avecAutres", ...(m[1] === "~" ? {} : { attache: true }), min: NOMBRES[m[2]!.toLowerCase()]!, autres }) : null;
   }
@@ -176,6 +179,8 @@ export function lireEvenement(t: string, lire: (t: string) => TriggerCondition |
     const autres = parsePermanentFilter(m[1]!);
     return autres ? evt({ ev: "avecAutres", min: 1, autres }) : null;
   }
+  const assaut = lireAssaut(t);
+  if (assaut) return evt(assaut);
   if (/^equipped creature attacks the player with the most life or tied for most life$/i.test(t)) return { on: "combat", attacks: true, blocks: false, attached: true, defender: "mostLife" };
   if ((m = /^(.+?) phases (in|out)$/i.exec(t))) {
     const o = objet(m[1]!);
@@ -411,6 +416,8 @@ export function evenementTient(g: GameState, c: Condition, event: TriggerEvent, 
       return event.type === (q.sens === "in" ? "phasedIn" : "phasedOut") && objetOk(g, q.objet, event.cardId, source);
     case "attaques":
       return event.type === "playerAttacked" && joueurOk(g, "opponent", moi, event.playerId);
+    case "assaut":
+      return event.type === "attackDeclared" && lotsDAssaut(g, q, event, source).length > 0;
     case "engage":
       return event.type === "tapped" && event.by === moi && objetOk(g, q.objet, event.cardId, source);
     case "sacrifie":
