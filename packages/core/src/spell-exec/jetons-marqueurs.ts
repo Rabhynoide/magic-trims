@@ -125,6 +125,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         emblem.revealedTo = [...g.turnOrder];
         // Oko, Shadowmoor Scion : « Choose a creature type. You get an emblem with "Creatures you control of the chosen type …" ».
         if (source.chosenType && /\bchosen type\b/i.test(effect.text)) emblem.chosenType = source.chosenType;
+        if (self?.zone === "battlefield" && /~/.test(effect.text)) emblem.regleDe = { id: self.instanceId, moves: self.moves ?? 0 };
         // Capacité retardée à durée (603.7) : elle disparaît au début du prochain tour du lanceur.
         if (effect.duration === "untilYourNextTurn") {
           emblem.expiresTurnOf = caster.id;
@@ -349,7 +350,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       break;
     }
     case "poison": {
-      for (const p of whoOf(effect.who)) givePoison(g, p.id, effect.jusqua !== undefined ? Math.max(0, effect.jusqua - (p.poison ?? 0)) : effect.count);
+      for (const p of whoOf(effect.who)) givePoison(g, p.id, effect.jusqua !== undefined ? Math.max(0, effect.jusqua - (p.poison ?? 0)) : amountOf(effect.count));
       break;
     }
     case "counterTweak": {

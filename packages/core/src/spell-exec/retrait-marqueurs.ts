@@ -80,7 +80,7 @@ export function applyRetraitMarqueursEffect(c: EffectContext, effect: Effect): b
   if (effect.ouMettre) {
     for (const p of porteurs)
       for (const k of effect.chaqueSorte ? p.sortes() : [sorte!]) {
-        const retirable = p.combien(k) > 0;
+        const retirable = !effect.sansRetirer && p.combien(k) > 0;
         const garder = p.ami !== GENANTS.has(k);
         const choix = retirable ? askReplacementChoice(caster.id, `${sourceName} : marqueur ${counterLabel(k)} sur ${p.nom()}`, [{ id: "mettre", label: "En mettre un" }, { id: "retirer", label: "En retirer un" }], garder ? "mettre" : "retirer") : "mettre";
         if (choix === "retirer") {

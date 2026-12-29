@@ -11,6 +11,7 @@ import { parsePermanentFilterText } from "./effects.js";
 import { areTeammates } from "./modes.js";
 import { creatureStats } from "./combat.js";
 import { reecrireLigneAttaque } from "./lecteurs/attaque.js";
+import { reecrireLigneCombat } from "./lecteurs/blessures-de-combat.js";
 import { reecrireLigneEntretien } from "./lecteurs/entretien.js";
 import { parseStaticCondition, staticConditionHolds, type StaticCondition } from "./statics.js";
 import { lastKnownMatches } from "./trigger-pieces.js";
@@ -59,7 +60,7 @@ const NOMBRES: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, fiv
 export function relireDeclencheur(tilde: string, lire: Lire): TriggeredAbility[] | null {
   const m = /^(When|Whenever|At) (.+)$/s.exec(tilde);
   if (!m) return null;
-  const reecrite = reecrireLigneAttaque(reecrireLigneEntretien(tilde));
+  const reecrite = reecrireLigneCombat(reecrireLigneAttaque(reecrireLigneEntretien(tilde)));
   if (reecrite !== tilde) return lireLigne(reecrite, lire);
   const mot = m[1]!;
   const suite = m[2]!;

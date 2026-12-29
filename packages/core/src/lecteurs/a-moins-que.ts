@@ -130,7 +130,7 @@ function texteFr(k: ResolutionCost, brut: string): string {
     k.sacrifice && `sacrifier ${pluriel(k.sacrifice.count, permanentLabel(k.sacrifice.filter))}`,
     k.discard && `défausser ${pluriel(k.discard.count, "carte")}${k.discard.type ? ` (${TYPES_FR[k.discard.type.toLowerCase()] ?? k.discard.type})` : k.discard.filter ? ` (${permanentLabel(k.discard.filter)})` : k.discard.subtype ? ` (${k.discard.subtype})` : ""}`,
     k.tapOthers && `engager ${pluriel(k.tapOthers.count, permanentLabel(k.tapOthers.filter))}`,
-    k.exileFromGraveyard && `exiler ${pluriel(k.exileFromGraveyard.count, "carte")} de son cimetière`,
+    k.exileFromGraveyard && (k.exileFromGraveyard.sousBibliotheque ? `mettre ${pluriel(k.exileFromGraveyard.count, "carte")} de son cimetière au-dessous de sa bibliothèque` : `exiler ${pluriel(k.exileFromGraveyard.count, "carte")} de son cimetière`),
     k.removeCounter && `retirer ${pluriel(k.removeCounter.count, "marqueur")}`,
     k.removeCounterFrom && "retirer un marqueur d'un permanent que l'on contrôle",
     k.life && `payer ${k.life} PV`,

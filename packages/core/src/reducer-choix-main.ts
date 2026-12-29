@@ -300,6 +300,7 @@ export function choixMain(c: ContexteChoix, effect: Effect, index: number): bool
       const d = g.cardData[g.cards[id]!.cardId];
       const t = d?.faces?.[0]?.typeLine ?? d?.typeLine ?? "";
       if (effect.maxMvSelfPower && (d?.manaValue ?? 0) > (source?.zone === "battlefield" && isCreature(g, source) ? creatureStats(g, source).power : 0)) return false;
+      if (effect.maxMvEvent && (d?.manaValue ?? 0) > (card.ability?.eventAmount ?? 0)) return false;
       // « permanent card » : un éphémère ou un rituel n'est jamais une carte de permanent (110.1, 400.4a).
       if (effect.filter) return !/^(?:Instant|Sorcery)\b/.test(t.replace(/^(?:Tribal |Kindred )/, "")) && matchesCardInHand(g, g.cards[id]!, resoudreTypes(g, effect.filter, card), controller.id, card.instanceId);
       if (effect.land) return /\bLand\b/.test(t);

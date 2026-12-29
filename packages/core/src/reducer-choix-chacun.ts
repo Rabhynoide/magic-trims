@@ -1,5 +1,6 @@
 import { fouillable, opponentSacrificeBlocked, sacrifiables } from "./statics.js";
 import { counterLabel } from "./counters.js";
+import { filtreVuDe } from "./effects-match.js";
 import { matchesPermanent, permanentLabel, resoudreTypes, type Effect } from "./effects.js";
 import { creatureStats, isCreature } from "./combat.js";
 import { CREATURE_TYPE_OPTION, apnapRank, creatureTypesInGame, eachCounterKey, eachSearchKey, keepSeatKey, sacrificeKey, sacrificeOrder, typeReturnKey } from "./reducer-effets.js";
@@ -70,7 +71,7 @@ export function choixChacun(c: ContexteChoix, effect: Effect, index: number): bo
       // Pay Tribute to Me : « each opponent sacrifices a creature …. If …, each opponent sacrifices another creature » : les sacrifices ont lieu
       // l'un après l'autre (608.2c) ; un permanent déjà choisi pour un sacrifice précédent de la même résolution ne peut pas l'être encore.
       const already = new Set(c.effects.slice(0, index).flatMap((e, j) => (e.type === "sacrificeMany" ? Array.from({ length: 10 }, (_, s) => card.choices?.[sacrificeKey(j, s)] ?? []).flat() : [])));
-      let options = p.zones.battlefield.filter((id) => !already.has(id) && matchesPermanent(g, g.cards[id]!, effect.filter, p.id));
+      let options = p.zones.battlefield.filter((id) => !already.has(id) && matchesPermanent(g, g.cards[id]!, filtreVuDe(effect.filter, controller.id), p.id));
       // Crackling Doom : seules les créatures de plus grande force parmi celles que le joueur contrôle.
       if (effect.greatestPower) {
         const power = (id: string) => creatureStats(g, g.cards[id]!).power;

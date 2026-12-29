@@ -75,7 +75,7 @@ export type EffectPart2 =
   /** « return each other card exiled with ~ to the battlefield under its owner's control », seulement si l'exil précédent a eu lieu. */
   | { type: "returnExiledWith" }
   /** Admonition Angel : « return all cards exiled with it to the battlefield under their owners' control » ; Trove Warden : « put each permanent card exiled with it onto the battlefield … » (`permanentsOnly`). */
-  | { type: "returnAllExiledWith"; permanentsOnly?: boolean }
+  | { type: "returnAllExiledWith"; permanentsOnly?: boolean; /** S.S. Botany Bay : « return each creature card you own exiled with it » : ses cartes de créature seulement. */ mesCreatures?: true }
   /** « you become the monarch », « target opponent becomes the monarch » (règle 724). */
   | { type: "monarch"; who: "you" | { target: number } }
   /** The Eternal Wanderer −4 : chaque joueur garde la créature choisie et sacrifie les autres. */

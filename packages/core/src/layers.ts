@@ -1340,6 +1340,11 @@ function untouchedByAll(world: ReadonlyMap<string, CardState>, effects: Eff[], i
 }
 
 /** Force et endurance de base (208.4, 613.4) : après les couches 7a et 7b, sans les modifications (7c) ni les échanges (7d). Primo, the Unbounded. */
+/** « equal to its base power » (208.4b) ; hors du champ de bataille, la force de base imprimée. */
+export function forceDeBase(g: GameState, card: CardInstance | undefined): number {
+  return card ? Math.max(0, basePT(g, card).power) : 0;
+}
+
 export function basePT(g: GameState, card: CardInstance): { power: number; toughness: number } {
   const base = printedState(g, card);
   if (card.zone !== "battlefield" || evaluating.has(card.instanceId)) return { power: base.power, toughness: base.toughness };

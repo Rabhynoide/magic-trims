@@ -108,6 +108,7 @@ export function turnFaceUpByEffect(g: GameState, card: CardInstance): boolean {
   delete card.manifested;
   card.revealedTo = [...g.turnOrder];
   log(g, null, `${cardName(g, card)} est retourné(e) face visible.`);
+  card.retourneFaceVisible = { turn: g.turn.number, moves: card.moves ?? 0 };
   emit(g, { type: "turnedFaceUp", cardId: card.instanceId, controllerId: card.controllerId });
   return true;
 }

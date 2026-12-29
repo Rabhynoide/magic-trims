@@ -198,6 +198,10 @@ export type Quantity =
   | { handOf: number }
   /** Kaya, Orzhov Usurper : « the number of cards that player owns in exile » (les cartes exilées dont le joueur ciblé (n° de cible) est le propriétaire). */
   | { exileOf: number }
+  /** Whispering Specter : « for each poison counter they have » (le joueur de l'événement). */
+  | { poisonDeLEvenement: true }
+  /** Curie : « equal to its base power » (la source, 208.4b ; dernière information connue). */
+  | { forceDeBase: true }
   /** Sycorax Commander : « the number of cards in their hand » (le joueur de l'événement). */
   | { eventHand: true }
   /** Ensnared by the Mara : « the total mana value of those exiled cards » (cartes exilées par l'effet précédent ; celles du joueur de l'événement s'il y en a un). */

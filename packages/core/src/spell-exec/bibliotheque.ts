@@ -419,8 +419,9 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       let c = legal[effect.target] ? card(effect.target) : undefined;
       if (!c || c.zone !== "graveyard") break;
       c = editCardOf(g, c);
-      c.flashbackGrant = { turn: g.turn.number, ...(effect.cout ? { cout: effect.cout } : {}) };
-      log(g, null, `${cardName(g, c)} gagne la rétrospective (flashback) jusqu'à la fin du tour (${effect.cout ?? "son coût de mana"}).`);
+      const cout = (effect.coutSiSellee && self?.zone === "battlefield" && self.saddled ? effect.coutSiSellee : undefined) ?? effect.cout;
+      c.flashbackGrant = { turn: g.turn.number, ...(cout ? { cout } : {}) };
+      log(g, null, `${cardName(g, c)} gagne la rétrospective (flashback) jusqu'à la fin du tour (${cout ?? "son coût de mana"}).`);
       break;
     }
     case "grantFlashbackAll": {

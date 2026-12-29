@@ -134,7 +134,7 @@ export function jetonNomme(text: string): PermanentFilter | null {
 /** `parti` : l'événement porte en plus ce que l'objet était en partant (marqueurs, mots-clés, modifiée, et pour une mort attaquante ou bloqueuse). */
 export function needsBattlefield(f: PermanentFilter, lastKnownCounters = false, mort = false): boolean {
   if (f.anyOf?.some((x) => needsBattlefield(x, lastKnownCounters, mort))) return true;
-  if (f.damagedThisTurn || f.ringBearer || f.status || (!mort && (f.equipped !== undefined || f.enchanted !== undefined)) || f.enteredThisTurn || f.attackedThisTurn || f.quietThisTurn || f.attackingYou || f.named || f.faceDown !== undefined || f.rapportForce === "plusQueBase" || f.basePower !== undefined) return true;
+  if (f.damagedThisTurn || f.ringBearer || f.status || (!mort && (f.equipped !== undefined || f.enchanted !== undefined)) || f.enteredThisTurn || f.renommee || f.retourneeCeTour || f.equipementLegendaire || f.blesseAuCombat || f.attackedThisTurn || f.quietThisTurn || f.attackingYou || f.named || f.faceDown !== undefined || f.rapportForce === "plusQueBase" || f.basePower !== undefined) return true;
   return !!((!lastKnownCounters && (f.withKeyword || f.withoutKeyword || f.withoutAnyKeyword || f.withAnyKeyword || f.withAllKeywords || f.modified)) || (f.state && !(mort && (f.state === "attacking" || f.state === "blocking"))) || (!lastKnownCounters && (f.counters || f.withoutCounter)) || f.chosenType || f.lesserPowerThanSource || f.defendingPlayer || f.maxTotalPT !== undefined);
 }
 

@@ -203,8 +203,8 @@ export function parseConditionTour(t: string, lire: Lire): StaticCondition | nul
   // Erg Raiders : « unless it came under your control this turn » (302.6 : le contrôle continu depuis le début du tour).
   if (/^it came under your control this turn$/i.test(t)) return { kind: "self", state: "controleCeTour" };
   if (/^~ didn't enter(?: the battlefield)? this turn$/i.test(t)) return { kind: "not", cond: { kind: "self", state: "enteredThisTurn" } };
-  if ((m = /^~ is(n't| not)? (renowned|suspected)$/i.exec(t))) {
-    const c: StaticCondition = { kind: "etatSource", etat: m[2]!.toLowerCase() as "renowned" | "suspected" };
+  if ((m = /^~ is(n't| not)? (renowned|suspected|monstrous)$/i.exec(t))) {
+    const c: StaticCondition = { kind: "etatSource", etat: m[2]!.toLowerCase() as "renowned" | "suspected" | "monstrous" };
     return m[1] ? { kind: "not", cond: c } : c;
   }
   if (/^~ dealt damage to an opponent this turn$/i.test(t)) return { kind: "etatSource", etat: "blesseAdversaire" };

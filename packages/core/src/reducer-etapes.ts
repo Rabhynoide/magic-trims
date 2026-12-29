@@ -32,7 +32,12 @@ import { syncControl } from "./reducer-pile.js";
 /** Interdictions, provocations et mana en plus « jusqu'au prochain tour » de ces joueurs : leur tour commence (ou aurait commencé, 800.4m). */
 function endTableEffectsUntilTurnOf(g: GameState, active: PlayerId[]): void {
   if (g.attackBans) {
-    g.attackBans = g.attackBans.filter((b) => !active.includes(b.protectedId));
+    // « during their next turn » : l'interdiction vaut pendant ce tour-là, et finit quand le tour suivant commence.
+    g.attackBans = g.attackBans.flatMap((b) => {
+      if (!b.sonProchainTour) return active.includes(b.protectedId) ? [] : [b];
+      if (b.sonProchainTour.en !== undefined) return [];
+      return active.includes(b.attacker) ? [{ ...b, sonProchainTour: { ...b.sonProchainTour, en: g.turn.number } }] : [b];
+    });
     if (g.attackBans.length === 0) delete g.attackBans;
   }
   if (g.playerBans) {

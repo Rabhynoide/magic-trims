@@ -1,4 +1,4 @@
-import { addContinuousEffect } from "../layers.js";
+import { addContinuousEffect, forceDeBase } from "../layers.js";
 import { editCard } from "../etat-copie.js";
 import { playerCounterAmount } from "../counters.js";
 // Contexte partagé par les familles d'effets : tout ce que `applySpellEffects` calcule avant de parcourir les effets.
@@ -486,6 +486,8 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
           const owner = player(q.exileOf);
           return owner ? Object.values(g.cards).filter((c) => c.zone === "exile" && c.ownerId === owner.id).length : 0;
         }
+        if ("forceDeBase" in q) return forceDeBase(g, ability?.sourceId ? g.cards[ability.sourceId] : source);
+        if ("poisonDeLEvenement" in q) return eventPlayer?.poison ?? 0;
         if ("eventHand" in q) return eventPlayer?.zones.hand.length ?? 0;
         if ("exiledPower" in q) {
           // Force imprimée (les cartes exilées n'ont pas de caractéristiques variables) ; « * » vaut 0.

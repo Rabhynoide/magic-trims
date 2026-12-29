@@ -223,6 +223,7 @@ export const actions_jeu: { [T in "playLand" | "foretell" | "revealMiracle" | "o
     // Mégamorphe : un marqueur +1/+1 de plus (702.37b).
     if (info.mega) addCounters(g, card, "+1/+1", 1);
     log(g, actor.id, `${actor.name} retourne ${cardName(g, card)} face visible pour ${info.cost}${info.mega ? " (mégamorphe : un marqueur +1/+1)" : ""}.`);
+    card.retourneFaceVisible = { turn: g.turn.number, moves: card.moves ?? 0 };
     emit(g, { type: "turnedFaceUp", cardId: card.instanceId, controllerId: card.controllerId });
   }
 };

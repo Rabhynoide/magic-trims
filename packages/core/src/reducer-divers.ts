@@ -864,6 +864,7 @@ export function drawFirstCount(g: GameState, controller: PlayerState, count: Amo
     quantity: (q) => {
       // Thassa's Oracle : « where X is your devotion to blue » (décompte de statique, avec la source pour son contrôleur) ; 107.1b : jamais négatif.
       if ("count" in q) return Math.max(0, countValue(g, q.count, source));
+      if ("poisonDeLEvenement" in q) return ability?.eventPlayerId ? (g.players[ability.eventPlayerId]?.poison ?? 0) : 0;
       if ("playersMoreLands" in q) return playersWithMoreLands(g, controller.id, q.playersMoreLands === "opponents");
       if ("party" in q) return partySize(g, controller.id);
       if ("snowSpent" in q) return (card.snowSpentCast ?? "").length;

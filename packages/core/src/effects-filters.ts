@@ -790,6 +790,19 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
       return parsePermanentFilter(`${thatsA[1] ?? ""}${kinds.join(" or ")} ${thatsA[2]!.replace(/s$/, "")}${thatsA[3] ? ` ${thatsA[3]}` : ""}`);
     }
   }
+  // Kaust, Kassandra, Witch-king, Indulge, Aragorn : un état de la créature en plus du filtre.
+  const etats: [RegExp, Partial<PermanentFilter>][] = [
+    [/^(.+?) that was turned face up this turn$/i, { retourneeCeTour: true }],
+    [/^(.+?) with a legendary equipment attached to it$/i, { equipementLegendaire: true }],
+    [/^(.+?) that dealt combat damage to you this turn$/i, { blesseAuCombat: "toi" }],
+    [/^(.+?) that dealt combat damage to a player this turn$/i, { blesseAuCombat: "joueur" }],
+    [/^renowned (creatures?.*)$/i, { renommee: true }],
+  ];
+  for (const [re, etat] of etats) {
+    const lu = re.exec(t);
+    const inner = lu && parsePermanentFilter(lu[1]!);
+    if (inner) return { ...inner, ...etat };
+  }
   // Otherworldly Escort : « creature that dealt damage to you this turn ».
   const dealt = /^(.+?) that dealt damage to you this turn$/i.exec(t);
   if (dealt) {
@@ -930,6 +943,10 @@ export function permanentLabel(f: PermanentFilter): string {
   if (f.enchanted !== undefined) label += f.enchanted ? " enchanté(e)" : " non enchanté(e)";
   if (f.attackingYou) label += f.attackingYou === "opponent" ? " qui attaque un adversaire" : " qui t'attaque";
   if (f.dealtDamageToYou) label += " qui t'a blessé ce tour";
+  if (f.blesseAuCombat) label += f.blesseAuCombat === "toi" ? " qui t'a blessé au combat ce tour" : " qui a blessé un joueur au combat ce tour";
+  if (f.renommee) label += " renommé(e)";
+  if (f.retourneeCeTour) label += " retourné(e) face visible ce tour";
+  if (f.equipementLegendaire) label += " qui porte un Équipement légendaire";
   if (f.withoutAnyKeyword) label += ` sans ${f.withoutAnyKeyword.map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k).join(", ni ")}`;
   if (f.withoutKeyword) label += ` sans ${KEYWORD_HELP[f.withoutKeyword]?.name.toLowerCase() ?? f.withoutKeyword}`;
   if (f.withKeyword) label += ` avec ${KEYWORD_HELP[f.withKeyword]?.name.toLowerCase() ?? f.withKeyword}`;

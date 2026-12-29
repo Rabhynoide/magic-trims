@@ -406,6 +406,11 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
     }
     case "nextSpellGrant": {
       // Le prochain sort lancé ce tour reçoit le mot-clé ou la propriété (`spellGrants`), comme la cascade de TARDIS.
+      if (effect.types) {
+        caster.prochainSortGagne = [...(caster.prochainSortGagne ?? []).filter((x) => x.turn === g.turn.number), { turn: g.turn.number, types: effect.types, grant: effect.grant }];
+        log(g, null, `Le prochain sort d'éphémère ou de rituel que ${caster.name} lance ce tour a le déluge (${sourceName}).`);
+        break;
+      }
       const cur = caster.nextSpellGrants?.turn === g.turn.number ? caster.nextSpellGrants.grants : [];
       caster.nextSpellGrants = { turn: g.turn.number, grants: [...new Set([...cur, effect.grant])] };
       log(g, null, `Le prochain sort que ${caster.name} lance ce tour ${effect.grant === "Improvise" ? "a l'amélioration" : "ne peut pas être contré"} (${sourceName}).`);

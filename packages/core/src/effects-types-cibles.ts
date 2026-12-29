@@ -330,7 +330,7 @@ export interface ResolutionCost {
   sacrifice?: { filter: PermanentFilter; count: number; another?: boolean };
   /** « tap two untapped creatures you control » : d'autres permanents dégagés à engager. */
   tapOthers?: { filter: PermanentFilter; count: number; another?: boolean };
-  exileFromGraveyard?: { filter: GraveyardFilter; count: number };
+  exileFromGraveyard?: { filter: GraveyardFilter; count: number; /** Gurzigost : « put two cards from your graveyard on the bottom of your library » : sous la bibliothèque, pas en exil. */ sousBibliotheque?: true };
   /** Ugin's Binding : « you may exile this card from your graveyard. When you do, … » : la source elle-même, depuis le cimetière. */
   exileSelfFromGraveyard?: boolean;
   discard?: { count: number; type?: string; subtype?: string; filter?: PermanentFilter };

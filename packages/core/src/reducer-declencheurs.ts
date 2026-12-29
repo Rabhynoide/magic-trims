@@ -397,7 +397,7 @@ export function flushTriggers(g: GameState): boolean {
               const objet = objetDuLot(event);
               for (const p of deja) {
                 if (objet && !p.batch!.includes(objet)) p.batch!.push(objet);
-                p.montant = p.montant! + montantDe(event);
+                p.montant = p.montant! + montantDe(event, trigger.condition);
                 if (event.type === "countersPut" && p.event.type === "countersPut") {
                   const sortes = p.sortes ?? { [p.event.kind]: p.event.amount };
                   p.sortes = { ...sortes, [event.kind]: (sortes[event.kind] ?? 0) + event.amount };
@@ -427,7 +427,7 @@ export function flushTriggers(g: GameState): boolean {
           // « Whenever a time counter is removed » : une fois par marqueur retiré.
           const perCounter = trigger.condition.on === "countersRemoved" && trigger.condition.perCounter && event.type === "countersRemoved" ? event.amount : 1;
           const copies = repetitions(trigger.condition, event) * perCounter * (1 + extraTriggers(g, permanents, card, dataId, faceIndex, event, events));
-          for (let i = 0; i < copies; i++) pending.push({ source: card, dataId, faceIndex, index, controllerId: card.controllerId, event, trigger, ...(grantedText ? { grantedText } : {}), ...(damageKey !== undefined ? { damageKey } : {}), ...(cle !== undefined ? { damageKey: cle, montant: montantDe(event), batch: [objetDuLot(event)].filter((x): x is CardInstanceId => !!x) } : {}) });
+          for (let i = 0; i < copies; i++) pending.push({ source: card, dataId, faceIndex, index, controllerId: card.controllerId, event, trigger, ...(grantedText ? { grantedText } : {}), ...(damageKey !== undefined ? { damageKey } : {}), ...(cle !== undefined ? { damageKey: cle, montant: montantDe(event, trigger.condition), batch: [objetDuLot(event)].filter((x): x is CardInstanceId => !!x) } : {}) });
         });
       }
     }

@@ -1,4 +1,4 @@
-import { resoudreTypes } from "../effects-match.js";
+import { filtreVuDe, resoudreTypes } from "../effects-match.js";
 import { isMeldCard } from "../meld.js";
 import { V } from "../reducer-variables.js";
 import { TYPE_FR, withZoneBatch } from "../reducer-effets.js";
@@ -474,6 +474,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       for (const other of Object.values(g.cards)) {
         if (other.zone !== "exile" || other.exiledWith !== src || other.isToken) continue;
         if (effect.permanentsOnly && !RE_TYPE_PERMANENT.test(g.cardData[other.cardId]?.faces?.[0]?.typeLine ?? g.cardData[other.cardId]?.typeLine ?? "")) continue;
+        if (effect.mesCreatures && (other.ownerId !== caster.id || !/\bCreature\b/.test(g.cardData[other.cardId]?.faces?.[0]?.typeLine ?? g.cardData[other.cardId]?.typeLine ?? ""))) continue;
         const back = moveCardTo(g, other.instanceId, "battlefield", "top", { controllerId: other.ownerId });
         log(g, null, `${cardName(g, back)} revient sur le champ de bataille sous le contrôle de son propriétaire.`);
       }
@@ -968,7 +969,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       state.impossible = [];
       if (effect.suivi) state.optionalDone = false;
       for (const { player: p, seat } of sacrificeOrder(g, effect.who, caster, eventPlayer, targets, legal, source)) {
-        if (!sacrifiables(g, caster.id, p.id, p.zones.battlefield).some((id) => matchesPermanent(g, g.cards[id]!, effect.filter, p.id))) state.impossible.push(p.id);
+        if (!sacrifiables(g, caster.id, p.id, p.zones.battlefield).some((id) => matchesPermanent(g, g.cards[id]!, filtreVuDe(effect.filter, caster.id), p.id))) state.impossible.push(p.id);
         for (const id of source.choices?.[sacrificeKey(effects.indexOf(effect), seat)] ?? []) {
           const c = g.cards[id];
           if (!c || c.zone !== "battlefield" || c.controllerId !== p.id) continue;
@@ -1119,7 +1120,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       const owner = effect.type === "counterAll" && effect.player !== undefined ? (legal[effect.player] ? player(effect.player) : undefined) : undefined;
       const list =
         effect.type === "counterTarget"
-          ? (effect.each ? rangsDepuis(targets, effect.target).map((i) => card(i)) : [card(effect.target)]).filter((c): c is CardInstance => !!c && c.zone === "battlefield" && (!effect.parmi || matchesPermanent(g, c, effect.parmi, caster.id)))
+          ? (effect.each ? rangsDepuis(targets, effect.target).map((i) => card(i)) : [card(effect.target)]).filter((c): c is CardInstance => !!c && (c.zone === "battlefield" || (c.zone === "exile" && !c.isToken && state.exiledThisWay.includes(c.instanceId))) && (!effect.parmi || matchesPermanent(g, c, effect.parmi, caster.id)))
           : effect.player !== undefined
             ? owner
               ? allMatching(effect.filter).filter((c) => c.controllerId === owner.id)

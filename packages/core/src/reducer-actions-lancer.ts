@@ -423,8 +423,12 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     // TARDIS : « the next spell you cast this turn has cascade ».
     const tardisCascade = actor.nextSpellCascade === g.turn.number;
     if (tardisCascade) spellGrants.push("Cascade");
+    // Yidris : chaque sort lancé de sa main ce tour gagne la cascade, en plus de celles qu'il a déjà (702.85c).
+    if (actor.cascadeDeLaMain === g.turn.number && card.zone === "hand") spellGrants.push("Cascade");
     const nextGrants = actor.nextSpellGrants?.turn === g.turn.number ? actor.nextSpellGrants.grants : [];
     spellGrants.push(...nextGrants);
+    const gagnes = (actor.prochainSortGagne ?? []).filter((x) => x.turn === g.turn.number && x.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(typeLine)));
+    spellGrants.push(...gagnes.map((x) => x.grant));
     // Insist, Overmaster : « The next creature spell you cast this turn can't be countered » : consommé par le premier sort de cette catégorie.
     const incontrable = actor.sortsIncontrables?.findIndex((x) => x.prochain && x.turn === g.turn.number && (x.classes.length === 0 || x.classes.some((c) => spellClassMatches(c, { typeLine, colors: faceData ? colorsOfCost(faceData.manaCost) : data.colors, oracleText: faceData?.oracleText ?? data.oracleText })))) ?? -1;
     if (incontrable >= 0) spellGrants.push("Can't be countered");
@@ -1036,6 +1040,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     // Le prochain sort de cette sorte, payé ou non : l'offre ne vaut que pour lui.
     if (sortOffert(g, actor.id, typeLine, faceData?.colors ?? data.colors)) delete actor.prochainSortGratuit;
     if (nextGrants.length > 0) delete actor.nextSpellGrants;
+    if (gagnes.length > 0) actor.prochainSortGagne = actor.prochainSortGagne!.filter((x) => !gagnes.includes(x));
     if (incontrable >= 0) actor.sortsIncontrables = actor.sortsIncontrables!.filter((_, i) => i !== incontrable);
     if (spellGrants.length > 0) cast.spellGrants = spellGrants;
     else delete cast.spellGrants;

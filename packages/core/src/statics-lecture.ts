@@ -1185,10 +1185,16 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     }
   }
   if (/^combat damage that would be dealt by creatures you control can't be prevented$/i.test(l)) return { kind: "combatDamageUnpreventable" };
-  if (/^you may have (?:~|this creature) assign its combat damage as though it weren't blocked$/i.test(l)) return { kind: "assignAsUnblocked" };
-  if ((m = /^for each (.+?), you may have that creature assign its combat damage as though it weren't blocked$/i.exec(l))) {
-    const filter = parsePermanentFilter(m[1]!);
-    if (filter?.types.includes("creature")) return { kind: "assignAsUnblocked", filter };
+  if (/^you may have (?:~|this creature) assign (?:its|his|her) combat damage as though (?:it|he|she) weren't blocked$/i.test(l)) return { kind: "assignAsUnblocked" };
+  if (/^enchanted creature's controller may have it assign its combat damage as though it weren't blocked$/i.test(l)) return { kind: "assignAsUnblocked", hote: true };
+  // Proud Wildbonder : la permission que chacune de ces créatures aurait, dite pour toutes.
+  if ((m = /^creatures (you control with [a-z ]+) have "you may have this creature assign its combat damage as though it weren't blocked\.?"$/i.exec(l))) {
+    const filter = parsePermanentFilter(`creature ${m[1]!}`);
+    if (filter) return { kind: "assignAsUnblocked", filter };
+  }
+  if ((m = /^(as long as ~ is attacking, )?for each (.+?), you may have that creature assign its combat damage as though it weren't blocked$/i.exec(l))) {
+    const filter = parsePermanentFilter(m[2]!);
+    if (filter?.types.includes("creature")) return { kind: "assignAsUnblocked", filter, ...(m[1] ? { siAttaque: true as const } : {}) };
   }
   if (/^damage that would be dealt by (?:~|this creature) can't be prevented$/i.test(l)) return { kind: "selfDamageUnpreventable" };
   if ((m = /^if an instant or sorcery source you control would deal damage to a permanent or player, it deals that much damage plus (\d+) to that permanent or player instead$/i.exec(l))) {
@@ -1806,6 +1812,8 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   }
   if (/^as you set ~ in motion, choose an opponent$/i.test(l)) return { kind: "choosePlayers", count: 1, opponents: true, onSet: true };
   if (/^as ~ enters, choose two players$/i.test(l)) return { kind: "choosePlayers", count: 2 };
+  // Saskia the Unyielding.
+  if (/^as ~ enters, choose a player$/i.test(l)) return { kind: "choosePlayers", count: 1 };
   if (/^as ~ enters, choose a creature type$/i.test(l)) return { kind: "chooseType", what: "creature" };
   // Mirrodin Besieged : « As ~ enters, choose Mirran or Phyrexian. • Mirran — … • Phyrexian — … » (les lignes des modes sont lues à part).
   // Flycatcher Giraffid, Boot Nipper, Denry Klin : « ~ enters with your choice of a reach counter or a vigilance counter on it. »

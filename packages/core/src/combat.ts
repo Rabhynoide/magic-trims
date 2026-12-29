@@ -708,8 +708,9 @@ export function cantAttackPlayer(g: GameState, card: CardInstance, defenderId: P
   if (card.attackedPlayers?.turn === g.turn.number && card.attackedPlayers.ids.includes(defenderId) && staticsOfKind(g, card, "cantAttackAgain").some((s) => s.kind === "cantAttackAgain")) {
     return `${g.cardData[card.cardId]?.name ?? "Cette créature"} ne peut pas attaquer un joueur qu'elle a déjà attaqué ce tour (${defender.name}).`;
   }
-  const ban = g.attackBans?.find((b) => b.attacker === card.controllerId && b.protectedId === defenderId && (!b.playerOnly || !permanent) && (!b.combat || (b.combat.turn === g.turn.number && b.combat.n === (g.turn.combats ?? 0))));
+  const ban = g.attackBans?.find((b) => (!b.sonProchainTour || b.sonProchainTour.en !== undefined) && b.attacker === card.controllerId && b.protectedId === defenderId && (!b.playerOnly || !permanent) && (!b.combat || (b.combat.turn === g.turn.number && b.combat.n === (g.turn.combats ?? 0))));
   if (ban?.combat) return `${ban.source} : tes créatures ne peuvent pas attaquer ${defender.name} pendant ce combat.`;
+  if (ban?.sonProchainTour) return `${ban.source} : tes créatures ne peuvent pas attaquer ${defender.name} ni ses permanents pendant ce tour.`;
   if (ban) return `${ban.source} : tes créatures ne peuvent pas attaquer ${defender.name} ni ses planeswalkers jusqu'à son prochain tour.`;
   // Promise of Loyalty, Immortal Obligation : tant que la créature a le marqueur.
   const bond = card.bondedTo?.find((b) => b.player === defenderId && (card.counters[b.counter] ?? 0) > 0);

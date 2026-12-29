@@ -239,8 +239,14 @@ interface ModifyDamageOptions {
  * (un permanent de ce joueur le permet : la créature elle-même, ou un effet « for each … you control »).
  */
 export function mayAssignAsUnblocked(g: GameState, attacker: CardInstance): boolean {
+  if (g.commeNonBloquees?.some((x) => x.turn === g.turn.number && (x.carte === attacker.instanceId || x.joueur === attacker.controllerId))) return true;
   return battlefield(g).some((c) =>
-    staticsOfKind(g, c, "assignAsUnblocked").some((s) => s.kind === "assignAsUnblocked" && (s.filter ? c.controllerId === attacker.controllerId && matchesPermanent(g, attacker, s.filter, c.controllerId) : c.instanceId === attacker.instanceId)),
+    staticsOfKind(g, c, "assignAsUnblocked").some((s) => {
+      if (s.kind !== "assignAsUnblocked") return false;
+      if (s.hote) return c.attachedTo === attacker.instanceId;
+      if (s.siAttaque && !g.combat?.attackers[c.instanceId]) return false;
+      return s.filter ? c.controllerId === attacker.controllerId && matchesPermanent(g, attacker, s.filter, c.controllerId) : c.instanceId === attacker.instanceId;
+    }),
   );
 }
 

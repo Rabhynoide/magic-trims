@@ -49,6 +49,8 @@ export type Evenement =
       bataille?: true;
       combat?: true;
       horsCombat?: true;
+      /** Magmatic Galleon : « is dealt excess noncombat damage » (120.4a) : la quantité de l'événement est ce surplus. */
+      exces?: true;
       min?: number;
       lot: "source" | "destinataire" | "tout";
     }
@@ -247,6 +249,12 @@ function lireBlessures(t: string): TriggerCondition | null {
   let m: RegExpExecArray | null;
   if ((m = /^one or more (?:of your )?opponents are dealt (combat |noncombat )?damage$/i.exec(t))) return evt({ ev: "blessures", joueur: "opponent", ...genreDe(m[1]), lot: "tout" });
   if ((m = /^(you|an opponent|a player) (?:is|are) dealt (\d+) or more (combat |noncombat )?damage by a single source$/i.exec(t))) return evt({ ev: "blessures", joueur: quiFait(m[1]!), min: parseInt(m[2]!, 10), ...genreDe(m[3]), lot: "destinataire" });
+  // Magmatic Galleon, Fall of Cair Andros : le permanent blessé au-delà de ce qu'il fallait (120.4a).
+  if ((m = /^(.+?) (?:is|are) dealt excess (combat |noncombat )?damage$/i.exec(t))) {
+    const touche = lireDestinataire(m[1]!);
+    if (!touche?.permanent) return null;
+    return evt({ ev: "blessures", permanent: touche.permanent, ...genreDe(m[2]), exces: true, lot: /^one or more /i.test(m[1]!) ? "tout" : "destinataire" });
+  }
   if (!(m = /^(.+?) deals? (?:(\d+) or more )?(combat |noncombat )?damage(?: to (.+))?$/i.exec(t))) return null;
   const source = lireSource(m[1]!);
   if (!source) return null;
@@ -282,6 +290,8 @@ function lireDestinataire(t: string): Pick<Blessures, "joueur" | "enchante" | "p
   if (/^one or more of your opponents$/i.test(t)) return { joueur: "opponent", lot: "source" };
   if ((m = /^(a player|an opponent) or (planeswalker|battle)$/i.exec(t))) return { joueur: quiFait(m[1]!), ...(/battle/i.test(m[2]!) ? { bataille: true } : { planeswalker: true }), lot: "destinataire" };
   if ((m = /^(a creature|a permanent) or (player|opponent)$/i.exec(t))) return { joueur: /opponent/i.test(m[2]!) ? "opponent" : "any", permanent: sansPluriel(objet(m[1]!)!), lot: "destinataire" };
+  // Vraska the Unseen : « deals combat damage to ~ ».
+  if (/^~$/.test(t)) return { permanent: { filter: { types: [], notTypes: [] }, subject: "self" }, lot: "source" };
   const o = objet(t);
   if (!o || o.subject) return null;
   return { permanent: sansPluriel(o), lot: o.pluriel ? "source" : "destinataire" };
@@ -480,6 +490,7 @@ export function evenementTient(g: GameState, c: Condition, event: TriggerEvent, 
 }
 
 function blessuresTiennent(g: GameState, q: Blessures, event: Extract<TriggerEvent, { type: "damageDealt" }>, source: Source): boolean {
+  if (q.exces && !((event.excess ?? 0) > 0)) return false;
   if ((q.combat && !event.combat) || (q.horsCombat && event.combat) || !(event.amount > 0) || (q.min !== undefined && event.amount < q.min)) return false;
   // --- La source des blessures ---
   if (q.par && !joueurOk(g, q.par, source.controllerId, event.controllerId)) return false;
@@ -522,6 +533,8 @@ function blessuresTiennent(g: GameState, q: Blessures, event: Extract<TriggerEve
   if (q.planeswalker && /\bPlaneswalker\b/.test(type)) return true;
   if (q.bataille && /\bBattle\b/.test(type)) return true;
   if (!q.permanent) return false;
+  const regle = g.cards[source.instanceId]?.regleDe;
+  if (regle && q.permanent.subject === "self") return regle.id === event.targetId && (cible.moves ?? 0) === regle.moves;
   // La créature blessée peut être morte de ces blessures : vue comme elle était (603.10a).
   return objetOk(g, q.permanent, event.targetId, source, cible.zone === "battlefield" ? undefined : ({ ...cible, zone: "battlefield", controllerId: cible.lastKnown?.controllerId ?? cible.controllerId } as CardInstance));
 }
@@ -584,7 +597,9 @@ export function objetDuLot(event: TriggerEvent): CardInstanceId | undefined {
 }
 
 /** La quantité de l'événement (« that many », « that much »), additionnée dans un lot. */
-export function montantDe(event: TriggerEvent): number {
+export function montantDe(event: TriggerEvent, c?: TriggerCondition): number {
+  // « is dealt excess damage, … that excess damage » (120.4a).
+  if (event.type === "damageDealt" && c?.on === "evenement" && c.quoi.ev === "blessures" && c.quoi.exces) return event.excess ?? 0;
   // Verrak : « pay that much life again » : les PV payés pour activer la capacité.
   if (event.type === "activated" && event.viePayee) return event.viePayee;
   return "amount" in event && typeof event.amount === "number" ? event.amount : 1;
