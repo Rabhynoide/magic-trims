@@ -48,6 +48,8 @@ export interface Unless {
   /** « unless you discard a land card » : seule une carte de ce type convient. */
   discardType?: string;
   perAge?: boolean;
+  /** Karplusan Minotaur : « Cumulative upkeep—Flip a coin » : lancer autant de pièces (fois les marqueurs d'âge) est le coût (702.24a). */
+  pieces?: number;
   /** Écho (702.30) : à la résolution, le permanent n'est plus « arrivé depuis le dernier entretien », qu'on ait payé ou non. */
   echo?: boolean;
   /** « {X}, where X is this creature's power » : X vaut la force de la source au moment de payer (Esper Sentinel). */
@@ -124,6 +126,8 @@ export type Effect = EffectBase & {
   ifFlip?: "win" | "lose";
   /** Fiery Gambit : « If you win two or more flips, … » : au moins ce nombre de tirages gagnés par `flipCoinsUntilLose` ou `flipCoins`, et aucun perdu pour `flipCoinsUntilLose`. */
   ifFlipsWon?: number;
+  /** Conditions sur le tirage ou les dés de cette résolution qui ne sont pas un simple rang de table (`ifRoll`) : voir `ConditionTirage`. */
+  ifTirage?: ConditionTirage;
   /** Table de dé (706.2) : « 1—9 | … » : seulement si le dernier jet est dans l'intervalle. */
   ifRoll?: { min: number; max: number };
   /** Luck Bobblehead : « If you rolled 6 exactly seven times » (résultats des dés lancés par cet effet). */
@@ -199,3 +203,12 @@ export type Effect = EffectBase & {
   /** Andúril, Flame of the West : « If that creature is legendary, instead … » : la créature de l'événement est (ou non, `not`) légendaire à la résolution (608.2h si elle est partie). */
   ifEventLegendary?: { not?: boolean };
 };
+
+/**
+ * - `pieces` : « If both coins come up heads / tails », « If you win all the flips » (tous les tirages de `pieces`, au moins un) ;
+ * - `resultatAuPlus` : Clowning Around, « If the result is equal to or less than the number of Robots you control » ;
+ * - `resultatPlusQue` : Sword of Hours, « If the result is greater than the damage dealt or the result is 12 » (`ou`) ;
+ * - `desEvenement` : Farideh, « If any of those results was 10 or higher » (les dés de l'événement) ;
+ * - `plusGrandeForce` : Strength-Testing Hammer, « if it has the greatest power or is tied for greatest power among creatures on the battlefield » (la créature de l'événement).
+ */
+export type ConditionTirage = { pieces: "tous" | "aucun" } | { resultatAuPlus: Amount } | { resultatPlusQue: Amount; ou?: number } | { desEvenement: number } | { plusGrandeForce: true };

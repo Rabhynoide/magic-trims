@@ -281,7 +281,11 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
       return spec.whose === "single" ? Math.max(0, ...players.map((p) => nombre(p.zones.graveyard))) : nombre(players.flatMap((p) => p.zones.graveyard));
     }
     case "exiledWith":
-      return Object.values(g.cards).filter((c) => c.zone === "exile" && c.exiledWith === source.instanceId).length;
+      return Object.values(g.cards).filter((c) => c.zone === "exile" && c.exiledWith === source.instanceId && (!spec.type || new RegExp(`\\b${spec.type}\\b`).test(cardTypeLine(g, c)))).length;
+    case "desGardesPareils": {
+      const des = source.desGardes?.moves === (source.moves ?? 0) ? source.desGardes.des : [];
+      return Math.max(0, ...des.map((d) => des.filter((x) => x.valeur === d.valeur).length));
+    }
     case "selfCounters":
       return spec.counter === "*" ? Object.values(source.counters).reduce((n, v) => n + (v ?? 0), 0) : (source.counters[spec.counter] ?? 0);
     case "selfCounterKinds":

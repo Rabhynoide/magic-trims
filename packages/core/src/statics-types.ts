@@ -217,6 +217,12 @@ export type StaticAbility =
   | { kind: "opponentsLoseDoubleLife" }
   /** Wyll, Blade of Frontiers, Barbarian Class : « If you would roll one or more dice, instead roll that many dice plus one and ignore the lowest roll » (614.1a). */
   | { kind: "extraDie" }
+  /** Xenosquirrels, Night Shift of the Living Dead : « After you roll a die, you may remove a +1/+1 counter from ~ / pay 1 life. If you do, increase or decrease the result by 1 » (706.2a ; `des.ts`). */
+  | { kind: "modifieDe"; marqueur?: string; pv?: number; uneFois?: true }
+  /** Edgar, King of Figaro : « The first time you flip one or more coins each turn, those coins come up heads and you win those flips » (705.3). */
+  | { kind: "piecesGagnees" }
+  /** Molten Sentry : « As ~ enters, flip a coin. If the coin comes up heads, it enters as a 5/2 creature with haste. If it comes up tails, … » (614.1c, 705.2). */
+  | { kind: "arriveeTiree"; pile: FormeTiree; face: FormeTiree }
   /** Krark's Thumb : « If you would flip a coin, instead flip two coins and ignore one » (614.1a ; `pile-ou-face.ts`). */
   | { kind: "extraCoin" }
   /** Captive Audience : « This enchantment enters under the control of an opponent of your choice » (614.1c, 616.1b : remplacement d'arrivée sur soi). */
@@ -495,7 +501,7 @@ export type StaticAbility =
   /** « Players have no maximum hand size. » */
   | { kind: "noMaxHandSizeAll" }
   /** « This Vehicle enters with X +1/+1 counters on it » : `count` est un nombre ou « X » (la valeur payée). */
-  | { kind: "entersWithCounters"; /** Freestrider Commando : la condition `manaSpent` tient aussi si le permanent n'a pas été lancé. */ ouPasLance?: true; /** Ben Reilly : « If ~ was cast using web-slinging » : ce coût alternatif a été payé. */ ifCastAlt?: "sneak" | "mayhem" | "freerunning" | "web-slinging"; /** Adamant : « If at least three red mana was spent to cast this spell, this creature enters with … » (601.2h). */ manaSpent?: ManaSpentCond; /** « enters tapped with three stun counters » (Sleep-Cursed Faerie) : le permanent arrive aussi engagé. */ tapped?: boolean; /** Plusieurs kickers (702.33b, Anavolver) : « If ~ was kicked with its {1}{U} kicker, … » (avec `condition: "kicked"`). */ kickedWith?: string; /** « … and with flying » : mots-clés qu'il a en arrivant, tant qu'il reste sur le champ de bataille. */ keywords?: string[]; /** « … and with "Pay 3 life: Regenerate this creature." » : capacités citées qu'il a en arrivant. */ abilities?: string[]; /** Vodalian Mindsinger : « two +1/+1 counters on it for each time it was kicked » : marqueurs par paiement (`count: "kicks"`). */ each?: number; /** `sunburst` : marqueurs +1/+1 si le permanent arrive en tant que créature, sinon marqueurs charge (702.44a). */ counter: string; /** `colorsSpent` : un par couleur de mana dépensée pour le lancer (sunburst 702.44, converge). */ count: number | "X" | "kicks" | "colorsSpent" | "returnedMv"; /** Raid : « … if you attacked this turn » (condition lue à l'arrivée, 614.1c). */ when?: StaticCondition; /** « for each creature card in your graveyard » (Golgari Grave-Troll) : `count` × ce décompte, lu au moment où le permanent arrive (614.1c). */ per?: CountSpec; /** `kicked` : « If ~ was kicked, it enters with… » ; `revolt` : « Revolt — … if a permanent left the battlefield under your control this turn ». */ condition?: "kicked" | "extraPaid" | "revolt" | "bloodthirst" | "escaped" | "chosen" | "riot" | "castFromHand" }
+  | { kind: "entersWithCounters"; /** Neverwinter Hydra : le total de X dés à ce nombre de faces (`count: "X"`). */ des?: number; /** Freestrider Commando : la condition `manaSpent` tient aussi si le permanent n'a pas été lancé. */ ouPasLance?: true; /** Ben Reilly : « If ~ was cast using web-slinging » : ce coût alternatif a été payé. */ ifCastAlt?: "sneak" | "mayhem" | "freerunning" | "web-slinging"; /** Adamant : « If at least three red mana was spent to cast this spell, this creature enters with … » (601.2h). */ manaSpent?: ManaSpentCond; /** « enters tapped with three stun counters » (Sleep-Cursed Faerie) : le permanent arrive aussi engagé. */ tapped?: boolean; /** Plusieurs kickers (702.33b, Anavolver) : « If ~ was kicked with its {1}{U} kicker, … » (avec `condition: "kicked"`). */ kickedWith?: string; /** « … and with flying » : mots-clés qu'il a en arrivant, tant qu'il reste sur le champ de bataille. */ keywords?: string[]; /** « … and with "Pay 3 life: Regenerate this creature." » : capacités citées qu'il a en arrivant. */ abilities?: string[]; /** Vodalian Mindsinger : « two +1/+1 counters on it for each time it was kicked » : marqueurs par paiement (`count: "kicks"`). */ each?: number; /** `sunburst` : marqueurs +1/+1 si le permanent arrive en tant que créature, sinon marqueurs charge (702.44a). */ counter: string; /** `colorsSpent` : un par couleur de mana dépensée pour le lancer (sunburst 702.44, converge). */ count: number | "X" | "kicks" | "colorsSpent" | "returnedMv"; /** Raid : « … if you attacked this turn » (condition lue à l'arrivée, 614.1c). */ when?: StaticCondition; /** « for each creature card in your graveyard » (Golgari Grave-Troll) : `count` × ce décompte, lu au moment où le permanent arrive (614.1c). */ per?: CountSpec; /** `kicked` : « If ~ was kicked, it enters with… » ; `revolt` : « Revolt — … if a permanent left the battlefield under your control this turn ». */ condition?: "kicked" | "extraPaid" | "revolt" | "bloodthirst" | "escaped" | "chosen" | "riot" | "castFromHand" }
   /** Underworld Breach : « Each nonland card in your graveyard has escape » (`count` : cartes à exiler en plus du coût). */
   /** Underworld Breach (« nonland »), The Master of Keys (« enchantment ») : `type` = le type des cartes du cimetière concernées. */
   | { kind: "grantEscape"; count: number; type: string }
@@ -1121,7 +1127,9 @@ export type CountSpec =
   /** « the greatest power among creatures you control », « the total power of creatures you control » */
   | { kind: "power"; filter: PermFilter; total: boolean; /** Ghalta the Immovable : « the greatest toughness among creatures you control ». */ toughness?: boolean }
   /** « cards exiled with it » (Unlicensed Hearse) */
-  | { kind: "exiledWith" }
+  | { kind: "exiledWith"; /** Negative Zone Portal : « creature cards exiled with ~ ». */ type?: string }
+  /** Centaur of Attention : « the greatest number of stored results on it of the same value » (706.8). */
+  | { kind: "desGardesPareils" }
   /** « the total mana value of noncreature artifacts you control » (Metalwork Colossus) */
   | { kind: "manaValue"; filter: PermFilter }
   /** Dragon Man : « the greatest mana value among noncreature permanents you control and noncreature cards in your graveyard ». */
@@ -1345,3 +1353,10 @@ export type StaticCondition =
   | { kind: "attackedWith"; what: "token" | "commander" | "self" | { subtype: string } }
   /** ED-E, Lonesome Eyebot : « the number of attacking creatures is greater than the number of quest counters on ~ ». */
   | { kind: "compare"; a: CountSpec; b: CountSpec };
+
+/** La forme qu'une pièce donne à une créature qui arrive (`arriveeTiree`) : force et endurance de base, mots-clés. */
+export interface FormeTiree {
+  power: number;
+  toughness: number;
+  keywords: string[];
+}

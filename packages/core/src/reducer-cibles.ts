@@ -1,3 +1,5 @@
+import { askReplacementChoice } from "./replacement.js";
+import { opponentsOf } from "./reducer-degats.js";
 import { poserHote } from "./hote-evenement.js";
 import { performRestart } from "./reducer-restart.js";
 import { editCardOf } from "./etat-copie.js";
@@ -389,9 +391,14 @@ export function assignAbilityTargets(g: GameState, instance: CardInstance, specs
   specs = emplacementsCibles(g, specs, instance.controllerId);
   // Bladegriff Prototype : « of that player's choice » : le joueur de l'événement choisit les cibles de la capacité.
   if (specs.some((s) => s.chosenByEvent) && ability.eventPlayerId && ability.eventPlayerId !== instance.controllerId) ability.targetChooser = ability.eventPlayerId;
+  if (specs.some((s) => s.parAdversaire)) {
+    const adversaires = opponentsOf(g, instance.controllerId).filter((p) => !p.hasConceded);
+    if (adversaires.length > 0) ability.targetChooser = adversaires.length === 1 ? adversaires[0]!.id : askReplacementChoice(instance.controllerId, `${ability.sourceName} : quel adversaire choisit la cible ?`, adversaires.map((p) => ({ id: p.id, label: p.name })), [...adversaires].sort((a, b) => a.life - b.life)[0]!.id);
+  }
   const choices = specs.map((spec) => legalTargets(g, spec, instance.controllerId, instance.instanceId));
   // « Chosen at random » (Power Pack) : le moteur tire la cible, le joueur ne choisit pas.
   for (const [i, spec] of specs.entries()) {
+    if (spec.random && choices[i]!.length > 0 && !specs.slice(0, i).some((s) => s.random)) emit(g, { type: "action", action: "hasard", playerId: instance.controllerId });
     if (!spec.random || choices[i]!.length <= 1) continue;
     const r = nextRandom(g.rngState);
     g.rngState = r.state;

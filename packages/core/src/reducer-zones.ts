@@ -1,4 +1,5 @@
 import type { Effect } from "./effects.js";
+import { formeTiree, lancerPourArriver } from "./arrivee-des-pieces.js";
 import { executerRemplacement, statiquesActifs } from "./remplacements-actifs.js";
 import { editCard, editCardOf } from "./etat-copie.js";
 import { isClassText } from "./text.js";
@@ -884,9 +885,10 @@ export function moveCardTo(
     delete card.chapter;
     // Une Classe arrive au niveau 1 : seules les capacités de ce niveau comptent.
     if (!card.faceDown && isClassText(data?.oracleText ?? "")) setClassLevel(g, card, 1);
+    if (!card.faceDown) formeTiree(g, card);
     // « This Vehicle enters with X +1/+1 counters on it » : X est la valeur payée en le lançant (0 sinon).
     if (!card.faceDown) {
-      for (const { counter: printed, count, per, condition, kickedWith, keywords, abilities, each, when, manaSpent, ouPasLance, ifCastAlt } of entersWithCounters(data, card.faceIndex)) {
+      for (const { counter: printed, count, des, per, condition, kickedWith, keywords, abilities, each, when, manaSpent, ouPasLance, ifCastAlt } of entersWithCounters(data, card.faceIndex)) {
         // Sunburst (702.44a) : +1/+1 s'il arrive en tant que créature, charge sinon.
         const counter = printed === "sunburst" ? (/\bCreature\b/.test(currentTypeLine(g, card)) ? "+1/+1" : "charge") : printed;
         if (when && !staticConditionHolds(g, when, card)) continue;
@@ -918,6 +920,7 @@ export function moveCardTo(
         // Volvers : « … and with flying / "Pay 3 life: Regenerate this creature." » : il arrive avec ces capacités (614.1c), tant qu'il reste là.
         if (keywords?.length) addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [card.instanceId], mod: { kind: "keywords", keywords } });
         for (const text of abilities ?? []) addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [card.instanceId], mod: { kind: "ability", text } });
+        if (des) n = lancerPourArriver(g, card, des, n);
         // 614.1c : le décompte est lu avant que le permanent n'arrive, il ne se compte donc pas lui-même.
         if (per) n *= Math.max(0, countValue(g, sansLaSource(per), card));
         if (n > 0) marqueursArrivee(g, card, counter, n);

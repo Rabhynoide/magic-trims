@@ -961,7 +961,8 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
     }
     case "skipNextTurn":
       for (const p of whoOf(effect.who)) {
-        const n = effect.tours ?? 1;
+        const n = effect.tours === undefined ? 1 : c.amountOf(effect.tours);
+        if (n <= 0) continue;
         p.skipTurns = (p.skipTurns ?? 0) + n;
         log(g, null, `${p.name} passera ${n > 1 ? `ses ${n} prochains tours` : "son prochain tour"}.`);
       }

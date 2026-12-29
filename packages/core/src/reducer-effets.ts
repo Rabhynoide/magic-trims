@@ -1,3 +1,4 @@
+import { conditionTirage } from "./spell-exec/des-et-pieces.js";
 import { regardRemplace } from "./remplacements-actifs.js";
 import type { ObjetsVote } from "./effects-types-effets-10.js";
 import { editCard, editCardOf } from "./etat-copie.js";
@@ -256,6 +257,7 @@ function effetALieu(c: EffectContext, effects: Effect[], at: number): boolean {
   }
   if (!kickConditionHolds(source, effect)) return false;
   if (effect.ifFlip && c.state.flipWon !== (effect.ifFlip === "win")) return false;
+  if (effect.ifTirage && !conditionTirage(c, effect.ifTirage)) return false;
   if (c.state.noEffect) return false;
   if (effect.ifFlipsWon !== undefined && (c.state.flipLost || (c.state.flipsWon ?? 0) < effect.ifFlipsWon)) return false;
   if (effect.ifPaid === true && !c.state.optionalDone) return false;

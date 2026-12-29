@@ -832,6 +832,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
         case "discard":
           log(g, actor.id, `${actor.name} défausse ${list}${cost.random ? " (au hasard)" : ""} pour lancer ${name}.`);
           for (const c of cards) discardCard(g, c.instanceId, { cost: true });
+          if (cost.random && cards.length > 0) emit(g, { type: "action", action: "hasard", playerId: actor.id });
           break;
         case "bounce":
           for (const c of cards) moveCardTo(g, c.instanceId, "hand", "top");

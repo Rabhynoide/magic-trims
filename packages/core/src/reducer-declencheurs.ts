@@ -632,6 +632,11 @@ export function flushTriggers(g: GameState): boolean {
     // Brainstealer Dragon : « they lose life » : le propriétaire (adverse) du permanent arrivé sous votre contrôle.
     if (ev.type === "enters" && trigger.condition.on === "enters" && trigger.condition.ownedByOpponent && g.cards[ev.cardId]) instance.ability.eventPlayerId = g.cards[ev.cardId]!.ownerId;
     if ("amount" in ev) instance.ability.eventAmount = ev.type === "damageDealt" && trigger.condition.on === "dealsDamage" && trigger.condition.excess ? (ev.excess ?? 0) : ev.amount;
+    // Vexing Puzzlebox : « whenever you roll one or more dice, … equal to the result » : le total des dés de l'instruction.
+    if (ev.type === "diceRolled" && ev.resultats) {
+      instance.ability.eventDes = [...ev.resultats];
+      if (trigger.condition.on === "diceRolled" && trigger.condition.groupe) instance.ability.eventAmount = ev.resultats.reduce((a, n) => a + n, 0);
+    }
     if (ev.type === "voteFini") instance.ability.voteBy = ev.voteBy;
     if (p.players) instance.ability.eventAmount = p.players.length;
     // Voracious Cobra : « deals combat damage to a creature, destroy that creature » : la créature blessée ; sinon la source (« its controller »).

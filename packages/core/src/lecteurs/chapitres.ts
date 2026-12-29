@@ -118,9 +118,14 @@ export function relireChapitre(texte: string, lire: (texte: string) => SpellEffe
 }
 
 /** Les effets dont le « may » (ou « up to ») est demandé au joueur pendant la résolution. */
-const porteUnMay = (e: Effect): boolean =>
-  ["mayPayCost", "castFree", "permissionExil", "extraLand", "castCopies", "playExiledThisTurn", "loyauteDouble", "prochainSortGratuit", "attacherArrive", "peutReveler", "peutExilerEnsemble", "putFromHand"].includes(e.type) ||
+export const porteUnMay = (e: Effect): boolean =>
+  ["mayPayCost", "castFree", "permissionExil", "extraLand", "castCopies", "playExiledThisTurn", "loyauteDouble", "prochainSortGratuit", "attacherArrive", "peutReveler", "peutExilerEnsemble", "putFromHand", "peut", "degatsSaufChoisie", "relancerDesGardes", "controlerSort", "mainGratuite"].includes(e.type) ||
   (e.type === "liees" && !!e.siCreature) ||
+  (e.type === "poserExilees" && !!e.peut) ||
+  ((e.type === "copySpell" || e.type === "copyStackSpell") && !!e.newTargets) ||
+  // Les « may » d'une capacité réflexe sont portés par ses effets.
+  (e.type === "reflexive" && (!!e.revelee || e.effects.effects.some(porteUnMay))) ||
+  (e.type === "topTake" && !!e.may) ||
   (e.type === "deplacerCarte" && !!e.facultatif) ||
   ((e.type === "returnChoose" || e.type === "reflexive" || e.type === "discardChoose") && !!e.optional);
 

@@ -25,7 +25,7 @@ import { NUMBER_WORDS } from "./text.js";
 /** Un objet d'un événement : le filtre et les précisions communes de `trigger-pieces.ts`. */
 export type Objet = ConditionPieces & { filter: PermanentFilter };
 
-export type ActionSimple = "presage" | "complote" | "dilemme" | "energie" | "pvPayes" | "melange" | "contre" | "pilote" | "selle" | /** 701.14 : une créature se bat (un événement par créature). */ "bat";
+export type ActionSimple = "presage" | "complote" | "dilemme" | "energie" | "pvPayes" | "melange" | "contre" | "pilote" | "selle" | /** 701.14 : une créature se bat (un événement par créature). */ "bat" | /** Chira, All In : une défausse, une cible, un mode tirés au hasard, un lancer de pièces ou de dés (un événement par instruction). */ "hasard";
 
 export type Evenement =
   /**
@@ -340,6 +340,7 @@ function lireAttache(t: string): TriggerCondition | null {
 }
 
 const ACTIONS: [RegExp, Extract<Evenement, { ev: "action" }>][] = [
+  [/^you act at random$/i, { ev: "action", action: "hasard", par: "you" }],
   [/^you foretell a card$/i, { ev: "action", action: "presage", par: "you" }],
   [/^~ becomes plotted$/i, { ev: "action", action: "complote", soi: true }],
   [/^you face a dilemma$/i, { ev: "action", action: "dilemme", par: "you" }],

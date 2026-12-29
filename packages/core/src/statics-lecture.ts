@@ -616,10 +616,17 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   }
   // Primo, the Unbounded : « ~ enters with twice X +1/+1 counters on it. »
   if ((m = /^~ enters with twice x (\+1\/\+1) counters on it$/i.exec(l))) return { kind: "entersWithCounters", counter: counterKey(m[1]!), count: "X", each: 2 };
-  if ((m = /^~ enters( tapped)? with (a|an|one|two|three|four|five|six|seven|eight|nine|ten|x|\d+) (\+\d+\/\+\d+|-\d+\/-\d+|first strike|double strike|[a-z]+) counters? on (?:it|her|him)$/i.exec(l))) {
+  if ((m = /^~ enters( tapped)?(?: and)? with (a|an|one|two|three|four|five|six|seven|eight|nine|ten|x|\d+) (\+\d+\/\+\d+|-\d+\/-\d+|first strike|double strike|[a-z]+) counters? on (?:it|her|him)$/i.exec(l))) {
     const words: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
     const w = m[2]!.toLowerCase();
     return { kind: "entersWithCounters", ...(m[1] ? { tapped: true } : {}), counter: counterKey(m[3]!), count: w === "x" ? "X" : (words[w] ?? parseInt(w, 10)) };
+  }
+  // Neverwinter Hydra : « As ~ enters, roll X d6. It enters with a number of +1/+1 counters on it equal to the total of those results. » (706.2, 614.1c)
+  if ((m = /^as ~ enters, roll x d(\d+)\. (?:~|it) enters with a number of (\+1\/\+1|[a-z]+) counters on it equal to the total of those results$/i.exec(l))) return { kind: "entersWithCounters", counter: counterKey(m[2]!), count: "X", des: parseInt(m[1]!, 10) };
+  // Ral, Leyline Prodigy : « ~ enters with an additional loyalty counter on him for each instant and sorcery spell you've cast this turn. »
+  if ((m = /^~ enters with an additional (loyalty|\+1\/\+1) counter on (?:it|her|him) for each (.+)$/i.exec(l))) {
+    const per = parseCount(m[2]!);
+    if (per) return { kind: "entersWithCounters", counter: counterKey(m[1]!), count: 1, per };
   }
   // Vorace (Ravenous, Tyranid Swarm) : « This creature enters with X +1/+1 counters on it. If X is 5 or more, draw a card when it enters. » (la pioche : déclencheur, `triggers-permanents.ts`).
   if (/^ravenous$/i.test(l)) return { kind: "entersWithCounters", counter: "+1/+1", count: "X" };
@@ -1039,6 +1046,12 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if (/^(?:~|this (?:enchantment|artifact|creature|permanent)) enters under the control of an opponent of your choice$/i.test(l)) return { kind: "entersUnderOpponent" };
   if (/^if you would flip a coin, instead flip two coins and ignore one$/i.test(l)) return { kind: "extraCoin" };
   if (/^if you would roll one or more dice, instead roll that many dice plus one and ignore the lowest roll$/i.test(l)) return { kind: "extraDie" };
+  if ((m = /^after you roll a die, you may (?:remove a (\+1\/\+1) counter from ~|pay (\d+) life)\. if you do, increase or decrease the result by 1(\. do this only once each turn)?$/i.exec(l))) return { kind: "modifieDe", ...(m[1] ? { marqueur: m[1] } : { pv: parseInt(m[2]!, 10) }), ...(m[3] ? { uneFois: true } : {}) };
+  if (/^the first time you flip one or more coins each turn, those coins come up heads and you win those flips$/i.test(l)) return { kind: "piecesGagnees" };
+  if ((m = /^as ~ enters, flip a coin\. if the coin comes up heads, (?:~|it) enters as an? (\d+)\/(\d+) creature with ([a-z ]+)\. if it comes up tails, (?:~|it) enters as an? (\d+)\/(\d+) creature with ([a-z ]+)$/i.exec(l))) {
+    const forme = (p: string, t: string, k: string) => ({ power: parseInt(p, 10), toughness: parseInt(t, 10), keywords: [k.toLowerCase()] });
+    return { kind: "arriveeTiree", pile: forme(m[1]!, m[2]!, m[3]!), face: forme(m[4]!, m[5]!, m[6]!) };
+  }
   if ((m = /^if another source you control would deal damage to an opponent or a permanent an opponent controls, it deals that much damage plus (\d+) instead$/i.exec(l))) return { kind: "otherSourceDamageBonus", amount: parseInt(m[1]!, 10) };
   if (/^if a source would deal damage to you, it deals double that damage to you instead$/i.test(l)) return { kind: "doubleDamage", self: false };
   if (/^if a source would deal damage to ~, it deals double that damage to ~ instead$/i.test(l)) return { kind: "doubleDamage", self: true };

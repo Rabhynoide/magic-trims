@@ -142,6 +142,8 @@ export function parseConditionEnPlus(texte: string, lire: Lire): StaticCondition
   if ((m = /^an equipment named (.+?) is attached to a creature you control$/i.exec(t))) return { kind: "attacheA", named: m[1]! };
   if (/^you control no nonartifact, nonwhite creatures$/i.test(t)) return compteSauf();
   if ((m = /^you control (.+)$/i.exec(t))) {
+    const auPlus = /^(\w+) or fewer creatures named ~$/i.exec(m[1]!);
+    if (auPlus && numberOf(auPlus[1]!) !== undefined) return compte({ types: ["creature"], named: "~", whose: "you" }, { max: numberOf(auPlus[1]!)! });
     const particulier = permanentParticulier(m[1]!);
     if (particulier) return particulier;
     // « an artifact or enchantment », « another Merfolk or an Island », « an artifact creature or a Plan ».

@@ -47,6 +47,10 @@ export interface EffectState {
   /** Pile ou face : les tirages gagnés par le dernier `flipCoins` / `flipCoinsUntilLose`, et si l'un d'eux a été perdu (« until you lose a flip »). */
   flipsWon?: number;
   flipLost?: boolean;
+  /** Les tirages perdus (ou les côtés face) du dernier `pieces`. */
+  flipsLost?: number;
+  /** Priority Boarding : la carte révélée dont la valeur de mana est sous le résultat du dé. */
+  revelee?: CardInstanceId;
   /** Fiery Gambit : « has no effect » : plus aucun des effets suivants du sort n'a lieu. */
   noEffect?: boolean;
   /** Dé (706) : le dernier résultat. */
@@ -362,6 +366,11 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
           return e ? (g.cardData[e.cardId]?.manaValue ?? 0) : 0;
         }
         if ("flipsWon" in q) return state.flipsWon ?? 0;
+        if ("flipsLost" in q) return state.flipsLost ?? 0;
+        if ("joueursAttaques" in q) return new Set(Object.values(g.combat?.attackers ?? {})).size;
+        if ("enduranceSacrifiee" in q) return Object.values(state.moves).flat().filter((m) => m.from === "battlefield" && m.controllerId === caster.id).reduce((n, m) => n + (m.info.toughness ?? 0), 0);
+        if ("mvDesCibles" in q) return debut.valeurs.reduce<number>((n, v) => n + (v ?? 0), 0);
+        if ("creaturesMortesCeTour" in q) return mortesCeTour(g, caster).length;
         if ("milledMv" in q) return (state.milledThisWay ?? []).reduce((n, id) => n + (g.cards[id] ? (g.cardData[g.cards[id]!.cardId]?.manaValue ?? 0) : 0), 0);
         if ("tappedThisWay" in q) return state.tappedThisWay ?? 0;
         if ("playerCounter" in q) return caster.counters[q.playerCounter] ?? 0;
@@ -806,6 +815,11 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
   return {
     /** La résolution même du sort ou de la capacité (faux : effets imbriqués). */
     principal: false, g, source, effects, targets, legal, caster, x, ability, sourceName, debut, typeLinesAtStart, eventAmount, get eventPlayer() { return eventPlayer; }, set eventPlayer(p: PlayerState | undefined) { eventPlayer = p; }, damageFrom, state, given, devotionTo, devotion, amountOf, statsAtStart, controlledMatching, controllers, self, whoOf, card, player, destroy, allMatching, created, makeTokens, noteObject, objetsAvant };
+}
+
+/** Revivify : les cartes de créature de ce cimetière venues du champ de bataille ce tour. */
+export function mortesCeTour(g: GameState, p: PlayerState): CardInstanceId[] {
+  return p.zones.graveyard.filter((id) => /\bCreature\b/.test(cardTypeLine(g, g.cards[id]!)) && g.cards[id]!.graveyardCause?.kind === "battlefield" && g.cards[id]!.graveyardCause!.turn === g.turn.number);
 }
 
 export type EffectContext = ReturnType<typeof makeEffectContext>;

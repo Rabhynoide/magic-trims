@@ -105,7 +105,7 @@ export type EffectPart3 =
   /** Brine Elemental : « each opponent skips their next untap step ». */
   | { type: "skipNextUntap"; who: Who }
   /** Lethal Vapors : « You skip your next turn » (614.10) : ce joueur ne joue pas son prochain tour. */
-  | { type: "skipNextTurn"; who: Who; /** Eater of Days : « You skip your next two turns » (1 par défaut). */ tours?: number }
+  | { type: "skipNextTurn"; who: Who; /** Eater of Days : « You skip your next two turns » (1 par défaut) ; Ral Zarek : « their next X turns ». */ tours?: Amount }
   /** Fatigue « Target player skips their next draw step », Blinding Angel (phase de combat), Moment of Silence « … this turn », False Peace « skips all combat phases of their next turn » (500.11, 614.10). */
   | { type: "sautePhase"; who: Who; quoi: PhaseSautable; quand?: "ceTour" | "prochainTour" }
   /** Conniver (701.50) : piocher, défausser ; si la carte défaussée n'est pas un terrain, marqueur +1/+1 sur la créature (Raffine's Silencer). */
@@ -115,7 +115,7 @@ export type EffectPart3 =
   /** Suspecter (701.60) : menace et ne peut pas bloquer (Frantic Scapegoat). `on` : la source, la créature de l'événement, une cible ou la créature enchantée. */
   | { type: "suspect"; on: "self" | "event" | "enchanted" | { target: number }; /** Hot Pursuit : « As long as ~ remains on the battlefield, that creature is also goaded ». */ goadWhileSource?: boolean }
   /** Pile ou face (705) : le contrôleur tire ; « if you win the flip » / « if you lose the flip » lisent le résultat (Chaotic Strike). */
-  | { type: "flipCoin"; /** Planar Chaos : « that player flips a coin » (le joueur de l'événement déclencheur). */ eventPlayer?: boolean }
+  | { type: "flipCoin"; /** Frenetic Sliver : « If ~ is on the battlefield, flip a coin » : sinon ni tirage, ni issue. */ siEnJeu?: true; /** Odds // Ends : « If it comes up heads » : pile ou face seulement (705.2), `win` = pile. */ pileOuFace?: true; /** Planar Chaos : « that player flips a coin » (le joueur de l'événement déclencheur). */ eventPlayer?: boolean }
   /** Mirror March : « flip a coin until you lose a flip » : le nombre de tirages gagnés va dans `flipsWon` (« for each flip you won »). */
   | { type: "flipUntilLose" }
   /**
@@ -177,7 +177,7 @@ export type EffectPart3 =
   | { type: "exileCounterToHand"; counter: string }
   | { type: "twoPiles"; count: Amount; separator: "opponent" | "you"; rest: "graveyard" | "bottom" }
   /** Lancer un dé à N faces (706) : « roll a d20 » ; les lignes de table « 1—9 | … » lisent le résultat (Lae'zel's Acrobatics). */
-  | { type: "rollDie"; sides: number; /** Wyll's Reversal : « and add the greatest power among creatures you control » (modificateur, 706.2). */ add?: Amount; /** Luck Bobblehead : « Roll X six-sided dice ». */ count?: Amount; /** Les cinq « Endeavor » : « Roll two d6 and choose one result » : le résultat choisi, puis « the other result ». */ choisir?: true; /** Mr. House : « plus an additional six-sided die for each mana from Treasures spent to activate this ability ». */ plusTreasureMana?: boolean }
+  | { type: "rollDie"; sides: number; /** Wyll's Reversal : « and add the greatest power among creatures you control » (modificateur, 706.2). */ add?: Amount; /** Luck Bobblehead : « Roll X six-sided dice ». */ count?: Amount; /** Iron Mastiff, Berserker's Frenzy : « ignore all but the highest roll » (706.6). */ garder?: "max"; /** The Deck of Many Things : « and subtract … » : `add` est retranché. */ moins?: true; /** Les cinq « Endeavor » : « Roll two d6 and choose one result » : le résultat choisi, puis « the other result ». */ choisir?: true; /** Mr. House : « plus an additional six-sided die for each mana from Treasures spent to activate this ability ». */ plusTreasureMana?: boolean }
   /** Delina : « You may roll again » (706.3c) : relancer le même dé, avec les mêmes modificateurs, et relire la table. */
   | { type: "rollAgain"; optional?: boolean }
   /** Tevesh Szat, Doom of Fools −10 : « Put all commanders from the command zone onto the battlefield under your control. » (903.3). */

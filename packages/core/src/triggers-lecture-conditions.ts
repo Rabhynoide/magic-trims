@@ -34,6 +34,11 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   // Triarch Praetorian, Canoptek Tomb Sentinel, River Kelpie : « enters from a graveyard » (le permanent arrive depuis un cimetière, 400.6).
   // Flayer of the Hatebound : « this creature or another creature enters from your graveyard » (la carte venait du cimetière de son propriétaire : le contrôleur de la source).
   // Faldorn, Dread Wolf Herald : « a land you control enters from exile » (la carte arrive depuis l'exil, 400.6).
+  // "Name Sticker" Goblin : « enters from anywhere other than a graveyard or exile ».
+  if ((m = /^(.+?) enters(?: the battlefield)? from anywhere other than a graveyard( or exile)?$/i.exec(t))) {
+    const base = parseTriggerCondition(`${m[1]} enters`);
+    return base?.on === "enters" ? { ...base, pasDepuis: ["graveyard", ...(m[2] ? ["exile" as const] : [])] } : null;
+  }
   if ((m = /^(.+?) enters(?: the battlefield)? from exile$/i.exec(t))) {
     const base = parseTriggerCondition(`${m[1]} enters`);
     return base?.on === "enters" ? { ...base, fromExile: true } : null;
@@ -251,6 +256,9 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^you choose a creature as your ring-bearer$/i.test(t)) return { on: "ringTempted", whose: "you", chosen: true };
   // Wyll, Barbarian Class : « Whenever you roll one or more dice » ; « Whenever you roll a die » (un seul dé est lancé à la fois par le moteur).
   if (/^you roll a die$/i.test(t)) return { on: "diceRolled", whose: "you" };
+  if ((m = /^you roll an? (\d+)$/i.exec(t))) return { on: "diceRolled", whose: "you", min: parseInt(m[1]!, 10), max: parseInt(m[1]!, 10) };
+  if ((m = /^you roll a natural (\d+)$/i.exec(t))) return { on: "diceRolled", whose: "you", naturel: parseInt(m[1]!, 10) };
+  if (/^you roll a die's highest natural result$/i.test(t)) return { on: "diceRolled", whose: "you", naturel: "max" };
   if (/^you roll one or more dice$/i.test(t)) return { on: "diceRolled", whose: "you", groupe: true };
   if ((m = /^you roll your (second|third|fourth) die each turn$/i.exec(t))) return { on: "diceRolled", whose: "you", rangDuTour: { second: 2, third: 3, fourth: 4 }[m[1]!.toLowerCase()]! };
   if (/^players finish voting$/i.test(t)) return { on: "voteFini" };

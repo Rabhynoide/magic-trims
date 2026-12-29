@@ -117,9 +117,9 @@ function lireCondition(text: string): StaticCondition | null {
   // Smirking Spelljacker : « if a card is exiled with it » (au moins une carte exilée avec la source, 607.2a).
   if (/^(?:a card is|there is a card|there are cards) exiled with (?:it|~|this (?:creature|artifact|enchantment|permanent))$/i.test(t)) return { kind: "count", count: { kind: "exiledWith" }, min: 1 };
   // River Song's Diary : « if there are four or more cards exiled with this artifact » (607.2a).
-  if ((m = /^there are (\w+) or more cards exiled with (?:it|~|this (?:creature|artifact|enchantment|permanent))$/i.exec(t))) {
+  if ((m = /^there are (\w+) or more (?:(creature|artifact|land) )?cards exiled with (?:it|~|this (?:creature|artifact|enchantment|permanent))$/i.exec(t))) {
     const n = NUMBER_WORDS[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10);
-    if (Number.isFinite(n)) return { kind: "count", count: { kind: "exiledWith" }, min: n };
+    if (Number.isFinite(n)) return { kind: "count", count: { kind: "exiledWith", ...(m[2] ? { type: m[2].charAt(0).toUpperCase() + m[2].slice(1).toLowerCase() } : {}) }, min: n };
   }
   // Groupe (700.8) : « you have a full party » (un Clerc, un Voleur, un Guerrier et un Magicien).
   if (/^you have a full party$/i.test(t)) return { kind: "count", count: { kind: "party" }, min: 4 };
@@ -210,7 +210,7 @@ function lireCondition(text: string): StaticCondition | null {
   // The Reality Chip : « As long as ~ is attached to a creature » (Reconfigure, 702.151).
   if (/^(?:~|this permanent) is attached to a creature$/i.test(t)) return { kind: "self", state: "attachedToCreature" };
   if (/^it entered this turn$/i.test(t)) return { kind: "self", state: "enteredThisTurn" };
-  if (/^(?:~|this (?:permanent|enchantment|artifact|creature|land)) is on the battlefield$/i.test(t)) return { kind: "self", state: "onBattlefield" };
+  if (/^(?:(?:~|it|this (?:permanent|enchantment|artifact|creature|land)) is|it's) on the battlefield$/i.test(t)) return { kind: "self", state: "onBattlefield" };
   if (/^it attacked this turn$/i.test(t)) return { kind: "self", state: "attackedThisTurn" };
   if (/^it(?:'s| is) not your turn$/i.test(t)) return { kind: "self", state: "opponentTurn" };
   if (/^(?:it|~|this creature)(?:'s| is) enchanted or equipped$/i.test(t)) return { kind: "any", conds: [{ kind: "self", state: "enchanted" }, { kind: "self", state: "equipped" }] };

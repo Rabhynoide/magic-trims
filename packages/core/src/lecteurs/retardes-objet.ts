@@ -29,6 +29,8 @@ export function lireRetardesObjet(s: string, precedents: Effect[], cardName: str
   if ((m = new RegExp(`^(${QUAND}), (.+)$`, "i").exec(s))) [when, clause] = [m[1]!, m[2]!];
   else if ((m = new RegExp(`^(.+?) (${QUAND})$`, "i").exec(s))) [clause, when] = [m[1]!, m[2]!];
   if (!when || !clause) return null;
+  // Un objet encore en jeu à renvoyer en main : `delayedAtEnd` (« returnHand »), pas « return ~ to your hand » qui part du cimetière.
+  if (/^return (?:it|that creature|that card|~) to your hand$/i.test(clause)) return null;
   const ref = REFERENT.exec(clause);
   if (!ref) return null;
   const word = ref[1]!.toLowerCase();

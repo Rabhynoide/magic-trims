@@ -1010,6 +1010,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         if (!c || c.zone !== "stack" || c.ability) continue;
         const name = cardName(g, c);
         const moved = moveCardTo(g, c.instanceId, effect.to, "top");
+        if (moved.zone === "exile") state.exiledThisWay = [...state.exiledThisWay, moved.instanceId];
         if (effect.linked && moved.zone === "exile") editCardOf(g, moved).exiledWith = ability?.sourceId ?? source.instanceId;
         log(g, null, effect.to === "exile" ? `${name} est exilé(e) de la pile.` : `${name} retourne dans la main de son propriétaire.`);
       }

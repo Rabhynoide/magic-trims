@@ -98,6 +98,8 @@ export interface ActivationCost {
   discardToExile?: boolean;
   /** Millikin : « Mill a card » : N cartes du dessus de la bibliothèque au cimetière (118.3 : il en faut autant). */
   mill?: number;
+  /** Clay Golem : « {6}, Roll a d8: … where X is the result » : le résultat du dé lancé en payant le coût. */
+  de?: number;
   /** Seasoned Tactician : « Exile the top four cards of your library » (il en faut autant, 118.3). */
   exileTopLibrary?: number;
   /** Alms : « Exile the top card of your graveyard » ; Necratog : « the top creature card » (404.2 : l'ordre du cimetière compte). */
@@ -401,6 +403,7 @@ function parseActivationCost(text: string): ActivationCost | null {
       cost.discardCards = { a: 1, two: 2, three: 3 }[m[1]!.toLowerCase()]!;
       cost.discardToExile = true;
     }
+    else if ((m = /^roll a d(\d+)$/i.exec(part))) cost.de = parseInt(m[1]!, 10);
     else if ((m = /^mill (a|two|three|four|five|six) cards?$/i.exec(part))) cost.mill = m[1]!.toLowerCase() === "a" ? 1 : NUMBER_WORDS[m[1]!.toLowerCase()]!;
     else if ((m = /^exile the top (?:(two|three|four|five|six|seven|eight|nine|ten) cards|card) of your library$/i.exec(part))) cost.exileTopLibrary = m[1] ? NUMBER_WORDS[m[1].toLowerCase()]! : 1;
     else if ((m = /^exile the top (creature )?card of your graveyard$/i.exec(part))) cost.exileTopGraveyard = m[1] ? { type: "creature" } : {};
