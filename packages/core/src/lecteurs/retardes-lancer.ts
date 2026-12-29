@@ -13,6 +13,25 @@ import { parsePermanentAbilities } from "../triggers.js";
 import { grantedTextsRead } from "../triggers-acces.js";
 import type { Lecture } from "./contexte.js";
 
+/**
+ * 603.7a : les phrases qui suivent « Whenever … this turn, A. » et parlent des objets de A (« Sacrifice them at the beginning of the next end step », Dalkovan Encampment ;
+ * « It gains trample … », The Last Ronin) appartiennent à la capacité retardée, pas à la résolution qui la crée. Renvoie ces phrases (précédées d'un blanc), marquées comme lues, ou "".
+ */
+function suiteDuCorps(c: Lecture, tete: string, corps: string, ciblesPermises = false): string {
+  const reste = c.sentences.slice(c.sentences.indexOf(c.sentence) + 1);
+  const n = reste.findIndex((p) => !/\b(?:it|its|them|they|(?:that|those) (?:creatures?|tokens?|cards?|permanents?)|this way)\b/i.test(p));
+  const phrases = reste.slice(0, n < 0 ? reste.length : n).map((p) => p.trim().replace(/\.$/, ""));
+  for (let k = phrases.length; k > 0; k--) {
+    const prises = phrases.slice(0, k);
+    const suite = prises.map((p) => ` ${p.charAt(0).toUpperCase()}${p.slice(1)}.`).join("");
+    const lu = parsePermanentAbilities(`${tete}, ${corps}.${suite}`, c.cardName);
+    if (lu.triggers.length !== 1 || lu.unknown.length > 0 || lu.triggers[0]!.effects.unknown.length > 0 || (!ciblesPermises && lu.triggers[0]!.effects.targets.length > 0)) continue;
+    c.followUps.push(...prises.map((p) => new RegExp(`^${p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i")));
+    return suite;
+  }
+  return "";
+}
+
 /** Déclencheurs retardés et lancer depuis une autre zone : « when/whenever … this turn », « at the beginning of your next … », lancer depuis le cimetière ou l'exil, capacités déclenchées accordées. */
 export function lireRetardesLancer(c: Lecture): boolean {
   const { cardName, result, target, sentences, followUps } = c;
@@ -27,7 +46,7 @@ export function lireRetardesLancer(c: Lecture): boolean {
     // Waltz of Rage : « … exile the top card of your library. You may play it until the end of your next turn. » : la permission aussi (la carte exilée par la capacité).
     const suivante = sentences[sentences.indexOf(sentence) + 1]?.trim().replace(/\.$/, "") ?? "";
     const jouer = /^exile the top card of your library$/i.test(m[2]!) && /^you may play (?:it|that card) (?:until the end of your next turn|this turn|until end of turn)$/i.test(suivante) ? suivante : "";
-    const text = `${m[1]!.charAt(0).toUpperCase()}${m[1]!.slice(1)}, ${m[2]!}.${newTargets ? " You may choose new targets for the copy." : jouer ? ` ${jouer}.` : ""}`;
+    const text = `${m[1]!.charAt(0).toUpperCase()}${m[1]!.slice(1)}, ${m[2]!}.${newTargets ? " You may choose new targets for the copy." : jouer ? ` ${jouer}.` : suiteDuCorps(c, `${m[1]!.charAt(0).toUpperCase()}${m[1]!.slice(1)}`, m[2]!, true)}`;
     const ability = parsePermanentAbilities(text, cardName);
     if (ability.triggers.length === 1 && ability.unknown.length === 0 && ability.triggers[0]!.effects.unknown.length === 0) {
       if (newTargets) followUps.push(/^you may choose new targets for the copy$/i);
@@ -116,7 +135,9 @@ export function lireRetardesLancer(c: Lecture): boolean {
     const that = /^that creature$/i.test(m[2]!);
     const targetIndex = result.targets.length - 1;
     const spec = result.targets[targetIndex];
-    const text = `Whenever ${that ? "a creature" : m[2]!.replace(/^A/, "a")} dies, ${m[3]!}.`;
+    const tete = `Whenever ${that ? "a creature" : m[2]!.replace(/^A/, "a")} dies`;
+    const suite = !that || spec?.permanent ? suiteDuCorps(c, tete, m[3]!) : "";
+    const text = `${tete}, ${m[3]!}.${suite}`;
     const ability = parsePermanentAbilities(text, cardName);
     if ((!that || spec?.permanent) && ability.triggers.length === 1 && ability.unknown.length === 0 && ability.triggers[0]!.effects.unknown.length === 0 && ability.triggers[0]!.condition.on === "dies") {
       result.effects.push({ type: "delayedTrigger", text, once: m[1]!.toLowerCase() === "when", ...(that ? { target: targetIndex } : {}) });
@@ -154,7 +175,9 @@ export function lireRetardesLancer(c: Lecture): boolean {
   }
   // 603.7c, forme générale : « Whenever a creature you control deals combat damage to a player this turn, time travel » (The Girl in the Fireplace) ; « Whenever you cast a noncreature spell this turn, … » (Good King Mog XII).
   if ((m = /^(When|Whenever) ((?:an?|one or more|you cast an? (?!(?:creature|artifact|enchantment|instant|sorcery|planeswalker) spell this turn)) ?[^,]+?) this turn, (.+)$/i.exec(s)) && !/\b(?:that|those|it|its)\b/i.test(m[2]!)) {
-    const text = `${m[1]!} ${m[2]!}, ${m[3]!}.`;
+    const tete = `${m[1]!} ${m[2]!}`;
+    const suite = suiteDuCorps(c, tete, m[3]!);
+    const text = `${tete}, ${m[3]!}.${suite}`;
     const ability = parsePermanentAbilities(text, cardName);
     if (ability.triggers.length === 1 && ability.unknown.length === 0 && ability.triggers[0]!.effects.unknown.length === 0 && ability.triggers[0]!.effects.targets.length === 0) {
       result.effects.push({ type: "delayedTrigger", text, once: m[1]!.toLowerCase() === "when" });

@@ -1337,8 +1337,8 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       const c = legal[effect.target] ? card(effect.target) : undefined;
       if (!c || c.zone !== "graveyard") break;
       const moved = moveCardTo(g, c.instanceId, "exile", "top");
-      // « cards exiled with ~ » (406.6, 607.2a) : exilée par une capacité de ce permanent (Trove Warden).
-      if (ability && moved.zone === "exile") moved.exiledWith = ability.sourceId;
+      // « cards exiled with ~ » (406.6, 607.2a) : exilée par une capacité de ce permanent (Trove Warden) ou par le sort lui-même (Surge to Victory : « copy the exiled card », lu par sa capacité retardée).
+      if (moved.zone === "exile") moved.exiledWith = ability?.sourceId ?? source.instanceId;
       // Dire Fleet Daredevil : « You may cast it this turn » (la carte exilée ainsi).
       if (moved.zone === "exile") (state.exiledThisWay.push(moved.instanceId), (state.optionalDone = true));
       log(g, null, `${caster.name} exile ${cardName(g, c)} du cimetière de ${g.players[c.ownerId]!.name} (${sourceName}).`);

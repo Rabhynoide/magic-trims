@@ -1,0 +1,26 @@
+[
+ {
+  "name": "Dalkovan Encampment",
+  "typeLine": "Land",
+  "oracleText": "This land enters tapped unless you control a Swamp or a Mountain.\n{T}: Add {W}.\n{2}{W}, {T}: Whenever you attack this turn, create two 1/1 red Warrior creature tokens that are tapped and attacking. Sacrifice them at the beginning of the next end step.",
+  "manaCost": ""
+ },
+ {
+  "name": "Consuming Rage",
+  "typeLine": "Sorcery",
+  "oracleText": "Whenever a Minotaur attacks this turn, it gets +2/+0 until end of turn. Destroy that creature at end of combat.",
+  "manaCost": ""
+ },
+ {
+  "name": "The Last Ronin",
+  "typeLine": "Enchantment — Saga",
+  "oracleText": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)\nI — Destroy all creatures.\nII — Mill four cards. When you do, return target creature card from your graveyard to your hand.\nIII — Whenever a creature you control attacks alone this turn, put three +1/+1 counters on it. It gains trample, lifelink, and indestructible until end of turn.",
+  "manaCost": "{4}{B}{G}"
+ },
+ {
+  "name": "Surge to Victory",
+  "typeLine": "Sorcery",
+  "oracleText": "Exile target instant or sorcery card from your graveyard. Creatures you control get +X/+0 until end of turn, where X is that card's mana value. Whenever a creature you control deals combat damage to a player this turn, copy the exiled card. You may cast the copy without paying its mana cost.",
+  "manaCost": "{4}{R}{R}"
+ }
+]
