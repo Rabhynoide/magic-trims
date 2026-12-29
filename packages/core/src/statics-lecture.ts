@@ -555,7 +555,8 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   }
   // Young Deathclaws : « Each creature card in your graveyard has scavenge. The scavenge cost is equal to its mana cost. »
   if ((m = /^each (creature|artifact|enchantment) card in your graveyard has scavenge\. the scavenge cost is equal to its mana cost$/i.exec(l))) return { kind: "graveyardScavenge", types: [m[1]!.toLowerCase()] };
-  if ((m = /^each (nonland|artifact|creature|enchantment|instant|sorcery|instant and sorcery|permanent) card in your graveyard has escape\. the escape cost is equal to the card's mana cost plus exile (\w+) other cards from your graveyard$/i.exec(l)) && NUMBER_WORDS[m[2]!.toLowerCase()]) {
+  // Jurassic Park : « Each Dinosaur card … » : un sous-type (sa majuscule le distingue).
+  if ((m = /^each (nonland|artifact|creature|enchantment|instant|sorcery|instant and sorcery|permanent|[a-z]+) card in your graveyard has escape\. the escape cost is equal to the card's mana cost plus exile (\w+) other cards from your graveyard$/i.exec(l)) && NUMBER_WORDS[m[2]!.toLowerCase()] && (/^(?:nonland|artifact|creature|enchantment|instant|sorcery|instant and sorcery|permanent)$/i.test(m[1]!) || /^[A-Z]/.test(m[1]!))) {
     return { kind: "grantEscape", count: NUMBER_WORDS[m[2]!.toLowerCase()]!, type: m[1]!.toLowerCase() };
   }
   // Forensic Gadgeteer : « Activated abilities of artifacts you control cost {1} less to activate. This effect can't reduce the mana in that cost to less than one mana. »

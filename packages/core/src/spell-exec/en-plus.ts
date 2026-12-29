@@ -55,6 +55,7 @@ export function applyEnPlusEffect(c: EffectContext, effect: Effect): boolean {
   const sansType = !forme.types && !forme.subtypes && !forme.addColors && !forme.setColors && !forme.legendary;
   // « gets +2/+2 … until end of turn » : la seule durée lue pour un bonus.
   if (forme.bonus) for (const x of list) addPtBoost(g, editCardOf(g, x), forme.bonus.power, forme.bonus.toughness);
+  const jusqua = effect.marqueur ? ` tant qu'il porte un marqueur ${effect.marqueur}` : forever ? "" : effect.duration ? ` jusqu'au prochain tour de ${caster.name}` : " jusqu'à la fin du tour";
   if (sansType) {
     const signe = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
     const gains = [...(forme.bonus ? [`${signe(forme.bonus.power)}/${signe(forme.bonus.toughness)}`] : []), ...(forme.keywords ?? []).map((k) => KEYWORD_HELP[k.toLowerCase()]?.name.toLowerCase() ?? k), ...(forme.abilities ?? []).map((t) => `« ${t} »`)];
@@ -65,11 +66,10 @@ export function applyEnPlusEffect(c: EffectContext, effect: Effect): boolean {
       ...(stats ? [`${pluriel ? "ont" : "a"} une force et une endurance de base de${stats}`] : []),
       ...(gains.length > 0 ? [`${pluriel ? "gagnent" : "gagne"} ${gains.join(", ")}`] : []),
     ];
-    log(g, null, `${list.map((x) => cardName(g, x)).join(", ")} ${faits.join(" et ")} jusqu'à la fin du tour.`);
+    log(g, null, `${list.map((x) => cardName(g, x)).join(", ")} ${faits.join(" et ")}${jusqua}.`);
     return true;
   }
   const quoi = [...(forme.legendary ? ["légendaire"] : []), ...(forme.types ?? []).map((t) => TYPES[t] ?? t), ...(forme.subtypes ?? []), ...(forme.addColors ?? forme.setColors ?? []).map((k) => COULEURS[k] ?? k), ...(forme.setColors?.length === 0 ? ["incolore"] : [])].join(" ");
-  const jusqua = effect.marqueur ? ` tant qu'il porte un marqueur ${effect.marqueur}` : forever ? "" : effect.duration ? ` jusqu'au prochain tour de ${caster.name}` : " jusqu'à la fin du tour";
   log(g, null, `${list.map((x) => cardName(g, x)).join(", ")} ${list.length > 1 ? "deviennent" : "devient"} ${quoi}${stats} ${forme.remplace ? " et perd tous ses autres types et capacités" : " en plus de ses autres types"}${jusqua}.`);
   return true;
 }

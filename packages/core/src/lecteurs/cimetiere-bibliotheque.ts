@@ -52,8 +52,8 @@ export function lireCimetiereBibliotheque(c: Lecture): boolean {
   }
   // King Narfi's Betrayal : « Each player mills four cards. Then you may exile a creature or planeswalker card from each graveyard. »
   // (choix à la résolution, au plus une carte par cimetière ; liée à la source pour « cards exiled with this Saga », 607.2a).
-  if ((m = /^(?:then )?you may exile an? ((?:creature|artifact|enchantment|land|planeswalker|instant|sorcery)(?:(?:,| or|, or) (?:creature|artifact|enchantment|land|planeswalker|instant|sorcery))*) card from each graveyard$/i.exec(s))) {
-    result.effects.push({ type: "exileFromEachGraveyardChoose", types: m[1]!.toLowerCase().split(/,? or |, /).filter(Boolean) });
+  if ((m = /^(?:then )?(you may )?exile an? ((?:creature|artifact|enchantment|land|planeswalker|instant|sorcery)(?:(?:,| or|, or) (?:creature|artifact|enchantment|land|planeswalker|instant|sorcery))*) card from each graveyard$/i.exec(s))) {
+    result.effects.push({ type: "exileFromEachGraveyardChoose", types: m[2]!.toLowerCase().split(/,? or |, /).filter(Boolean), ...(m[1] ? {} : { toutes: true as const }) });
     return true;
   }
   // Shadow Kin : « Each player mills three cards. You may exile a creature card from among the cards milled this way. If you do, this creature

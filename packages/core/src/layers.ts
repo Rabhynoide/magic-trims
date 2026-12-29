@@ -16,7 +16,7 @@ import { editCardOf, liveCard } from "./etat-copie.js";
 import { evaluateLayers, evaluateLayersUpTo6, finishLayers, type Layer, type LayerEffect, type LayerProgress } from "./layer-engine.js";
 import { interditPour } from "./interdits-objet.js";
 import { CANT_ATTACK_ONLY_PLAYER, CANT_ATTACK_PLAYER, CANT_ATTACK_SOURCE_CONTROLLER, CANT_ATTACK_SOURCE_CONTROLLER_ONLY, GOADED, GOADED_BY, oracleLines, RE_TEXTE_A_PALIERS, selfToTilde, stationText } from "./text.js";
-import { countAtLeast, countValue, type CountSpec, isCreatureSubtype, matchesFilter, matchesFilterState, rawStaticsOf, type PermFilter, staticConditionHolds, type StaticAbility, type StaticCondition, partagentUnType, typesDeCreatureDe } from "./statics.js";
+import { countAtLeast, countValue, type CountSpec, isCreatureSubtype, matchesFilter, matchesFilterState, rawStaticsOf, seigneursDonnes, type PermFilter, staticConditionHolds, type StaticAbility, type StaticCondition, partagentUnType, typesDeCreatureDe } from "./statics.js";
 import type { StatiqueEnPlus } from "./statics-types.js";
 import type { CardData, CardInstance, CardInstanceId, ContinuousEffect, EffectDuration, GameState, PlayerId } from "./types.js";
 import { RE_CREATURE_KINDRED } from "./motifs-types.js";
@@ -508,9 +508,13 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
   };
 
   for (const src of sources) {
-    const exists = notStripped(src.instanceId);
-    const timestamp = stamp(src);
-    rawStaticsOf(g, src).forEach((s, i) => {
+    const imprimee = notStripped(src.instanceId);
+    const imprimees = rawStaticsOf(g, src);
+    const donnes = src.zone === "battlefield" ? seigneursDonnes(g, src) : [];
+    (donnes.length > 0 ? [...imprimees, ...donnes.map((d) => d.statique)] : imprimees).forEach((s, i) => {
+      const donne = i < imprimees.length ? undefined : donnes[i - imprimees.length]!;
+      const exists = donne ? () => true : imprimee;
+      const timestamp = donne ? donne.timestamp : stamp(src);
       const id = `${src.instanceId}:${i}`;
       const group = id;
       if ((s.kind === "anthem" || s.kind === "layered") && s.filters.some(litMotsCles)) readsKeywords = true;
@@ -1133,7 +1137,7 @@ function buildWorld(g: GameState, keepResults: boolean): LayerWorld {
     }
     // Un emblème (zone de commandement) dont un seigneur joue dans les couches (`rawStaticsOf`).
     if (other.zone !== "battlefield" && other.zone !== "command" || other.faceDown) continue;
-    if (hasLayerStatic(rawStaticsOf(g, other))) sources.push(other);
+    if (hasLayerStatic(rawStaticsOf(g, other)) || (other.zone === "battlefield" && seigneursDonnes(g, other).length > 0)) sources.push(other);
   }
   return { g, sources, sourceIds: new Set(sources.map((c) => c.instanceId)), anySource: sources.length > 0, printed: new Map(), nested: new Map(), counts: new Map(), partage: new Map(), tallies: new Map(), ...(keepResults ? { results: new Map() } : {}) };
 }

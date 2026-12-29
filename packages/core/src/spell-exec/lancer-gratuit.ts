@@ -36,6 +36,8 @@ export function lancerGratuit(c: EffectContext, effect: CastFree): void {
   else if (effect.from === "exiledWith") {
     const holder = ability?.sourceId ?? source.instanceId;
     pool = Object.values(g.cards).filter((x) => x.zone === "exile" && x.exiledWith === holder && !x.isToken).map((x) => x.instanceId);
+  } else if (effect.from === "exil") {
+    pool = caster.zones.exile.filter((id) => !g.cards[id]!.isToken && (!effect.marqueur || (g.cards[id]!.counters[effect.marqueur] ?? 0) > 0));
   } else {
     const n = Math.max(0, amountOf(effect.count ?? 1));
     pool = caster.zones.library.slice(0, n);
@@ -50,7 +52,7 @@ export function lancerGratuit(c: EffectContext, effect: CastFree): void {
   const terrains = !!effect.play && peutJouerTerrain(g, caster.id);
   const ok = (id: CardInstanceId) => {
     const x = g.cards[id];
-    if (!x || (x.faceDown && !["exiledWith", "thisWay"].includes(effect.from))) return false;
+    if (!x || (x.faceDown && !["exiledWith", "thisWay", "exil"].includes(effect.from))) return false;
     const line = typeOf(x);
     if (/\bLand\b/.test(line) && !/\/\//.test(line)) return terrains && convient(id);
     return convient(id);
@@ -68,6 +70,7 @@ export function lancerGratuit(c: EffectContext, effect: CastFree): void {
       ...(x.zone === "hand" ? { fromHand: true } : {}),
       ...(x.zone === "library" ? { fromLibrary: true } : {}),
       ...(effect.exileInstead ? { exileInstead: true } : {}),
+      ...(effect.anyType ? { anyType: true } : {}),
     };
   };
   const gratuit = effect.pay ? "" : " sans payer son coût de mana";
@@ -214,6 +217,7 @@ export function filtreCartes(c: EffectContext, f: FiltreLancerGratuit): (id: Car
     if (f.subtype && !new RegExp(`\\b${f.subtype}\\b`).test(line)) return false;
     const mv = d.manaValue ?? 0;
     if (f.mv && !(f.mv.cmp === "lt" ? mv < bound : f.mv.cmp === "eq" ? mv === bound : f.mv.cmp === "ge" ? mv >= bound : mv <= bound)) return false;
+    if (f.mvParmi && !f.mvParmi.includes(mv)) return false;
     if (f.odd && mv % 2 === 0) return false;
     if (f.sharesTypeWith !== undefined && !sharedTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(line))) return false;
     if (f.colors && !f.colors.some((color) => (d.colors as string[]).includes(color))) return false;

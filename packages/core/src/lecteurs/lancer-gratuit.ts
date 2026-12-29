@@ -172,6 +172,7 @@ export function lireLancer(s: string, x: Amount | undefined, spellTarget: number
     } else if ((k = /^from among (?:them|those cards|(?:the )?cards revealed this way|those nonland cards|(?:the )?cards exiled this way|the exiled cards|those exiled cards|the milled cards)(?=\s|$)\s*/i.exec(rest))) from = from === undefined ? "among" : null!;
     else if ((k = /^from among cards exiled with (?:~|this (?:artifact|creature|enchantment|Vehicle|Saga))(?=\s|$)\s*/i.exec(rest))) from = from === undefined ? "exiledWith" : null!;
     else if ((k = /^that shares a card type with it\b\s*/i.exec(rest))) filter.sharesTypeWith = spellTarget ?? "event";
+    else if ((k = /^with mana value (\d+) or (\d+)\b\s*/i.exec(rest))) filter.mvParmi = [parseInt(k[1]!, 10), parseInt(k[2]!, 10)];
     else if ((k = /^(with (?:lesser|equal or lesser) mana value|with mana value (?:\w+ or less|X|\d+|(?:less than or equal to|less than) .+?))(?=\s+(?:from|that)\b|$)\s*/i.exec(rest))) {
       const b = borne(k[1]!, xa, spellTarget);
       if (!b || filter.mv) return null;

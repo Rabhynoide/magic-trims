@@ -710,7 +710,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   // « Mill three cards. » : c'est vous qui meulez.
   if ((m = new RegExp(`^mill ${NUM} cards?$`, "i").exec(s))) return [{ type: "mill", who: "you", count: amount(m[1]!) }];
   if (/^mill twice X cards$/i.test(s)) return [{ type: "mill", who: "you", count: { q: { xPaid: true }, times: 2 } }];
-  if ((m = new RegExp(`^untap up to ${NUM} lands$`, "i").exec(s))) {
+  if ((m = new RegExp(`^untap up to ${NUM} lands( you control)?$`, "i").exec(s))) {
     const n = amount(m[1]!);
     if (typeof n === "number") return [{ type: "untapLands", count: n }];
   }

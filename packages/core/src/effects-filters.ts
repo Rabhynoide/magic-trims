@@ -758,6 +758,12 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
     const inner = parsePermanentFilter(dealt[1]!);
     return inner && !inner.dealtDamageToYou ? { ...inner, dealtDamageToYou: true } : null;
   }
+  // Triumph of Gerrard : « creature you control with the greatest power » (parmi celles de son contrôleur) ; The Apprentice's Folly.
+  const enTete = /^(.+? you control)(?: (with the greatest power)| that doesn't have the same name as a token you control)$/i.exec(t);
+  if (enTete) {
+    const inner = parsePermanentFilter(enTete[1]!);
+    return inner && { ...inner, ...(enTete[2] ? { plusForte: true as const } : { nomSansJeton: true as const }) };
+  }
   // Desynchronization : « nonland permanent that's not historic » (700.6).
   const notHistTail = /^(.+?) that(?:'s| is| are) not historic$/i.exec(t);
   if (notHistTail) {
@@ -868,6 +874,8 @@ export function permanentLabel(f: PermanentFilter): string {
   if (f.notHistoric) label += " non historique";
   if (f.notSubtype) label += ` non-${f.notSubtype}`;
   if (f.named) label += ` nommé(e) ${f.named}`;
+  if (f.plusForte) label += " à la plus grande force";
+  if (f.nomSansJeton) label += " dont aucun de tes jetons ne porte le nom";
   if (f.notTypes.length > 0) label += ` ${f.notTypes.map((t) => (t === "basic" ? "non de base" : `non-${labels[t] ?? t}`)).join(", ")}`;
   if (f.notColors?.length) label += ` non-${f.notColors.map((c) => ({ W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" })[c] ?? c).join(", non-")}`;
   if (f.state) label += { attacking: " attaquant(e)", blocking: " bloqueur(se)", attackingOrBlocking: " attaquant(e) ou bloqueur(se)", tapped: " engagé(e)", untapped: " dégagé(e)", unblocked: " attaquant(e) non bloqué(e)", blocked: " bloqué(e)" }[f.state];

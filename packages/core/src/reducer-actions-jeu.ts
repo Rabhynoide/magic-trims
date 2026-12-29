@@ -77,7 +77,7 @@ export const actions_jeu: { [T in "playLand" | "foretell" | "revealMiracle" | "o
     if (g.priority && !samePriorityUnit(g, g.priority.playerId, actor.id)) {
       throw new ActionError(`Attends d'avoir la priorité (c'est à ${g.players[g.priority.playerId]!.name}).`);
     }
-    payMana(g, actor, "{2}", 0, 0, card.instanceId, "présager");
+    payMana(g, actor, "{2}", 0, 0, card.instanceId, "présager", { typeLine: "", oracleText: "", presager: true });
     const exiled = moveCardTo(g, cardId, "exile", "top", { faceDown: true });
     exiled.castPermission = { free: false, turn: g.turn.number, foretell: cost, reason: "présage" };
     log(g, actor.id, `${actor.name} présage une carte (exilée face cachée).`);

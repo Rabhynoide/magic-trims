@@ -44,7 +44,7 @@ const AVEC_CHOIX = new Set<Effect["type"]>([
   "distributeCounters", "donateSelfGoaded", "eachChooseTypeReturn", "eachPutCounter", "endure", "exileChosenOwn", "exileCounterToHand",
   "exileFromEachGraveyardChoose", "exileFromHandTime", "exileMilledBecomeCopy", "exileNamedAll", "goadChosenName", "handSwapTop", "handToBottomDraw",
   "handToTop", "hideaway", "imprint", "interdire", "keepOnePerPlayer", "lifeUnlessSacrificeOrDiscard", "lookSplit", "lookTopChosen",
-  "lookTopKeepOne", "mayPayMana", "moveCountersFromSelf", "namedRevealUntil", "opponentChoosesHand", "othersBecomeCopy",
+  "lookTopKeepOne", "mayPayMana", "moveCountersFromSelf", "namedRevealUntil", "nommerCarte", "opponentChoosesHand", "othersBecomeCopy",
   "payLifeOrTop", "phaseOutProliferated", "populate", "proliferate", "putExiledLand", "putFromHand", "removeCounterEach",
   "removeTimeSuspended", "replaceCreatureType", "returnCards", "returnChoose", "revealHandChoose", "revealLandRestGraveyard",
   "revealOpponentPicks", "revealPerType", "revealTopLoseLifeRepeat", "ringTempts", "sacrifice", "sacrificeKeep",

@@ -536,8 +536,8 @@ export function lireAnimation(c: Lecture): boolean {
     }
   }
   // Zimone's Hypothesis : « You may put a +1/+1 counter on a creature. » (aucune cible : choisie à la résolution).
-  if ((m = /^(you may )?put an? (\+1\/\+1|-1\/-1) counter on an? (creature|creature you control|permanent you control|artifact or creature you control)$/i.exec(s)) && parsePermanentFilter(m[3]!)) {
-    result.effects.push({ type: "counterChosen", filter: parsePermanentFilter(m[3]!)!, kind: m[2]!, count: 1, ...(m[1] ? { optional: true } : {}) });
+  if ((m = /^(you may )?put an? (\+1\/\+1|-1\/-1) counter on an? (creature|creature you control|permanent you control|artifact or creature you control)$/i.exec(s) ?? /^(you may )?put an? (vigilance|flying|trample|lifelink|deathtouch|haste|reach|menace|indestructible|hexproof|first strike|double strike) counter on an? (creature you control)$/i.exec(s)) && parsePermanentFilter(m[3]!)) {
+    result.effects.push({ type: "counterChosen", filter: parsePermanentFilter(m[3]!)!, kind: m[2]!.toLowerCase(), count: 1, ...(m[1] ? { optional: true } : {}) });
     return true;
   }
   // Zimone's Hypothesis : « Then choose odd or even. Return each creature with power of the chosen quality to its owner's hand. »

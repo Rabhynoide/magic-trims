@@ -2,7 +2,7 @@ import { editCardOf } from "./etat-copie.js";
 import { V } from "./reducer-variables.js";
 import { nextRandom, shuffleInPlace } from "./rng.js";
 import { lifeSharers, areTeammates, teamOf, turnDriverId } from "./modes.js";
-import { type TriggerEvent, type TriggerCondition } from "./triggers.js";
+import { type TriggerEvent, type TriggerCondition, sagaChapters } from "./triggers.js";
 import { fouillable, maxHandSizeOf, staticsOf, staticsOfData, isChangeling, typeLineHasCreatureType, rawStaticsOf } from "./statics.js";
 import { CARD_TYPES, staticConditionHolds } from "./statics-conditions.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
@@ -17,7 +17,7 @@ import { speedUp } from "./reducer-joueurs.js";
 import { roomBase, setRoomDoors, subtypesOf } from "./reducer-sorts.js";
 import { currentTypeLine } from "./reducer-mana.js";
 import { removeAttacker } from "./reducer-combat.js";
-import { copiable, enterCopyData } from "./reducer-marqueurs.js";
+import { copiable, enterCopyData, marqueursArrivee } from "./reducer-marqueurs.js";
 
 export function shuffleLibrary(g: GameState, player: PlayerState): void {
   shuffleZone(g, player.zones.library);
@@ -270,6 +270,16 @@ export function emitAttache(g: GameState, card: CardInstance): void {
 
 export function emit(g: GameState, event: TriggerEvent): void {
   if (event.type === "cast") g.dernierSort = { turn: g.turn.number, colors: event.spell?.colors ?? [] };
+  // Summon: Brynhildr : « during any turn you put a lore counter on ~ ».
+  if (event.type === "lore") {
+    // 714.2c : « I, II — … » sont deux capacités ; deux chapitres franchis d'un coup se déclenchent chacun.
+    if (event.to - event.from > 1) {
+      for (let n = event.from; n < event.to; n++) emit(g, { ...event, from: n, to: n + 1 });
+      return;
+    }
+    const p = g.players[g.cards[event.cardId]?.controllerId ?? ""];
+    if (p) p.savoirMis = { turn: g.turn.number, ids: [...(p.savoirMis?.turn === g.turn.number ? p.savoirMis.ids : []), event.cardId] };
+  }
   // « Players can't search libraries » : aucune recherche n'a eu lieu.
   if (event.type === "searched" && !fouillable(g, event.playerId, event.playerId, null)) return;
   if ((event.type === "lifeGain" || event.type === "lifeLoss") && event.amount > 0 && g.players[event.playerId]) {
@@ -436,6 +446,8 @@ export function emitEnters(g: GameState, card: CardInstance, cast = false, x?: n
       g.players[e.controllerId]!.zones.battlefield.push(card.instanceId);
     }
   }
+  // 714.3a : un jeton copie d'une Saga arrive avec un marqueur de savoir.
+  if (!fromMove && card.isToken && card.zone === "battlefield" && !card.faceDown && !card.counters.lore && sagaChapters(g.cardData[card.cardId], card.faceIndex) > 0) marqueursArrivee(g, card, "lore", 1);
   // 709.5d : un jeton copie d'une Salle arrive sans porte déverrouillée.
   if (!fromMove && card.zone === "battlefield" && !card.faceDown && !card.unlocked && roomBase(g, card)) {
     setRoomDoors(g, card, [false, false]);

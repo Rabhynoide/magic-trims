@@ -6,6 +6,7 @@
  */
 import { escapeRe, playerTarget } from "../effects-filters.js";
 import { parseToken } from "../effects-helpers.js";
+import { NUMBER_WORDS } from "../text.js";
 import type { Lecture } from "./contexte.js";
 
 export function lireNomExil(c: Lecture): boolean {
@@ -37,14 +38,15 @@ export function lireNomExil(c: Lecture): boolean {
     return tk ? { then: { token: tk }, used } : null;
   };
   let mName: RegExpExecArray | null;
-  if ((mName = /^choose an? (nonland|creature|nonartifact, nonland|card) (?:card )?name(?: other than a basic land card name)?$/i.exec(s))) {
-    const search = /^search target (player|opponent)'s graveyard, hand, and library for any number of cards with that name and exile them$/i.exec(next(1));
-    const sh = search ? lireMelange(2) : null;
+  if ((mName = /^choose an? (nonland |creature |nonartifact, nonland |card )?(?:card )?name(?: other than a basic land card name)?$/i.exec(s))) {
+    const search = /^search target (player|opponent)'s graveyard, hand, and library for (?:any number of|up to (\w+)) cards with that name and exile them$/i.exec(next(1));
+    const max = search?.[2] ? NUMBER_WORDS[search[2].toLowerCase()] : undefined;
+    const sh = search && (!search[2] || max !== undefined) ? lireMelange(2) : null;
     if (search && sh) {
-      const kind = /other than a basic land/i.test(s) ? "notBasicLand" : /^creature/i.test(mName[1]!) ? "creature" : /^nonartifact/i.test(mName[1]!) ? "nonartifactNonland" : /^nonland/i.test(mName[1]!) ? "nonland" : null;
+      const kind = /other than a basic land/i.test(s) ? "notBasicLand" : /^creature/i.test(mName[1] ?? "") ? "creature" : /^nonartifact/i.test(mName[1] ?? "") ? "nonartifactNonland" : /^nonland/i.test(mName[1] ?? "") ? "nonland" : /^card/i.test(mName[1] ?? "card") ? "tous" : null;
       if (kind) {
         const t = target(playerTarget(`target ${search[1]!}`));
-        result.effects.push({ type: "exileNamedAll", name: { choose: kind }, player: { target: t }, ...(sh.then ? { then: sh.then } : {}) });
+        result.effects.push({ type: "exileNamedAll", name: { choose: kind }, player: { target: t }, ...(sh.then ? { then: sh.then } : {}), ...(max !== undefined ? { max } : {}) });
         followUps.push(new RegExp(`^${escapeRe(next(1))}$`, "i"), ...sh.used);
         return true;
       }

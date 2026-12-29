@@ -320,6 +320,8 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
         .map(mv);
       return Math.max(0, ...fromBattlefield, ...fromGraveyard);
     }
+    case "presagees":
+      return me.zones.exile.filter((id) => g.cards[id]!.castPermission?.foretell !== undefined).length;
     case "graveyardManaValues":
       return new Set(
         me.zones.graveyard

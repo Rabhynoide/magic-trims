@@ -87,7 +87,7 @@ export function choixJoueurs(c: ContexteChoix, effect: Effect, index: number): b
     return false;
   }
   // Demonic Consultation : nommer une carte (608.2 ; les noms des cartes de la partie : un nom absent de la bibliothèque fait tout exiler, comme n'importe quel autre).
-  if (effect.type === "namedRevealUntil") {
+  if (effect.type === "namedRevealUntil" || effect.type === "nommerCarte") {
     if (card.choices?.[index]) return false;
     const names = [...new Set(Object.values(g.cardData).filter((d) => !d.id.startsWith("token:")).flatMap((d) => (d.faces?.length ? d.faces.map((f) => f.name) : [d.name])))].sort();
     card.cardChoice = { index, options: names.map((n) => `${WORD_OPTION}${n}`), min: 1, max: 1, label: "Choisis un nom de carte" };

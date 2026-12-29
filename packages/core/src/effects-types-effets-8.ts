@@ -18,6 +18,7 @@ import { type EffectPart10 } from "./effects-types-effets-10.js";
 import { type EffectPart9 } from "./effects-types-effets-9.js";
 import { type EffectPart11 } from "./effects-types-effets-11.js";
 import { type EffectPart12 } from "./effects-types-effets-12.js";
+import { type EffectPart13 } from "./effects-types-effets-13.js";
 
 export type EffectPart8 =
   /** Desecration Demon : « any opponent may sacrifice a creature of their choice. If a player does, tap this creature and put a +1/+1 counter on it » (chaque adversaire décide, un par un ; la suite n'a lieu qu'une fois). */
@@ -317,7 +318,10 @@ export type EffectPart8 =
        * `hand` / `graveyard` (les siennes), `graveyards` (« from a graveyard »), `thisWay` (cartes exilées ou meulées par l'effet précédent),
        * `libraryTop` (les `count` cartes du dessus de sa bibliothèque, regardées ou révélées, `reveal`), `exiledWith` (cartes exilées avec la source, 607.2a).
        */
-      from: "hand" | /** My Wish Is Your Command : les mains que les adversaires viennent de révéler. */ "opponentsHands" | "graveyard" | "graveyards" | "thisWay" | /** Jace's Mindseeker : les cartes meulées par l'effet précédent, encore au cimetière. */ "milled" | "libraryTop" | "exiledWith";
+      from: "hand" | /** My Wish Is Your Command : les mains que les adversaires viennent de révéler. */ "opponentsHands" | "graveyard" | "graveyards" | "thisWay" | /** Jace's Mindseeker : les cartes meulées par l'effet précédent, encore au cimetière. */ "milled" | "libraryTop" | "exiledWith" | /** Dragon-Kami's Egg : « cards you own in exile with hatching counters on them » (`marqueur`). */ "exil";
+      marqueur?: string;
+      /** Esper Valigarmanda : « mana of any type can be spent to cast that spell » (avec `pay`). */
+      anyType?: boolean;
       count?: Amount;
       reveal?: boolean;
       filter: FiltreLancerGratuit;
@@ -372,6 +376,8 @@ export interface PermissionExil {
   costMore?: number;
   /** « Each land played this way enters tapped ». */
   landsTapped?: boolean;
+  /** Airbend (701.65a) : « may cast it for {2} rather than its mana cost » : un coût alternatif (118.9). */
+  altCost?: string;
 }
 
 /**
@@ -412,6 +418,8 @@ export interface FiltreLancerGratuit {
   /** Ondulation (702.60a) : « with the same name as this spell » : le nom de la source de la capacité. */
   memeNom?: true;
   mv?: BorneMv;
+  /** Founding the Third Path : « with mana value 1 or 2 ». */
+  mvParmi?: number[];
   odd?: boolean;
   /** « that shares a card type with it » : le sort de l'événement (Baral and Kari Zev) ou une cible (son numéro : Counterlash, le sort contré). */
   sharesTypeWith?: "event" | number;
@@ -420,4 +428,4 @@ export interface FiltreLancerGratuit {
 }
 
 
-export type EffectBase = EffectPart1 | EffectPart2 | EffectPart3 | EffectPart4 | EffectPart5 | EffectPart6 | EffectPart7 | EffectPart8 | EffectPart9 | EffectPart10 | EffectPart11 | EffectPart12;
+export type EffectBase = EffectPart1 | EffectPart2 | EffectPart3 | EffectPart4 | EffectPart5 | EffectPart6 | EffectPart7 | EffectPart8 | EffectPart9 | EffectPart10 | EffectPart11 | EffectPart12 | EffectPart13;

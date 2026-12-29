@@ -56,6 +56,7 @@ export function donnerPermission(c: EffectContext, effect: Permission): void {
       ...(effect.anyColor ? { anyColor: true } : {}),
       ...(effect.anyType ? { anyType: true } : {}),
       ...(effect.exileInstead ? { exileInstead: true } : {}),
+      ...(effect.altCost ? { altCost: effect.altCost } : {}),
       ...(effect.costMore ? { costMore: effect.costMore } : {}),
       ...(effect.landsTapped ? { landsTapped: true } : {}),
       ...(group ? { oneOf: group } : {}),
@@ -74,7 +75,7 @@ export function donnerPermission(c: EffectContext, effect: Permission): void {
   for (const [playerId, ids] of given) {
     // Une carte exilée face cachée n'est pas nommée dans le journal (406.3).
     const noms = ids.map((id) => (g.cards[id]!.faceDown || (g.cards[id]!.revealedTo && g.cards[id]!.revealedTo!.length < g.turnOrder.length) ? "une carte exilée face cachée" : cardName(g, g.cards[id]!)));
-    log(g, null, `${g.players[playerId]!.name} peut ${effect.castOnly ? "lancer" : "jouer"}${effect.oneOf && ids.length > 1 ? " l'une de ces cartes" : ""}${effect.free ? " sans payer leur coût de mana" : ""}, ${effect.when ? "les tours où la condition est remplie" : DUREE[effect.until]} : ${noms.join(", ")} (${sourceName}).`);
+    log(g, null, `${g.players[playerId]!.name} peut ${effect.castOnly ? "lancer" : "jouer"}${effect.oneOf && ids.length > 1 ? " l'une de ces cartes" : ""}${effect.free ? " sans payer leur coût de mana" : effect.altCost ? ` pour ${effect.altCost} au lieu du coût de mana` : ""}, ${effect.when ? "les tours où la condition est remplie" : DUREE[effect.until]} : ${noms.join(", ")} (${sourceName}).`);
   }
 }
 

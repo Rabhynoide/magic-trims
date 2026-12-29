@@ -61,8 +61,9 @@ export function maxOneCreature(g: GameState, attack: boolean): boolean {
 /** Nombre de capacités de loyauté que ce planeswalker peut activer ce tour (606.3 ; Oath of Teferi, The Chain Veil). */
 export function loyaltyActivationsAllowed(g: GameState, card: CardInstance): number {
   const twice = battlefield(g).some((o) => o.controllerId === card.controllerId && staticsOfKind(g, o, "loyaltyTwice").some((s) => s.kind === "loyaltyTwice"));
+  const ceTour = g.players[card.controllerId]?.loyauteDoubleTour === g.turn.number;
   const extra = card.extraLoyalty?.turn === g.turn.number ? card.extraLoyalty.count : 0;
-  return (twice ? 2 : 1) + extra;
+  return (twice || ceTour ? 2 : 1) + extra;
 }
 
 

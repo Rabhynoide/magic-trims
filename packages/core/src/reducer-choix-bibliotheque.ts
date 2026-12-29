@@ -274,7 +274,7 @@ export function choixBibliotheque(c: ContexteChoix, effect: Effect, index: numbe
       return false;
     }
     const owners = new Set(options.map((id) => g.cards[id]!.ownerId));
-    card.cardChoice = { index, options, min: 0, max: owners.size, perPlayer: true, label: `Tu peux exiler une carte (${effect.types.map(typeFr).join(" ou ")}) de chaque cimetière (cartes meulées comprises)` };
+    card.cardChoice = { index, options, min: effect.toutes ? owners.size : 0, max: owners.size, perPlayer: true, label: `${effect.toutes ? "Exile" : "Tu peux exiler"} une carte (${effect.types.map(typeFr).join(" ou ")}) de chaque cimetière (cartes meulées comprises)` };
     return true;
   }
   // Shadow Kin : après « Each player mills three cards », au plus une carte du type demandé parmi les cartes meulées.

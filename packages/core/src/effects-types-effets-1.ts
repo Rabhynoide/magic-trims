@@ -35,7 +35,7 @@ export type EffectPart1 =
    * The End (nom d'une cible) : « Search [player]'s graveyard, hand, and library for any number of cards with that name and exile them. That player
    * shuffles[, then draws a card / creates a Zombie for each card exiled from their hand this way]. » (`name.choose` : le filtre des noms au choix).
    */
-  | { type: "exileNamedAll"; name: { choose: "nonland" | "creature" | "nonartifactNonland" | "notBasicLand" } | { ofTarget: number }; player: Who | { controllerOf: number } | { ownerOf: number }; then?: "draw" | { token: TokenSpec } }
+  | { type: "exileNamedAll"; name: { choose: "nonland" | "creature" | "nonartifactNonland" | "notBasicLand" | "tous" } | { ofTarget: number }; player: Who | { controllerOf: number } | { ownerOf: number }; then?: "draw" | { token: TokenSpec }; /** The Rise of Sozin : « for up to four cards with that name ». */ max?: number }
   /**
    * Tainted Pact : « Exile the top card of your library. You may put that card into your hand unless it has the same name as another card exiled
    * this way. Repeat this process until you put a card into your hand or you exile two cards with the same name, whichever comes first. »

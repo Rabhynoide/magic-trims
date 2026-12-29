@@ -304,7 +304,9 @@ function matchesPermanentIn(g: GameState, card: CardInstance, filter: PermanentF
   // « enchanted creature and other creatures that share a creature type with it » : l'objet lui-même, même sans type de créature.
   if (filter.typesResolus?.ouId === card.instanceId) filter = { ...filter, typesResolus: {} };
   const st = stateOf(g, card);
-  if (filter.named && st.name !== filter.named) return false;
+  // Le nom imprimé, sauf si un effet en donne un autre ; un permanent face cachée n'a pas de nom (708.2).
+  const nom = (k: CardInstance, s: { name?: string }) => (k.faceDown ? undefined : (s.name ?? g.cardData[k.cardId]?.faces?.[k.faceIndex]?.name ?? g.cardData[k.cardId]?.name));
+  if (filter.named && nom(card, st) !== filter.named) return false;
   const total = Object.values(card.counters).reduce((a, n) => a + Math.max(0, n), 0);
   if (filter.counters === "none" && total > 0) return false;
   if (filter.counters === "any" && total === 0) return false;
@@ -312,6 +314,11 @@ function matchesPermanentIn(g: GameState, card: CardInstance, filter: PermanentF
   if (filter.withCounter && (card.counters[filter.withCounter] ?? 0) <= 0) return false;
   if (filter.modified && !isModified(g, card)) return false;
   if (filter.ringBearer && !isRingBearer(g, card)) return false;
+  if (filter.plusForte) {
+    const force = creatureStats(g, card).power;
+    if (g.players[card.controllerId]!.zones.battlefield.some((id) => stateOf(g, g.cards[id]!).types.includes("Creature") && creatureStats(g, g.cards[id]!).power > force)) return false;
+  }
+  if (filter.nomSansJeton && g.players[casterId]!.zones.battlefield.some((id) => g.cards[id]!.isToken && nom(card, st) !== undefined && nom(g.cards[id]!, stateOf(g, g.cards[id]!)) === nom(card, st))) return false;
   if (filter.faceDown !== undefined && !!card.faceDown !== filter.faceDown) return false;
   if (filter.damagedThisTurn && card.lastDamagedTurn !== g.turn.number) return false;
   if (filter.controllerCombatDamagedBy) {

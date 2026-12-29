@@ -528,6 +528,8 @@ type TriggerConditionBase =
  * than your hand »… Toutes les précisions doivent être vraies à la fois.
  */
 export interface CastFilter {
+  /** « a spell named X ». */
+  named?: string;
   /** Au moins un de ces types de carte (vide : n'importe lequel). */
   types: string[];
   /** Aucun de ces types. */

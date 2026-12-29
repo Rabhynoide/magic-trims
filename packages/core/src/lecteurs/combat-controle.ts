@@ -209,14 +209,16 @@ export function lireCombatControle(c: Lecture): boolean {
     (result.effects.at(-1) as Extract<Effect, { type: "bite" }>).trampleExcess = true;
     return true;
   }
-  if ((m = /^(another )?target ([^,]+? you control) fights (up to one )?target (creature .+)$/i.exec(s)) && parsePermanentFilter(m[2]!) && parsePermanentFilter(m[4]!)) {
+  if ((m = /^(another )?target ([^,]+? you control) fights (up to one (?:other )?)?target (creature(?: .+)?)$/i.exec(s)) && parsePermanentFilter(m[2]!) && parsePermanentFilter(m[4]!) && (m[4] !== "creature" || /other/i.test(m[3] ?? ""))) {
     // Smell Fear : « Target creature you control fights up to one target creature you don't control. »
     // Tovolar's Huntmaster : « Another target Wolf or Werewolf you control fights target creature you don't control. »
     m = [m[0], m[2], m[3], m[4], m[1]] as unknown as RegExpExecArray;
     const fa = parsePermanentFilter(m[1]!)!;
     const fb = parsePermanentFilter(m[3]!)!;
-    const a = target({ label: permanentLabel(fa), permanent: fa, ...(m[4] ? { another: true } : {}) });
-    result.effects.push({ type: "fight", a, b: target({ label: permanentLabel(fb), permanent: fb, ...(m[2] ? { upTo: true } : {}) }) });
+    // The Super Hero Civil War : « … fights up to one other target creature » (deux objets différents, 115.3).
+    const autre = /other/i.test(m[2] ?? "") ? { distinct: true } : {};
+    const a = target({ label: permanentLabel(fa), permanent: fa, ...(m[4] ? { another: true } : {}), ...autre });
+    result.effects.push({ type: "fight", a, b: target({ label: permanentLabel(fb), permanent: fb, ...(m[2] ? { upTo: true } : {}), ...autre }) });
     return true;
   }
   // T'Pring : « Choose another target creature you control and target creature an opponent controls. You may have the chosen creatures fight each other. »
@@ -279,10 +281,10 @@ export function lireCombatControle(c: Lecture): boolean {
     result.effects.push({ type: "forceBlock", target: target({ label: permanentLabel(f), permanent: f }) });
     return true;
   }
-  if ((m = /^~ fights (another |up to one )?target (creature.*)$/i.exec(s)) && parsePermanentFilter(m[2]!)) {
+  if ((m = /^~ fights (another |up to one (?:other )?)?target (creature.*)$/i.exec(s)) && parsePermanentFilter(m[2]!)) {
     // Brash Taunter : « This creature fights another target creature » (la source de la capacité, 701.12).
     const filter = parsePermanentFilter(m[2]!)!;
-    result.effects.push({ type: "fightSelf", b: target({ label: permanentLabel(filter), permanent: filter, ...(m[1] === "another " ? { another: true } : m[1] ? { upTo: true } : {}) }) });
+    result.effects.push({ type: "fightSelf", b: target({ label: permanentLabel(filter), permanent: filter, ...(/other/i.test(m[1] ?? "") ? { another: true } : {}), ...(/^up/i.test(m[1] ?? "") ? { upTo: true } : {}) }) });
     return true;
   }
   // Cartouche of Strength : « When this Aura enters, you may have enchanted creature fight target creature an opponent controls. »
@@ -346,17 +348,19 @@ export function lireCombatControle(c: Lecture): boolean {
     return true;
   }
   // Battle at the Helvault : « for each player, exile … until this Saga leaves the battlefield » (une cible par joueur, le lanceur compris).
-  if ((m = /^for each (opponent|player), (exile|destroy) (?:up to one )?target (.+?) that player controls( with mana value \d+ or (?:greater|less))?( until (?:~|this saga) leaves the battlefield)?$/i.exec(s)) && parsePermanentFilter(m[3]! + (m[4] ?? "")) && !(m[5] && /destroy/i.test(m[2]!))) {
+  if ((m = /^for each (opponent|player), (exile|destroy) (?:up to one (?:other )?)?target (.+?) that player controls( with mana value \d+ or (?:greater|less))?( until (?:~|this saga) leaves the battlefield)?$/i.exec(s)) && parsePermanentFilter(m[3]! + (m[4] ?? "")) && !(m[5] && /destroy/i.test(m[2]!))) {
     const perPlayer = /player/i.test(m[1]!);
     // Chaos Is My Plaything : « for each opponent, exile target permanent that player controls » : une cible obligatoire par adversaire qui en a une (601.2c).
     const required = !/^for each \w+, \w+ up to one /i.test(s);
+    // Vault 13: Dweller's Journey : « up to one other target … » (pas la source).
+    const autre = / up to one other target /i.test(s);
     m = [m[0], m[2], m[3], m[4], m[5]] as unknown as RegExpExecArray;
     // King Solomon's Frogs ; Grasp of Fate (« … until ~ leaves the battlefield ») ; The Parting of the Ways (« destroy up to one target artifact »).
     const destroy = /destroy/i.test(m[1]!);
     const draw = !destroy && /^for each permanent exiled this way, its controller draws a card\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "");
     const parsed = parsePermanentFilter(m[2]! + (m[3] ?? ""))!;
     const filter: PermanentFilter = perPlayer ? parsed : { ...parsed, controller: "opponent" };
-    result.effects.push({ type: "exileTargets", first: target({ label: permanentLabel(filter), permanent: filter, upTo: true, ...(perPlayer ? { perPlayer: true } : { perOpponent: true }), ...(required ? { eachRequired: true } : {}) }), draw, ...(destroy ? { destroy: true } : {}), ...(m[4] ? { untilLeaves: true } : {}) });
+    result.effects.push({ type: "exileTargets", first: target({ label: permanentLabel(filter), permanent: filter, upTo: true, ...(perPlayer ? { perPlayer: true } : { perOpponent: true }), ...(required ? { eachRequired: true } : {}), ...(autre ? { another: true } : {}) }), draw, ...(destroy ? { destroy: true } : {}), ...(m[4] ? { untilLeaves: true } : {}) });
     if (draw) followUps.push(/^for each permanent exiled this way, its controller draws a card$/i);
     return true;
   }

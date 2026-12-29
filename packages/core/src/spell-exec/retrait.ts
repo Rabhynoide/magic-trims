@@ -172,15 +172,20 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       break;
     }
     case "detruireExtreme": {
-      const toutes = allMatching(effect.filter);
+      const cibleJoueur = effect.joueur !== undefined && legal[effect.joueur] ? targets[effect.joueur] : undefined;
+      if (effect.joueur !== undefined && !cibleJoueur) break;
+      const toutes = allMatching(effect.filter).filter((k) => !cibleJoueur || k.controllerId === cibleJoueur.id);
       const valeur = (k: CardInstance) => creatureStats(g, k)[effect.stat] * (effect.min ? 1 : -1);
       const extreme = Math.min(...toutes.map(valeur));
       const aEgalite = toutes.filter((k) => valeur(k) === extreme);
       if (aEgalite.length === 0) break;
       const conseil = aEgalite.find((k) => k.controllerId !== caster.id) ?? aEgalite[0]!;
-      const choix = aEgalite.length === 1 ? aEgalite[0]!.instanceId : askReplacementChoice(caster.id, `${sourceName} : créature à détruire (à égalité)`, aEgalite.map((k) => ({ id: k.instanceId, label: `${cardName(g, k)} (${g.players[k.controllerId]!.name})` })), conseil.instanceId);
+      const choix = aEgalite.length === 1 ? aEgalite[0]!.instanceId : askReplacementChoice(caster.id, `${sourceName} : créature à ${effect.exil ? "exiler" : "détruire"} (à égalité)`, aEgalite.map((k) => ({ id: k.instanceId, label: `${cardName(g, k)} (${g.players[k.controllerId]!.name})` })), conseil.instanceId);
       const c = g.cards[choix];
-      if (c) destroy(c, effect.noRegen);
+      if (c && effect.exil) {
+        log(g, null, `${cardName(g, c)} est exilé(e) (${sourceName}).`);
+        moveCardTo(g, choix, "exile", "top");
+      } else if (c) destroy(c, effect.noRegen);
       break;
     }
     case "destroyEvent": {
@@ -639,10 +644,10 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       break;
     }
     case "returnEventCard": {
-      const id = ability?.eventCardId ?? state.lastExiled?.id;
+      const id = state.sourceExilee ?? ability?.eventCardId ?? state.lastExiled?.id;
       const back = id ? g.cards[id] : undefined;
       // La carte doit être restée là où l'événement l'a mise (sinon c'est un nouvel objet, règle 400.7).
-      if (!back || back.zone !== (ability?.eventCardId ? ability.eventZone : state.lastExiled?.zone) || back.ability) break;
+      if (!back || back.zone !== (state.sourceExilee ? "exile" : ability?.eventCardId ? ability.eventZone : state.lastExiled?.zone) || back.ability) break;
       const controllerId = effect.owner ? back.ownerId : caster.id;
       // Harold and Bob : l'Aura revient attachée à un permanent qui convient (303.4g : sans hôte légal, elle reste au cimetière).
       let auraHost: CardInstance | undefined;
@@ -1169,7 +1174,9 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       const holder = ability ? g.cards[ability.sourceId] : undefined;
       if (!holder || holder.zone !== "battlefield") break;
       const name = cardName(g, holder);
-      moveCardTo(g, holder.instanceId, "exile", "top");
+      const exilee = moveCardTo(g, holder.instanceId, "exile", "top");
+      // « Exile ~, then return it to the battlefield transformed » : « it » est la source, pas l'objet d'un événement.
+      if (exilee.zone === "exile") state.sourceExilee = exilee.instanceId;
       log(g, null, `${name} est exilé(e).`);
       // « When you do » (603.12) : seulement si l'exil a eu lieu.
       state.paid = true;

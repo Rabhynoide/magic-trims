@@ -106,7 +106,7 @@ export type EffectPart10 =
    */
   | { type: "retirerMarqueurs"; de: SourceDeMarqueurs; nombre: Amount | "tous"; sorte?: string; jusqua?: true; fois?: number; ouMettre?: true; chaqueSorte?: true; /** « you may remove three … . If you do » : rien si le compte n'y est pas. */ exact?: true }
   /** Porphyry Nodes : « Destroy the creature with the least power » (à égalité, le contrôleur choisit). */
-  | { type: "detruireExtreme"; filter: PermanentFilter; stat: "power" | "toughness"; min?: true; noRegen?: true }
+  | { type: "detruireExtreme"; filter: PermanentFilter; stat: "power" | "toughness"; min?: true; noRegen?: true; /** Fall of the Impostor : « exile … among creatures target opponent controls » : seulement les siennes, exilée. */ exil?: true; joueur?: number }
   /** « If planeswalk gets more votes, planeswalk. » (701.31 ; sans la variante Planechase, rien). */
   | { type: "changerDePlan" }
   /** Grave Sifter : « each player chooses a creature type and returns any number of cards of that type from their graveyard to their hand » (101.4 : choix dans l'ordre du tour, retours ensemble). */

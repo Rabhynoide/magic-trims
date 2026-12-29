@@ -270,7 +270,10 @@ export function lireCompteursReflexes(c: Lecture): boolean {
     if (ifSelfCounters) for (const e of body.effects) e.ifSelfCounters ??= ifSelfCounters;
     // Regenerations Restored : « Then if ~ has no time counters on it, exile it. When you do, … » : la capacité réflexe suit la même condition.
     const before = result.effects.at(-1);
-    result.effects.push({ type: "reflexive", effects: { targets: body.targets, effects: body.effects, ...(body.modes ? { modes: body.modes } : {}), unknown: [] }, ...(before?.type === "exileSelfPermanent" || before?.type === "payEnergy" || before?.type === "mayPayCost" || before?.type === "retirerMarqueurs" ? { afterCost: true } : {}), ...(optional ? { optional: true as const } : {}), ...(ifSelfCounters ? { ifSelfCounters } : {}) });
+    // « When you do, attach it to target creature » : « it » est le jeton Équipement créé par la phrase d'avant, pas la source.
+    const jetonNomme = before?.type === "customArtifactToken" && before.subtype === "Equipment" && /^attach it to /i.test(m[1]!) ? before.name : undefined;
+    if (jetonNomme) body.effects = body.effects.map((e) => (e.type === "attach" ? { ...e, type: "attachEventTo" as const } : e));
+    result.effects.push({ type: "reflexive", ...(jetonNomme ? { jetonNomme } : {}), effects: { targets: body.targets, effects: body.effects, ...(body.modes ? { modes: body.modes } : {}), unknown: [] }, ...(before?.type === "exileSelfPermanent" || before?.type === "payEnergy" || before?.type === "mayPayCost" || before?.type === "peutReveler" || before?.type === "retirerMarqueurs" ? { afterCost: true } : {}), ...(optional ? { optional: true as const } : {}), ...(ifSelfCounters ? { ifSelfCounters } : {}) });
     result.unknown.push(...body.unknown);
     return true;
   }
@@ -527,6 +530,13 @@ export function lireCompteursReflexes(c: Lecture): boolean {
     const kind = counterKind((m[2] ?? m[4] ?? m[6])!);
     c.pendingSelfCounters = { from: result.effects.length, kind, atLeast: amount((m[1] ?? m[3] ?? m[5])!) as number };
     s = c.s = m[7]!.replace(/^remove (?:those counters|all of them)(?=,| and|$)/i, `remove all ${kind} counters from ~`);
+    // Ifrit, Warden of Inferno : « If ~ has three or more lore counters on it, exile it, then return it to the battlefield » : « it » est la source.
+    if (m[3] && /^exile it$/i.test(s) && /^return it to the battlefield\.?$/i.test((c.sentences[c.index + 1] ?? "").trim())) {
+      const aller = parseSpellEffects("Exile ~, then return it to the battlefield.", cardName);
+      result.effects.push(...aller.effects);
+      c.sentences.splice(c.index + 1, 1);
+      return true;
+    }
     s = c.s = s.charAt(0).toUpperCase() + s.slice(1);
     // Une suite d'actions sans cible (« remove …, transform ~, and create … ») : lue comme un texte à part.
     if (/, | and create /.test(s)) {
