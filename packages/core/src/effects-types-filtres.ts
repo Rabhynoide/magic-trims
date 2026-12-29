@@ -251,7 +251,7 @@ export function parseGraveyardTargetBase(text: string): GraveyardFilter | null {
     .replace(new RegExp(`\\b(${T})(?:, or|,| and/or) (?=(?:${T})\\b)`, "gi"), "$1 or ")
     // Invasion of Tolvada : « nonbattle permanent card ».
     .replace(/\bnon(creature|artifact|enchantment|planeswalker|battle)(?:,|,? and)? /gi, (_, t: string) => (notTypes.push(t.toLowerCase()), ""));
-  const m = new RegExp(`^(another )?target (legendary |nonlegendary |multicolored |monocolored |colorless |snow )?(nonland )?((?:${T})(?: or (?:${T}))* )?card(?: with mana value (\\d+) or less| with mana value less than or equal to (~'s power)| with mana value (X)| with lesser mana value)?(?: with (power|toughness) (\\d+) or (greater|less))? (?:from|in) (your|a|an opponent's|defending player's|that player's) graveyard( that was put there from anywhere this turn| that was put there this turn| that was discarded or put there from a library this turn| that was milled this turn| that was put there from the battlefield this turn)?$`, "i").exec(text.trim());
+  const m = new RegExp(`^(another )?target (legendary |nonlegendary |multicolored |monocolored |colorless |snow )?(nonland )?((?:${T})(?: or (?:${T}))* )?card(?: with mana value (\\d+) or (?:less|greater)| with mana value less than or equal to (~'s power)| with mana value (X)| with lesser mana value)?(?: with (power|toughness) (\\d+) or (greater|less))? (?:from|in) (your|a|an opponent's|defending player's|that player's) graveyard( that was put there from anywhere this turn| that was put there this turn| that was discarded or put there from a library this turn| that was milled this turn| that was put there from the battlefield this turn)?$`, "i").exec(text.trim());
   if (!m) return null;
   let types = (m[4] ?? "").trim().toLowerCase().split(/ or /).filter(Boolean);
   const permanent = types.includes("permanent");
@@ -261,7 +261,8 @@ export function parseGraveyardTargetBase(text: string): GraveyardFilter | null {
   return {
     types,
     ...(notTypes.length > 0 ? { notTypes } : {}),
-    ...(m[5] ? { maxManaValue: parseInt(m[5], 10) } : {}),
+    // Oracle of Tragedy : « with mana value 3 or greater ».
+    ...(m[5] ? (new RegExp(`with mana value ${m[5]} or greater`, "i").test(text) ? { threshold: { stat: "manaValue" as const, cmp: "ge" as const, amount: parseInt(m[5], 10) } } : { maxManaValue: parseInt(m[5], 10) }) : {}),
     ...(m[6] ? { maxManaValueSelfPower: true } : {}),
     ...(m[12] && /put there (?:from anywhere )?this turn/.test(m[12]) ? { putThisTurn: true } : {}),
     ...(m[12] && /discarded/.test(m[12]) ? { discardedOrMilledThisTurn: true } : {}),

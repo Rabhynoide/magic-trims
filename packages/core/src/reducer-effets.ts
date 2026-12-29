@@ -193,6 +193,10 @@ function effetALieu(c: EffectContext, effects: Effect[], at: number): boolean {
     // Une cible partie (ou un jeton disparu) compte telle qu'elle était au début de la résolution ; une cible illégale n'est pas touchée (608.2b).
     if (is.controlee) return !!c.legal[is.target] && c.debut.controleurs[is.target] === caster.id;
     const back = card(is.target);
+    // Un jeton renvoyé ou exilé cesse d'exister (111.7) : il compte tel qu'il était.
+    if (is.jeton) return !!c.legal[is.target] && c.debut.jetons[is.target] === true;
+    if (is.intacte) return !!c.legal[is.target] && c.debut.blessees[is.target] === false;
+    if (is.partie) return !!c.legal[is.target] && c.debut.blessees[is.target] !== undefined && back?.zone !== "battlefield";
     if (is.nomPartage && !(back?.zone === "battlefield" && matchesPermanent(g, back, { types: [], notTypes: [], nomPartage: true }, caster.id))) return false;
     if (is.filtre && !(back?.zone === "battlefield" && matchesPermanent(g, back, is.filtre, caster.id))) return false;
     if (is.tapped && !(back?.zone === "battlefield" && back.tapped)) return false;

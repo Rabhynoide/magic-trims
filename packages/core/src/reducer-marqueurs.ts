@@ -7,7 +7,7 @@ import { classLevelText, renameSelf } from "./text.js";
 import { parseToken, type AdditionalCost, type CopyExcept } from "./effects.js";
 import { abilitiesOf, abilitiesOfCard, sagaChapters } from "./triggers.js";
 import { flashbackCompose, graveyardCounterCost, staticConditionHolds, countersForbiddenOn, playersCantGetCounters, flashbackCost, grantedFlashbackCost, grantedRetrace, harmonizeCost, disturbCost, escapeGranted, escapeCost, staticsOf, staticsOfKind, aftermathFace } from "./statics.js";
-import { withLayerScope } from "./layers.js";
+import { KEYWORD_COUNTERS, nextTimestamp, withLayerScope } from "./layers.js";
 import { resolveReplacements, type Replacement } from "./replacement.js";
 import { colorsOf, isCreature } from "./combat.js";
 import { type CardData, type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PlayerState } from "./types.js";
@@ -171,6 +171,7 @@ export function addCounters(g: GameState, card: CardInstance, kind: string, n: n
   card = editCardOf(g, card);
   const before = card.counters[kind] ?? 0;
   card.counters[kind] = before + n;
+  if (KEYWORD_COUNTERS.has(kind)) card.marqueursPoses = { ...card.marqueursPoses, [kind]: nextTimestamp(g) };
   if (arrive) (card.marqueursArrives ??= []).push({ kind, amount: n, before });
   else if (card.zone === "battlefield") {
     const first = card.countersPutTurn !== g.turn.number;

@@ -413,7 +413,7 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
     }
     case "forceBlock": {
       let c = card(effect.target);
-      const attacker = effect.attackerIsEvent ? (ability?.eventCardId ? g.cards[ability.eventCardId] : undefined) : self;
+      const attacker = effect.attaquant !== undefined ? card(effect.attaquant) : effect.attackerIsEvent ? (ability?.eventCardId ? g.cards[ability.eventCardId] : undefined) : self;
       if (!c || c.zone !== "battlefield" || !attacker || attacker.zone !== "battlefield") break;
       c = editCardOf(g, c);
       (c.blockRequirements ??= []).push({ attackerId: attacker.instanceId, turn: g.turn.number });

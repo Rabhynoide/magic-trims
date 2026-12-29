@@ -104,7 +104,7 @@ function parseGraveyardSet(s: string, target: (spec: TargetSpec) => number): Eff
     if (m[1]) return [{ type: "graveyardCards", first: target({ ...commun, anyNumber: true, max: n }), to: "exile" }];
     return Array.from({ length: n }, () => ({ type: "exileGraveyardCard" as const, target: target(commun) }));
   }
-  m = /^(?:(target player) )?(?:you may )?(shuffles?|exile|put) (up to (one|two|three|four|five|six|seven)|any number of) target ((?:.+? )?cards?) (?:from|in) (your|their|a single) graveyard(?: (into (?:your|their) library|on top of your library))?$/i.exec(s);
+  m = /^(?:(target player) )?(?:you may )?(shuffles?|exile|put) (up to (one|two|three|four|five|six|seven)|any number of) target ((?:.+? )?cards?(?: with mana value \d+ or (?:less|greater))?) (?:from|in) (your|their|a single) graveyard(?: (into (?:your|their) library|on top of your library))?$/i.exec(s);
   if (!m) return null;
   const verb = m[2]!.toLowerCase();
   const n = m[4] ? COUNT[m[4].toLowerCase()]! : undefined;

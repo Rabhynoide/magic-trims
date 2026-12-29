@@ -11,6 +11,7 @@ import { type PermanentAbilities, type TriggeredAbility } from "./triggers-lance
 import { V } from "./triggers-variables.js";
 import { EXPLOIT, cache, parseTriggerBody, parseWard, simpleKeywordTriggers } from "./triggers-corps.js";
 import { corpsMalCompris } from "./triggers-evenements.js";
+import { redireCorps } from "./lecteurs/cibles-facultatives.js";
 import { relireDeclencheur, siDeTete } from "./triggers-si.js";
 import { parseTriggerConditions, whose } from "./triggers-lecture-conditions.js";
 import { type TriggerCondition } from "./triggers-types.js";
@@ -847,6 +848,12 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         body = excessIf[1]!.replace(/\bX (\{E\}|damage|life|cards?)(.*?), where X is that excess damage/i, "that many $1$2");
       }
       let parsed = parseTriggerBody(body);
+      // Loamcrafter Faun, Swashbuckler Extraordinaire : « you may discard one or more … . When you do, up to that many target … ».
+      const redit = condition && parsed && parsed.effects.unknown.length > 0 ? redireCorps(body) : null;
+      if (redit) {
+        const relu = parseTriggerBody(redit);
+        if (relu && relu.effects.unknown.length === 0) [body, parsed] = [redit, relu];
+      }
       // Spined Sliver : « Whenever a Sliver becomes blocked, that Sliver gets … » : le type nommé par l'événement désigne sa créature.
       if (condition && parsed && parsed.effects.unknown.length > 0) {
         const genre = /^(?:an?|another) ([A-Z][a-z]+)\b/.exec(m[2]!)?.[1];

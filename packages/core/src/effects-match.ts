@@ -528,7 +528,7 @@ export function duplicateTargetError(specs: TargetSpec[], targets: Target[]): st
     const t = targets[i]!;
     // « Target creature gets +1/+0. Another target creature gets -1/-0. » : « another » renvoie aux cibles choisies avant (115.3).
     const spec = specAt(specs, rangCible(targets, i));
-    if ((spec?.another || spec?.otherThanPrevious) && targets.slice(0, i).some((u, j) => specAt(specs, rangCible(targets, j)) !== spec && u.kind === t.kind && u.id === t.id)) {
+    if ((spec?.another || spec?.otherThanPrevious) && targets.slice(0, i).some((u, j) => specAt(specs, rangCible(targets, j)) !== spec && !(spec.repeatable && specAt(specs, rangCible(targets, j))?.repeatable) && u.kind === t.kind && u.id === t.id)) {
       return "« Another target » : choisis un autre objet que les cibles précédentes.";
     }
     if (!spec?.distinct && !(spec?.anyNumber && !spec.repeatable)) continue;
