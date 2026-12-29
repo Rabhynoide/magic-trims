@@ -154,6 +154,8 @@ export type TriggerEvent =
   | { type: "sortResolu"; cardId: CardInstanceId }
   /** Miracle (702.94a) : la première carte piochée du tour est révélée. */
   | { type: "miracleRevealed"; cardId: CardInstanceId }
+  /** « Reveal the first card you draw each turn » : révélée par ce permanent. */
+  | { type: "premiereRevelee"; playerId: PlayerId; cardId: CardInstanceId; sourceId: CardInstanceId }
   /** Un permanent se transforme (701.28) ; `dayNight` : le jour ou la nuit a changé (726). */
   | { type: "transformed"; cardId: CardInstanceId; controllerId: PlayerId }
   | { type: "dayNightChanged"; to: "day" | "night" }
@@ -517,6 +519,8 @@ type TriggerConditionBase =
   | { on: "unlockDoor"; door?: 0 | 1 }
   /** Archivist of Oghma : « Whenever an opponent searches their library ». */
   | { on: "searchedLibrary"; whose: Whose }
+  /** Primitive Etchings, Keranos, Inquisitor Eisenhorn : « whenever you reveal a creature card this way » : une de ces lignes de mots, tous présents (`non…` : absent). */
+  | { on: "premiereRevelee"; mots: string[][] }
   /** Soaring Lightbringer : « Whenever you attack a player » (508.3e, une fois par joueur attaqué). */
   | { on: "attackPlayer"; whose: Whose; /** Landroval : « two or more creatures you control attack a player ». */ min?: number; /** Demonic Covenant : « one or more Demons you control attack a player » : au moins un attaquant contre ce joueur correspond au filtre. */ attackersWith?: PermanentFilter; /** Akiri : « with one or more equipped creatures » : au moins un de ces attaquants porte un Équipement. */ equipped?: boolean }
   /** Regenerations Restored : « one or more time counters are removed from ~ » ; Dinosaurs on a Spaceship : « a time counter is removed from this card while it's exiled » (`perCounter`, `exiled`). */

@@ -12,11 +12,13 @@ import { shuffleInPlace } from "../rng.js";
 import type { CardInstance, CardInstanceId, PlayerId, PlayerState } from "../types.js";
 import type { EffectContext } from "./context.js";
 
-/** Crée un jeton copie (707.2) de ces valeurs copiables, doubleurs et remplacements de jetons compris ; rend le nombre de jetons créés. */
-function createCopies(c: EffectContext, dataId: string, faceIndex: number, except?: CopyExcept): number {
-  const { g, caster, noteObject } = c;
+const createCopies = (c: EffectContext, dataId: string, faceIndex: number, except?: CopyExcept): number => creerJetonsCopies(c, c.caster, dataId, faceIndex, 1, except);
+
+/** Ce joueur crée `nombre` jetons copies (707.2) de ces valeurs copiables, doubleurs et remplacements de jetons compris ; rend le nombre de jetons créés. */
+export function creerJetonsCopies(c: EffectContext, caster: PlayerState, dataId: string, faceIndex: number, nombre: number, except?: CopyExcept): number {
+  const { g, noteObject } = c;
   const copyId = except ? copyDataWith(g, dataId, faceIndex, except) : dataId;
-  const made = tokenCount(g, caster.id, 1, copyTokenKind(g, copyId));
+  const made = tokenCount(g, caster.id, nombre, copyTokenKind(g, copyId));
   const sub = made > 0 ? copyTokenReplacement(g, caster.id, copyId) : undefined;
   for (let k = 0; k < made; k++) {
     const instance = newInstance(g, sub ?? copyId, caster.id, "battlefield");

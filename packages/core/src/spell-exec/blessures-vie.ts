@@ -23,6 +23,11 @@ import type { CardInstance, DamagePrevention, DamageRedirect } from "../types.js
 /** Blessures, points de vie, combats singuliers, victoire et défaite. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boolean {
   const { g, source, effects, targets, legal, caster, ability, sourceName, eventAmount, eventPlayer, damageFrom, state, amountOf, self, controllers, whoOf, card, player, allMatching, destroy } = c;
+  /** « a player dealt damage this way » (`dealtThisWay`) : le joueur ciblé compte aussi. */
+  const noterJoueurBlesse = (t: Target, dealt: number): void => {
+    state.dealt += dealt;
+    if (dealt > 0 && t.kind === "player" && !state.playersDealt?.includes(t.id)) (state.playersDealt ??= []).push(t.id);
+  };
   switch (effect.type) {
     case "damageModifyTurn": {
       // 614.1a : jusqu'à la fin du tour, appliqué par `modifyDamage` comme les statiques `damageModify`.
@@ -303,7 +308,7 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
         // Une cible par adversaire : chaque cible encore légale reçoit les blessures.
         const n = amountOf(effect.amount);
         targets.forEach((to, i) => {
-          if (depuis(targets, i, effect.target as number) && legal[i]) state.dealt += dealDamage(g, sourceName, to, n, damageFrom);
+          if (depuis(targets, i, effect.target as number) && legal[i]) noterJoueurBlesse(to, dealDamage(g, sourceName, to, n, damageFrom));
         });
       } else if (legal[effect.target]) {
         let to = targets[effect.target]!;
@@ -316,7 +321,7 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
           const pick = askReplacementChoice(victim.controllerId, `${sourceName} : ${n} blessure(s) à ${cardName(g, victim)}, ou à toi ?`, [{ id: "creature", label: `Les infliger à ${cardName(g, victim)}` }, { id: "player", label: "Les subir toi-même" }], "creature");
           if (pick === "player") to = { kind: "player", id: victim.controllerId };
         }
-        state.dealt += dealDamage(g, sourceName, to, n, damageFrom);
+        noterJoueurBlesse(to, dealDamage(g, sourceName, to, n, damageFrom));
       }
       break;
     }
@@ -339,7 +344,7 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       const n = amountOf(effect.amount);
       // Mage Slayer : la créature équipée inflige elle-même les blessures (contact mortel, lien de vie).
       const from = ev ? { ...damageFrom, controllerId: ev.controllerId, spell: false, sourceId: ev.instanceId, colors: colorsOf(g, ev) } : damageFrom;
-      if (t && n > 0) state.dealt += dealDamage(g, ev ? cardName(g, ev) : sourceName, t, n, from);
+      if (t && n > 0) noterJoueurBlesse(t, dealDamage(g, ev ? cardName(g, ev) : sourceName, t, n, from));
       break;
     }
     case "damageDivided": {
@@ -361,7 +366,7 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       const unchosen = Math.max(0, amountOf(effect.amount) - rangsDepuis(targets, effect.from).length);
       const first = targets[effect.from];
       if (unchosen > 0 && first && legal[effect.from]) shares.get(`${first.kind}:${first.id}`)!.n += unchosen * unit;
-      for (const { t, n } of shares.values()) state.dealt += dealDamage(g, sourceName, t, n, damageFrom);
+      for (const { t, n } of shares.values()) noterJoueurBlesse(t, dealDamage(g, sourceName, t, n, damageFrom));
       break;
     }
     case "damageSharedType": {

@@ -49,6 +49,8 @@ Statut : **R** respectée · **P** partielle · **A** absente. Voir l'index `doc
 | 702.6a Équiper à coût non manacé, « Activate only once each turn » (Nightmare Lash, Leather Armor) | R | `activated.ts` | « Pay {3} or discard a card » non lu | |
 | 603.8 déclencheurs d'état (« When you have 20 or more life », Transcendence) | R | condition `lifeAtLeast`, événement `lifeState` émis dans `checkStateBasedActions` | ne se redéclenche pas tant que la capacité est sur la pile ; seule la forme « you have N or more life » est lue | |
 | 603.2 « devient engagé » pour la source elle-même (City of Brass) | R | condition `tapped.self`, `tapCard` (aussi pour l'engagement manuel et la régénération) | | |
+| 603.12 capacité réflexe sur la carte déplacée ou les blessures en excès « … this way » (Cait Sith, Vivien's Invocation, Unleash the Inferno) ; première carte piochée révélée (Keranos, Primitive Etchings) | R | `reflexive.ceci` / `exces`, événement `premiereRevelee` | | |
+| 701.19a / 603.12 « when it regenerates this way, … » (Matopi Golem, Debt of Loyalty) | P | `CardInstance.regenerationSuite` | un seul bouclier à suite par créature | |
 | 113.6 capacité qui fonctionne depuis le cimetière (Deathmist Raptor) | P | `TriggeredAbility.fromGraveyard`, `flushTriggers` | seulement « return this card from your graveyard to the battlefield » ; la face (visible ou cachée) est choisie à la réponse (`decideOptional.faceDown`) | |
 | 207.2 révolte (« a permanent left the battlefield under your control this turn ») | R | `PlayerState.leftBattlefieldTurn`, `entersWithCounters` (`condition: "revolt"`) | lu pour l'arrivée avec des marqueurs seulement | |
 

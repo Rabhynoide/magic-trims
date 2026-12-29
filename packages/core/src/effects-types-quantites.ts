@@ -254,6 +254,14 @@ export interface ThisWay {
   nontoken?: boolean;
   /** Demonic Covenant : « two cards that share all their card types were milled this way » (deux cartes déplacées ont exactement les mêmes types de carte). */
   sharedTypes?: boolean;
+  /** Grindstone, Sphinx's Tutelage, Rowdy Crew : « two cards that share a color / a card type » : deux des cartes ont une couleur, ou un type de carte, en commun. */
+  partage?: "couleur" | "type";
+  /** Flood of Tears : « four or more nontoken permanents » : au moins ce nombre. */
+  auMoins?: number;
+  /** Break the Spell : « a permanent you controlled or a token ». */
+  tienOuJeton?: true;
+  /** Kaima : « each creature goaded this way » : provoquée, sans changer de zone. */
+  provoque?: true;
   /** Arid Archway : « If another Desert was returned this way » (une carte autre que la source). */
   other?: boolean;
   /** « If the card's mana value is 4 or greater » : la carte déplacée a cette valeur de mana ou plus. */

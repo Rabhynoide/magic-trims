@@ -58,6 +58,8 @@ export function donnerPermission(c: EffectContext, effect: Permission): void {
       ...(effect.exileInstead ? { exileInstead: true } : {}),
       ...(effect.altCost ? { altCost: effect.altCost } : {}),
       ...(effect.costMore ? { costMore: effect.costMore } : {}),
+      ...(effect.costMoreAdverse && c.whoOf("opponents").some((o) => o.id === player.id) ? { costMore: effect.costMoreAdverse } : {}),
+      ...(effect.vie ? { lifeForMv: true } : {}),
       ...(effect.landsTapped ? { landsTapped: true } : {}),
       ...(group ? { oneOf: group } : {}),
       ...(effect.when ? { when: { cond: effect.when, sourceId: holder } } : {}),

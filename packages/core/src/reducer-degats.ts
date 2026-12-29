@@ -13,6 +13,7 @@ import { applyDefausseEffect } from "./spell-exec/defausse.js";
 import { applyAttaqueEffect } from "./spell-exec/attaque.js";
 import { applyLancementEffect } from "./spell-exec/lancement.js";
 import { applyBlessuresDeCombatEffect } from "./spell-exec/blessures-de-combat.js";
+import { applyDeCetteFaconEffect, suiteDeRegeneration } from "./spell-exec/de-cette-facon.js";
 import { applyCouleursEffect } from "./spell-exec/couleurs.js";
 import { applyEntretienEffect } from "./spell-exec/entretien.js";
 import { applyEquipementEffect } from "./spell-exec/equipement.js";
@@ -396,6 +397,9 @@ export function replaceDestruction(g: GameState, card: CardInstance, noRegen = f
           delete g.combat.blockers[card.instanceId];
         }
         log(g, null, `${cardName(g, card)} se régénère.`);
+        const suite = card.regenerationSuite;
+        delete card.regenerationSuite;
+        if (suite) suiteDeRegeneration(g, card, suite);
       },
     });
   }
@@ -690,7 +694,7 @@ export function createRoleTokens(g: GameState, owner: PlayerState, role: string,
 
 
 /** Les familles d'effets, essayées dans l'ordre ; chacune ignore les effets qui ne sont pas les siens. */
-export const EFFECT_FAMILIES: ((c: EffectContext, effect: Effect) => boolean)[] = [applyLancementEffect, applyEffetsIsoles, applyEquipementEffect, applyCiblesFacultativesEffect, applyNomsEffect, applyDesEtPiecesEffect, applyChapitresEffect, applyTypesCreatureEffect, applyDevientCopieEffect, applyRetraitMarqueursEffect, applyEnPlusEffect, applySuitesDObjetEffect, applyVotesDesSallesEffect, applyChoixTableEffect, applyDessusEffect, applyFouilleEffect, applyRetraitEffect, applyBibliothequeEffect, applyLancerJouerEffect, applyCopiesEffect, applyJetonsCopiesEffect, applyJetonsMarqueursEffect, applyManaEffect, applyBlessuresVieEffect, applyModificationsEffect, applyTourCombatEffect, applyRemplacementsEffect, applyPeutPayerEffect, applyDefausseEffect, applyEntretienEffect, applyCouleursEffect, applyAttaqueEffect, applyBlessuresDeCombatEffect];
+export const EFFECT_FAMILIES: ((c: EffectContext, effect: Effect) => boolean)[] = [applyLancementEffect, applyEffetsIsoles, applyEquipementEffect, applyCiblesFacultativesEffect, applyNomsEffect, applyDesEtPiecesEffect, applyChapitresEffect, applyTypesCreatureEffect, applyDevientCopieEffect, applyRetraitMarqueursEffect, applyEnPlusEffect, applySuitesDObjetEffect, applyVotesDesSallesEffect, applyChoixTableEffect, applyDessusEffect, applyFouilleEffect, applyRetraitEffect, applyBibliothequeEffect, applyLancerJouerEffect, applyCopiesEffect, applyJetonsCopiesEffect, applyJetonsMarqueursEffect, applyManaEffect, applyBlessuresVieEffect, applyModificationsEffect, applyTourCombatEffect, applyRemplacementsEffect, applyPeutPayerEffect, applyDefausseEffect, applyEntretienEffect, applyCouleursEffect, applyAttaqueEffect, applyBlessuresDeCombatEffect, applyDeCetteFaconEffect];
 
 
 /** Undead Alchemist (614.1a) : le joueur meule `n` cartes à la place des blessures (701.17a), au moment de l'événement remplacé. */
