@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Les jetons Armée (zombies, gobelins, orques, slivoïdes), les jetons à plusieurs couleurs et de nombreux autres jetons affichent leur vraie image (PR 1186). Rendu Windows non vérifié.
+- Les donjons affichent l'image de la vraie carte (en anglais, il n'en existe pas en français) (PR 1186).
 - 79 cartes de plus gérées par le moteur, surtout des Équipements : les épées (Feast and Famine, Light and Shadow, Hearth and Home), Mask of Memory, Blazing Torch, Godsend, Worldslayer, Cloud et Wizard's Staff (déclenchements doublés), Mabel, Cloudsteel Kirin… (27 636 cartes Commander gérées, PR 1185).
 - Correctif : une créature ou un permanent qui n'est plus un Équipement se détache (704.5p), et « you may sacrifice another … » n'accepte plus la carte elle-même.
 - **Noms de cartes** : les cartes qui font choisir un nom (Pithing Needle, Cabal Therapy, Cranial Extraction…), qui touchent tout ce qui porte le même nom (Maelstrom Pulse, Detention Sphere, Declaration in Stone…) ou qui citent d'autres cartes (Relentless Rats, les Hérauts…) sont maintenant gérées. Une longue liste de noms se filtre en tapant quelques lettres. 133 cartes Commander de plus entièrement gérées, 27 557 au total. Moteur 310 (PR 1184).
