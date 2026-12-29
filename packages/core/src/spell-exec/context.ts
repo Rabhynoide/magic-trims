@@ -869,7 +869,8 @@ const fitsThisWay =
   (m: MoveRecord): boolean =>
     !(w.other && m.cardId === sourceId) &&
     !(w.controlled && m.controllerId !== playerId) &&
-    !(w.nontoken && m.token) &&
+    // Declaration in Stone : un jeton qui est une copie n'a pas « Token » dans sa ligne de type (111.1).
+    !((w.nontoken || w.notTypes?.includes("Token")) && m.token) &&
     (!w.destroyed || !!m.destroyed) &&
     (!w.discarded || !!m.discarded) &&
     !!w.revealed === !!m.revealed &&

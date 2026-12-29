@@ -12,6 +12,7 @@ import { parsePermanentFilter, permanentLabel, playerTarget } from "../effects-f
 import type { FiltreCarte, RefNom } from "../effects-types-effets-9.js";
 import { graveyardLabel, parseGraveyardTarget } from "../effects-types-filtres.js";
 import type { Effect, PermanentFilter, SpellEffects, TargetSpec, Who } from "../effects-types.js";
+import { RE_ACTIVEE_D_UN_SORT } from "../motifs-phrases.js";
 import { NOM_A_VENIR, genreDeNom } from "../statics-noms.js";
 import { parseStaticCondition } from "../statics.js";
 import { selfToTilde } from "../text.js";
@@ -311,7 +312,7 @@ function formes(t: string, lire: Lire): SpellEffects | null {
 export function relireNoms(texte: string, cardName: string, lire: Lire): SpellEffects | null {
   if (!/\bnamed?\b|\binstead if\b|\bother than basic land cards\b|\bchoose up to X nonland\b/i.test(texte) || /[•"]/.test(texte)) return null;
   // Les lignes de mots-clés (« Split second », « Replicate {3}{U} ») sont lues ailleurs.
-  const lignes = selfToTilde(texte, cardName).replace(/ ?\([^)]*\)/g, "").split("\n").map((l) => l.trim()).filter((l) => l && !MOT_CLE_DE_SORT.test(l));
+  const lignes = selfToTilde(texte, cardName).replace(/ ?\([^)]*\)/g, "").split("\n").map((l) => l.trim()).filter((l) => l && !MOT_CLE_DE_SORT.test(l) && !RE_ACTIVEE_D_UN_SORT.test(l));
   const t = lignes.join(" ");
   if (!t) return null;
   return formes(t, lire) ?? groupe(t, lire) ?? groupeDeCimetiere(t) ?? nommes(t, lire) ?? pourChacun(t, lire) ?? aLaPlace(t, lire) ?? reecrit(t, lire);

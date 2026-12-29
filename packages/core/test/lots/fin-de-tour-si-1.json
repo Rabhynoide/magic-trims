@@ -1,7 +1,7 @@
 {
  "lot": "fin-de-tour-si-1",
  "titre": "Au début de l'étape de fin, si …, lot 1",
- "moteur": 307,
+ "moteur": 309,
  "cartes": [
   {
    "carte": {
@@ -839,7 +839,18 @@
         "effects": [
          {
           "type": "winIf",
-          "always": true
+          "always": true,
+          "ifControls": {
+           "filter": {
+            "types": [
+             "creature"
+            ],
+            "notTypes": [],
+            "controller": "you",
+            "named": "~"
+           },
+           "atLeast": 4
+          }
          }
         ],
         "unknown": []
