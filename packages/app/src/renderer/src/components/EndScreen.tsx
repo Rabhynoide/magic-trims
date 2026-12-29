@@ -31,8 +31,8 @@ export function EndScreen(props: { view: GameView; onQuit?: () => void }) {
   const replay = props.onQuit !== undefined;
   const quitter = props.onQuit ?? (() => session.leave());
   if (closed) {
-    // Un joueur retrouve le bouton dans sa barre du bas ; spectateur et replay n'en ont pas.
-    if (!view.spectator) return null;
+    // Joueur et replay retrouvent le bouton dans leur barre du bas ; un spectateur n'en a pas.
+    if (!view.spectator || replay) return null;
     return (
       <button className="fin-rouvrir" data-testid="voir-bilan" onClick={() => bilanDeFin.rouvrir()}>
         Voir le bilan
