@@ -164,7 +164,7 @@ function verbeEtendu(t: string): TriggerCondition | null {
   }
   // Dour Port-Mage : « leave the battlefield without dying » (vers toute autre zone que le cimetière, 700.4) ; Soulherder : « is exiled from the battlefield » ;
   // Warped Devotion, Stormfront Riders : « is returned to a player's hand » (la main de son propriétaire, 400.3).
-  if ((m = /^(.+?) (leaves? the battlefield without dying|(?:is|are) exiled from the battlefield|(?:is|are) returned to (?:your|a player's) hand(?: from the battlefield)?)$/i.exec(t))) {
+  if ((m = /^(.+?) (leaves? the battlefield without dying|(?:is|are) exiled from the battlefield|(?:is|are) returned to (?:your|a player's|(?:its|their) owners?'s?) hands?(?: from the battlefield)?)$/i.exec(t))) {
     const s = parseSubject(m[1]!);
     if (!s || s.enchanted || s.kind || needsBattlefield(s.filter, true)) return null;
     if (s.batched === /^(?:leaves|is)\b/i.test(m[2]!)) return null;

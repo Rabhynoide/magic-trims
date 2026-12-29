@@ -10,6 +10,8 @@ export const V: {
   horsEffet: boolean;
   /** Le permanent qui arrive avec des marqueurs (`marqueursArrivee`). */
   arrivee: CardInstanceId | undefined;
+  /** Le permanent que `sacrificePermanent` met au cimetière. */
+  sacrifie: CardInstanceId | undefined;
   /** Numéro de l'événement en cours parmi ceux qu'une même résolution produit l'un après l'autre (`Effect.suite`) : regroupement 603.2c. */
   lot: number;
   moveJournal: MoveRecord[] | null;
@@ -41,6 +43,7 @@ export const V: {
   countersActor: undefined,
   horsEffet: false,
   arrivee: undefined,
+  sacrifie: undefined,
   lot: 0,
   moveJournal: null,
   scissions: null,

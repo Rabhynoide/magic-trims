@@ -986,6 +986,8 @@ export interface StackAbility {
   originSpent?: Partial<Record<ManaOrigin, number>>;
   /** Les marqueurs de la créature morte (dernière information connue, 603.10a) : Modular, « put its +1/+1 counters on … ». */
   eventCounters?: Record<string, number>;
+  /** Réponses aux conditions `Effect.ifEtait` sur l'objet de l'événement parti (dernière information connue), par filtre en JSON. */
+  eventEtait?: Record<string, boolean>;
   /** Hateful Eidolon : les contrôleurs des Auras attachées à la créature morte de l'événement (dernière information connue). */
   eventAuraControllers?: PlayerId[];
   /** Cass, Hand of Vengeance : les objets attachés à la créature morte de l'événement (dernière information connue). */

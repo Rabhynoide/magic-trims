@@ -29,7 +29,7 @@ function namesToTilde(oracleText: string, cardName: string): string {
   const shortOf = !cardName.includes(",") && !cardName.includes("//") ? /^([A-ZÀ-Þ][A-Za-zÀ-ÿ'-]{2,}(?: [A-Z][A-Za-zÀ-ÿ'-]+)?) of (?:the )?[A-Z]/.exec(cardName)?.[1] : undefined;
   // « Garruk Relentless » s'appelle « Garruk » dans son texte (planeswalkers à deux mots) : le premier mot, comme le nom court avant « of ».
   const front = cardName.split(" // ")[0]!;
-  const shortTwo = !front.includes(",") ? /^([A-ZÀ-Þ][a-zß-ÿ'-]{2,}) [A-ZÀ-Þ][a-zß-ÿ'-]+(?:-[A-Z][a-z]+)?$/.exec(front)?.[1] : undefined;
+  const shortTwo = /^([A-ZÀ-Þ][a-zß-ÿ'-]{2,}) [A-ZÀ-Þ][a-zß-ÿ'-]+(?:-[A-Z][a-z]+)?$/.exec(front.split(",")[0]!)?.[1];
   // « Lieutenant Hikaru Sulu » s'appelle « Lieutenant Sulu » dans son texte : le titre et le nom de famille, sans le prénom.
   const titre = /^((?:Captain|Commander|Lieutenant|Ensign|Dr\.|Doctor|Admiral|Chief|Professor|Sergeant|Colonel|General|Agent) )(?:\S+ )+([A-ZÀ-Þ][A-Za-zÀ-ÿ'-]+)$/.exec(front.split(",")[0]!);
   const names = [cardName, ...cardName.split(" // "), cardName.split(",")[0]!, ...(shortThe ? [shortThe] : []), ...(titre ? [titre[1]! + titre[2]!] : [])].filter(Boolean);
@@ -39,6 +39,8 @@ function namesToTilde(oracleText: string, cardName: string): string {
   for (const n of names) {
     const esc = n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     text = text.replace(new RegExp(`named (?:[A-Z][\\w'-]* (?:(?:of|the|and) )*)+${esc}`, "g"), (whole) => `\u0000${kept.push(whole) - 1}\u0000`);
+    // Tuktuk the Explorer : « create Tuktuk the Returned, a legendary … token » : un autre nom qui commence pareil.
+    text = text.replace(new RegExp(`(?<=\\bcreate )${esc} the [A-Z][\\w'-]*(?=, )`, "gi"), (whole) => `\u0000${kept.push(whole) - 1}\u0000`);
     // Koma, Cosmos Serpent : « token named Koma's Coil » : le nom de la carte au début d'un nom plus long.
     text = text.replace(new RegExp(`(?:named|name is) ${esc}(?:'s)?(?: [A-Z][\\w'-]*)+`, "g"), (whole) => `\u0000${kept.push(whole) - 1}\u0000`);
   }
@@ -46,9 +48,11 @@ function namesToTilde(oracleText: string, cardName: string): string {
   for (const n of names) text = text.replace(new RegExp(`${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![A-Za-z])`, "g"), "~");
   text = text.replace(/\u0000(\d+)\u0000/g, (_, i) => kept[+i]!);
   // Le nom court avant « of » (« Kiora » pour « Kiora of Fire and Ashes ») ne remplace que le nom propre : mot entier, suivi d'un verbe ou d'une ponctuation (pas « Plant Wall creature », « Heroic »).
-  if (shortOf) text = text.replace(new RegExp(`(?<!\\b(?:an?|another|other|each|target|all|the|this|non-?[a-z]*|nontoken) )(?<![A-Za-zÀ-ÿ])${shortOf}\\b(?= (?:enters|dies|attacks|blocks|deals|leaves|becomes|is|isn't|gets|has|can|can't|and|or|perpetually|then|remains|during)\\b|[,.:'])`, "g"), "~");
+  if (shortOf) text = text.replace(new RegExp(`(?<!\\b(?:an?|another|other|each|target|all|the|this|non-?[a-z]*|nontoken) )(?<![A-Za-zÀ-ÿ])${shortOf}\\b(?= (?:instead|enters|dies|attacks|blocks|deals|leaves|becomes|is|isn't|gets|has|can|can't|and|or|perpetually|then|remains|during)\\b|[,.:'])`, "g"), "~");
   // Nom court à deux mots : seulement en sujet d'un verbe (« Garruk deals », « When Garruk has ») ; pas « Create Mechtitan, … », « Sacrifice two Eldrazi: ».
   if (shortTwo) text = text.replace(new RegExp(`(?<=^|[.:—] |\\b(?:When|Whenever|If|if|As|then|until|and) )\\b${shortTwo}\\b(?= (?:enters|entered|dies|attacks|blocks|deals|leaves|becomes|is|isn't|gets|gains|has|can|can't|perpetually)\\b)`, "gm"), "~");
+  // Ajani Resolute, Zurgo Helmsmasher : « put a … counter on Ajani » : l'objet d'un marqueur ou d'un verbe, jamais suivi d'un autre nom propre ni d'un type de permanent.
+  if (shortTwo) text = text.replace(new RegExp(`(?<=\\bcounters? on )${shortTwo}(?=[.,]| (?:and|for|equal|unless|if)\\b)`, "g"), "~");
   // « Tor Wauki the Younger », « Vial Smasher the Fierce » : le nom avant « the », en deux mots, seulement en sujet d'un verbe.
   const shortDeux = /^([A-ZÀ-Þ][A-Za-zÀ-ÿ'-]+ [A-ZÀ-Þ][A-Za-zÀ-ÿ'-]+) the [A-Z][A-Za-zÀ-ÿ'-]+$/.exec(front)?.[1];
   if (shortDeux) text = text.replace(new RegExp(`(?<![A-Za-zÀ-ÿ])${shortDeux}(?= (?:enters|entered|dies|attacks|blocks|deals|leaves|becomes|is|isn't|gets|gains|has|can|can't|perpetually)\\b)`, "gm"), "~");

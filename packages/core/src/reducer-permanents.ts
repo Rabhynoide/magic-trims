@@ -246,7 +246,13 @@ export function sacrificePermanent(g: GameState, card: CardInstance, cout = fals
     isToken: card.isToken,
     typeLine: currentTypeLine(g, card),
   };
-  moveCardTo(g, card.instanceId, "graveyard", "top");
+  const avant = V.sacrifie;
+  V.sacrifie = card.instanceId;
+  try {
+    moveCardTo(g, card.instanceId, "graveyard", "top");
+  } finally {
+    V.sacrifie = avant;
+  }
   emit(g, event);
   return true;
 }
@@ -275,12 +281,12 @@ export function unlessX(g: GameState, sourceId: CardInstanceId): number {
 
 /** Dégage un permanent ; « Whenever ~ becomes untapped » (Daring Thief) se déclenche s'il était engagé. */
 /** Engage un permanent et signale qu'il « devient engagé » (emblème de Tezzeret). */
-export function tapCard(g: GameState, card: CardInstance, forMana = false): void {
+export function tapCard(g: GameState, card: CardInstance, forMana = false, enAttaquant = false): void {
   card = liveCard(g, card);
   if (card.tapped) return;
   card = editCardOf(g, card);
   card.tapped = true;
-  emit(g, { type: "tapped", cardId: card.instanceId, controllerId: card.controllerId, ...(forMana ? { forMana: true } : {}), ...(V.countersActor ? { by: V.countersActor } : {}) });
+  emit(g, { type: "tapped", cardId: card.instanceId, controllerId: card.controllerId, ...(forMana ? { forMana: true } : {}), ...(enAttaquant ? { enAttaquant: true as const } : {}), ...(V.countersActor ? { by: V.countersActor } : {}) });
 }
 
 

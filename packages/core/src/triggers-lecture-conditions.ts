@@ -299,10 +299,10 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^you're dealt damage$/i.test(t)) return { on: "youDealt" };
   // Bloodchief Ascension : « a card is put into an opponent's graveyard from anywhere ».
   // Skola Grovedancer : « a land card is put into your graveyard from anywhere » ; Measure of Wickedness : « another card ».
-  if ((m = /^(a|another|an? (?:land|creature|artifact|enchantment|instant|sorcery|planeswalker)) card is put into (your|an opponent's|a player's|a) graveyard from anywhere$/i.exec(t))) {
+  if ((m = /^(a|another|an? (?:land|creature|artifact|enchantment|instant|sorcery|planeswalker)) card is put into (your|an opponent's|a player's|a) graveyard from anywhere( other than the battlefield)?$/i.exec(t))) {
     const head = m[1]!.toLowerCase();
     const type = /^an? (\w+)$/.exec(head)?.[1];
-    return { on: "toGraveyard", whose: m[2]!.toLowerCase() === "your" ? "you" : m[2]!.toLowerCase() === "a player's" || m[2]!.toLowerCase() === "a" ? "any" : "opponent", ...(type && type !== "a" ? { cardType: type } : {}), ...(head === "another" ? { notSelf: true } : {}) };
+    return { on: "toGraveyard", whose: m[2]!.toLowerCase() === "your" ? "you" : m[2]!.toLowerCase() === "a player's" || m[2]!.toLowerCase() === "a" ? "any" : "opponent", ...(type && type !== "a" ? { cardType: type } : {}), ...(head === "another" ? { notSelf: true } : {}), ...(m[3] ? { notFromBattlefield: true } : {}) };
   }
   // Yuma, Proud Protector : « a Desert card is put into your graveyard from anywhere » ; Disa the Restless : « a Lhurgoyf permanent card … from anywhere other than the battlefield » ; Desert Warfare : « … from your hand or library ».
   if ((m = /^an? ([A-Z][a-z]+)(?: permanent)? card is put into (your|an opponent's|a player's) graveyard from (anywhere|anywhere other than the battlefield|your hand or library)$/.exec(t))) {

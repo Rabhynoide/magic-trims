@@ -1007,8 +1007,10 @@ export function thresholdOf(brut: string, lower: string): PermanentFilter["thres
   const m = /^with (mana value|power|toughness) (less than or equal to|less than|greater than or equal to|greater than|equal to) (.+)$/.exec(lower);
   if (!m || !thresholdQuantity || brut.length !== lower.length) return null;
   // « the number of counters on that creature » (Puca's Covenant) : l'objet de l'événement, que `thresholdValue` ne sait pas lire.
-  if (/\bthat (?:creature|permanent|card|artifact|player)\b/.test(m[3]!)) return null;
-  const q = m[3] === "x" ? "X" : thresholdQuantity(brut.slice(brut.length - m[3]!.length));
+  // Colfenor : la créature de l'événement telle qu'elle était, sous ce nom seulement (`lecteurs/morts.ts`) : ailleurs, « that creature » peut être une cible.
+  const deLEvenement = /^event's (power|toughness)$/.exec(m[3]!)?.[1] as "power" | "toughness" | undefined;
+  if (!deLEvenement && /\bthat (?:creature|permanent|card|artifact|player)\b/.test(m[3]!)) return null;
+  const q: Amount | null = deLEvenement ? { q: { stat: deLEvenement, of: "event" } } : m[3] === "x" ? "X" : thresholdQuantity(brut.slice(brut.length - m[3]!.length));
   if (q === null || !thresholdAmountSupported(q)) return null;
   const cmp = ({ "less than or equal to": "le", "less than": "lt", "greater than or equal to": "ge", "greater than": "gt", "equal to": "eq" } as const)[m[2] as "less than"];
   return { stat: m[1] === "mana value" ? "manaValue" : (m[1] as "power" | "toughness"), cmp, amount: q };
@@ -1020,7 +1022,7 @@ function thresholdAmountSupported(a: Amount): boolean {
   if (typeof a !== "object" || ("half" in a && a.half) || a.negative) return false;
   if ("perPermanent" in a) return a.ofPlayer === undefined;
   if (!("q" in a)) return false;
-  if ("stat" in a.q) return a.q.of === "self";
+  if ("stat" in a.q) return a.q.of === "self" || a.q.of === "event";
   // Undergrowth : « the number of creature cards in your graveyard » (le cimetière du lanceur, sans cible).
   if ("graveyard" in a.q) return a.q.graveyard.of === undefined;
   return "count" in a.q || "kicks" in a.q || "timesMutated" in a.q || "opponentsCount" in a.q || "counters" in a.q || "greatest" in a.q || "colorsSpent" in a.q || "manaSpentOnSource" in a.q || "snowSpent" in a.q || "symbolsSpent" in a.q || "originSpent" in a.q || ("eventSpell" in a.q && a.q.eventSpell === "manaValue");
