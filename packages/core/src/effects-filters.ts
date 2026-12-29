@@ -634,6 +634,12 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
     if (rapport[3]) return { ...inner, basePower: parseInt(rapport[3], 10) };
     return { ...inner, rapportForce: /^power equal/i.test(rapport[2]!) ? "egale" : /^toughness/i.test(rapport[2]!) ? "enduranceSup" : "plusQueBase" };
   }
+  // Gilt-Leaf Winnower.
+  const inegale = /^(.*?creature)( [^"]+?)? whose power and toughness aren't equal$/i.exec(t);
+  if (inegale) {
+    const inner = parsePermanentFilter(`${inegale[1]!}${inegale[2] ?? ""}`);
+    return inner && !inner.rapportForce ? { ...inner, rapportForce: "inegale" } : null;
+  }
   // Wasp, Shrinking Savior : « creature with power less than 0 » = « power -1 or less » ; « toughness greater than 3 » = « 4 or greater ».
   const strict = /^(.+?) with (power|toughness) (less|greater) than (\d+)$/i.exec(t);
   if (strict) {

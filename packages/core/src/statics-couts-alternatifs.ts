@@ -278,13 +278,37 @@ export function limitesDeDegagement(g: GameState, playerId: PlayerId): { source:
 
 /** Un permanent qui arrive : un effet statique d'un autre permanent le fait-il arriver engagé (Spider-Woman) ? */
 /** Marqueurs en plus donnés par les autres permanents à un permanent qui arrive (Oath of Gideon). */
-export function extraEnterCounters(g: GameState, card: CardInstance): { counter: string; count: number }[] {
+export function extraEnterCounters(g: GameState, card: CardInstance, from?: string): { counter: string; count: number }[] {
+  const data = g.cardData[card.cardId];
+  const convient = (a: { minValeur?: number; maxValeur?: number; aventure?: true; pasDeTaMain?: true } | undefined): boolean => {
+    if (!a) return true;
+    // 202.3b : la valeur de mana d'un permanent face cachée est 0.
+    const valeur = card.faceDown ? 0 : (data?.manaValue ?? 0);
+    if (valeur < (a.minValeur ?? 0) || valeur > (a.maxValeur ?? Infinity)) return false;
+    if (a.aventure && (card.faceDown || !data?.faces?.some((f) => /\bAdventure\b/.test(f.typeLine)))) return false;
+    return !(a.pasDeTaMain && from === "stack" && card.castFromHand);
+  };
   const out: { counter: string; count: number }[] = [];
   for (const other of [...battlefield(g), ...emblems(g)]) {
     if (other.instanceId === card.instanceId) continue;
-    for (const s of staticsOfOrEmblem(g, other)) if (s.kind === "othersEnterWithCounters" && (!s.when || staticConditionHolds(g, s.when, other)) && matchesFilter(g, card, s.filter, other)) out.push({ counter: s.counter, count: s.originSpent ? s.count * (card.originSpentCast?.[s.originSpent] ?? 0) : s.per ? s.count * countValue(g, s.per, other) : s.count });
+    for (const s of staticsOfOrEmblem(g, other)) if (s.kind === "othersEnterWithCounters" && !s.duCimetiere && convient(s.arrivant) && !(s.sauf && matchesFilter(g, card, s.sauf, other)) && (!s.when || staticConditionHolds(g, s.when, other)) && matchesFilter(g, card, s.filter, other)) out.push({ counter: s.counter, count: s.originSpent ? s.count * (card.originSpentCast?.[s.originSpent] ?? 0) : s.per ? s.count * countValue(g, s.per, other) : s.count });
+  }
+  // Dearly Departed : la source est dans le cimetière de son propriétaire.
+  for (const id of g.players[card.controllerId]?.zones.graveyard ?? []) {
+    const other = g.cards[id]!;
+    if (other.instanceId === card.instanceId) continue;
+    for (const s of staticsOfData(g.cardData[other.cardId], other.faceIndex)) if (s.kind === "othersEnterWithCounters" && s.duCimetiere && matchesFilter(g, card, s.filter, { ...other, controllerId: other.ownerId })) out.push({ counter: s.counter, count: s.count });
   }
   return out;
+}
+
+
+/** Horizon Explorer, Gond Gate : « Lands you control enter untapped ». */
+export function entersUntappedByOthers(g: GameState, card: CardInstance): boolean {
+  if (card.faceDown) return false;
+  const sources = battlefield(g);
+  if (!sources.some((o) => o.instanceId === card.instanceId)) sources.push(card);
+  return sources.some((other) => staticsOfKind(g, other, "othersEnterUntapped").some((s) => s.kind === "othersEnterUntapped" && matchesFilter(g, card, s.filter, other)));
 }
 
 

@@ -184,6 +184,7 @@ export function permanentMatches(facts: PermanentFacts, filter: PermanentFilter,
   if (filter.minToughness !== undefined && (facts.toughness ?? 0) < filter.minToughness) return false;
   if (filter.maxToughness !== undefined && (facts.toughness ?? 0) > filter.maxToughness) return false;
   if (filter.rapportForce === "egale" && facts.power !== facts.toughness) return false;
+  if (filter.rapportForce === "inegale" && facts.power === facts.toughness) return false;
   if (filter.rapportForce === "enduranceSup" && !((facts.toughness ?? 0) > (facts.power ?? 0))) return false;
   if (filter.minManaValue !== undefined && (facts.manaValue ?? 0) < filter.minManaValue) return false;
   if (filter.maxManaValue !== undefined && (facts.manaValue ?? 0) > filter.maxManaValue) return false;
@@ -349,6 +350,7 @@ export function matchesPermanent(...args: Parameters<typeof matchesPermanentIn>)
 }
 function matchesPermanentIn(g: GameState, card: CardInstance, filter: PermanentFilter, casterId: PlayerId): boolean {
   if (card.zone !== "battlefield") return false;
+  if (filter.equipe && card.controllerId !== casterId && !areTeammates(g, card.controllerId, casterId)) return false;
   if (filter.face || filter.couleurChoisie || filter.couleurPartagee !== undefined || filter.objets || filter.attacheA || filter.saufHote || filter.saufIds?.includes(card.instanceId) || (filter.ids && !filter.ids.includes(card.instanceId))) return false;
   if (filter.anyOf) {
     const { anyOf, types: _t, ...rest } = filter;
