@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Dalkovan Encampment : les Guerriers créés sont bien sacrifiés à l'étape de fin. The Last Ronin et Consuming Rage appliquent aussi toute leur capacité, et Surge to Victory est maintenant gérée (PR 1192).
 - Les jetons « qui attaquent » (Brimaz, Parhelion II, Sigiled Sword of Valeron, Inquisitorial Rosette) arrivent bien en attaquant, avec leur vigilance (PR 1190).
 - Des phrases oubliées sont maintenant appliquées : célérité des diables de Burn Down the House et des rats de Song of Totentanz, destruction de White Sun's Twilight, transformation de Kuja, jetons de Rukh Egg, Transluminant et Giant Caterpillar créés à l'étape de fin, Dalek de Davros seulement si un adversaire a perdu 3 points de vie, bonus d'Anax, d'Ogre Chitterlord et d'Alien Invasion (PR 1190).
 - Fiabilité des mises à jour : les tests automatiques tournent en trois parties, une nouvelle version n’est plus bloquée par leur durée (PR 1189).
