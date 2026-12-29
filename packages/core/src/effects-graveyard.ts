@@ -242,6 +242,11 @@ function parseGraveyardTargets(s: string, target: (spec: TargetSpec) => number):
     const filter = parseGraveyardTarget(`target ${listeEnOr(m[1]!)} card from a graveyard`);
     if (filter) return [{ type: "graveyardAll", filter, to: /hand$/i.test(m[2]!) ? "hand" : "battlefield" }];
   }
+  // Demigod of Revenge, Myr Servitor : « return all cards named X from your graveyard to the battlefield », « each player returns all cards named X … » (201.2).
+  if ((m = /^(return|each player returns) all cards named (.+?) from (your|their) graveyard to (your hand|their hand|the battlefield)$/i.exec(s)) && /^r/i.test(m[1]!) === /^your$/i.test(m[3]!)) {
+    const filter = parseGraveyardTarget(`target card named ${m[2]!} from ${/^r/i.test(m[1]!) ? "your" : "a"} graveyard`);
+    if (filter) return [{ type: "graveyardAll", filter, to: /hand$/i.test(m[4]!) ? "hand" : "battlefield" }];
+  }
   // Make a Wish, Moldgraf Monstrosity, Reap the Past : « return two cards at random from your graveyard to your hand ».
   if ((m = /^(?:then )?return (two|three|four|five|X) (.+? )?cards? at random from your graveyard to (your hand|the battlefield)$/i.exec(s))) {
     const filter = parseGraveyardTarget(`target ${m[2] ?? ""}card from your graveyard`);

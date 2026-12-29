@@ -5,7 +5,10 @@ import type { PermanentFilter } from "./effects-types-filtres.js";
 import type { Amount, BorneMv, Who } from "./effects-types-quantites.js";
 
 /** « with the same name as … » : l'objet dont on prend le nom (201.2) : celui de l'événement, une cible, la source, ou l'un des permanents d'un filtre. */
-export type RefNom = "event" | "self" | { target: number } | { autre: PermanentFilter };
+export type RefNom = "event" | "self" | /** Infernal Tutor : la carte révélée, choisie ou exilée juste avant. */ "dessus" | { target: number } | { autre: PermanentFilter };
+
+/** Un groupe d'objets dont on prend les noms (201.2) : ton cimetière, les permanents d'un filtre, les malédictions attachées au même joueur que la source, les sorts lancés ce tour. */
+export type GroupeDeNoms = "cimetiere" | "attachesAuJoueur" | { permanents: PermanentFilter };
 
 /**
  * Filtre d'une carte regardée, révélée ou meulée (brique « dessus de la bibliothèque ») : l'une des branches convient (« a Mount creature card or a
@@ -36,6 +39,9 @@ export interface BrancheCarte {
   sansNom?: string[];
   /** « with the same name as that creature ». */
   memeNom?: RefNom;
+  /** Frostpyre Arcanist, Candles of Leng : « with the same name as a card in your graveyard / a permanent » ; Light-Paws : « with a different name than each Aura you control ». */
+  nomParmi?: GroupeDeNoms;
+  autreNomQue?: GroupeDeNoms;
   /** « a multicolored card » (Supply // Demand). */
   multicolore?: true;
   /** « a land card with a basic land type » (305.6). */
@@ -141,7 +147,7 @@ export type EffectPart9 =
   /** Chaque bibliothèque fouillée par `topSearch` est mélangée (aucune si le joueur n'a pas cherché). */
   | { type: "topShuffle" }
   /** « Put the rest … » ; `random` : dans un ordre aléatoire, sinon leur propriétaire les range (401.4). */
-  | { type: "topRest"; to: ZoneDessus; random?: true }
+  | { type: "topRest"; to: ZoneDessus; random?: true; /** « put the rest onto the battlefield tapped ». */ tapped?: true }
   /** « You may reveal it / that card » (kinship) : `ifTop.pris` dit s'il l'a fait. */
   | { type: "topReveal"; may?: true }
   /** « That creature gains haste [until end of turn] » : la carte que `topTake` vient de mettre sur le champ de bataille. */

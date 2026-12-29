@@ -581,6 +581,9 @@ export interface CastFilter {
   toutesCouleurs?: string[];
   /** Pyromancer Ascension : « that has the same name as a card in your graveyard ». */
   memeNomCimetiere?: boolean;
+  /** Silverquill Silencer : « with the chosen name » ; Circle of Confinement : « with the same name as a card exiled with ~ ». Vérifiés avec la source (`castFilterMatches`). */
+  nomChoisi?: true;
+  nomExile?: true;
   /** Pollywog Prodigy : « with mana value less than this creature's power ». */
   moinsQueForce?: boolean;
   /** Loki Laufeyson : « less than or equal to ~'s power » ; Jackal : « equal to ~'s power ». */

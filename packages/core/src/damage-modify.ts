@@ -26,6 +26,8 @@ export interface DamageModify {
     filter?: PermanentFilter;
     /** « of the chosen color » (Prismatic Ward) : la couleur choisie par le permanent qui porte l'effet (`chosenType`). */
     chosenColor?: boolean;
+    /** Gideon's Intervention, Runed Halo : « sources with the chosen name » (`chosenType` du porteur). */
+    nomChoisi?: true;
     /** « another » : pas le permanent qui porte l'effet. */
     other?: boolean;
     /** Armored Transport : « by creatures blocking it » ; Wall of Vapor : « by creatures it's blocking » (le porteur, au moment des blessures). */

@@ -1,3 +1,4 @@
+import { staticsOfData } from "./statics-acces.js";
 import { symbolesDepenses } from "./mana.js";
 /**
  * Décomptes lus sur l'état de la partie, partagés par les statiques et les effets : `parseCount` et `parseXValue` s'y replient quand
@@ -336,6 +337,12 @@ export function parseFiltreDecompte(text: string): PermFilter | null {
   }
   // Giada : « Angel you already control ».
   if ((m = /^(.+) you already control$/i.exec(t))) return parsePermanentSubject(`${m[1]!} you control`);
+  // Relentless Rats : « other creature on the battlefield named ~ » ; Strata Scythe : « land on the battlefield with the same name as the exiled card ».
+  if ((m = /^(.+?) on the battlefield named (.+)$/i.exec(t))) return parseFiltreDecompte(`${m[1]!} named ${m[2]!} on the battlefield`);
+  if ((m = /^(.+?) with the same name as the exiled card$/i.exec(t))) {
+    const f = parsePermanentSubject(m[1]!);
+    return f && { ...f, nomExile: true };
+  }
   // Timberpack Wolf : « other creature you control named ~ », « creatures named ~ on the battlefield ».
   if ((m = /^(.+?)( you control)? named (.+?)( you control| on the battlefield)?$/i.exec(t)) && (m[2] || m[4])) {
     const f = parsePermanentSubject(`${m[1]!}${(m[2] ?? m[4])!}`);
@@ -442,7 +449,9 @@ export function carteCorrespond(g: GameState, card: CardInstance, f: CardCount, 
   if (f.named) {
     const src = nomDe(g, source);
     const wanted = f.named === "~" ? src : f.named;
-    if (!wanted || (data?.name !== wanted && data?.faces?.[0]?.name !== wanted)) return false;
+    // Diligent Farmhand : « effects from spells named X count it as a card named X » (dans un cimetière).
+    const comptee = card.zone === "graveyard" && !!wanted && src === wanted && staticsOfData(data, card.faceIndex).some((s) => s.kind === "compteeCommeNommee" && s.named === wanted);
+    if (!wanted || (!comptee && data?.name !== wanted && data?.faces?.[0]?.name !== wanted)) return false;
   }
   if (f.cycling && !/(?:^|\n)(?:Basic land|[A-Za-z]+)?cycling ?(?:\{|—)/i.test(data?.oracleText ?? "")) return false;
   return true;

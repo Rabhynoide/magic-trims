@@ -8,6 +8,7 @@ import { CANT_BE_BLOCKED, type BlockerMatch, blockTaxFor, combatTaxOn, hasCreatu
 import { BLOCKS_LANDWALK, BLOCKS_SHADOW, CANT_ATTACK_ALONE, CANT_BE_BLOCKED_BY_PLAYER_PREFIX, lireRestriction } from "./restrictions-combat.js";
 import { CANT_BE_BLOCKED_BY_COLOR_PREFIX, CANT_ATTACK, CANT_BLOCK, CANT_BLOCK_PREFIX, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_TYPE_PREFIX, CANT_BE_BLOCKED_POWER_LE_2, DETAINED } from "./text.js";
 import { areTeammates } from "./modes.js";
+import { memeNomQue, nomsDeCarte } from "./statics-noms.js";
 import type { CardInstance, CardInstanceId, GameState, MotCleDeBlessures, PlayerId } from "./types.js";
 
 export interface CombatState {
@@ -255,6 +256,8 @@ function isOpponent(g: GameState, playerId: PlayerId, otherId: PlayerId): boolea
 export function playerProtectedFrom(g: GameState, playerId: PlayerId, controllerId: PlayerId, source?: CardInstance): boolean {
   const pf = g.players[playerId]?.protectionFrom;
   if (pf?.turn === g.turn.number && source && colorsOf(g, source).some((c) => pf.colors.includes(c))) return true;
+  // Runed Halo : « You have protection from the chosen card name. »
+  if (source && !source.faceDown && g.players[playerId]?.zones.battlefield.some((id) => staticsOfKind(g, g.cards[id]!, "protectionDuNom").length > 0 && nomsDeCarte(g, source).some((n) => memeNomQue(n, g.cards[id]!.chosenType)))) return true;
   const shield = g.players[playerId]?.untilNextTurn;
   if (!shield) return false;
   return !!shield.protection || (!!shield.protectionFromOpponents && isOpponent(g, playerId, controllerId));

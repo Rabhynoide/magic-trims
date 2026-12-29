@@ -1,5 +1,5 @@
 import { type CardView, type GameView, type VisibleCardView } from "@magic-trims/core";
-import { filtreCimetiereX, counterLabel, coutEnX, hasX, abilitiesWithLayers, formatMana, stateFromView, commanderColors, graveyardLabel, matchesPermanent, permanentLabel, type PermanentFilter, type ActivationCost, type GameAction, type ManaType } from "@magic-trims/core";
+import { libelleEnsemble, filtreCimetiereX, counterLabel, coutEnX, hasX, abilitiesWithLayers, formatMana, stateFromView, commanderColors, graveyardLabel, matchesPermanent, permanentLabel, type PermanentFilter, type ActivationCost, type GameAction, type ManaType } from "@magic-trims/core";
 import { cardData, cardName, translateOracleLine } from "../cards";
 import { storage } from "../storage";
 import { ui, type MenuItem } from "../ui-store";
@@ -76,7 +76,7 @@ export function abilityItems(view: GameView, card: CardView): MenuItem[] {
         const verb = ability.cost.sacrificeReturn ? "renvoyer en main" : ability.cost.sacrificeExile ? "exiler" : "sacrifier";
         // Metalwork Colossus : « Sacrifice two artifacts », choisis d'un coup.
         const count = ability.cost.sacrificeX ? x ?? 0 : ability.cost.sacrificeCount ?? 1;
-        const chosen = ability.cost.sacrificeAny ? await ui.chooseCards(name, id, { label: `${permanentLabel(ability.cost.sacrifice)} à ${verb} (au moins un)`, permanent: ability.cost.sacrifice, choice: true }, 1, 99) : count > 1 || ability.cost.sacrificeX ? await ui.chooseCards(name, id, { label: `${permanentLabel(ability.cost.sacrifice)} à ${verb}`, permanent: ability.cost.sacrifice, choice: true }, count, count) : await chooseSacrifice(name, id, ability.cost.sacrifice, verb).then((c) => (c ? [c] : null));
+        const chosen = ability.cost.sacrificeAny ? await ui.chooseCards(name, id, { label: `${permanentLabel(ability.cost.sacrifice)} à ${verb} (au moins un)`, permanent: ability.cost.sacrifice, choice: true }, 1, 99) : count > 1 || ability.cost.sacrificeX ? await ui.chooseCards(name, id, { label: `${permanentLabel(ability.cost.sacrifice)} à ${verb}${ability.cost.sacrificeEnsemble ? ` (${libelleEnsemble(ability.cost.sacrificeEnsemble)})` : ""}`, permanent: ability.cost.sacrifice, choice: true }, count, count) : await chooseSacrifice(name, id, ability.cost.sacrifice, verb).then((c) => (c ? [c] : null));
         if (!chosen) return;
         sacrifice = chosen[0];
         sacrifices.push(...chosen.slice(1));
@@ -118,7 +118,7 @@ export function abilityItems(view: GameView, card: CardView): MenuItem[] {
       let discard: string[] | undefined;
       if (ability.cost.discardCards && !ability.cost.discardRandom) {
         const n = ability.cost.discardCards;
-        const chosen = await ui.chooseCards(name, id, { label: `carte${ability.cost.discardSubtype ? ` ${ability.cost.discardSubtype}` : ability.cost.discardType ? ` ${DISCARD_TYPES_FR[ability.cost.discardType] ?? ability.cost.discardType}` : ability.cost.discardFilter ? ` ${permanentLabel(ability.cost.discardFilter)}` : ability.cost.discardSameName ? ` nommée ${name}` : ""} de ta main à ${ability.cost.discardToTop ? "mettre sur ta bibliothèque" : "défausser"}`, hand: true, choice: true }, n, n);
+        const chosen = await ui.chooseCards(name, id, { label: `carte${ability.cost.discardSubtype ? ` ${ability.cost.discardSubtype}` : ability.cost.discardType ? ` ${DISCARD_TYPES_FR[ability.cost.discardType] ?? ability.cost.discardType}` : ability.cost.discardFilter ? ` ${permanentLabel(ability.cost.discardFilter)}` : ability.cost.discardSameName ? ` nommée ${name}` : ""}${ability.cost.discardEnsemble ? ` ${libelleEnsemble(ability.cost.discardEnsemble)}` : ""} de ta main à ${ability.cost.discardToTop ? "mettre sur ta bibliothèque" : "défausser"}`, hand: true, choice: true }, n, n);
         if (!chosen) return;
         discard = chosen;
       }

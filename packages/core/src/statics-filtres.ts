@@ -172,7 +172,7 @@ export function parseSujetsCombat(text: string): PermFilter[] | null {
 /** « creatures you control », « Zombies your opponents control », « creatures on the battlefield », « all creatures ». */
 export function parsePermanentSubject(text: string): PermFilter | null {
   let m: RegExpExecArray | null;
-  let t = text.trim().replace(/^each (?=.+ (?:you control|your opponents control|an opponent controls)\b)/i, "");
+  let t = text.trim().replace(/^each (?=.+ (?:you control|your opponents control|an opponent controls)\b)/i, "").replace(/^(non[a-z]+), (?=non)/i, "$1 ");
   // Thunderclap Wyvern : « creatures you control with flying », « creatures you control without flying or reach ».
   // Lovestruck Beast : « a 1/1 creature » (force et endurance exactes).
   const exactPT = /^(?:(an?|one) )?(\d+)\/(\d+) (.+)$/i.exec(t);

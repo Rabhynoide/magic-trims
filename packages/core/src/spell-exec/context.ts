@@ -19,6 +19,8 @@ import { descriptionFait } from "../reducer-instances.js";
 
 /** Les valeurs qui changent d'un effet à l'autre pendant la résolution d'un même sort ou d'une même capacité. */
 export interface EffectState {
+  /** « Choose a card name » : le nom choisi (ou pris à une carte) pendant cette résolution ; vide si aucun. */
+  nomChoisi?: string;
   /** Conditions vérifiées une seule fois pendant cette résolution (`Effect.condNote`). */
   condNotes?: Record<string, boolean>;
   dealt: number;
@@ -867,7 +869,8 @@ const fitsThisWay =
   (m: MoveRecord): boolean =>
     !(w.other && m.cardId === sourceId) &&
     !(w.controlled && m.controllerId !== playerId) &&
-    !(w.nontoken && m.token) &&
+    // Declaration in Stone : un jeton qui est une copie n'a pas « Token » dans sa ligne de type (111.1).
+    !((w.nontoken || w.notTypes?.includes("Token")) && m.token) &&
     (!w.destroyed || !!m.destroyed) &&
     (!w.discarded || !!m.discarded) &&
     !!w.revealed === !!m.revealed &&

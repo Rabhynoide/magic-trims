@@ -6,6 +6,7 @@ import { battlefield, commandObjectsOf, staticsOf, staticsOfKind, staticsOfData,
 import { staticConditionHolds } from "./statics-conditions.js";
 import { matchesPermanent, type PermFilter } from "./statics-types.js";
 import { cardTypeLine, countValue, matchesFilter, stateHasCreatureType, stateOf } from "./statics-comptage.js";
+import { memeNomQue, nomDuSort, nomsDeCarte } from "./statics-noms.js";
 import { RE_CREATURE_KINDRED } from "./motifs-types.js";
 
 /** Réduction du coût générique d'un sort lancé par ce joueur. */
@@ -64,6 +65,8 @@ export function costReductions(g: GameState, playerId: PlayerId, spell: { /** La
           }).length;
           if (before !== s.nthEachTurn - 1) continue;
         }
+        if (s.nomChoisi && !memeNomQue(nomDuSort(g, spell), source.chosenType)) continue;
+        if (s.enchante && source.attachedPlayer !== playerId) continue;
         if (s.withX && !spell.hasX) continue;
         if (s.when && !staticConditionHolds(g, s.when, { ...source, controllerId: pid })) continue;
         if (s.faceDown && !spell.faceDown) continue;
@@ -126,7 +129,7 @@ export function costReductions(g: GameState, playerId: PlayerId, spell: { /** La
           generic += s.amount * lost;
           continue;
         }
-        generic += s.perCounter ? s.amount * (source.counters[s.perCounter] ?? 0) : s.per ? s.amount * countValue(g, s.per, source) : s.amount;
+        generic += s.perCounter ? s.amount * (source.counters[s.perCounter] ?? 0) : s.per ? s.amount * countValue(g, s.per, source) : s.parNomAuCimetiere ? s.amount * (g.players[playerId]?.zones.graveyard ?? []).filter((id) => id !== spell.id && nomsDeCarte(g, g.cards[id]).some((n) => memeNomQue(n, nomDuSort(g, spell)))).length : s.amount;
         if (s.extraColored) extra += s.extraColored;
         if (s.extraLife) life += s.extraLife;
         if (s.colored) colored.push(...[...s.colored.matchAll(/\{([WUBRG])\}/g)].map((x) => ({ color: x[1]!, toGeneric: !!s.coloredToGeneric })));
@@ -313,6 +316,7 @@ export function abilityCostMods(g: GameState, actorId: PlayerId, card: CardInsta
         if (s.activator === "you" && actorId !== pid) continue;
         if (s.activator === "opponents" && (actorId === pid || areTeammates(g, actorId, pid))) continue;
         if (s.turn === "yours" && !(isActivePlayer(g, pid))) continue;
+        if (s.nomChoisi && !nomsDeCarte(g, card).some((n) => memeNomQue(n, source.chosenType))) continue;
         if (s.enchanted && card.attachedTo !== source.instanceId && source.attachedTo !== card.instanceId) continue;
         if (s.sourceZone === "graveyard" ? card.zone !== "graveyard" : card.zone === "graveyard") continue;
         if (s.source) {

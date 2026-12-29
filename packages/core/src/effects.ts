@@ -7,6 +7,7 @@
  * vie, créer des jetons, contrer un sort. Ce qu'il ne reconnaît pas reste à
  * appliquer à la main, et le journal le rappelle.
  */
+import { lireNoms, relireNoms } from "./lecteurs/noms.js";
 import { parseStaticCondition } from "./statics.js";
 import { splitSentence } from "./effects-clauses.js";
 import { cleavedText, overloadCost, overloadedText, parseEscalate } from "./effects-helpers.js";
@@ -63,7 +64,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   // Paiements proposés à la résolution et leurs suites, sur plusieurs phrases (lecteurs/peut-payer.ts).
   if ((options.relecture ?? 0) >= 3) return lu;
   const relire = (texte: string) => parseSpellEffects(texte, cardName, { ...options, relecture: (options.relecture ?? 0) + 1 });
-  return relireEntier(oracleText, relire) ?? lireSelonCondition(oracleText, relire) ?? relireChapitre(oracleText, relire) ?? relireTirages(oracleText, cardName, relire) ?? lu;
+  return relireEntier(oracleText, relire) ?? lireSelonCondition(oracleText, relire) ?? relireChapitre(oracleText, relire) ?? relireTirages(oracleText, cardName, relire) ?? relireNoms(oracleText, cardName, relire) ?? lu;
 }
 
 type OptionsLecture = { alternative?: boolean; /** Brique « dessus de la bibliothèque » en premier (voir `parseSpellEffects`) ; `false` : jamais, même en relecture. */ dessus?: boolean; relecture?: number };
@@ -230,7 +231,7 @@ function lireTexte(oracleText: string, cardName: string, options: { alternative?
       return;
     }
     if (lireSuiteObjet(c, phrase, snap.effects, cardName)) return;
-    if (lireFace(c) || lireEffetsIsoles(c) || lireChapitres(c) || lireTirages(c)) return;
+    if (lireFace(c) || lireEffetsIsoles(c) || lireChapitres(c) || lireTirages(c) || lireNoms(c)) return;
     // « sacrifice it at the beginning of the next end step », « … at end of combat » (capacité retardée sur un objet, 603.7).
     const retardee = lireRetardesObjet(phrase, snap.effects, cardName, snap.targets.length, sentences[snap.index + 1]);
     if (retardee) {

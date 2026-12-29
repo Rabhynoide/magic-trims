@@ -16,6 +16,7 @@
  * Non énumérés (le moteur les fait lui-même ou ils ne changent pas la partie) : le choix des sources de mana
  * (paiement automatique du moteur), les capacités de mana activées à la main, l'abandon, les réglages (arrêts de priorité).
  */
+import { ensembleConvient, type EnsembleDeCout } from "../couts-ensembles.js";
 import type { GameAction } from "../actions.js";
 import { coutEnX } from "../activated.js";
 import { activeTurnControl } from "../clock.js";
@@ -869,6 +870,12 @@ function preuvesMinimales(g: GameState, playerId: PlayerId, n: number, exclude: 
   return total >= n ? [out] : [];
 }
 
+/** Les choix de `n` objets ; un coût « ensemble » (un de chaque couleur, noms différents) ne garde que ceux qui le paient. */
+function ensembles(ctx: Ctx, pool: CardInstanceId[], n: number, ensemble: EnsembleDeCout | undefined): CardInstanceId[][] {
+  if (!ensemble) return subsets(pool, n, n, ctx.limit, ctx);
+  return subsets(pool, n, n, 500, ctx).filter((ids) => ensembleConvient(ctx.g, ensemble, ids.map((id) => ctx.g.cards[id]!), ctx.playerId)).slice(0, ctx.limit);
+}
+
 type Activate = Extract<GameAction, { type: "activateAbility" }>;
 
 /** Les activations possibles d'une carte : chaque capacité (hors mana), X, cibles et choix des coûts. */
@@ -896,12 +903,12 @@ function activationVariants(ctx: Ctx, card: CardInstance): void {
       if (cost.sacrifice) {
         const n = cost.sacrificeX ? x : cost.sacrificeCount ?? 1;
         const pool = mine.filter((id) => matchesPermanent(g, g.cards[id]!, cost.sacrifice!, playerId) && !(id === card.instanceId && (cost.sacrificeOther || cost.sacrificeSelf || cost.exileSelf)));
-        costChoices.push(subsets(pool, n, n, ctx.limit, ctx).map(([first, ...rest]) => ({ ...(first ? { sacrifice: first } : {}), ...(rest.length ? { sacrifices: rest } : {}) })));
+        costChoices.push(ensembles(ctx, pool, n, cost.sacrificeEnsemble).map(([first, ...rest]) => ({ ...(first ? { sacrifice: first } : {}), ...(rest.length ? { sacrifices: rest } : {}) })));
       }
       if (cost.discardCards && !cost.discardRandom && !cost.discardHand) {
         const n = cost.discardCards;
         const hand = g.players[playerId]!.zones.hand.filter((id) => id !== card.instanceId);
-        costChoices.push(subsets(hand, n, n, ctx.limit, ctx).map((discard) => ({ discard })));
+        costChoices.push(ensembles(ctx, hand, n, cost.discardEnsemble).map((discard) => ({ discard })));
       }
       if (cost.discardX) {
         const hand = g.players[playerId]!.zones.hand.filter((id) => id !== card.instanceId);

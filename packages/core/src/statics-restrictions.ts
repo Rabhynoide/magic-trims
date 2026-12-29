@@ -90,7 +90,7 @@ export function activationRestriction(g: GameState, playerId: PlayerId, card: Ca
     for (const owner of g.turnOrder) {
       for (const id of g.players[owner]!.zones.battlefield) {
         const src = g.cards[id]!;
-        if (src.chosenType && src.chosenType.toLowerCase() === nom.toLowerCase() && staticsOfKind(g, src, "cantActivateChosenName").length > 0) return `${g.cardData[src.cardId]?.name ?? "?"} : les capacités activées de ${nom} ne peuvent pas être activées.`;
+        if (src.chosenType && src.chosenType.toLowerCase() === nom.toLowerCase() && staticsOfKind(g, src, "cantActivateChosenName").some((s) => s.kind === "cantActivateChosenName" && !(s.saufMana && cap.mana))) return `${g.cardData[src.cardId]?.name ?? "?"} : les capacités activées de ${nom} ne peuvent pas être activées.`;
       }
     }
   }

@@ -555,6 +555,8 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       break;
     }
     case "exileAll": {
+      // 610.3b : la source est déjà partie, rien n'est exilé.
+      if (effect.untilLeaves && g.cards[ability?.sourceId ?? ""]?.zone !== "battlefield") break;
       // Everything Comes to Dust : les créatures qui partagent un type avec une créature qui a convoqué le sort restent ; tout part en même temps.
       const convokers = source.convokedBy ?? [];
       const keep = (c: CardInstance) => effect.exceptConvokedTypes && convokers.some((k) => sharesCreatureType({ typeLine: currentTypeLine(g, c), oracleText: g.cardData[c.cardId]?.oracleText ?? "" }, k));
@@ -574,6 +576,8 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         if (moved.zone === "exile" && !moved.isToken) state.exiledThisWay.push(moved.instanceId);
         // Wall of Nets : « return all cards exiled with it » (607.2a).
         if (ability && moved.zone === "exile") editCardOf(g, moved).exiledWith = ability.sourceId;
+        // Deputy of Detention, Banishment : « until ~ leaves the battlefield » (610.3).
+        if (effect.untilLeaves && ability && moved.zone === "exile" && !moved.isToken) editCardOf(g, moved).exiledUntilLeaves = ability.sourceId;
         log(g, null, `${name} est exilé(e).`);
       }
       break;

@@ -209,7 +209,7 @@ export function conditionMatches(
         const ts = g.cards[event.cardId]?.targets ?? [];
         if (ts.length === 0 || !ts.every((t) => t.kind === "card" && t.id === source.instanceId)) return false;
       }
-      if (!castExtrasMatch(g, c, event.cardId, source.controllerId)) return false;
+      if (!castExtrasMatch(g, c, event.cardId, source.controllerId, source as CardInstance)) return false;
       if (c.opponentsTurn && isActivePlayer(g, event.playerId)) return false;
       // Erayo : le quatrième sort lancé ce tour, tous joueurs confondus.
       if (c.rangDuTour !== undefined && g.turnOrder.reduce((n, id) => n + (g.players[id]!.castHistory?.turn === g.turn.number ? g.players[id]!.castHistory!.spells.length : 0), 0) !== c.rangDuTour) return false;

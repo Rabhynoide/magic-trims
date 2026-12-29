@@ -7,6 +7,7 @@
  * reconnaît à la résolution ; le reste est rappelé dans le journal. Une
  * capacité de mana (« Add … ») se résout tout de suite, sans la pile.
  */
+import { type EnsembleDeCout, lireListeASacrifier } from "./couts-ensembles.js";
 import { lireRestrictions, type QuandActiver } from "./restrictions-activation.js";
 import { relireSurLHote } from "./hote-evenement.js";
 import { NUMBER_WORDS } from "./text.js";
@@ -76,6 +77,10 @@ export interface ActivationCost {
   sacrifice?: PermanentFilter;
   /** Combien de permanents du filtre `sacrifice` (« Sacrifice two artifacts », Metalwork Colossus) ; 1 si absent. */
   sacrificeCount?: number;
+  /** Sphinx's Herald, Transmutation Font : les permanents sacrifiés forment un ensemble (un de chaque, noms différents). */
+  sacrificeEnsemble?: EnsembleDeCout;
+  /** Sphinx of the Chimes, Ormos, Key to the Side-Door : les cartes défaussées ont le même nom, des noms différents, ou celui d'un de tes permanents. */
+  discardEnsemble?: EnsembleDeCout;
   /** Radiant Lotus : « Sacrifice one or more artifacts » : le joueur choisit combien (au moins un) ; leur nombre devient le X de la capacité (« for each artifact sacrificed this way »). */
   sacrificeAny?: boolean;
   /** Chatterfang : « Sacrifice X Squirrels » : X permanents du filtre (107.3a : X est choisi en activant la capacité, zéro permis). */
@@ -250,6 +255,18 @@ function parseActivationCost(text: string): ActivationCost | null {
   }
   // Greater Gargadon : « Sacrifice an artifact, creature, or land » : une liste de types, pas trois coûts.
   text = text.replace(/\b(sacrifice an? [a-z]+), ([a-z]+), or ([a-z]+)\b/i, "$1 or $2 or $3");
+  // Sphinx's Herald, Urborg Panther : « Sacrifice a white creature, a blue creature, and a black creature » (les virgules séparent les objets, pas les coûts).
+  const liste = /(^|, )sacrifice (an? [^,]+, (?:an? [^,]+, )*and (?:an? [^,]+|~))$/i.exec(text);
+  const ensemble = liste && lireListeASacrifier(liste[2]!);
+  if (ensemble) {
+    const { chacun, soi } = ensemble;
+    cost.sacrifice = { types: [], notTypes: [], anyOf: chacun.map(({ controller: _c, ...f }) => f), controller: "you" };
+    cost.sacrificeCount = chacun.length;
+    cost.sacrificeEnsemble = { chacun };
+    if (soi) cost.sacrificeSelf = true;
+    text = text.slice(0, liste.index);
+    if (text === "") return cost;
+  }
   for (const raw of text.split(/,\s*/)) {
     const part = raw.trim();
     let m: RegExpExecArray | null;
@@ -430,6 +447,31 @@ function parseActivationCost(text: string): ActivationCost | null {
       cost.discardCards = 1;
       cost.discardFilter = filter;
     }
+    // Ormos, Sphinx of the Chimes, Key to the Side-Door (201.2).
+    else if ((m = /^discard (two|three) (nonland )?cards with (different names|the same name)$/i.exec(part))) {
+      cost.discardCards = NUMBER_WORDS[m[1]!.toLowerCase()]!;
+      if (m[2]) cost.discardFilter = { types: [], notTypes: ["land"] };
+      cost.discardEnsemble = { noms: /^different/i.test(m[3]!) ? "tous-differents" : "le-meme" };
+    }
+    else if (/^discard a legendary card with the same name as a legendary permanent you control$/i.test(part)) {
+      cost.discardCards = 1;
+      cost.discardFilter = { types: [], notTypes: [], legendary: true };
+      cost.discardEnsemble = { noms: { de: { types: [], notTypes: [], legendary: true, controller: "you" } } };
+    }
+    // Transmutation Font : « Sacrifice three artifact tokens with different names ».
+    else if ((m = /^sacrifice (two|three|four|five) (.+?)s with different names$/i.exec(part))) {
+      const filter = parsePermanentFilterText(m[2]!);
+      if (!filter) return null;
+      cost.sacrifice = { ...filter, controller: "you" };
+      cost.sacrificeCount = NUMBER_WORDS[m[1]!.toLowerCase()]!;
+      cost.sacrificeEnsemble = { noms: "tous-differents" };
+    }
+    // Templar Knight : « Tap five untapped attacking creatures you control named ~ ».
+    else if ((m = /^tap (two|three|four|five) untapped (.+? you control) named (~|[A-Z].+)$/i.exec(part))) {
+      const filter = parsePermanentFilterText(m[2]!);
+      if (!filter) return null;
+      cost.tapOthers = { count: NUMBER_WORDS[m[1]!.toLowerCase()]!, filter: { ...filter, named: m[3]!, degage: true, controller: "you" } };
+    }
     // Grandeur (207.2c) : « Discard another card named Korlash, Heir to Blackblade ».
     else if (/^discard another card named ~$/i.test(part)) {
       cost.discardCards = 1;
@@ -550,7 +592,7 @@ export function resolutionCostOf(text: string): ResolutionCost | null {
       continue;
     }
     const c = parseActivationCost(part.charAt(0).toUpperCase() + part.slice(1));
-    if (!c || c.lifeHalf || c.discardSameName || c.mana || c.tap || c.loyalty !== undefined || c.loyaltyX || c.sacrificeSelf || c.exert || c.exileSelf || c.discardSelf || c.libraryBottomSelf || c.fromGraveyard || c.fromHand || c.craft || c.crew !== undefined || c.station || c.untapSelf || c.unattachSelf || c.energyX || c.lifeCommanderColors || c.revealSecretPlayer || c.discardRandom || c.discardToTop || c.discardToExile || c.mill || c.exileTopLibrary || c.exileTopGraveyard || c.discardHand || c.discardX || c.sacrificeExile || c.sacrificeReturn || c.sacrificeAny || c.sacrificeX || c.lifeX || c.returnSelf || c.revealCards || c.tapOthers?.countX || c.removeCountersAmong?.countX || c.exileFromGraveyard?.countX || c.removeCounter?.any || (c.removeCountersAmong && !c.removeCountersAmong.soi)) return null;
+    if (!c || c.lifeHalf || c.discardSameName || c.discardEnsemble || c.sacrificeEnsemble || c.mana || c.tap || c.loyalty !== undefined || c.loyaltyX || c.sacrificeSelf || c.exert || c.exileSelf || c.discardSelf || c.libraryBottomSelf || c.fromGraveyard || c.fromHand || c.craft || c.crew !== undefined || c.station || c.untapSelf || c.unattachSelf || c.energyX || c.lifeCommanderColors || c.revealSecretPlayer || c.discardRandom || c.discardToTop || c.discardToExile || c.mill || c.exileTopLibrary || c.exileTopGraveyard || c.discardHand || c.discardX || c.sacrificeExile || c.sacrificeReturn || c.sacrificeAny || c.sacrificeX || c.lifeX || c.returnSelf || c.revealCards || c.tapOthers?.countX || c.removeCountersAmong?.countX || c.exileFromGraveyard?.countX || c.removeCounter?.any || (c.removeCountersAmong && !c.removeCountersAmong.soi)) return null;
     // Biting-Palm Ninja, Leatherhead : « remove a counter from it » (n'importe quelle sorte).
     if (c.removeCountersAmong) {
       if (out.removeCounter) return null;

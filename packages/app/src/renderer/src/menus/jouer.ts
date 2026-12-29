@@ -233,12 +233,8 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
           const colors = [{ value: "W", label: "Blanc" }, { value: "U", label: "Bleu" }, { value: "B", label: "Noir" }, { value: "R", label: "Rouge" }, { value: "G", label: "Vert" }].filter((c) => !allowed || allowed.includes(c.value));
           return ui.askChoice("Couleur choisie", colors, colors.some((c) => c.value === "G") ? "G" : colors[0]!.value);
         }
-        if (what === "name") {
-          // « Choose a nonland card name » : les noms (anglais) des cartes non-terrain connues de la partie.
-          const names = [...new Set(Object.values(stateFromView(view).cardData).filter((d) => !/\bLand\b/.test(d.typeLine)).map((d) => d.name))].sort((a, b) => a.localeCompare(b));
-          if (names.length === 0) return undefined;
-          return ui.askChoice("Nom de carte choisi (non-terrain)", names.map((n) => ({ value: n })), names[0]);
-        }
+        // « As ~ enters, choose a card name » : demandé par le moteur à l'arrivée (614.12), pas en lançant la carte.
+        if (what === "name") return undefined;
         if (what === "card") return ui.askChoice("Type de carte choisi", CHOOSABLE_CARD_TYPES.map((t) => ({ value: t, label: CARD_TYPE_FR[t] ?? t })), "creature");
         return ui.askChoice("Type de créature choisi", CREATURE_TYPES.map((t) => ({ value: t })), mostCommonCreatureType(stateFromView(view), view.viewerId));
       };

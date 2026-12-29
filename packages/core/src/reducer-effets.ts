@@ -15,6 +15,7 @@ import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, 
 import { countThisWay, debutDesCibles, makeEffectContext, type EffectContext, type MoveRecord } from "./spell-exec/context.js";
 import { V } from "./reducer-variables.js";
 import { currentTypeLine } from "./reducer-mana.js";
+import { nommer, substituerNom } from "./spell-exec/noms.js";
 import { EFFECT_FAMILIES, opponentsOf, withLiensDeVie } from "./reducer-degats.js";
 import { cleActivation, noteAbilityResolution } from "./reducer-sorts.js";
 import type { TriggeredAbility } from "./triggers-lancer.js";
@@ -190,6 +191,7 @@ function effetALieu(c: EffectContext, effects: Effect[], at: number): boolean {
     // Une cible partie (ou un jeton disparu) compte telle qu'elle était au début de la résolution ; une cible illégale n'est pas touchée (608.2b).
     if (is.controlee) return !!c.legal[is.target] && c.debut.controleurs[is.target] === caster.id;
     const back = card(is.target);
+    if (is.nomPartage && !(back?.zone === "battlefield" && matchesPermanent(g, back, { types: [], notTypes: [], nomPartage: true }, caster.id))) return false;
     if (is.tapped && !(back?.zone === "battlefield" && back.tapped)) return false;
     if (back && is.color && !colorsOf(g, back).includes(is.color)) return false;
     if (!back || (is.subtype && !hasCreatureType(g, back, is.subtype))) return false;
@@ -368,6 +370,8 @@ export function enResolution(g: GameState): boolean {
 
 function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Effect[], targets: Target[], legal: boolean[], tranche?: { jusqua?: number }): void {
   const pause = tranche ? source.pause : undefined;
+  // « choose a card name … cards with that name » : les effets suivants reçoivent le nom une fois choisi (`substituerNom`), sur une copie de la liste.
+  if (effects.some((e) => e.type === "nommer" || e.type === "prendreNom")) effects = pause?.etat.nomChoisi !== undefined ? effects.map((e) => substituerNom(e, pause.etat.nomChoisi!)) : [...effects];
   const c = makeEffectContext(g, source, effects, targets, legal, pause?.etat);
   c.principal = !!tranche;
   const { caster } = c;
@@ -401,6 +405,11 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
         delete c.state.moves[i];
       }
       at = effect.from - 1;
+      continue;
+    }
+    if (effect.type === "nommer" || effect.type === "prendreNom") {
+      const nom = nommer(c, effect);
+      for (let i = at + 1; i < effects.length; i++) effects[i] = substituerNom(effects[i]!, nom);
       continue;
     }
     const chosen = withChosenProtection(g, effect, caster.id, source);

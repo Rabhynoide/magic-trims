@@ -1,7 +1,7 @@
 {
  "lot": "deck-sauron",
  "titre": "Deck Sauron, the Dark Lord",
- "moteur": 281,
+ "moteur": 309,
  "cartes": [
   {
    "carte": {
@@ -379,8 +379,8 @@
           "creature"
          ],
          "notTypes": [],
-         "named": "Spitting Drake you control",
-         "controller": "you"
+         "controller": "you",
+         "named": "Spitting Drake"
         }
        },
        "effects": {

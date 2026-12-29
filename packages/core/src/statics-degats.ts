@@ -12,6 +12,7 @@ import { hasCreatureType, typeLineHasCreatureType } from "./statics-couts.js";
 import { battlefield, commandObjectsOf, staticsOf, staticsOfKind, staticsOfOrEmblem } from "./statics-acces.js";
 import { staticConditionHolds } from "./statics-conditions.js";
 import { countValue } from "./statics-comptage.js";
+import { memeNomQue, nomsDeCarte } from "./statics-noms.js";
 import { controls } from "./statics-mots-cles.js";
 
 /** Actions du moteur appelées depuis un remplacement (installées par `reducer-degats.ts`, pour éviter un cycle d'imports). */
@@ -359,6 +360,7 @@ function effetsSurBlessures(g: GameState, source: DamageSource, target: { player
       if (s.controller === "notYou" && source.controllerId === ctrl) return false;
       if (s.controller === "opponents" && !isOpp(ctrl, source.controllerId)) return false;
       if (s.chosenColor && (!holder?.chosenType || !srcColors.includes(holder.chosenType))) return false;
+      if (s.nomChoisi && !(srcPerm && nomsDeCarte(g, srcPerm).some((n) => memeNomQue(n, holder?.chosenType)))) return false;
       if (s.filter && (!srcPerm || source.spell || !matchesPermanent(g, srcPerm, s.filter, ctrl))) return false;
       if (s.self && (!holder || source.spell || srcPerm?.instanceId !== holder.instanceId)) return false;
       if (s.attached && (!holder?.attachedTo || source.spell || srcPerm?.instanceId !== holder.attachedTo)) return false;

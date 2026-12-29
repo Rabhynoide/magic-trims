@@ -27,7 +27,8 @@ const complet = (lu: SpellEffects): boolean => lu.unknown.length === 0 && lu.eff
 const bloc = (effects: Effect[], targets: TargetSpec[] = []): SpellEffects => ({ targets, effects, unknown: [] });
 /** Le même effet, avec ces champs en plus. */
 const avec = (e: Effect, plus: object): Effect => Object.assign({}, e, plus);
-const creature = parsePermanentFilter("creature")!;
+// Lu à la demande : au chargement du module, `effects-filters.ts` peut ne pas être prêt (imports en cycle).
+const creature = () => parsePermanentFilter("creature")!;
 const mays = (t: string): number => (t.replace(/"[^"]*"|, and you may spend mana as though it were mana of any color/g, "").match(/\bmay\b/gi) ?? []).length;
 const MOTS_DE_DES: Record<string, number> = { four: 4, six: 6, eight: 8, ten: 10, twelve: 12, twenty: 20 };
 
@@ -277,7 +278,7 @@ const ENTIERS: ((t: string, lire: Lire) => SpellEffects | null)[] = [
     return m ? bloc([{ type: "duelDePieces", target: 0, blessures: parseInt(m[1]!, 10) }], [playerTarget("target opponent")]) : null;
   },
   (t) => (/^Flip a coin\. If you win the flip, you gain 1 life and target opponent loses 1 life, and you decide whether to flip again\. If you lose the flip, you lose 1 life and that opponent gains 1 life, and that player decides whether to flip again\. Double the life stakes with each flip$/i.test(t) ? bloc([{ type: "jeuDeMise", target: 0 }], [playerTarget("target opponent")]) : null),
-  (t) => (/^Each player flips a coin\. Each player whose coin comes up tails sacrifices a creature of their choice$/i.test(t) ? bloc([{ type: "chacunTire", filtre: creature }]) : null),
+  (t) => (/^Each player flips a coin\. Each player whose coin comes up tails sacrifices a creature of their choice$/i.test(t) ? bloc([{ type: "chacunTire", filtre: creature() }]) : null),
   (t) => (/^For each blocking creature, flip a coin\. If you win the flip, prevent all combat damage that would be dealt by that creature this turn$/i.test(t) ? bloc([{ type: "chanceAuCombat" }]) : null),
   (t) => {
     const m = /^Each player rolls a d(\d+)\. If one or more opponents had the highest result, ~ can't attack those players or planeswalkers they control this combat$/i.exec(t);
@@ -313,7 +314,7 @@ const ENTIERS: ((t: string, lire: Lire) => SpellEffects | null)[] = [
     const cartes = /^put any number of target creature cards with total mana value X or less from graveyards onto the battlefield under your control$/i.test(m[2]!);
     if (cartes) return bloc([...jet.effects, { type: "reflexive", effects: bloc([{ type: "graveyardCards", first: 0, to: "battlefield" }], [{ label: "carte de créature d'un cimetière", graveyard: { types: ["creature"], whose: "any" }, anyNumber: true, distinct: true, duResultat: "valeur" }]) }]);
     const k = /^~ deals (\d+) damage to each of up to X target creatures$/i.exec(m[2]!);
-    return k ? bloc([...jet.effects, { type: "reflexive", effects: bloc([{ type: "damage", target: 0, amount: parseInt(k[1]!, 10), each: true } as Effect], [{ label: permanentLabel(creature), permanent: creature, anyNumber: true, distinct: true, duResultat: "nombre" }]) }]) : null;
+    return k ? bloc([...jet.effects, { type: "reflexive", effects: bloc([{ type: "damage", target: 0, amount: parseInt(k[1]!, 10), each: true } as Effect], [{ label: permanentLabel(creature()), permanent: creature(), anyNumber: true, distinct: true, duResultat: "nombre" }]) }]) : null;
   },
   // Breeches, the Blastmaker : « When you win the flip » / « When you lose the flip » sont des capacités réflexes, avec leurs cibles.
   (t, lire) => {
@@ -441,7 +442,7 @@ const absorber = (c: Lecture): void => void c.followUps.push(new RegExp(`^${suiv
 const PHRASES: ((s: string, c: Lecture) => Effect[] | null)[] = [
   (s, c) => {
     const m = /^(target creature) has base toughness (\d+) until end of turn$/i.exec(s);
-    return m ? [{ type: "baseEndurance", target: c.target({ label: permanentLabel(creature), permanent: creature }), toughness: parseInt(m[2]!, 10) }] : null;
+    return m ? [{ type: "baseEndurance", target: c.target({ label: permanentLabel(creature()), permanent: creature() }), toughness: parseInt(m[2]!, 10) }] : null;
   },
   (s) => (/^scry X$/i.test(s) ? [{ type: "scry", count: 0, countOf: "X" }] : null),
   (s, c) => {

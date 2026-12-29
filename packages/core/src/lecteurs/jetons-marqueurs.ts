@@ -46,6 +46,16 @@ export function lireJetonsMarqueurs(c: Lecture): boolean {
     result.effects.push({ type: "customArtifactToken", name: m[4]!, count: amount(m[1]!), text, ...(m[3] ? { snow: true } : {}), ...(m[2] ? { tapped: true } : {}) });
     return true;
   }
+  // Farid : « create a colorless artifact token named Scrap » ; Everquill Phoenix : « a red artifact token named Feather with "…" » ; Toggo : « a colorless Equipment artifact token named Rock with "…" and equip {1} ».
+  if ((m = /^(?:you )?create an? (colorless|white|blue|black|red|green) ((?:[A-Z][a-z]+ )*)artifact token named ([A-Z][\w' -]*?)(?: with ("[^"]+")(?: and (equip \{\d+\}))?)?$/.exec(s.charAt(0).toLowerCase() + s.slice(1))) && (!m[5] || /\bEquipment\b/.test(m[2]!))) {
+    const nom = m[3]!;
+    // « this token » et « ~ » (« this creature » dans la capacité donnée) : le jeton par son nom, la créature équipée telle qu'écrite.
+    const text = [...(m[4] ? [m[4].slice(1, -1).replace(/\bthis token\b/gi, nom).replace(/(?<=: |[.,] )~/g, "This creature").replace(/([^.'])$/, "$1.")] : []), ...(m[5] ? [m[5].replace(/^e/, "E")] : [])].join("\n");
+    const lu = text ? parsePermanentAbilities(text, nom) : undefined;
+    if (lu && lu.unknown.length > 0) return false;
+    result.effects.push({ type: "customArtifactToken", name: nom, count: 1, text, ...(m[2] ? { subtype: m[2].trim() } : {}), ...(m[1] === "colorless" ? {} : { color: COLORS[m[1]!]! }) });
+    return true;
+  }
   // Vraska, Betrayal's Sting : « If target player has fewer than nine poison counters, they get a number of poison counters equal to the difference. »
   if ((m = new RegExp(`^if (target (?:player|opponent)) has fewer than ${NUM} poison counters, they get a number of poison counters equal to the difference$`, "i").exec(s)) && typeof amount(m[2]!) === "number") {
     result.effects.push({ type: "poison", who: { target: target(playerTarget(m[1]!)) }, count: 0, jusqua: amount(m[2]!) as number });
