@@ -29,6 +29,7 @@ import { filtreCimetiereX, matchesPermanent } from "../effects-match.js";
 import { freezeState } from "../etat-copie.js";
 import type { ManaType } from "../mana.js";
 import { comptesDeJoueurs, isActivePlayer, playersChoosingOpeningHand } from "../modes.js";
+import { ciblesDeLActivateur, filtreASacrifier } from "../activation-choix.js";
 import { abilityEffects, controlsCommander, stackTargetSpecs, handSizeDiscards, legalModes, refusalWithoutCopy, tryAction, tryActionThrough } from "../reducer.js";
 import { creaturesAFletrir, engageablesMaitriseEau, manaGenerique } from "../reducer-mots-cles-cout.js";
 import { auraTarget, printedAdditionalCost } from "../effects-support.js";
@@ -902,7 +903,7 @@ function activationVariants(ctx: Ctx, card: CardInstance): void {
       const costChoices: Partial<Activate>[][] = [];
       if (cost.sacrifice) {
         const n = cost.sacrificeX ? x : cost.sacrificeCount ?? 1;
-        const pool = mine.filter((id) => matchesPermanent(g, g.cards[id]!, cost.sacrifice!, playerId) && !(id === card.instanceId && (cost.sacrificeOther || cost.sacrificeSelf || cost.exileSelf)));
+        const pool = mine.filter((id) => matchesPermanent(g, g.cards[id]!, filtreASacrifier(g, card, cost, playerId)!, playerId) && !(id === card.instanceId && (cost.sacrificeOther || cost.sacrificeSelf || cost.exileSelf)));
         costChoices.push(ensembles(ctx, pool, n, cost.sacrificeEnsemble).map(([first, ...rest]) => ({ ...(first ? { sacrifice: first } : {}), ...(rest.length ? { sacrifices: rest } : {}) })));
       }
       if (cost.discardCards && !cost.discardRandom && !cost.discardHand) {
@@ -965,7 +966,7 @@ function activationVariants(ctx: Ctx, card: CardInstance): void {
     const objetX = coutEnX(cost) && !cost.energyX;
     const hasX = (/\{X\}/.test(cost.mana ?? "") && cost.xDe === undefined) || cost.loyaltyX || cost.energyX;
     const xs = hasX ? Array.from({ length: Math.min(16, Math.max(availableManaUpperBound(g, playerId), card.counters.loyalty ?? 0, g.players[playerId]!.counters.energy ?? 0)) + 1 }, (_, i) => i) : objetX ? [1, 2, 3, 4, 0] : [undefined];
-    const specs = expand(g, ability.effects.targets, playerId);
+    const specs = expand(g, ciblesDeLActivateur(ability.effects.targets), playerId);
     let budget = ctx.limit;
     const costsFixes = objetX ? null : choixDesCouts(0);
     for (const x of xs) {

@@ -1,7 +1,7 @@
 {
  "lot": "arrivee-1",
  "titre": "Capacités d'arrivée, lot 1 (partie 1)",
- "moteur": 322,
+ "moteur": 323,
  "cartes": [
   {
    "carte": {
@@ -1691,33 +1691,21 @@
           "type": "pumpSelf",
           "power": 1,
           "toughness": 0,
-          "ifObjet": {
-           "de": "event",
-           "filtre": {
-            "types": [
-             "enchantment"
-            ],
-            "notTypes": [],
+          "ifCond": {
+           "kind": "not",
+           "cond": {
+            "kind": "selfSubtype",
             "subtype": "Aura"
-           },
-           "note": "objet:it's an Aura",
-           "non": true
+           }
           }
          },
          {
           "type": "pumpAttached",
           "power": 1,
           "toughness": 0,
-          "ifObjet": {
-           "de": "event",
-           "filtre": {
-            "types": [
-             "enchantment"
-            ],
-            "notTypes": [],
-            "subtype": "Aura"
-           },
-           "note": "objet:it's an Aura"
+          "ifCond": {
+           "kind": "selfSubtype",
+           "subtype": "Aura"
           }
          }
         ],

@@ -38,12 +38,14 @@ export function appliquerJusquA(c: EffectContext, jusqua: JusquA, applique: () =
  * champ `animated` de la carte, qui ne connaît que la fin du tour et « pour toujours ». Un permanent garde ses autres types de carte (205.1b).
  */
 export function animerTantQue(g: GameState, card: CardInstance, effect: Extract<Effect, { type: "animate" }>, base: { power?: number; toughness?: number }): void {
-  const ajoute = (layer: ContinuousEffect["layer"], mod: ContinuousEffect["mod"]) => addContinuousEffect(g, { layer, duration: { type: "endOfTurn" }, affected: [card.instanceId], mod });
+  // Jade Statue : « until end of combat ».
+  const duration = { type: effect.duration === "endOfCombat" ? "endOfCombat" : "endOfTurn" } as const;
+  const ajoute = (layer: ContinuousEffect["layer"], mod: ContinuousEffect["mod"]) => addContinuousEffect(g, { layer, duration, affected: [card.instanceId], mod });
   ajoute(4, { kind: "addCardTypes", types: ["Creature", ...(effect.types ?? [])], ...(effect.legendary ? { supertypes: ["Legendary"] } : {}) });
   if (effect.subtypes?.length) ajoute(4, { kind: "addSubtypes", subtypes: effect.subtypes, ...(effect.replaceCreatureTypes ? { replaceCreatureTypes: true } : {}) });
   if (effect.colors) ajoute(5, { kind: "setColors", colors: effect.colors });
   if (effect.loseAbilities) ajoute(6, { kind: "loseAllAbilities" });
   if (effect.keywords.length > 0) ajoute(6, { kind: "keywords", keywords: effect.keywords.map((k) => k.toLowerCase()) });
-  for (const texte of effect.abilities ?? []) grantAbilityText(g, card, texte);
+  for (const texte of effect.abilities ?? []) grantAbilityText(g, card, texte, duration);
   if (base.power !== undefined) ajoute("7b", { kind: "basePT", power: base.power, ...(base.toughness !== undefined ? { toughness: base.toughness } : {}) });
 }

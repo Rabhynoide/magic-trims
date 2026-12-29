@@ -62,7 +62,9 @@ export function damageTarget(text: string): TargetSpec | null {
   }
   if (t === "target player" || t === "target opponent") return playerTarget(t);
   if (t === "target player or planeswalker" || t === "target opponent or planeswalker") {
-    return { label: "joueur ou planeswalker", player: true, permanent: { types: ["planeswalker"], notTypes: [] } };
+    // Chandra, Fire Artisan : « opponent » exclut le lanceur et ses coéquipiers (102.3).
+    const adversaire = t.startsWith("target opponent");
+    return { label: `${adversaire ? "adversaire" : "joueur"} ou planeswalker`, player: true, ...(adversaire ? { opponent: true } : {}), permanent: { types: ["planeswalker"], notTypes: [] } };
   }
   // Craig Boone : « up to one target creature ».
   const m = /^(up to one )?(?:(another|other) )?target (.+)$/.exec(t);
