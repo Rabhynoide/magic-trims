@@ -124,7 +124,7 @@ describe("enchantements endormis (603.4)", () => {
     [g, opale] = pose(g, vraie("Opal Champion"), "p2");
     [g] = lance(g, creature("Ourson"));
     expect(stats(g, opale)).toBe("3/3");
-    expect(hasKeyword(g, g.cards[opale]!, "first strike")).toBe(true);
+    expect(hasKeyword(g, g.cards[opale]!, "First strike")).toBe(true);
     const pile = annonce(g, creature("Ourson 2"))[0].stack.length;
     expect(pile).toBe(1);
   });
@@ -197,7 +197,6 @@ describe("le sort de l'événement", () => {
     [g, aura] = pose(g, vraie("Captured by the Consulate"), "p2");
     g = structuredClone(g);
     g.cards[aura]!.attachedTo = a;
-    g.cards[a]!.attachments = [aura];
     [g] = lance(g, ephemere("Étincelle", "Étincelle deals 2 damage to target creature."), "p1", surCarte(b));
     expect(zone(g, a)).toBe("graveyard");
     expect(zone(g, b)).toBe("battlefield");
@@ -223,7 +222,7 @@ describe("le sort de l'événement", () => {
     [g] = lance(g, ephemere("Croissance", "Target creature gets +1/+1 until end of turn."), "p1", surCarte(vise));
     expect(g.cards[vise]!.controllerId).toBe("p1");
     expect(g.cards[vise]!.tapped).toBe(false);
-    expect(hasKeyword(g, g.cards[vise]!, "haste")).toBe(true);
+    expect(hasKeyword(g, g.cards[vise]!, "Haste")).toBe(true);
     expect(stats(g, vise)).toBe("3/3");
   });
   it("Lux Artillery et Bloodlord of Vaasgoth : les mots-clés donnés au sort mettent leurs marqueurs à l'arrivée", () => {
@@ -282,7 +281,7 @@ describe("exilé en se résolvant (614.1a)", () => {
     expect(marqueurs(g, sort, "dream")).toBe(1);
     g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
     g = resous(act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: geant, defender: "p2" }] }));
-    expect(g.pendingCast?.playerId ?? g.freeCast?.playerId).toBe("p1");
+    expect(g.pendingCast?.playerId).toBe("p1");
   });
   it("Gandalf of the Secret Fire : seulement pendant le tour d'un adversaire, avec trois marqueurs temps et la suspension", () => {
     let g = partie(), sort;
@@ -515,7 +514,7 @@ describe("cartes lues d'un bloc", () => {
     [g, sol] = pose(g, terrain("Forest", "Basic Land — Forest"));
     [g] = lance(g, ephemere("Sort"), "p1", [], { cible: surCarte(sol) });
     expect(stats(g, sol)).toBe("3/3");
-    expect(hasKeyword(g, g.cards[sol]!, "haste")).toBe(true);
+    expect(hasKeyword(g, g.cards[sol]!, "Haste")).toBe(true);
   });
   it("Cori-Steel Cutter : un jeton Moine au deuxième sort, l'Équipement s'y attache au choix", () => {
     let g = partie(), hache;
