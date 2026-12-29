@@ -259,6 +259,18 @@ describe("« the discarded card's mana value » : la carte défaussée, pas l'ob
   });
 });
 
+describe("Défausse au hasard pour payer un coût", () => {
+  it("la carte tirée est « the discarded card » (Pyromancy)", () => {
+    let g = partie();
+    let p: string;
+    [g, p] = pose(g, fakeCard("Pyromancie bis", { typeLine: "Enchantment", oracleText: "{0}, Discard a card at random: This enchantment deals damage to any target equal to the mana value of the discarded card." }));
+    [g] = mainExacte(g, "p1", [sort("Sept", { manaValue: 7 })]);
+    const pv = pvDe(g, "p2");
+    g = resous(act(g, "p1", { type: "activateAbility", cardId: p, index: 0, targets: joueur("p2") } as GameAction));
+    expect(pvDe(g, "p2") - pv).toBe(-7);
+  });
+});
+
 describe("Capacité réflexe après une défausse", () => {
   it("la valeur de mana de la carte défaussée est encore connue (The Ancient One)", () => {
     let g = partie();
