@@ -103,6 +103,8 @@ export interface EffectState {
   countersRemoved?: number;
   /** Madcap Experiment : le nombre de cartes révélées par le dernier `revealUntil`. */
   revealedCount?: number;
+  /** Les jetons artefacts nommés que l'effet d'avant vient de créer (« Attach it to ~ »). */
+  jetonsNommes?: CardInstanceId[];
   /** Les permanents retenus par `choisirPermanents`, et l'écart entre leurs forces à ce moment. */
   choisis?: CardInstanceId[];
   ecartForceChoisis?: number;
@@ -399,6 +401,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         if ("opponentsMoreCards" in q) return opponentsOf(g, caster.id).filter((p) => p.zones.hand.length > caster.zones.hand.length).length;
         if ("excessDamage" in q) return V.excessDamage;
         if ("revealedCount" in q) return state.revealedCount ?? 0;
+        if ("resolutions" in q) return state.resolutionNumber ?? 1;
         if ("blessuresRecues" in q) {
           const subie = (ability ? g.cards[ability.sourceId] : undefined) ?? source;
           return (subie.zone === "battlefield" ? subie.damage : subie.lastKnown?.blessures) ?? 0;

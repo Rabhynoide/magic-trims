@@ -25,7 +25,7 @@ import { NUMBER_WORDS } from "./text.js";
 /** Un objet d'un événement : le filtre et les précisions communes de `trigger-pieces.ts`. */
 export type Objet = ConditionPieces & { filter: PermanentFilter };
 
-export type ActionSimple = "presage" | "complote" | "dilemme" | "energie" | "pvPayes" | "melange" | "contre" | "pilote" | "selle" | /** 701.14 : une créature se bat (un événement par créature). */ "bat" | /** Chira, All In : une défausse, une cible, un mode tirés au hasard, un lancer de pièces ou de dés (un événement par instruction). */ "hasard";
+export type ActionSimple = "presage" | "complote" | "dilemme" | "energie" | "pvPayes" | "melange" | "contre" | "pilote" | "selle" | /** 702.134c : une capacité de mentor se résout (`cardId` : sa source, `autreId` : sa cible). */ "mentore" | /** 701.14 : une créature se bat (un événement par créature). */ "bat" | /** Chira, All In : une défausse, une cible, un mode tirés au hasard, un lancer de pièces ou de dés (un événement par instruction). */ "hasard";
 
 export type Evenement =
   /**
@@ -79,7 +79,7 @@ export type Evenement =
   | { ev: "sacrifie"; filtre: PermanentFilter; autre?: true }
   /** Warping Wurm, Teferi's Imp : « ~ phases in », « ~ phases out » (702.26, ce n'est pas un changement de zone). */
   | { ev: "phase"; sens: "in" | "out"; objet: Objet }
-  | { ev: "action"; action: ActionSimple; par?: Whose; soi?: true; premier?: true };
+  | { ev: "action"; action: ActionSimple; par?: Whose; soi?: true; /** « equipped creature … ». */ attache?: true; premier?: true };
 
 type Condition = Extract<TriggerCondition, { on: "evenement" }>;
 const evt = (quoi: Evenement, plus: ConditionPieces = {}): TriggerCondition => ({ on: "evenement", quoi, ...plus });
@@ -350,6 +350,8 @@ const ACTIONS: [RegExp, Extract<Evenement, { ev: "action" }>][] = [
   [/^a spell or ability causes a player to shuffle their library$/i, { ev: "action", action: "melange", par: "any" }],
   [/^a creature you control fights$/i, { ev: "action", action: "bat", par: "you" }],
   [/^~ fights$/i, { ev: "action", action: "bat", soi: true }],
+  [/^~ mentors a creature$/i, { ev: "action", action: "mentore", soi: true }],
+  [/^(?:equipped|enchanted) creature mentors a creature$/i, { ev: "action", action: "mentore", attache: true }],
   [/^~ crews a Vehicle$/i, { ev: "action", action: "pilote", soi: true }],
   [/^~ becomes saddled for the first time each turn$/i, { ev: "action", action: "selle", soi: true, premier: true }],
 ];
@@ -457,6 +459,7 @@ export function evenementTient(g: GameState, c: Condition, event: TriggerEvent, 
       if (event.type !== "action" || event.action !== q.action || (q.premier && !event.premier)) return false;
       if (q.action === "contre" && q.soi) return !!event.cardId && event.lanceur === moi;
       if (q.soi && event.cardId !== source.instanceId) return false;
+      if (q.attache && (!event.cardId || event.cardId !== g.cards[source.instanceId]?.attachedTo)) return false;
       return !q.par || joueurOk(g, q.par, moi, event.playerId);
   }
 }

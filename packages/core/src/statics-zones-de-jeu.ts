@@ -34,9 +34,19 @@ export function looksAtTop(g: GameState, playerId: PlayerId): boolean {
 
 /** Glowcap Lantern : une créature de ce joueur a reçu « You may look at the top card of your library any time » d'un permanent attaché (613.1f). */
 function regardeLeDessus(g: GameState, playerId: PlayerId): boolean {
+  return donneParUnAttache(g, playerId, (t) => /^you may look at the top card of your library any time\.?$/i.test(t));
+}
+
+/** Combien de fois ce permanent a reçu ce texte d'une Aura ou d'un Équipement (613.1f). */
+export function donnesParLesAttaches(g: GameState, carte: CardInstance, dit: (texte: string) => boolean): number {
+  if (!battlefield(g).some((o) => o.attachedTo === carte.instanceId && staticsOfKind(g, o, "attached").some((s) => s.grantText?.some(dit)))) return 0;
+  return grantedAbilityTexts(g, carte).filter(dit).length;
+}
+
+/** Un permanent de ce joueur a-t-il reçu ce texte d'une Aura ou d'un Équipement (613.1f) ? */
+export function donneParUnAttache(g: GameState, playerId: PlayerId, dit: (texte: string) => boolean): boolean {
   return battlefield(g).some((o) => {
     if (!o.attachedTo || g.cards[o.attachedTo]?.controllerId !== playerId) return false;
-    const dit = (t: string) => /^you may look at the top card of your library any time\.?$/i.test(t);
     // Le texte du permanent attaché d'abord (rapide), puis ce que la créature a vraiment reçu (couche 6).
     return staticsOfKind(g, o, "attached").some((s) => s.grantText?.some(dit)) && grantedAbilityTexts(g, g.cards[o.attachedTo]!).some(dit);
   });

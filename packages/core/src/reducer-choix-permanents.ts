@@ -1,3 +1,4 @@
+import { resoudreTypes } from "./effects-match.js";
 import { counterLabel, playerCounterAmount } from "./counters.js";
 import { matchesPermanent, permanentLabel, type Effect } from "./effects.js";
 import { cantBeCountered, countersForbiddenOn, proliferateCount } from "./statics.js";
@@ -181,8 +182,9 @@ export function choixPermanents(c: ContexteChoix, effect: Effect, index: number)
   // Sacrifice obligatoire (« sacrifice another artifact ») : le contrôleur choisit dans la fenêtre commune.
   if (effect.type === "sacrifice" && !card.ability?.choice) {
     const sourceId = card.ability?.sourceId;
+    const filtre = resoudreTypes(g, effect.filter, card);
     const options = controller.zones.battlefield.filter(
-      (id) => matchesPermanent(g, g.cards[id]!, effect.filter, controller.id) && !(effect.another && id === sourceId),
+      (id) => matchesPermanent(g, g.cards[id]!, filtre, controller.id) && !(effect.another && id === sourceId),
     );
     if (options.length <= 1) {
       card.choices = { ...(card.choices ?? {}), [index]: options };

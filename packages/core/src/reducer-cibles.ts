@@ -8,6 +8,7 @@ import { nextRandom } from "./rng.js";
 import { auraTarget, thresholdValue, isLegalTarget, matchesPermanent, targetSetError, legaliteDesCibles, expandTargetSpecs, fixerNombresDeCibles, specAt, rangCible, rangerCibles, rangsValides, remplacerCible, ciblesParRang, spellEffectsOf, flattenModes, type SpellEffects, type Target, type TargetSpec } from "./effects.js";
 import { siTient } from "./triggers-si.js";
 import { triggerConditionHolds, ifStateHolds, stackAbilityEffects, stackTrigger } from "./triggers.js";
+import { resoudreDepuisLeDonneur } from "./donneur.js";
 import { maxOneCreature, hasCreatureType, combatDuties, sourceLastKnown, staticsOfKind } from "./statics.js";
 import { battlefield } from "./statics-acces.js";
 import { withLayerScope, withReadOnlyLayers } from "./layers.js";
@@ -215,9 +216,14 @@ export function resolveAbility(g: GameState, card: CardInstance): void {
       log(g, null, `La capacité de ${ability.sourceName} se résout.`);
       card.resolveAnnounced = true;
     }
+    resoudreDepuisLeDonneur(g, card);
     if (startModes(g, card, effects) || startScry(g, card, effects) || startCardChoice(g, card, withModes(effects, card), targets, legal)) return;
     delete card.resolveAnnounced;
     applySpellEffects(g, card, withModes(effects, card), targets, legal, {});
+    // 702.134c : « mentors » : une capacité de mentor se résout.
+    if (/^Whenever (?:this creature|~) attacks, put a \+1\/\+1 counter on target attacking creature with lesser power\.?$/.test(ability.text) && targets[0]?.kind === "card") {
+      emit(g, { type: "action", action: "mentore", playerId: card.controllerId, cardId: ability.sourceId, autreId: targets[0].id });
+    }
     if (effects.unknown.length > 0) log(g, null, `À appliquer à la main pour ${ability.sourceName} : « ${effects.unknown.join(" ")} »`);
     if (lateSurveilPending(g.cards[card.instanceId])) return;
   }

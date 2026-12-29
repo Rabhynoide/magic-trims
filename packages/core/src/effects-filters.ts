@@ -578,6 +578,9 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
     const inner = parsePermanentFilter(equipped[1]!);
     if (inner && inner.equipped === undefined) return { ...inner, equipped: true };
   }
+  // Item Shopkeep : les mêmes mots dans l'autre ordre.
+  const etatEquipee = /^(attacking|blocking|tapped|untapped) equipped (creatures?.*)$/i.exec(t);
+  if (etatEquipee) return parsePermanentFilter(`equipped ${etatEquipee[1]!} ${etatEquipee[2]!}`);
   // Slurrk, All-Ingesting : « each creature you control that has a +1/+1 counter on it » (= « with a +1/+1 counter on it »).
   const thatHas = /^(.+?) that (?:has|have) (an? [a-z+\/0-9-]+ counters? on (?:it|them))$/i.exec(t);
   if (thatHas) {

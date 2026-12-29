@@ -68,8 +68,13 @@ describe("Couches : coût d'une vue (60 permanents, 5 joueurs)", () => {
       fn();
       return performance.now() - t;
     };
-    const alone = time(() => g.turnOrder.forEach((p) => viewFor(g, p)));
-    const shared = time(() => withLayerScope(g, () => g.turnOrder.forEach((p) => viewFor(g, p))));
+    // Le plus rapide de plusieurs essais alternés : un seul essai de 30 ms dépend d'un ramasse-miettes ou d'une machine de CI chargée.
+    let alone = Infinity;
+    let shared = Infinity;
+    for (let i = 0; i < 7; i++) {
+      alone = Math.min(alone, time(() => g.turnOrder.forEach((p) => viewFor(g, p))));
+      shared = Math.min(shared, time(() => withLayerScope(g, () => g.turnOrder.forEach((p) => viewFor(g, p)))));
+    }
     console.log(`viewFor ×5 joueurs, 60 permanents : ${alone.toFixed(0)} ms (une portée par vue), ${shared.toFixed(0)} ms (portée partagée)`);
     // Avant l'optimisation, ce cas prenait plus de 40 s ; on garde une marge très large pour ne pas dépendre de la machine.
     expect(shared).toBeLessThan(10_000);

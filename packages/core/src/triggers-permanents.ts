@@ -4,6 +4,7 @@ import { rewriteLine, rewriteLineForced } from "./effects-synonyms.js";
 import { parseActivatedLine } from "./activated.js";
 import { manaOptionsDetailed } from "./mana.js";
 import { parsePermanentFilterText, selfToTilde } from "./effects.js";
+import { ecrireLeDonneur, marquerLeDonneur } from "./donneur.js";
 import { COND_EXTRA, capaciteNommantLEquipement, joinModes, keywordReminderLines, stripAbilityWord, texteDeHantise } from "./text.js";
 import { squadCost, offspringCost, parseStaticLine, parseStaticPair, parseStatics, parseStaticCondition } from "./statics.js";
 import { type PermanentAbilities, type TriggeredAbility } from "./triggers-lancer.js";
@@ -52,7 +53,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
   const planeswalker = /\bPlaneswalker\b/.test(typeLine);
   // « Equipped creature gets +3/+0 and has trample and "Whenever this creature deals combat damage…, … " » (Vibranium Strike Gauntlets) : la capacité est donnée
   // à la créature (`grantText`, 613.1f) ; la relire aussi comme une capacité de l'équipement la ferait se déclencher deux fois. Seule celle qui nomme l'équipement est lue à part.
-  const rawLines = joinModes(oracleText.replace(/ \([^)]*\)(?=[ .,])/g, "")).split("\n").flatMap((rawOrig) => {
+  const rawLines = joinModes(oracleText.replace(/ \([^)]*\)(?=[ .,])/g, "")).split("\n").map((l) => marquerLeDonneur(l, cardName)).flatMap((rawOrig) => {
     // Synonymes (effects-synonyms.ts) : « When ~ enters or dies, X » devient deux déclencheurs.
     // Dernier recours : seulement si la ligne n'est pas déjà lue telle quelle (une lecture existante ne change jamais).
     const forced = V.noLineRewrite ? null : rewriteLineForced(rawOrig.trim());
@@ -1002,7 +1003,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       }
       // « {T}: Add one mana of the chosen color. » (Coldsteel Heart, Chrome Mox) : proposé en engageant la carte (`cardManaDetailed`), pas une seconde fois ici.
       if (MANA_SELON_LA_PARTIE.test(tilde)) activated.effects = { targets: [], effects: [], unknown: [tilde.slice(tilde.indexOf(":") + 1).trim()] };
-      result.activated.push({ ...activated, text: line });
+      result.activated.push({ ...activated, text: activated.texteDonne ? activated.text : line });
       continue;
     }
     const pair = parseStaticPair(tilde);
@@ -1048,6 +1049,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
   for (const t of result.triggers) if (t.condition.on === "countersRemoved" && t.condition.exiled) t.exiledOnly = true;
   // Curse of the Cabal : « if this card is suspended » : la capacité ne fonctionne qu'en exil.
   for (const t of result.triggers) if (t.si?.some((c) => c.de === "etat" && c.cond.kind === "selfSuspended")) t.exiledOnly = true;
+  result.unknown = result.unknown.map((l) => ecrireLeDonneur(l, cardName));
   cache.set(key, result);
   return result;
 }

@@ -26,6 +26,8 @@ export function countOf(text: string): Amount | null {
   if (/^(?:(?:\+1\/\+1|-1\/-1|\w+) )?counters? removed this way$/i.test(t)) return { q: { countersRemoved: true } };
   // Metalworker : « for each card revealed this way » (cartes révélées en coût).
   if (/^the amount of cost paid$/.test(t)) return { q: { xPaid: true } };
+  // Bronze Cudgels.
+  if (/^the number of times this ability has resolved this turn$/i.test(t)) return { q: { resolutions: true } };
   // The One Ring : « for each burden counter on ~ » (marqueurs de la source).
   if ((mc = /^(\+1\/\+1|-1\/-1|\w+) counters? on (?:it|~|him|her)$/i.exec(t))) return { q: { counters: counterKind(mc[1]!) } };
   // Cradle of Vitality : « Whenever you gain life, … for each 1 life you gained » (la quantité de l'événement).
@@ -181,6 +183,7 @@ function quantityDeBase(text: string, lastTarget: number): Amount | null {
   if (/^the number of experience counters you have$/i.test(t)) return { q: { playerCounter: "experience" } };
   if (/^the amount of \{E\} paid this way$/i.test(t)) return { q: { energyPaid: true } };
   // Painbringer, Corpseweft : le X de la capacité (cartes exilées en coût), écrit « the amount of cost paid » par la lecture des capacités activées.
+  if (/^the number of times this ability has resolved this turn$/i.test(t)) return { q: { resolutions: true } };
   if (/^the amount of cost paid$/.test(t)) return { q: { xPaid: true } };
   if (/^the amount of \{E\} you have$/i.test(t)) return { q: { playerCounter: "energy" } };
   if (/^the number of cards put into their graveyard from anywhere this turn$/i.test(t)) return { q: { toGraveyardThisTurnOfEnchanted: true } };

@@ -59,7 +59,7 @@ export type EffectPart4 =
   | { type: "pumpSelf"; /** « gains your choice of flying or lifelink » : choisi à la résolution. */ chooseKeyword?: string[]; power: number; toughness: number; keywords?: string[]; /** « loses flying until end of turn » (Downdraft). */ lose?: string[]; x?: { amount: Amount; power: boolean; toughness: boolean; /** « +X/-X » (Chatterfang) : l'endurance reçoit l'opposé de la quantité. */ toughnessOpposite?: true } }
   /** Havoc Eater : provoque une créature par adversaire, puis des marqueurs selon leur force totale. */
   /** `each` : « goad each creature target player controls » (Maestros Confluence ; `player` : la cible joueur) ou « goad all creatures you don't control » (Disrupt Decorum). */
-  | { type: "goad"; targets: number[]; countersFromPower?: boolean; each?: PermanentFilter; player?: number; /** Sontaran General : « for each opponent, goad up to one target creature that player controls » : toutes les cibles à partir de `targets[0]`. */ fromIndex?: boolean; /** « each creature that had (a double strike) counter(s) put on it this way » : genre du marqueur, `*` pour tous. */ thisWayCounter?: string; /** Kang, Suspicious Captain : « ~ and that creature are goaded » : la source aussi. */ withSelf?: boolean; /** « for as long as you control ~ » : provocation qui dure tant que le lanceur contrôle la source (611.2b). */ whileYouControlSource?: boolean }
+  | { type: "goad"; targets: number[]; /** Komainu Battle Armor : « each creature that player controls » : le joueur de l'événement. */ deLEvenement?: true; countersFromPower?: boolean; each?: PermanentFilter; player?: number; /** Sontaran General : « for each opponent, goad up to one target creature that player controls » : toutes les cibles à partir de `targets[0]`. */ fromIndex?: boolean; /** « each creature that had (a double strike) counter(s) put on it this way » : genre du marqueur, `*` pour tous. */ thisWayCounter?: string; /** Kang, Suspicious Captain : « ~ and that creature are goaded » : la source aussi. */ withSelf?: boolean; /** « for as long as you control ~ » : provocation qui dure tant que le lanceur contrôle la source (611.2b). */ whileYouControlSource?: boolean }
   /** Myriade : une copie engagée et attaquante pour chaque autre adversaire, exilée à la fin du combat. */
   | { type: "myriad" }
   /** Fabricate N : N marqueurs +1/+1 sur la source (la capacité a été acceptée) ou N jetons Servo (refusée). */
@@ -180,7 +180,7 @@ export type EffectPart4 =
   | { type: "counterAll"; filter: PermanentFilter; kind: string; count: Amount; player?: number; other?: boolean }
   /** Seize the Day : « Untap target creature. » */
   /** Twiddle, Puppet Strings : « You may tap or untap target creature » : le joueur choisit à la résolution (engager, dégager, ou rien). */
-  | { type: "tapOrUntap"; target: number }
+  | { type: "tapOrUntap"; target: number | /** Sword of the Paruns : « tap or untap equipped creature ». */ "hote" }
   /** Teferi, Who Slows the Sunset : « Untap the chosen permanents you control. Tap the chosen permanents you don't control. » (les cibles facultatives choisies). */
   | { type: "untapTapChosen"; targets: number[] }
   | { type: "untapTarget"; target: number; /** Avec une cible `anyNumber` : toutes les cibles à partir de `target` (Colossal Heroics : « Untap those creatures »). */ each?: boolean };

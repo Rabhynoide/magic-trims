@@ -18,7 +18,7 @@ import { thresholdValue, isLegalTarget, targetSetError, cibleDuMot, specAt, rang
 import { abilitiesOf, abilitiesOfCard } from "./triggers.js";
 import { coutZeroPermis } from "./statics-couts-donnes.js";
 import { abilityKeywordOf } from "./statics-couts.js";
-import { activationRestriction, countersForbiddenOn, staticConditionHolds, momentTient, abilitiesAsThoughHaste, loyaltyActivationsAllowed, loyaltyExtraCost, loyaltyAtInstantSpeed, lostPrintedAbilities, typeLineHasCreatureType, grantedTo, crewCost, crewPower, abilityCostReduction, abilityCostReductionEach, abilityCostMods, equipCostRules, countValue } from "./statics.js";
+import { hasCreatureType, activationRestriction, countersForbiddenOn, staticConditionHolds, momentTient, abilitiesAsThoughHaste, loyaltyActivationsAllowed, loyaltyExtraCost, loyaltyAtInstantSpeed, lostPrintedAbilities, typeLineHasCreatureType, grantedTo, crewCost, crewPower, abilityCostReduction, abilityCostReductionEach, abilityCostMods, equipCostRules, countValue } from "./statics.js";
 import { textBoxOf } from "./layers.js";
 import { creatureStats, hasKeyword, isCreature, sacrificedInfo } from "./combat.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerState } from "./types.js";
@@ -37,6 +37,7 @@ import { addCounters, avecPoseur, copiable, removeCounters, setCounter } from ".
 import { applySpellEffects } from "./reducer-effets.js";
 import { cartesMaitriseEau, cartesPreuves, creaturesAFletrir, exigerChoixMaitriseEau, exilerPreuves, fletrir, manaGenerique } from "./reducer-mots-cles-cout.js";
 import { filtreCimetiereX, halve } from "./effects-match.js";
+import { donneurDe } from "./donneur.js";
 import { cartesLiees } from "./spell-exec/lancer-gratuit.js";
 import { RE_SUFFIXE_QUE_TU_CONTROLES } from "./motifs-phrases.js";
 
@@ -70,7 +71,7 @@ export function activateAbility(
   const split = ability.mana || ability.speciale ? undefined : splitSecondSpell(g);
   if (split) throw new ActionError(`Seconde scindée : tant que ${split} est sur la pile, aucune capacité autre que de mana ne peut être activée.`);
   // Au-delà des capacités imprimées : une capacité activée gagnée (couche 6), dont le texte suit la capacité sur la pile.
-  const grantedActivation = index >= abilitiesOf(g.cardData[card.cardId], card.faceIndex).activated.length || lostPrintedAbilities(g, card) || textBoxOf(g, card) ? ability.text : undefined;
+  const grantedActivation = index >= abilitiesOf(g.cardData[card.cardId], card.faceIndex).activated.length || lostPrintedAbilities(g, card) || textBoxOf(g, card) ? (ability.texteDonne ?? ability.text) : undefined;
   const name = cardName(g, card);
   if (ability.zone === "battlefield") {
     const auCimetiere = ability.aussiCimetiere && card.zone === "graveyard" && card.ownerId === actor.id;
@@ -131,6 +132,9 @@ export function activateAbility(
   // « Remove all pain counters from ~ » : tous les marqueurs, sans choix ; leur nombre est le X de la capacité (« removed this way »).
   if (cost.removeCounter?.all) xPaid = Math.max(0, card.counters[cost.removeCounter.kind] ?? 0);
   if (cost.xDe !== undefined) xPaid = cost.xDe === "exilee" ? Math.max(0, ...cartesLiees(g, card.instanceId).map((c) => g.cardData[c.cardId]?.manaValue ?? 0)) : Math.max(0, thresholdValue(g, cost.xDe, actor.id, card.instanceId));
+  // Hankyu : « Remove all aim counters from Hankyu » : ceux de l'Équipement qui donne la capacité.
+  const donneur = donneurDe(g, cost);
+  if (cost.donneur?.marqueurs) xPaid = Math.max(0, donneur?.counters[cost.donneur.marqueurs] ?? 0);
   const loyaltyAbility = cost.loyalty !== undefined;
   const usedKey = loyaltyAbility ? -1 : index;
   const used = card.usedAbilities?.turn === g.turn.number ? card.usedAbilities.indices : [];
@@ -145,6 +149,14 @@ export function activateAbility(
     }
   }
   if (cost.unattachSelf && !(card.attachedTo && g.cards[card.attachedTo]?.zone === "battlefield")) throw new ActionError(`${name} n'est attaché à aucune créature : on ne peut pas le détacher.`);
+  if (cost.donneur) {
+    const nom = donneur ? cardName(g, donneur) : "l'objet qui donne cette capacité";
+    if (!donneur) throw new ActionError(`${nom} n'est plus sur le champ de bataille.`);
+    // 701.21a : on ne sacrifie que ce que l'on contrôle.
+    if (cost.donneur.sacrifie && donneur.controllerId !== actor.id) throw new ActionError(`Tu ne contrôles pas ${nom} : tu ne peux pas le sacrifier.`);
+    if (cost.donneur.detache && donneur.attachedTo !== card.instanceId) throw new ActionError(`${nom} n'est pas attaché à ${name}.`);
+    if (cost.donneur.engage && donneur.tapped) throw new ActionError(`${nom} est déjà engagé.`);
+  }
   // {Q} dégage le permanent, qui doit donc être engagé, sans le mal d'invocation s'il est une créature (107.6, 302.6). Avec {T} dans le même coût (Snow Mercy), il finit engagé.
   const seDegage = !!cost.untapSelf && !cost.tap;
   if (seDegage) {
@@ -527,10 +539,12 @@ export function activateAbility(
     // Verdant Command : « counter target loyalty ability » (602.5d : le coût de la capacité comporte de la loyauté).
     ...(cost.loyalty !== undefined ? { loyalty: true as const } : {}),
     // « the number of pain counters removed this way » : les marqueurs retirés en coût (X de la capacité).
-    ...(cost.removeCounter?.any || cost.removeCounter?.all || cost.removeCountersAmong?.countX ? { removedByCost: true } : {}),
+    ...(cost.removeCounter?.any || cost.removeCounter?.all || cost.removeCountersAmong?.countX || cost.donneur?.marqueurs ? { removedByCost: true } : {}),
     // 608.2h : activée depuis le champ de bataille, sa source reste connue telle qu'elle était si elle part (sacrifiée pour le coût…).
     ...(card.zone === "battlefield" ? { sourceMoves: card.moves ?? 0 } : {}),
     ...(grantedActivation !== undefined ? { grantedText: grantedActivation } : {}),
+    ...(cost.donneur?.detache ? { detacheDe: ability.effects.effects.flatMap((e) => (e.saufDetacheDe && hasCreatureType(g, card, e.saufDetacheDe) ? [e.saufDetacheDe] : [])) } : {}),
+    ...(ability.effetDuDonneur && donneur ? { donneur: { id: donneur.instanceId, moves: donneur.moves ?? 0, nom: cardName(g, donneur), dataId: donneur.cardId, faceIndex: donneur.faceIndex } } : {}),
     ...(anyColor ? { color: color! } : {}),
     // Pyre of Heroes : la créature sacrifiée, telle qu'elle était.
     // Cleaver Skaab : ses valeurs copiables (707.2 : une copie de Clone sacrifiée reste ce qu'elle copiait ; face cachée, la 2/2 sans nom).
@@ -568,6 +582,24 @@ export function activateAbility(
     delete card.attachedTo;
     emitUnattached(g, card, before);
     costParts.push("en se détachant");
+  }
+  if (cost.donneur && donneur) {
+    const { sacrifie, detache, exile, engage, marqueurs } = cost.donneur;
+    const nom = cardName(g, donneur);
+    if (marqueurs) {
+      removeCounters(g, donneur, marqueurs, xPaid);
+      costParts.push(`en retirant ${plural(xPaid, `marqueur ${counterLabel(marqueurs)}`, `marqueurs ${counterLabel(marqueurs)}`)} de ${nom}`);
+    }
+    if (engage) tapCard(g, editCardOf(g, donneur));
+    if (detache) {
+      const equipement = editCardOf(g, donneur);
+      delete equipement.attachedTo;
+      emitUnattached(g, equipement, card.instanceId);
+    }
+    if (sacrifie) sacrificeCost(g, liveCard(g, donneur));
+    if (exile) moveCardTo(g, donneur.instanceId, "exile", "top");
+    if (engage || detache || sacrifie || exile) costParts.push(`en ${engage ? "engageant" : detache ? "détachant" : sacrifie ? "sacrifiant" : "exilant"} ${nom}`);
+    card = editCard(g, cardId);
   }
   if (seDegage) {
     untap(g, card);
@@ -684,7 +716,7 @@ export function activateAbility(
   const chosenBySource = g.cards[card.instanceId]?.chosenType;
   if (chosenBySource) instance.chosenType = chosenBySource;
   if (cost.sacrificeAny) instance.xValue = 1 + alsoSacrificed.length;
-  if (hasX || cost.sacrifice?.manaValueX || coutEnX(cost) || cost.removeCounter?.all || cost.loyaltyX) instance.xValue = xPaid;
+  if (hasX || cost.sacrifice?.manaValueX || coutEnX(cost) || cost.removeCounter?.all || cost.donneur?.marqueurs || cost.loyaltyX) instance.xValue = xPaid;
   instance.targets = targets.map((t) => ({ ...t }));
   if (ability.effects.hote) poserHote(g, instance, instance.ability);
   // 602.2b / 700.2 : les modes d'une capacité activée se choisissent en l'activant (Survivor's Med Kit), puis ses cibles ;

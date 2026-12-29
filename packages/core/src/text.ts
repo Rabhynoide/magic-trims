@@ -455,7 +455,8 @@ export const COND_EXTRA = "(?:(?:this spell's|~'s|its|her|his) additional cost w
  * `meme` : même sans ce nom, quand la ligne entière n'est pas lue comme un don (« Equipped creature is a Shaman in addition to … and has "…" »).
  */
 export function capaciteNommantLEquipement(ligne: string, cardName: string, meme = false): [string, string] | null {
-  const m = /^(Equipped creature .+?)(?: and(?: has)?|,) "((?:When|Whenever|At) this creature .+?)\.?"\.?$/.exec(ligne.trim());
+  // Trickster's Talisman : « Invoke Duplicity — Equipped creature gets … » (207.2c : le mot de capacité n'a pas de sens de règle).
+  const m = /^(?:[A-Z][A-Za-z' ]+ — )?(Equipped creature .+?)(?: and(?: has)?|,) "((?:When|Whenever|At) this creature .+?)\.?"\.?$/.exec(ligne.trim());
   if (!m || (!meme && (!cardName || !m[2]!.includes(cardName)))) return null;
   return [`${m[1]!}.`, `${m[2]!.replace(/ this creature/, " equipped creature").replace(/^(Whenever equipped creature attacks, .*)\bthis creature (?=deals )/i, "$1it ")}.`];
 }

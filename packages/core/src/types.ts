@@ -271,6 +271,10 @@ type EffectMod =
   | { kind: "typesTerrain"; types: string[]; enPlus?: boolean }
   /** Couche 4 : n'a plus que ces types de carte (« It's an enchantment. ») ; les sous-types des types perdus disparaissent (205.3d). */
   | { kind: "setCardTypes"; types: string[] }
+  /** Couche 4 : perd ces sous-types (Dancing Sword : « it isn't an Equipment »). */
+  | { kind: "removeSubtypes"; subtypes: string[] }
+  /** Couche 3 : son nom devient celui-ci (The Irencrag : « named Everflame, Heroes' Legacy »). */
+  | { kind: "nom"; nom: string }
   /** Couche 4 : gagne ces types de carte en plus des siens (Liquimetal Torque : « becomes an artifact in addition to its other types »), 205.1b. */
   | { kind: "addCardTypes"; types: string[]; /** « becomes a legendary Spider Hero in addition to its other types » : supertypes ajoutés (205.4b). */ supertypes?: string[] }
   /** Couche 4 : perd ces types de carte et leurs sous-types (« ~ isn't a creature until end of turn »). */
@@ -944,6 +948,10 @@ export interface StackAbility {
   exileLink?: CardInstanceId;
   /** Capacité donnée à la source (« that creature gains "When this creature dies, …" ») : son texte. */
   grantedText?: string;
+  /** Blazing Torch : l'objet qui donne cette capacité à sa source, et dont parle l'effet (201.5a, `donneur.ts`) : tel qu'il était à l'activation. */
+  /** Shuriken : parmi les types que son texte demande, ceux qu'avait la créature dont l'objet a été détaché pour payer. */
+  detacheDe?: string[];
+  donneur?: { id: CardInstanceId; moves: number; nom: string; dataId: string; faceIndex: number };
   eventAmount?: number;
   /** Farideh : tous les résultats des dés de l'événement (« If any of those results was 10 or higher »). */
   eventDes?: number[];

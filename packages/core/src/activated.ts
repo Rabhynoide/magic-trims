@@ -9,6 +9,7 @@
  */
 import { type EnsembleDeCout, lireListeASacrifier } from "./couts-ensembles.js";
 import { lireRestrictions, type QuandActiver } from "./restrictions-activation.js";
+import { lireCapaciteDuDonneur, nommeLeDonneur } from "./donneur.js";
 import { relireSurLHote } from "./hote-evenement.js";
 import { NUMBER_WORDS } from "./text.js";
 import { counterKey } from "./counters.js";
@@ -95,6 +96,11 @@ export interface ActivationCost {
   untapSelf?: boolean;
   /** Sunforger : « Unattach this Equipment » : la source doit être attachée, elle se détache pour payer le coût. */
   unattachSelf?: boolean;
+  /**
+   * Blazing Torch, Heartseeker, Fishing Pole, Hankyu : capacité donnée à la créature équipée, payée avec l'Équipement qui la donne (`donneur.ts`, 201.5a) : le
+   * sacrifier, le détacher, l'exiler, l'engager ou en retirer tous les marqueurs de cette sorte (leur nombre est le X de la capacité).
+   */
+  donneur?: { id: string; sacrifie?: true; detache?: true; exile?: true; engage?: true; marqueurs?: string };
   /** « Discard a card » : des cartes de sa main à défausser, choisies à l'activation (Trading Post). */
   discardCards?: number;
   /** Penance, Leashling : « Put a card from your hand on top of your library » : les cartes choisies (`discardCards`) vont sur la bibliothèque au lieu d'être défaussées. */
@@ -156,6 +162,10 @@ export interface ActivationCost {
 export interface ActivatedAbility {
   /** Texte de la capacité, tel qu'imprimé. */
   text: string;
+  /** Capacité donnée qui nomme l'objet qui la donne (`donneur.ts`) : son texte avec la marque de cet objet, celui à relire. */
+  texteDonne?: string;
+  /** Blazing Torch : l'effet parle de l'objet qui donne la capacité : il en est la source à la résolution. */
+  effetDuDonneur?: true;
   /** Texte du coût (avant « : »). */
   costText: string;
   cost: ActivationCost;
@@ -629,6 +639,7 @@ export function resolutionCostOf(text: string): ResolutionCost | null {
  * « ~ »). `null` si la ligne n'en est pas une ou si son coût n'est pas compris.
  */
 export function parseActivatedLine(line: string, isPlaneswalker: boolean): ActivatedAbility | null {
+  if (nommeLeDonneur(line)) return lireCapaciteDuDonneur(line, (l) => parseActivatedLine(l, isPlaneswalker));
   // Licide devenu Aura, Leonin Arbiter : une action spéciale (116.2c), écrite « {W}: End this effect. » par `auraDeLicide` et `expandKeywordReminders`.
   const speciale = /^((?:\{[^}]+\})+): (End this effect|Ignore this effect until end of turn)\.$/.exec(line);
   if (speciale) {

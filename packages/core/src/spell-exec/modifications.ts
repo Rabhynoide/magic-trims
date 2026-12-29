@@ -389,7 +389,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       break;
     }
     case "tapOrUntap": {
-      const c = card(effect.target);
+      const c = effect.target === "hote" ? (self?.attachedTo ? g.cards[self.attachedTo] : undefined) : card(effect.target);
       if (!c || c.zone !== "battlefield") break;
       const name = cardName(g, c);
       // Pour le bot et le chrono : dégager son propre permanent engagé, engager celui d'un adversaire, sinon ne rien faire.

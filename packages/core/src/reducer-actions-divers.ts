@@ -1,3 +1,4 @@
+import { resoudreTypes } from "./effects-match.js";
 import { flipCoin } from "./pile-ou-face.js";
 import { verserMana } from "./mana-verse.js";
 import { editCardOf, editCard, liveCard } from "./etat-copie.js";
@@ -293,7 +294,8 @@ export const actions_divers: { [T in "revealCards" | "nextStep" | "passTurn" | "
       const sac = trigger.effects.effects.find((e) => e.type === "sacrifice");
       if (sac && sac.type === "sacrifice") {
         const chosen = choice ? g.cards[choice] : undefined;
-        if (!chosen || chosen.controllerId !== actor.id || !matchesPermanent(g, chosen, sac.filter, actor.id)) {
+        // « Another » : pas la source ; « other than that creature » (Saw) : pas l'hôte de l'Équipement.
+        if (!chosen || chosen.controllerId !== actor.id || (sac.another && chosen.instanceId === ability.sourceId) || !matchesPermanent(g, chosen, resoudreTypes(g, sac.filter, card), actor.id)) {
           throw new ActionError(`Choisis un(e) ${permanentLabel(sac.filter)} à sacrifier.`);
         }
         ability.choice = chosen.instanceId;

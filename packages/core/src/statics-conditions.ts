@@ -320,7 +320,7 @@ function lireCondition(text: string): StaticCondition | null {
     const phrase = `${q === "another" ? "another " : ""}${m[2]!}`;
     const base = phrase.replace(/\b(white|blue|black|red|green) or (?=(?:white|blue|black|red|green)\b)/gi, "$1 ");
     // « a creature with flying » : le complément « with … » se place après « you control » (« creatures you control with flying »).
-    const withTail = /^(.+?) (with (?:decayed|flying|reach|trample|haste|deathtouch|lifelink|vigilance|menace|first strike|power .+|toughness .+|an? [^ ]+ counter on it))$/i.exec(base);
+    const withTail = /^(.+?) (with (?:decayed|flying|reach|trample|haste|deathtouch|lifelink|vigilance|menace|first strike|power .+|toughness .+|an? [^ ]+ counter on it|an? [A-Z][a-z]+ attached to it))$/i.exec(base);
     const filter = parsePermanentSubject(withTail ? `${pluralize(withTail[1]!)} you control ${withTail[2]!}` : `${pluralize(base)} you control`);
     if (!filter) return null;
     const count: CountSpec = { kind: "permanents", filter };

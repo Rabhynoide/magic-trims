@@ -166,7 +166,7 @@ export function DecisionBanner(props: { view: GameView }) {
     if (unless) return void act({ type: "decideOptional", cardId: id, accept: true });
     if (sacrifice && sacrifice.type === "sacrifice") {
       const chosen = await ui.chooseTargets(sourceName, id, [
-        { label: `${permanentLabel(sacrifice.filter)} à sacrifier`, permanent: sacrifice.filter, choice: true },
+        { label: `${permanentLabel(sacrifice.filter)} à sacrifier`, permanent: sacrifice.filter, ...(sacrifice.another ? { another: true } : {}), choice: true },
       ]);
       if (!chosen) return;
       return void act({ type: "decideOptional", cardId: id, accept: true, choice: chosen[0]!.id });
