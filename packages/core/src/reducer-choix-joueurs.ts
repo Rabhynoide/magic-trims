@@ -51,6 +51,8 @@ export function choixJoueurs(c: ContexteChoix, effect: Effect, index: number): b
       : w === "all" ? g.turnOrder.map((id) => g.players[id]!)
       : w === "event" ? (card.ability?.eventPlayerId ? [g.players[card.ability.eventPlayerId]!] : [])
       : typeof w === "object" && "target" in w && legal[w.target] && targets[w.target]?.kind === "player" ? [g.players[targets[w.target]!.id]!]
+      // Sonic Shrieker : « they discard a card » : les effets d'avant ont eu lieu, la résolution en pause sait qui a été blessé (608.2c).
+      : w === "dealtThisWay" ? (card.pause?.etat.playersDealt ?? []).map((id) => g.players[id]!)
       // Cabal Conditioning : « any number of target players each discard … ».
       : typeof w === "object" && "targetsFrom" in w ? sacrificeOrder(g, w, controller, undefined, targets, legal).map(({ player }) => player)
       // Archenemy : « each of your other opponents » (sauf le joueur ciblé).

@@ -249,6 +249,14 @@ export const LINE_SYNONYMS: Synonym[] = [
     force: true,
   },
   {
+    // Keranos, Primitive Etchings : la révélation (statique) et chaque « Whenever you reveal … this way » (déclencheur) sont des capacités distinctes (113.2).
+    id: "premiere-carte-revelee",
+    example: "Reveal the first card you draw each turn. Whenever you reveal a creature card this way, draw a card.",
+    from: /^((?:You may reveal|Reveal) the first card you draw [^.]+\.) (Whenever you reveal [^.]+ this way, [^.]+\.)(?: (Whenever you reveal [^.]+ this way, .+))?$/,
+    to: "$1\n$2\n$3",
+    force: true,
+  },
+  {
     // Prosper, Tome-Bound, Klaw : « Whenever you play a card from exile, X » : jouer = lancer un sort ou jouer un terrain (601, 305.1) : deux déclencheurs.
     id: "jouer-depuis-l-exil",
     example: "Whenever you play a card from exile, create a Treasure token.",
@@ -456,7 +464,7 @@ export function rewriteLine(line: string): string[] {
 /** Les lignes d'un synonyme `force`, ou `null` : la lecture d'origine perdait la fin de la ligne sans la signaler. */
 export function rewriteLineForced(line: string): string[] | null {
   const s = LINE_SYNONYMS.find((x) => x.force && x.from.test(line));
-  return s ? line.replace(s.from, s.to).split("\n") : null;
+  return s ? line.replace(s.from, s.to).split("\n").filter(Boolean) : null;
 }
 
 /** La phrase réécrite, ou `null` si aucun synonyme ne s'applique. */

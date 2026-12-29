@@ -13,7 +13,7 @@ import { parsePermanentAbilities } from "../triggers.js";
 /** Désigne l'objet : la source (« ~ », « this creature »), la carte de l'événement ou l'objet de l'effet précédent (« it », « that token »), plusieurs (« those tokens »). */
 const REFERENT = /(?<!\w)(~|this (?:creature|artifact|permanent|enchantment|land|aura|equipment|vehicle|card)|it|that (?:token|creature|card|permanent)|the token|those (?:tokens|creatures|cards|permanents|lands)|the (?:[A-Z][a-z]+ )?tokens|them|each of them)(?!\w)/i;
 /** Effets dont l'objet est noté pour l'effet suivant (jeton créé, carte revenue, copie) : « it » les désigne. */
-const NOTE = new Set(["token", "copyTarget", "copyEventCard", "copySelf", "copyEach", "copyEquipped", "jetonsCopies", "returnSelfToBattlefield", "fromGraveyard", "returnEventCard", "populate", "returnCards"]);
+const NOTE = new Set(["token", "copyTarget", "copyEventCard", "copySelf", "copyEach", "copyEquipped", "jetonsCopies", "returnSelfToBattlefield", "fromGraveyard", "returnEventCard", "populate", "returnCards", "remettreMortes"]);
 const QUAND = "at the beginning of (?:the|your) next (?:end|cleanup) step|at the beginning of (?:your|their|the) next upkeep|at (?:this turn's next )?end of combat";
 
 type Retarde = Extract<Effect, { type: "delayedObject" }>;

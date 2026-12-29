@@ -638,6 +638,13 @@ export function conditionMatches(
       return c.on === "monstrous" && event.cardId === source.instanceId;
     case "evolves":
       return c.on === "evolves" && event.cardId === source.instanceId;
+    case "premiereRevelee": {
+      if (c.on !== "premiereRevelee" || event.sourceId !== source.instanceId) return false;
+      const card = g.cards[event.cardId];
+      const data = card && g.cardData[card.cardId];
+      const type = (data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "").toLowerCase();
+      return c.mots.some((mots) => mots.every((w) => (w.startsWith("non") ? !new RegExp(`\\b${w.slice(3)}\\b`).test(type) : new RegExp(`\\b${w}\\b`).test(type))));
+    }
     case "discarded": {
       if (c.on !== "discarded" || !whoseMatches(g, c.whose, source.controllerId, event.playerId)) return false;
       if (c.notSelf && event.cardId === source.instanceId) return false;

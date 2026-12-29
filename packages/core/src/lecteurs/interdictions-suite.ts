@@ -147,7 +147,7 @@ function lireSiImpossible(c: Lecture): boolean {
     if (result.targets.length > 0) return false;
     const effets = lireTout(m[1]!.replace(/(^|, |\band )they (discard|lose|sacrifice|mill|draw|gain)s? /gi, (_x, tete: string, v: string) => `${tete}that player ${v}s `));
     if (!effets) return false;
-    result.effects.push(...effets.map((e) => ({ ...e, ...(paye ? { ifPaid: false as const } : { siImpossible: true as const }) })));
+    result.effects.push(...effets.map((e) => ({ ...e, ...(paye ? { ifPaid: false as const } : { siImpossible: true as const }) }) as unknown as Effect));
     return true;
   }
   // « Each opponent who can't loses 3 life » : la phrase des adversaires, pour ceux-là seulement.

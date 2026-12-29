@@ -23,7 +23,7 @@ const TYPES = "artifact|creature|enchantment|instant|sorcery|planeswalker|battle
 const COULEURS: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
 
 /** Les effets qui laissent des cartes exilées « this way » (`exiledThisWay` ou `revealHits`). */
-const EXILENT = new Set<Effect["type"]>(["exileTop", "lookTopExileOne", "exile", "exileAll", "exileGraveyardCard", "exileFromEachGraveyardChoose", "exileUntilTotalMv", "chooseExiledOne", "exileHandRandom", "exileEventCard", "exileRandomGraveyard", "exileGraveyard", "permissionExil", "playExiledThisTurn"]);
+const EXILENT = new Set<Effect["type"]>(["exilerMain", "exileTop", "lookTopExileOne", "exile", "exileAll", "exileGraveyardCard", "exileFromEachGraveyardChoose", "exileUntilTotalMv", "chooseExiledOne", "exileHandRandom", "exileEventCard", "exileRandomGraveyard", "exileGraveyard", "permissionExil", "playExiledThisTurn"]);
 
 /** Le rang du dernier effet qui a exilé des cartes, ou -1. */
 export function rangExil(c: Lecture): number {

@@ -1,3 +1,4 @@
+import { sourceContree } from "./de-cette-facon.js";
 import { actionsRemplacees, executerRemplacement } from "../remplacements-actifs.js";
 import { tapCard } from "../reducer-permanents.js";
 import { V } from "../reducer-variables.js";
@@ -18,6 +19,7 @@ import type { EffectContext } from "./context.js";
 
 /** Jetons, emblèmes, marqueurs et prolifération. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): boolean {
+  const contexte = c;
   const { g, source, effects, targets, legal, caster, ability, sourceName, damageFrom, state, given, amountOf, controllers, self, whoOf, card, player, makeTokens, allMatching, noteObject, destroy } = c;
   /** Les permanents d'un « each … explores / connives » : ceux du filtre, ou toutes les cibles encore légales. */
   const ceuxQuiAgissent = (on: "self" | "event" | { target: number; each?: boolean } | { all: PermanentFilter }): (CardInstanceId | undefined)[] =>
@@ -940,6 +942,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         delete g.cards[c.instanceId];
         log(g, null, `La capacité de ${c.ability.sourceName} est contrecarrée.`);
         // Green Slime : « If a permanent's ability is countered this way, destroy that permanent. »
+        if (effect.sourceContree && abilitySource?.zone === "battlefield") sourceContree(contexte, abilitySource, effect.sourceContree);
         if (effect.destroySource && abilitySource?.zone === "battlefield") destroy(abilitySource);
         break;
       }
@@ -959,10 +962,18 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       // Baral, Multani's Presence : le sort contrecarré, qui l'avait lancé et qui le contrecarre (701.6a).
       emit(g, { type: "action", action: "contre", playerId: caster.id, cardId: c.instanceId, lanceur: c.controllerId });
       // 614 : « exile it instead » / « put it on top of its owner's library instead ».
-      const moved = moveCardTo(g, c.instanceId, effect.instead === "exile" ? "exile" : effect.instead === "libraryTop" ? "library" : "graveyard", "top");
+      // Desertion, Thranduil's Decree : seulement si le sort contrecarré est du bon type.
+      const ligne = currentTypeLine(g, c);
+      const bonType = (!effect.insteadSi || effect.insteadSi.some((t) => (t === "permanent" ? !/\b(?:Instant|Sorcery)\b/.test(ligne) : new RegExp(`\\b${t}\\b`, "i").test(ligne)))) && !(effect.insteadSauf && new RegExp(`\\b${effect.insteadSauf}\\b`).test(ligne));
+      const instead = !bonType ? undefined : effect.instead === "topOrBottom" ? (askReplacementChoice(caster.id, `${sourceName} : où mettre ${name} ?`, [{ id: "top", label: "Sur le dessus de sa bibliothèque" }, { id: "bottom", label: "Au-dessous de sa bibliothèque" }], "bottom") === "top" ? "libraryTop" : "libraryBottom") : effect.instead;
+      const vers = instead === "libraryTop" || instead === "libraryBottom" ? "library" : (instead ?? "graveyard");
+      // Desertion : un nouvel objet, sans rien de la façon dont le sort a été lancé (400.7).
+      if (vers === "battlefield") for (const cle of ["xValue", "kicked", "kickCount", "extraPaid", "castAlt", "escaped", "castFromHand", "colorsSpent", "manaSpentCast"] as const) delete editCardOf(g, c)[cle];
+      // 111.12 : une copie de sort de permanent ne devient un jeton qu'en se résolvant ; contrecarrée, elle cesse d'exister.
+      const moved = moveCardTo(g, c.instanceId, vers === "battlefield" && c.isToken ? "graveyard" : vers, instead === "libraryBottom" ? "bottom" : "top", instead === "battlefield" ? { controllerId: caster.id, contrecarre: true } : {});
       // Transcendent Dragon : « … exile it instead …, then you may cast it » : la carte exilée ainsi (`castFree`).
-      if (effect.instead === "exile" && moved.zone === "exile") state.exiledThisWay = [moved.instanceId];
-      log(g, null, `${name} est contré(e)${effect.instead === "exile" ? " et exilé(e)" : effect.instead === "libraryTop" ? " et remis(e) sur le dessus de sa bibliothèque" : ""}.`);
+      if (instead === "exile" && moved.zone === "exile") state.exiledThisWay = [moved.instanceId];
+      log(g, null, `${name} est contré(e)${instead ? { exile: " et exilé(e)", libraryTop: " et remis(e) sur le dessus de sa bibliothèque", libraryBottom: " et mis(e) au-dessous de sa bibliothèque", hand: " et renvoyé(e) dans la main de son propriétaire", battlefield: ` et arrive sur le champ de bataille sous le contrôle de ${caster.name}` }[instead] : ""}.`);
       break;
     }
     case "counterAllSpells": {

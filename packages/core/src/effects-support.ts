@@ -165,7 +165,7 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
   if (/^Kicker (?:\{[^}]+\})*\{X\}(?:\{[^}]+\})*\. X can't be 0\.?$/i.test(line)) return { title: "Kicker", status: "auto" };
   if (/^Kicker (?:\{[^}]+\})+ and\/or (?:\{[^}]+\})+$/i.test(line)) return { title: "Kicker", status: "auto" };
   if (/^Multikicker (?:\{[^}]+\})+$/i.test(line)) return { title: "Multikicker", status: "auto" };
-  if (/^Devour \d+$/.test(line)) return { title: "Dévorer", status: "auto" };
+  if (/^Devour (?:\d+|X, where X is the number of creatures devoured this way)$/.test(line)) return { title: "Dévorer", status: "auto" };
   if (/^Amplify \d+$/.test(line)) return { title: "Amplification", status: "auto" };
   if (/^Tribute \d+$/.test(line)) return { title: "Tribut", status: "auto" };
   if (/^Offspring\b/.test(line) && offspringCost(line)) return { title: "Rejeton", status: "auto" };

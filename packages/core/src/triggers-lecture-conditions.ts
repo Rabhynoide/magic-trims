@@ -231,6 +231,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^(an opponent|a player) loses? life for the first time during each of their turns$/i.exec(t))) return { on: "lifeLoss", whose: whose(m[1]!)!, nth: 1, theirTurn: true };
   if ((m = /^(you|an opponent|a player) loses? life( for the first time each turn)?$/i.exec(t))) return { on: "lifeLoss", whose: whose(m[1]!)!, ...(m[2] ? { nth: 1 } : {}) };
   // Liliana's Caress, Necropotence : « Whenever an opponent discards a card ».
+  if ((m = /^you reveal an? ((?:(?:basic )?(?:non)?(?:land|creature|artifact|enchantment|instant|sorcery))(?: or (?:instant|sorcery|creature|artifact|enchantment|land))?) card this way$/i.exec(t))) return { on: "premiereRevelee", mots: m[1]!.toLowerCase().split(" or ").map((x) => x.split(" ")) };
   if ((m = /^(you|an opponent|a player) discards? a card$/i.exec(t))) return { on: "discarded", whose: whose(m[1]!)! };
   // « you discard a land card » (Green Goblin) : la carte défaussée a ce type.
   if ((m = /^(you|an opponent|a player) discards? an? ((?:non)?(?:land|creature|artifact|enchantment|instant|sorcery)(?:, (?:non)?(?:land|creature|artifact|enchantment|instant|sorcery))*) card$/i.exec(t))) return { on: "discarded", whose: whose(m[1]!)!, cardType: m[2]!.toLowerCase() };

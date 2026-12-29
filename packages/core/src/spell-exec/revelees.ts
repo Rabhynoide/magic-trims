@@ -15,3 +15,12 @@ export function noterRevelees(g: GameState, ids: CardInstanceId[]): void {
     V.moveJournal.push({ cardId: id, from: c.zone, to: c.zone, controllerId: c.controllerId, typeLine: currentTypeLine(g, c), info: objectInfo(g, c), revealed: true });
   }
 }
+
+/** « each creature goaded this way » (Kaima) : les créatures provoquées par l'effet courant, au même journal (`ThisWay.provoque`). */
+export function noterProvoquees(g: GameState, ids: CardInstanceId[]): void {
+  if (!V.moveJournal) return;
+  for (const id of ids) {
+    const c = g.cards[id];
+    if (c) V.moveJournal.push({ cardId: id, from: c.zone, to: c.zone, controllerId: c.controllerId, typeLine: currentTypeLine(g, c), info: objectInfo(g, c), provoque: true });
+  }
+}

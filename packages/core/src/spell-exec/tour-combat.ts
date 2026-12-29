@@ -11,6 +11,9 @@ import { arriveAttaquant } from "../reducer-combat.js";
 import { COMBAT_STEPS, WORD_OPTION, keepSeatKey, addCounters, applySpellEffects, copyTokenKind, copyTokenReplacement, tokenCount, removeAttacker, assignAbilityTargets, modalAtStack, targetName, cardName, changeLife, currentTypeLine, emit, emitEnters, gameLosers, leaveGame, log, logGameEnd, meldInto, moveCardTo, newInstance, opponentsOf, plural, setClassLevel, setMonarch, untap } from "../reducer.js";
 import type { CardInstance, PlayerId } from "../types.js";
 import { repriseDe, type EffectContext } from "./context.js";
+import { noterProvoquees } from "./revelees.js";
+import { V } from "../reducer-variables.js";
+import { deplacesAinsi } from "./de-cette-facon.js";
 import { askReplacementChoice } from "../replacement.js";
 
 /** Tour de jeu, phases, monarque, combat, niveaux de classe et effets de durée. Retourne faux si l'effet n'est pas de cette famille. */
@@ -292,6 +295,7 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
         }
         break;
       }
+      noterProvoquees(g, [...new Set([...each, ...listed])].flatMap((c) => (c?.zone === "battlefield" ? [c.instanceId] : [])));
       for (let c of [...each, ...listed]) {
         // 701.15 : on peut provoquer n'importe quelle créature, même l'une des siennes (elle doit alors attaquer un autre joueur que soi).
         if (!c || c.zone !== "battlefield") continue;
@@ -341,6 +345,13 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
         if (!state.revelee) break;
         discarded = state.revelee;
       }
+      if (effect.exces && V.excessDamage <= 0) break;
+      if (effect.ceci) {
+        const ainsi = deplacesAinsi(c, effect.ceci);
+        if (ainsi.length === 0) break;
+        // Plusieurs objets posés ensemble : « attach one of them to … » les désigne tous ; « it » est le dernier.
+        discarded = ainsi.at(-1)!.cardId;
+      }
       if (effect.ifDiscarded) {
         const types = (id: string) => (g.cardData[g.cards[id]!.cardId]?.typeLine ?? "").split("—")[0]!;
         discarded = (state.discardedThisWay ?? []).find((id) => g.cards[id] && (!effect.ifDiscarded!.type || new RegExp(`\\b${effect.ifDiscarded!.type}\\b`, "i").test(types(id))) && effect.ifDiscarded!.notTypes.every((t) => !new RegExp(`\\b${t}\\b`, "i").test(types(id))));
@@ -370,6 +381,12 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
       };
       // Tester of the Tangential : « you may pay {X}. When you do, move X … » : le X payé en acceptant la capacité (107.3).
       if (source.xValue !== undefined) reflex.xValue = source.xValue;
+      // Unleash the Inferno : « that amount of excess damage » : fixé maintenant.
+      if (effect.exces) {
+        reflex.xValue = V.excessDamage;
+        reflex.ability.eventAmount = V.excessDamage;
+        reflex.ability.reflexive = { ...effect.effects, targets: effect.effects.targets.map((t) => (t.permanent?.manaValueX === "max" ? { ...t, permanent: { ...t.permanent, manaValueX: undefined, maxManaValue: V.excessDamage } } : t)) };
+      }
       // Intrepid Adversary : « When you pay this cost one or more times, put that many … » : la capacité réflexe connaît le nombre payé.
       if (state.nombrePaye !== undefined) {
         reflex.xValue = state.nombrePaye;
