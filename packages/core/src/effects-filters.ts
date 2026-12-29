@@ -35,7 +35,7 @@ const NUMBERS: Record<string, number> = {
 /** Tout nom de marqueur à un mot (« oil », « time », « depletion »…) ou un bonus ±N/±N ; les marqueurs de mot-clé à deux mots sont listés. */
 export const COUNTER_KIND_WORDS = "\\+\\d+/\\+\\d+|-\\d+/-\\d+|first strike|double strike|[a-z]+";
 
-export const NUM = "(a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|x|\\d+)";
+export { NUM } from "./text.js";
 
 const CARD_TYPE_WORD = "(?:legendary |nonland |basic |noncreature )?(?:artifact|creature|enchantment|land|instant|sorcery|planeswalker|permanent|battle|nonland)";
 

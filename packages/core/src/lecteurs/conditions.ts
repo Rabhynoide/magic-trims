@@ -4,11 +4,11 @@
  * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : « if you control … », coûts alternatifs conditionnels, maîtrise des sorts, cadeau, kicker, « if you do », monarque, initiative, coût {X}.
  * Effets produits : `damage`, `damageUnpreventableTurn`, `payEnergy`, `grantEscape`, `grantFlashback`, `grantJumpStart`, `tapUntappedX`, `takeControl`, `fromGraveyard`, `grantAll`, `counterAll`, `revealedDamagesOpponents`.
  */
-import { amount, COLORS, NUM, parsePermanentFilter } from "../effects-filters.js";
+import { amount, COLORS, parsePermanentFilter } from "../effects-filters.js";
 import { knownKeyword } from "../effects-support.js";
 import { type Effect, type SacrificeEtait, graveyardLabel, parseGraveyardTarget } from "../effects-types.js";
 import { quantityOf, thisWayOf } from "../effects-variable.js";
-import { keywordList, NUMBER_WORDS } from "../text.js";
+import { keywordList, NUMBER_WORDS, NUM } from "../text.js";
 import { offsetTargets } from "../effects-match.js";
 import type { Lecture } from "./contexte.js";
 import { parseSpellEffects } from "../effects.js";

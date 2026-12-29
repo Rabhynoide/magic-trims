@@ -1,7 +1,7 @@
 /** Lecture des phrases d'un déclencheur (« they lose 2 life », « you gain that much life »…). */
 import { parseStaticCondition } from "./statics-conditions.js";
 import { parseCount } from "./statics-filtres.js";
-import { COUNTER_KIND_WORDS, NUM, amount, neg, parsePermanentFilter, permanentLabel, playerTarget } from "./effects-filters.js";
+import { COUNTER_KIND_WORDS, amount, neg, parsePermanentFilter, permanentLabel, playerTarget } from "./effects-filters.js";
 import { parseGraveyardReturn } from "./effects-graveyard.js";
 import { counterKind, parseToken } from "./effects-helpers.js";
 import { parseSpellFilter, spellLabel } from "./effects-match.js";
@@ -18,7 +18,7 @@ export function installTriggerTextCheck(check: (text: string) => boolean, static
 }
 /** Lecture d'effets statiques seuls (Arlinn : « Until your next turn, you may cast creature spells as though they had flash, and … »). */
 let staticTextReadable: ((text: string) => boolean) | undefined;
-import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, CANT_BE_BLOCKED, CANT_BE_BLOCKED_POWER_LE_2, MUST_BE_BLOCKED, NUMBER_WORDS, keywordList } from "./text.js";
+import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, CANT_BE_BLOCKED, CANT_BE_BLOCKED_POWER_LE_2, MUST_BE_BLOCKED, NUMBER_WORDS, keywordList, NUM } from "./text.js";
 import { RE_JUSQU_A_TON_PROCHAIN_TOUR, RE_DEFAUSSER_SA_MAIN, RE_EXILER_DESSUS_BIBLIOTHEQUE, RE_LA_TENTATION_DE_LANNEAU } from "./motifs-phrases.js";
 
 /**

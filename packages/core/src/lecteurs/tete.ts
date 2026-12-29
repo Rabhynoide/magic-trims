@@ -7,13 +7,13 @@
 import { parseActivatedLine } from "../activated.js";
 import { flashbackCompose, kickerInfo } from "../statics.js";
 import type { CardData } from "../types.js";
-import { amount, escapeRe, HARMLESS, NUM, parseDigPicks, parsePermanentFilter, playerTarget } from "../effects-filters.js";
+import { amount, escapeRe, HARMLESS, parseDigPicks, parsePermanentFilter, playerTarget } from "../effects-filters.js";
 import { parseToken } from "../effects-helpers.js";
 import { parsePumpSentence } from "../effects-pump.js";
 import type { Effect, TargetSpec, VillainFacing } from "../effects-types.js";
 import { parseSpellEffects } from "../effects.js";
 import { parseStaticLine } from "../statics.js";
-import { NUMBER_WORDS } from "../text.js";
+import { NUMBER_WORDS, NUM } from "../text.js";
 import { lireRaccord } from "../raccord.js";
 import type { Lecture } from "./contexte.js";
 import { villainFacing, villainOptions } from "./outils.js";

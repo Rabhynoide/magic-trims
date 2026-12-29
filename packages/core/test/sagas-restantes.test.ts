@@ -591,7 +591,7 @@ describe("jetons et trésors", () => {
     g = structuredClone(g);
     g.stack = [];
     const aReveler = [...ids];
-    g = resoudre(chapitre(g, s, 3), { choix: () => "x" && (aReveler.shift() ?? "fin") });
+    g = resoudre(chapitre(g, s, 3), { choix: () => aReveler.shift() ?? "fin" });
     expect(surTable(g, "p1", "Treasure")).toHaveLength(2);
   });
   it("The Tale of Tamiyo : meule et pioche tant que deux cartes partagent un type", () => {

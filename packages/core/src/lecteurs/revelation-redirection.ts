@@ -1,10 +1,11 @@
+import { NUM } from "../text.js";
 /**
  * Main révélée, choix de cartes, redirections de blessures
  *
  * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : « reveals their hand », « you choose a card from it », échange de texte, coût supplémentaire « tap an untapped … », redirection vers une créature, choix du méchant ciblé.
  * Effets produits : `revealHand`, `becomeCopyExiledWith`, `exileRevealedEach`, `playHideaway`, `castFromHandFree`, `chooseDiscard`, `exchangeText`, `replaceCreatureType`, `redirectDamageTo`, `grantTrigger`, `copyThisSpell`, `exile`, `suspect`, `villainousChoice`.
  */
-import { amount, CARD_TYPE_LIST, escapeRe, NUM, parsePermanentFilter, permanentLabel, playerTarget } from "../effects-filters.js";
+import { amount, CARD_TYPE_LIST, escapeRe, parsePermanentFilter, permanentLabel, playerTarget } from "../effects-filters.js";
 import type { Effect, PermanentFilter, Who } from "../effects-types.js";
 import type { ResolutionCost } from "../effects-types-cibles.js";
 import { parseSpellEffects } from "../effects.js";

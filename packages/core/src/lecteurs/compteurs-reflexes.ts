@@ -4,14 +4,14 @@
  * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : « when you do / when they do », marqueurs au choix, déplacés ou doublés, « if it was a creature », « if X is N or more ».
  * Effets produits : `exileTargets`, `token`, `extraCounterKindEach`, `counterTarget`, `sacrificeAny`, `reflexive`, `tap`, `draw`, `exileGraveyardTargetsCopyRandom`, `shuffleTargetsExileUntil`, `chooseAttackDirection`, `drawReveal`, `counterSelf`, `removeCounterEach`, `exileTop`, `doubleCounters`, `moveCounterSelfToTarget`, `sacrificeOrDamage`, `pumpSelf`, `pumpTarget`, `becomePrepared`.
  */
-import { amount, COLORS, NUM, parsePermanentFilter, permanentLabel } from "../effects-filters.js";
+import { amount, COLORS, parsePermanentFilter, permanentLabel } from "../effects-filters.js";
 import { counterKind, parseToken } from "../effects-helpers.js";
 import { KEYWORD_HELP, knownKeyword } from "../effects-support.js";
 import { type Effect, graveyardLabel, parseGraveyardTarget } from "../effects-types.js";
 import { quantityOf } from "../effects-variable.js";
 import { parseSpellEffects } from "../effects.js";
 import { resolutionCostOf } from "../activated.js";
-import { CANT_BE_BLOCKED, NUMBER_WORDS } from "../text.js";
+import { CANT_BE_BLOCKED, NUMBER_WORDS, NUM } from "../text.js";
 import type { Lecture } from "./contexte.js";
 import { isCreatureSubtype } from "../statics-couts.js";
 import { RE_CHOISIR_GAUCHE_OU_DROITE } from "../motifs-phrases.js";

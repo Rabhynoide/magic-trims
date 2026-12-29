@@ -4,12 +4,12 @@
  * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : morsure et combat, blocage forcé, exil multiple, mise hors phase, prise de contrôle, destruction et renvoi de groupes ou de cibles.
  * Effets produits : `bite`, `fight`, `pumpTarget`, `forceBlock`, `fightSelf`, `monarchIfDies`, `goad`, `exileTargets`, `blinkSelf`, `exileSelfPermanent`, `manaPer`, `playerUntilNextTurn`, `phaseOutAll`, `phaseOut`, `phaseOutSelf`, `selfNotCreatureTurn`, `takeControl`, `pumpEvent`, `allToLibrary`, `bounceAll`, `bounceOwnChoose`, `bounce`, `counterSelf`.
  */
-import { amount, CARD_TYPES, COLORS, COUNTER_KIND_WORDS, NUM, parsePermanentFilter, permanentLabel, playerTarget, singularSubtypeName } from "../effects-filters.js";
+import { amount, CARD_TYPES, COLORS, COUNTER_KIND_WORDS, parsePermanentFilter, permanentLabel, playerTarget, singularSubtypeName } from "../effects-filters.js";
 import { counterKind, damageTarget, parseToken } from "../effects-helpers.js";
 import { KEYWORD_HELP, knownKeyword } from "../effects-support.js";
 import type { Effect, PermanentFilter } from "../effects-types.js";
 import { countOf } from "../effects-variable.js";
-import { ALL_MUST_BLOCK, blockMoreKeyword, BLOCKS_EACH_ATTACKER, CANT_BE_BLOCKED_BY_COLOR_OF_CHOICE, HEXPROOF_COLOR_OF_CHOICE, NUMBER_WORDS, BLOCKS_EACH_COMBAT, CANT_BLOCK, keywordList, MUST_BE_BLOCKED } from "../text.js";
+import { ALL_MUST_BLOCK, blockMoreKeyword, BLOCKS_EACH_ATTACKER, CANT_BE_BLOCKED_BY_COLOR_OF_CHOICE, HEXPROOF_COLOR_OF_CHOICE, NUMBER_WORDS, BLOCKS_EACH_COMBAT, CANT_BLOCK, keywordList, MUST_BE_BLOCKED, NUM } from "../text.js";
 import type { PlayerBan } from "../types.js";
 import type { Lecture } from "./contexte.js";
 import { RE_JUSQU_A_TON_PROCHAIN_TOUR } from "../motifs-phrases.js";

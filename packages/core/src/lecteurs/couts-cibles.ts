@@ -4,13 +4,13 @@
  * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : phrases de déclencheur et de quantité variable, coûts supplémentaires, puis le début de la chaîne générale : mana, pioche, détruire / exiler une cible, bonus ciblés, mettre depuis la main.
  * Effets produits : `fromGraveyard`, `tap`, `noUntap`, `destroy`, `chooseRandomPermanent`, `takeControl`, `destroyAll`, `grantAll`, `draw`, `life`, `mana`, `exile`, `returnAllExiledWith`, `returnExiledWith`, `pumpTarget`, `handToTop`, `shuffleEventCard`, `putFromHand`, `eachDealsDamage`, `castFromHandFree`, `phaseOutProliferated`, `extraLand`, `delayedAtEnd`.
  */
-import { amount, NUM, parsePermanentFilter, permanentLabel, playerTarget } from "../effects-filters.js";
+import { amount, parsePermanentFilter, permanentLabel, playerTarget } from "../effects-filters.js";
 import { coutAuChoix, parseAdditionalCost, parseOptionalCost, reductionParCarte } from "../effects-helpers.js";
 import { knownKeyword } from "../effects-support.js";
 import { parseTriggerSentence } from "../effects-trigger.js";
 import type { Amount, Effect, PermanentFilter, TargetSpec, Who } from "../effects-types.js";
 import { parseVariableSentence, quantityOf } from "../effects-variable.js";
-import { CANT_BE_BLOCKED, keywordList, NUMBER_WORDS } from "../text.js";
+import { CANT_BE_BLOCKED, keywordList, NUMBER_WORDS, NUM } from "../text.js";
 import type { Lecture } from "./contexte.js";
 import { putHandFilter } from "./outils.js";
 

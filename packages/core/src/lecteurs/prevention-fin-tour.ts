@@ -7,10 +7,10 @@
 import { counterLabel } from "../counters.js";
 import { quantityOf } from "../effects-variable.js";
 import { parseDamageRedirect, type RedirectBy, type RedirectDest, type RedirectVictims } from "../damage-redirect.js";
-import { amount, NUM, parsePermanentFilter, permanentLabel, playerTarget } from "../effects-filters.js";
+import { amount, parsePermanentFilter, permanentLabel, playerTarget } from "../effects-filters.js";
 import { counterKind, damageTarget } from "../effects-helpers.js";
 import { type Effect, graveyardLabel, parseGraveyardTarget } from "../effects-types.js";
-import { NUMBER_WORDS } from "../text.js";
+import { NUMBER_WORDS, NUM } from "../text.js";
 import { parseSpellEffects } from "../effects.js";
 import type { Lecture } from "./contexte.js";
 import { parseKeepGroups } from "./outils.js";

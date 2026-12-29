@@ -4,13 +4,13 @@
  * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : inverser force et endurance, « becomes a N/N … creature », force et endurance de base, prolifération multiple, marqueurs déplacés ou retirés.
  * Effets produits : `switchPT`, `grantAll`, `pumpSelf`, `damageAttacked`, `token`, `animate`, `draw`, `proliferate`, `revealUntil`, `untapThisWay`, `eachPlayerTokenExiledPower`, `moveAllCounters`, `removeAllCounters`, `counterChosen`, `untapChosen`, `chooseParity`, `bounceAll`, `life`, `namedToken`, `setBasePT`.
  */
-import { amount, COLORS, NUM, parsePermanentFilter, permanentLabel, playerTarget } from "../effects-filters.js";
+import { amount, COLORS, parsePermanentFilter, permanentLabel, playerTarget } from "../effects-filters.js";
 import { parseToken } from "../effects-helpers.js";
 import { parsePumpSentence } from "../effects-pump.js";
 import { knownKeyword } from "../effects-support.js";
 import { quantityOf } from "../effects-variable.js";
 import { parseSpellEffects } from "../effects.js";
-import { ATTACKS_EACH_COMBAT, CANT_BE_BLOCKED, NUMBER_WORDS, keywordList } from "../text.js";
+import { ATTACKS_EACH_COMBAT, CANT_BE_BLOCKED, NUMBER_WORDS, keywordList, NUM } from "../text.js";
 import type { Lecture } from "./contexte.js";
 import { RE_JUSQU_A_LA_FIN_DU_TOUR_VIRGULE } from "../motifs-phrases.js";
 

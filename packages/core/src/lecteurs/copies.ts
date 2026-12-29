@@ -5,10 +5,10 @@
  * Effets produits : `untapSelf`, `copyTriggered`, `rampage`, `counterSelf`, `becomeRenowned`, `moveCounterToEvent`, `lifeForMana`, `doubleEventX`, `copyEventAbility`, `delayedCopyTriggers`, `copyStackSpell`, `copyAllOnStack`, `tokenCopyOfChosenEach`, `delayedCopyCast`, `copySpell`, `copyEventCard`, `copyExiledForOthers`, `handToBottomDraw`, `copyEach`, `copySelf`, `copyEquipped`.
  */
 import { parseSpellEffects } from "../effects.js";
-import { amount, NUM, parsePermanentFilter } from "../effects-filters.js";
+import { amount, parsePermanentFilter } from "../effects-filters.js";
 import { parseCopyExcept } from "../effects-helpers.js";
 import { knownKeyword } from "../effects-support.js";
-import { keywordList } from "../text.js";
+import { keywordList, NUM } from "../text.js";
 import { parseSpellFilter, spellLabel } from "../effects-match.js";
 import type { Lecture } from "./contexte.js";
 import { copieAuPronom } from "./copies-sorts.js";

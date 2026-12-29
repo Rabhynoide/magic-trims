@@ -5,10 +5,10 @@
  * Effets produits : `delayedTrigger`, `reanimateAttach`, `sacrificeReanimated`, `delayedManaNextMain`, `delayedNextUpkeep`, `delayedCastExiled`, `exileGraveyardCard`, `castFromGraveyardTurn`, `castGraveyardFree`, `castThatExiledFree`, `castEventCardFree`, `grantTriggerSelf`, `castTriggerThisTurn`, `grantTrigger`, `pumpTarget`, `exiledToBottom`, `donateSelfGoaded`, `grantTriggerAll`, `guessHandCard`, `draw`.
  */
 import { manaOptionsDetailed } from "../mana.js";
-import { amount, NUM, parsePermanentFilter, permanentLabel, playerTarget } from "../effects-filters.js";
+import { amount, parsePermanentFilter, permanentLabel, playerTarget } from "../effects-filters.js";
 import { type Effect, graveyardLabel, parseGraveyardTarget } from "../effects-types.js";
 import { parseSpellEffects } from "../effects.js";
-import { keywordList, selfToTilde } from "../text.js";
+import { keywordList, selfToTilde, NUM } from "../text.js";
 import { parsePermanentAbilities } from "../triggers.js";
 import { grantedTextsRead } from "../triggers-acces.js";
 import type { Lecture } from "./contexte.js";

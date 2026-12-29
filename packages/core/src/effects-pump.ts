@@ -9,12 +9,12 @@
  *
  * Essayé en dernier recours (après les motifs particuliers et `parseGroupSentence`) : aucune phrase déjà lue ne change.
  */
-import { NUM, amount, parsePermanentFilter, permanentLabel, playerTarget } from "./effects-filters.js";
+import { amount, parsePermanentFilter, permanentLabel, playerTarget } from "./effects-filters.js";
 import { knownKeyword } from "./effects-support.js";
 import type { Amount, Effect, TargetSpec } from "./effects-types.js";
 import { countOf, negate, quantityOf } from "./effects-variable.js";
 import { restrictionKeyword } from "./restrictions-combat.js";
-import { ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, blockMoreKeyword, ASSIGNS_NO_DAMAGE, ASSIGNS_TOUGHNESS, CANT_BLOCK_THIS, CANT_BE_BLOCKED_POWER_LE_2, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, CANT_BE_BLOCKED_EXCEPT_TYPE_PREFIX, ATTACKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BE_REGENERATED, CANT_BLOCK, CAN_ATTACK_DESPITE_DEFENDER, MUST_BE_BLOCKED, keywordList } from "./text.js";
+import { ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, blockMoreKeyword, ASSIGNS_NO_DAMAGE, ASSIGNS_TOUGHNESS, CANT_BLOCK_THIS, CANT_BE_BLOCKED_POWER_LE_2, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, CANT_BE_BLOCKED_EXCEPT_TYPE_PREFIX, ATTACKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BE_REGENERATED, CANT_BLOCK, CAN_ATTACK_DESPITE_DEFENDER, MUST_BE_BLOCKED, keywordList, NUM } from "./text.js";
 import { RE_SUFFIXE_QUI_CONTROLE } from "./motifs-phrases.js";
 
 const PT = "([+-])(\\d+|X)\\/([+-])(\\d+|X)";

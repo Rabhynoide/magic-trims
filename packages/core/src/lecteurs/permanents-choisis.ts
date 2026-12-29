@@ -1,3 +1,4 @@
+import { NUM } from "../text.js";
 /**
  * Permanents choisis à la résolution
  *
@@ -6,7 +7,7 @@
  * « the chosen creatures / permanents », relues par les autres lecteurs avec un groupe « … in question » (`PermanentFilter.objets` : « choisis »).
  * Effet produit en propre : `choisirPermanents`.
  */
-import { amount, NUM, parsePermanentFilter } from "../effects-filters.js";
+import { amount, parsePermanentFilter } from "../effects-filters.js";
 import type { Lecteur } from "./contexte.js";
 import { relire } from "./face-a-face.js";
 

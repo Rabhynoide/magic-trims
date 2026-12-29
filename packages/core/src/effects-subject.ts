@@ -1,3 +1,4 @@
+import { NUM } from "./text.js";
 /**
  * Normalisation du sujet joueur : « you », « target player », « each opponent », « each player », « that player »…
  * sont lus une seule fois (`Who`), puis combinés avec le verbe de la phrase (piocher, gagner / perdre des PV,
@@ -8,7 +9,7 @@
  * Cette lecture générale n'est essayée qu'en dernier (après tous les motifs particuliers) : elle ne change donc
  * jamais la lecture d'une phrase déjà comprise, elle comble seulement les combinaisons sujet × effet qui manquaient.
  */
-import { NUM, amount, neg, parsePermanentFilter, playerTarget } from "./effects-filters.js";
+import { amount, neg, parsePermanentFilter, playerTarget } from "./effects-filters.js";
 import { NAMED_TOKEN_RE, parseToken } from "./effects-helpers.js";
 import { countOf, negate, quantityOf, thisWayOf } from "./effects-variable.js";
 import { parseChezJoueur } from "./statics-decomptes.js";

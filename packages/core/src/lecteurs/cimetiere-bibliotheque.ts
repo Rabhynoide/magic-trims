@@ -6,11 +6,11 @@
  */
 import { lisibleAvantEffets } from "../effects-quantities.js";
 import { quantityOf } from "../effects-variable.js";
-import { amount, CARD_TYPE_LIST, cardTypeList, escapeRe, NUM, parseDigPicks, parsePermanentFilter, permanentLabel } from "../effects-filters.js";
+import { amount, CARD_TYPE_LIST, cardTypeList, escapeRe, parseDigPicks, parsePermanentFilter, permanentLabel } from "../effects-filters.js";
 import { parseCopyExcept, parseToken } from "../effects-helpers.js";
 import { type Amount, type Effect, type GraveyardFilter, graveyardLabel, parseGraveyardTarget } from "../effects-types.js";
 import { parseFlashClasses, parseGraveyardReplace } from "../statics.js";
-import { OPPONENT_UNTARGETABLE } from "../text.js";
+import { OPPONENT_UNTARGETABLE, NUM } from "../text.js";
 import type { Lecture } from "./contexte.js";
 import { RE_METTRE_CETTE_CARTE_SUR_LE_CHAMP } from "../motifs-phrases.js";
 

@@ -5,7 +5,7 @@
  * Déplacement pur du code de `effects.ts` (issue #465) : aucun changement de lecture.
  */
 import { chosenSourceOf } from "../damage-redirect.js";
-import { amount, NUM, parsePermanentFilter, permanentLabel, playerTarget } from "../effects-filters.js";
+import { amount, parsePermanentFilter, permanentLabel, playerTarget } from "../effects-filters.js";
 import { damageTarget } from "../effects-helpers.js";
 import { offsetTargets, parseSpellFilter, spellLabel } from "../effects-match.js";
 import type { Amount, ChosenSource, Effect, PreventBy, PreventTo, SpellEffects, TargetSpec, ThisWay } from "../effects-types.js";
@@ -13,7 +13,7 @@ import type { CastAltKind } from "../effects-types-condition.js";
 import type { ConditionDessus } from "../effects-types-effets-9.js";
 import { parseSpellEffects } from "../effects.js";
 import { quantityOf } from "../effects-variable.js";
-import { NUMBER_WORDS, selfToTilde } from "../text.js";
+import { NUMBER_WORDS, selfToTilde, NUM } from "../text.js";
 import { parsePermanentAbilities } from "../triggers.js";
 import { normaliserVotesEtDes } from "./votes-des-salles.js";
 import { splitSentencesOutsideQuotes, villainSplit } from "./outils.js";

@@ -1,3 +1,4 @@
+import { NUM } from "../text.js";
 /**
  * « Remove … counters from … » (122.1) : lecture commune, en trois parties lues à part
  *
@@ -10,7 +11,7 @@
  * Effets produits : `retirerMarqueurs`, `mayPayCost`.
  */
 import { resolutionCostOf } from "../activated.js";
-import { amount, NUM, parsePermanentFilter, permanentLabel } from "../effects-filters.js";
+import { amount, parsePermanentFilter, permanentLabel } from "../effects-filters.js";
 import type { Amount, Effect, TargetSpec } from "../effects-types.js";
 import type { SourceDeMarqueurs } from "../effects-types-effets-10.js";
 import { parseSpellEffects } from "../effects.js";
