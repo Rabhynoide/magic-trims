@@ -54,6 +54,12 @@ export interface TargetSpec {
   targetsYouPlayer?: boolean;
   /** Keep Safe : « target spell that targets a permanent you control » (l'une des cibles est un permanent du lanceur sur le champ de bataille). */
   targetsYourPermanent?: boolean;
+  /** Diplomatic Escort, Hydromorph Guardian : « target spell that targets a creature you control » (l'une des cibles est un permanent de ce filtre) ; `source` : « that targets this creature » (Mistfolk). */
+  viseParmi?: PermanentFilter | "source";
+  /** Rix Maadi Guildmage : « target player who lost life this turn » ; Wicked Akuba : « dealt damage by ~ this turn ». */
+  joueurSi?: "aPerduDesPv" | "blesseParSource";
+  /** Keeper of the Mind : « target opponent who has at least two more cards in hand than you do as you activate this ability » : `serment` comparé à toi, d'au moins cet écart, en activant seulement. */
+  sermentDeToi?: number;
   /** Radiant Performer : « target spell or ability that targets only a single permanent or player » (une seule cible, permanent ou joueur). */
   onlyPermanentOrPlayer?: boolean;
   /** Reunion of the House : « any number of target creature cards with total power 10 or less » (force totale des cibles de cette spécification). */

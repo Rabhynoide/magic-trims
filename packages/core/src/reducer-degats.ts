@@ -15,6 +15,7 @@ import { applyEphemeresEffect } from "./spell-exec/ephemeres-et-rituels.js";
 import { applyLancementEffect } from "./spell-exec/lancement.js";
 import { applyBlessuresDeCombatEffect } from "./spell-exec/blessures-de-combat.js";
 import { applyDeCetteFaconEffect, suiteDeRegeneration } from "./spell-exec/de-cette-facon.js";
+import { applyActiveesEffect } from "./spell-exec/activees.js";
 import { applyCouleursEffect } from "./spell-exec/couleurs.js";
 import { applyEntretienEffect } from "./spell-exec/entretien.js";
 import { applyEquipementEffect } from "./spell-exec/equipement.js";
@@ -275,12 +276,16 @@ function infliger(g: GameState, sourceName: string, t: Target, raw: number, from
     emit(g, { type: "playerDamaged", playerId: t.id, amount });
     return amount;
   }
-  const card = (g.cards[t.id] && editCard(g, t.id));
+  let card = (g.cards[t.id] && editCard(g, t.id));
   if (!card || card.zone !== "battlefield") return 0;
   // 120.4a, 120.10 : le surplus au-delà des blessures mortelles, de la loyauté ou de la défense (le plus grand si plusieurs s'appliquent).
   const seuil = mortelles(g, card, mots.includes("Deathtouch"));
   if (seuil !== Infinity) V.excessDamage += Math.max(0, amount - seuil);
-  if (card.hasLoyalty) card.counters["loyalty"] = Math.max(0, (card.counters["loyalty"] ?? 0) - amount);
+  // 120.3c : les blessures retirent des marqueurs de loyauté (Chandra, Fire Artisan le voit).
+  if (card.hasLoyalty) {
+    removeCounters(g, card, "loyalty", amount);
+    card = editCard(g, card.instanceId);
+  }
   if (card.hasDefense) card.counters["défense"] = Math.max(0, (card.counters["défense"] ?? 0) - amount);
   if (isCreature(g, card)) {
     // 120.3d / 120.3e : les marqueurs -1/-1 de l'infection et de la flétrissure sont mis par le contrôleur de la source (Vorinclex, Monstrous Raider).
@@ -695,7 +700,7 @@ export function createRoleTokens(g: GameState, owner: PlayerState, role: string,
 
 
 /** Les familles d'effets, essayées dans l'ordre ; chacune ignore les effets qui ne sont pas les siens. */
-export const EFFECT_FAMILIES: ((c: EffectContext, effect: Effect) => boolean)[] = [applyLancementEffect, applyEphemeresEffect, applyEffetsIsoles, applyEquipementEffect, applyCiblesFacultativesEffect, applyNomsEffect, applyDesEtPiecesEffect, applyChapitresEffect, applyTypesCreatureEffect, applyDevientCopieEffect, applyRetraitMarqueursEffect, applyEnPlusEffect, applySuitesDObjetEffect, applyVotesDesSallesEffect, applyChoixTableEffect, applyDessusEffect, applyFouilleEffect, applyRetraitEffect, applyBibliothequeEffect, applyLancerJouerEffect, applyCopiesEffect, applyJetonsCopiesEffect, applyJetonsMarqueursEffect, applyManaEffect, applyBlessuresVieEffect, applyModificationsEffect, applyTourCombatEffect, applyRemplacementsEffect, applyPeutPayerEffect, applyDefausseEffect, applyEntretienEffect, applyCouleursEffect, applyAttaqueEffect, applyBlessuresDeCombatEffect, applyDeCetteFaconEffect];
+export const EFFECT_FAMILIES: ((c: EffectContext, effect: Effect) => boolean)[] = [applyLancementEffect, applyEphemeresEffect, applyEffetsIsoles, applyEquipementEffect, applyCiblesFacultativesEffect, applyNomsEffect, applyDesEtPiecesEffect, applyChapitresEffect, applyTypesCreatureEffect, applyDevientCopieEffect, applyRetraitMarqueursEffect, applyEnPlusEffect, applySuitesDObjetEffect, applyVotesDesSallesEffect, applyChoixTableEffect, applyDessusEffect, applyFouilleEffect, applyRetraitEffect, applyBibliothequeEffect, applyLancerJouerEffect, applyCopiesEffect, applyJetonsCopiesEffect, applyJetonsMarqueursEffect, applyManaEffect, applyBlessuresVieEffect, applyModificationsEffect, applyTourCombatEffect, applyRemplacementsEffect, applyPeutPayerEffect, applyDefausseEffect, applyEntretienEffect, applyCouleursEffect, applyAttaqueEffect, applyActiveesEffect, applyBlessuresDeCombatEffect, applyDeCetteFaconEffect];
 
 
 /** Undead Alchemist (614.1a) : le joueur meule `n` cartes à la place des blessures (701.17a), au moment de l'événement remplacé. */

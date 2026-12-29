@@ -7,6 +7,7 @@
  * reconnaît à la résolution ; le reste est rappelé dans le journal. Une
  * capacité de mana (« Add … ») se résout tout de suite, sans la pile.
  */
+import { reecrireCout, sacrificeAuChoix } from "./lecteurs/activees.js";
 import { type EnsembleDeCout, lireListeASacrifier } from "./couts-ensembles.js";
 import { lireRestrictions, type QuandActiver } from "./restrictions-activation.js";
 import { lireCapaciteDuDonneur, nommeLeDonneur } from "./donneur.js";
@@ -88,6 +89,8 @@ export interface ActivationCost {
   sacrificeX?: boolean;
   /** « Sacrifice another creature », « four other artifact creatures » : la source n'est pas parmi les permanents choisis. Sans lui, elle peut l'être (« Sacrifice ten nonland permanents », Bolas's Citadel). */
   sacrificeOther?: boolean;
+  /** Elite Headhunter : « Sacrifice another creature or an artifact » : la source ne peut être sacrifiée que si elle remplit ce filtre (celui sans « another »). */
+  sacrificeSoi?: PermanentFilter;
   /** « Exile this Vehicle and four other artifact creatures… » (Mechtitan Core) : les permanents choisis (`sacrifice`) sont exilés, pas sacrifiés, et liés à la source. */
   sacrificeExile?: boolean;
   /** « Return a Forest you control to its owner's hand » (Quirion Ranger) : le permanent choisi (`sacrifice`) retourne dans la main de son propriétaire au lieu d'être sacrifié. */
@@ -538,6 +541,12 @@ function parseActivationCost(text: string): ActivationCost | null {
       cost.tapOthers = { count: w === "a" || w === "an" ? 1 : ({ eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20 } as Record<string, number>)[w] ?? NUMBER_WORDS[w] ?? parseInt(w, 10), untap: true, filter: { ...filter, controller: "you", state: "tapped" } };
     }
     else if ((m = /^sacrifice (a|an|another) (.+)$/i.exec(part))) {
+      const auChoix = sacrificeAuChoix(part);
+      if (auChoix) {
+        cost.sacrifice = auChoix.filtre;
+        cost.sacrificeSoi = auChoix.soi;
+        continue;
+      }
       const filter = filtreAttacheASource(m[2]!) ?? parsePermanentFilterText(m[2]!);
       if (!filter) return null;
       cost.sacrifice = { ...filter, controller: "you" };
@@ -547,7 +556,7 @@ function parseActivationCost(text: string): ActivationCost | null {
       if (!filter) return null;
       cost.sacrifice = { ...filter, controller: "you" };
       cost.sacrificeAny = true;
-    } else if ((m = /^sacrifice (two|three|four|five|six|seven|eight|nine|ten) (other )?(.+)$/i.exec(part))) {
+    } else if ((m = /^sacrifice (two|three|four|five|six|seven|eight|nine|ten|thirteen) (other )?(.+)$/i.exec(part))) {
       // Metalwork Colossus : « Sacrifice two artifacts » ; Eldrazi Ravager : « Sacrifice two Eldrazi » (pluriel invariable) ; Falkenrath Forebear : « Sacrifice two Blood tokens ».
       // Voldaren Pariah : « Sacrifice three other creatures » (la source n'en fait pas partie).
       // « two Blood tokens » : le sous-type, en jeton.
@@ -557,7 +566,7 @@ function parseActivationCost(text: string): ActivationCost | null {
       const filter = jetons ? { ...lu, token: true } : lu;
       cost.sacrifice = { ...filter, controller: "you" };
       if (m[2]) cost.sacrificeOther = true;
-      cost.sacrificeCount = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 }[m[1]!.toLowerCase()]!;
+      cost.sacrificeCount = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, thirteen: 13 }[m[1]!.toLowerCase()]!;
     } else return null;
   }
   return cost;
@@ -612,7 +621,7 @@ export function resolutionCostOf(text: string): ResolutionCost | null {
       continue;
     }
     const c = parseActivationCost(part.charAt(0).toUpperCase() + part.slice(1));
-    if (!c || c.lifeHalf || c.discardSameName || c.discardEnsemble || c.sacrificeEnsemble || c.mana || c.tap || c.loyalty !== undefined || c.loyaltyX || c.sacrificeSelf || c.exert || c.exileSelf || c.discardSelf || c.libraryBottomSelf || c.fromGraveyard || c.fromHand || c.craft || c.crew !== undefined || c.station || c.untapSelf || c.unattachSelf || c.energyX || c.lifeCommanderColors || c.revealSecretPlayer || c.discardRandom || c.discardToTop || c.discardToExile || c.mill || c.exileTopLibrary || c.exileTopGraveyard || c.discardHand || c.discardX || c.sacrificeExile || c.sacrificeReturn || c.sacrificeAny || c.sacrificeX || c.lifeX || c.returnSelf || c.revealCards || c.tapOthers?.countX || c.removeCountersAmong?.countX || c.exileFromGraveyard?.countX || c.removeCounter?.any || (c.removeCountersAmong && !c.removeCountersAmong.soi)) return null;
+    if (!c || c.lifeHalf || c.discardSameName || c.discardEnsemble || c.sacrificeSoi || c.sacrificeEnsemble || c.mana || c.tap || c.loyalty !== undefined || c.loyaltyX || c.sacrificeSelf || c.exert || c.exileSelf || c.discardSelf || c.libraryBottomSelf || c.fromGraveyard || c.fromHand || c.craft || c.crew !== undefined || c.station || c.untapSelf || c.unattachSelf || c.energyX || c.lifeCommanderColors || c.revealSecretPlayer || c.discardRandom || c.discardToTop || c.discardToExile || c.mill || c.exileTopLibrary || c.exileTopGraveyard || c.discardHand || c.discardX || c.sacrificeExile || c.sacrificeReturn || c.sacrificeAny || c.sacrificeX || c.lifeX || c.returnSelf || c.revealCards || c.tapOthers?.countX || c.removeCountersAmong?.countX || c.exileFromGraveyard?.countX || c.removeCounter?.any || (c.removeCountersAmong && !c.removeCountersAmong.soi)) return null;
     // Biting-Palm Ninja, Leatherhead : « remove a counter from it » (n'importe quelle sorte).
     if (c.removeCountersAmong) {
       if (out.removeCounter) return null;
@@ -920,7 +929,8 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
   if (!m) return null;
   const costText = m[1]!.trim();
   if (/^(When|Whenever|At|As|If)\b/i.test(costText)) return null;
-  const cost = parseActivationCost(costText);
+  const redit = reecrireCout(costText);
+  const cost = parseActivationCost(costText) ?? (redit ? parseActivationCost(redit) : null);
   if (!cost) return null;
   if (cost.loyalty !== undefined && !isPlaneswalker) return null;
   let body = m[2]!.trim();
@@ -1107,6 +1117,11 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
     : cost.removeCounter?.min1 ? body.replace(/^Add that much \{([WUBRGC])\}/i, "Add X {$1}") : cost.revealCards ? body.replace(/\b(?:the number of )?cards? revealed this way\b/gi, "the amount of cost paid") : body;
   let effects = parseSpellEffects(cost.sacrificeSelf ? corps.replace(/^(?:[^—]+ — )?It deals damage equal to its (power|toughness) /i, "~ deals damage equal to its $1 ") : corps, "~");
   // « Regenerate enchanted creature », « Return enchanted creature to its owner's hand » : l'hôte lu comme l'objet de l'événement.
+  // Goblin Skycutter, Fire Nation Turret, The Filigree Sylex : « Sacrifice ~: It deals … » : au début du corps, « it » est la source.
+  if (effects.unknown.length > 0 && /^(?:It|He|She) (?:deals|gains|gets) /.test(corps)) {
+    const relu = parseSpellEffects(corps.replace(/^(?:It|He|She) /, "~ "), "~");
+    if (relu.unknown.length === 0) effects = relu;
+  }
   if (effects.unknown.length > 0) effects = relireSurLHote(corps, (texte) => ({ effects: parseSpellEffects(texte, "~") }))?.effects ?? effects;
   // The Guardian of Forever : « Sacrifice another nontoken creature: Return that card … » : une capacité activée n'a pas de carte d'événement (la carte sacrifiée n'est pas suivie).
   if (effects.effects.some((e) => e.type === "eventCardToHandAtEnd" && e.toBattlefield)) {
@@ -1114,7 +1129,7 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
     effects.unknown.push(body);
   }
   // Canalisation (« Discard this card ») : depuis la main.
-  const zone = cost.discardSelf || cost.fromHand || effects.effects.some((e) => e.type === "putSelfFromHand") ? (effects.effects.some((e) => e.type === "putSelfFromHand" && e.from === "command") ? "command" : "hand") : cost.fromGraveyard || effects.effects.some((e) => (e.type === "returnSelf" && !e.anyZone) || e.type === "returnSelfToBattlefield") ? "graveyard" : "battlefield";
+  const zone = cost.discardSelf || cost.fromHand || effects.effects.some((e) => e.type === "putSelfFromHand") ? (effects.effects.some((e) => e.type === "putSelfFromHand" && e.from === "command") ? "command" : "hand") : cost.fromGraveyard || effects.effects.some((e) => (e.type === "returnSelf" && !e.anyZone) || e.type === "returnSelfToBattlefield" || (e.type === "duCimetiereVersBibliotheque" && !e.melange)) ? "graveyard" : "battlefield";
   const zoneLue = reste?.zone ?? (effects.effects.some((e) => e.type === "returnSelfToBattlefield" && e.depuisExil) ? "exile" as const : undefined) ?? (activateIf?.kind === "selfSuspended" ? "exile" : undefined) ?? zone;
   // Capacité de mana (605.1a) : elle peut ajouter du mana, n'a pas de cible et n'est pas une capacité de loyauté. Un effet en plus
   // (Ancient Tomb : « This land deals 2 damage to you ») ne change rien : la capacité ne passe pas par la pile (605.3b) et tout s'applique à l'activation.

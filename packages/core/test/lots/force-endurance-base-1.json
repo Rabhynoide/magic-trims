@@ -1,7 +1,7 @@
 {
  "lot": "force-endurance-base-1",
  "titre": "Force et endurance de base, lot 1",
- "moteur": 257,
+ "moteur": 321,
  "cartes": [
   {
    "carte": {
@@ -187,19 +187,16 @@
        "oncePerTurn": false,
        "mana": false,
        "equip": false,
-       "activateIf": {
-        "kind": "count",
-        "count": {
-         "kind": "permanents",
-         "filter": {
-          "types": [
-           "planeswalker"
-          ],
-          "whose": "you",
-          "subtype": "Oko"
-         }
+       "ifControls": {
+        "filter": {
+         "types": [
+          "planeswalker"
+         ],
+         "notTypes": [],
+         "subtype": "Oko",
+         "controller": "you"
         },
-        "min": 1
+        "atLeast": 1
        }
       }
      ],

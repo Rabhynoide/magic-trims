@@ -1,7 +1,7 @@
 {
  "lot": "sagas-1",
  "titre": "Sagas, lot 1",
- "moteur": 313,
+ "moteur": 320,
  "cartes": [
   {
    "carte": {
@@ -5144,8 +5144,9 @@
           "effects": {
            "targets": [
             {
-             "label": "joueur ou planeswalker",
+             "label": "adversaire ou planeswalker",
              "player": true,
+             "opponent": true,
              "permanent": {
               "types": [
                "planeswalker"

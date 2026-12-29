@@ -30,6 +30,7 @@ import { type EffectPart22 } from "./effects-types-effets-22.js";
 import { type EffectPart23 } from "./effects-types-effets-23.js";
 import { type EffectPart24 } from "./effects-types-effets-24.js";
 import { type EffectPart25 } from "./effects-types-effets-25.js";
+import { type EffectPart27 } from "./effects-types-effets-27.js";
 import { type EffectPart20 } from "./effects-types-effets-20.js";
 
 export type EffectPart8 =
@@ -123,7 +124,7 @@ export type EffectPart8 =
   /** Magnetic Mountain, Mudslide, Thelon's Curse : « that player may choose any number of tapped … creatures they control and pay {N} for each creature chosen this way. If the player does, untap those creatures. » (le joueur de l'événement choisit et paie ; `cost` : le coût par créature). */
   | { type: "untapPaying"; filter: PermanentFilter; cost: string }
   /** Jeton prédéfini : Treasure, Food, Clue, Blood, Vibranium. */
-  | { type: "namedToken"; name: string; count: Amount; tapped: boolean; who?: Who; /** My Wealth Will Bury You : « If they control fewer than four …, create four Treasure tokens instead » : au moins ce nombre. */ atLeast?: number; /** Tireless Provisioner : « create a Food token or a Treasure token » (le joueur choisit à la résolution). */ orName?: string; /** The Third Doctor : « create your choice of a Clue token, a Food token, or a Treasure token ». */ orNames?: string[] }
+  | { type: "namedToken"; name: string; /** Witch's Oven : « if the sacrificed creature's toughness was 4 or greater, create two Food tokens instead ». */ siSacrifiee?: { endurance: number; nombre: number }; count: Amount; tapped: boolean; who?: Who; /** My Wealth Will Bury You : « If they control fewer than four …, create four Treasure tokens instead » : au moins ce nombre. */ atLeast?: number; /** Tireless Provisioner : « create a Food token or a Treasure token » (le joueur choisit à la résolution). */ orName?: string; /** The Third Doctor : « create your choice of a Clue token, a Food token, or a Treasure token ». */ orNames?: string[] }
   /**
    * Rôles (111.10j-r, 303.7) : « Create a Wicked Role token attached to up to one target creature you control » (Witch's Mark).
    * `host` : l'hôte du jeton Aura : une cible (indice), « it / that creature » (la créature de l'événement, sinon la source : Cursed Courtier),
@@ -275,7 +276,7 @@ export type EffectPart8 =
   /** TARDIS : « the next spell you cast this turn has cascade » (capacité retardée « quand tu lances ton prochain sort », comme une cascade). */
   | { type: "nextSpellCascade"; /** Bigger on the Inside : « The next spell they cast this turn has cascade » : le joueur visé (n° de cible). */ player?: number }
   /** « The next spell you cast this turn has improvise » (Archway of Innovation), « can't be countered » (Mistrise Village). */
-  | { type: "nextSpellGrant"; grant: "Improvise" | "Can't be countered" | "Storm"; /** Storm, Force of Nature : « the next instant or sorcery spell » : un sort de l'un de ces types. */ types?: string[] }
+  | { type: "nextSpellGrant"; grant: "Improvise" | "Can't be countered" | "Storm" | "Cascade" | "Convoke"; /** Dark Apostle : « the next noncreature spell ». */ notTypes?: string[]; /** Storm, Force of Nature : « the next instant or sorcery spell » : un sort de l'un de ces types. */ types?: string[] }
   /** Glimpse of Nature : « Whenever you cast a creature spell this turn, draw a card » (capacité retardée qui se répète jusqu'à la fin du tour). */
   /** `once` : « When you next cast … this turn » (Yuna, Grand Summoner) : une seule fois, au lieu de chaque sort du tour. */
   | { type: "castTriggerThisTurn"; types: string[]; text: string; once?: boolean; /** Narset Transcendent : « from your hand » : seulement un sort lancé depuis la main. */ fromHand?: boolean }
@@ -444,4 +445,4 @@ export interface FiltreLancerGratuit {
 }
 
 
-export type EffectBase = EffectPart1 | EffectPart2 | EffectPart3 | EffectPart4 | EffectPart5 | EffectPart6 | EffectPart7 | EffectPart8 | EffectPart9 | EffectPart10 | EffectPart11 | EffectPart12 | EffectPart13 | EffectPart14 | EffectPart15 | EffectPart16 | EffectPart17 | EffectPart18 | EffectPart19 | EffectPart20 | EffectPart21 | EffectPart22 | EffectPart23 | EffectPart24 | EffectPart25;
+export type EffectBase = EffectPart1 | EffectPart2 | EffectPart3 | EffectPart4 | EffectPart5 | EffectPart6 | EffectPart7 | EffectPart8 | EffectPart9 | EffectPart10 | EffectPart11 | EffectPart12 | EffectPart13 | EffectPart14 | EffectPart15 | EffectPart16 | EffectPart17 | EffectPart18 | EffectPart19 | EffectPart20 | EffectPart21 | EffectPart22 | EffectPart23 | EffectPart24 | EffectPart25 | EffectPart27;
