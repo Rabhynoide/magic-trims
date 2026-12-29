@@ -91,6 +91,15 @@ function coutSimple(t: string, objet: Objet, derniere: number): ResolutionCost |
     const main = /^return$/i.test(m[1]!);
     return { text: `${main ? "renvoyer en main" : "exiler"} ${pluriel(count, permanentLabel(filter))}`, permanentsVers: { filter, count, vers: main ? "hand" : "exile", ...(m[4] || /^another$/i.test(m[2]!) ? { another: true } : {}) } };
   }
+  if ((m = /^(?:(exile|reveal) an? ((?:\S+ )*?)card from your hand|exile an? ((?:\S+ )*?)card from a graveyard)$/i.exec(t))) {
+    const mots = (m[2] ?? m[3] ?? "").trim();
+    const filter = mots ? filtreDe(mots) : undefined;
+    if (filter === null) return null;
+    const quoi = `une carte${filter ? ` (${permanentLabel(filter)})` : ""}`;
+    const objetDuCout = filter ? { filter } : {};
+    if (!m[1]) return { text: `exiler ${quoi} d'un cimetière`, exilerDUnCimetiere: objetDuCout };
+    return /^exile$/i.test(m[1]) ? { text: `exiler ${quoi} de sa main`, exilerDeLaMain: objetDuCout } : { text: `révéler ${quoi} de sa main`, revelerDeLaMain: objetDuCout };
+  }
   if ((m = /^(?:return (an? .+?|a) card from your graveyard to your hand|put (an? .+?|a) card from your graveyard on the bottom of your library)$/i.exec(t))) {
     const quoi = (m[1] ?? m[2]!).replace(/^an? ?/i, "");
     const filter = parseGraveyardTarget(`target ${quoi ? `${quoi} ` : ""}card from your graveyard`);

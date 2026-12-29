@@ -1158,6 +1158,8 @@ export function moveCardTo(
     delete card.snowSpentCast;
     delete card.originSpentCast;
     delete card.attackedTurn;
+    delete card.bloqueTour;
+    delete card.bloqueeTour;
   }
   if (from === "stack" && to !== "stack") (delete card.exileOnResolveWith, delete card.exileOnResolveRetour);
   if ((from === "exile" || from === "graveyard") && to !== from) {

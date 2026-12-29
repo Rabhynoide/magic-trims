@@ -969,7 +969,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       break;
     case "sautePhase":
       for (const p of whoOf(effect.who)) {
-        (p.sautsPhase ??= []).push({ quoi: effect.quoi, ...(effect.quand === "ceTour" ? { tour: g.turn.number } : effect.quand ? { tour: "prochain" as const, toutes: true as const } : {}) });
+        (p.sautsPhase ??= []).push({ quoi: effect.quoi, ...(effect.quand === "ceTour" ? { tour: g.turn.number, ...(effect.toutes ? { toutes: true as const } : {}) } : effect.quand ? { tour: "prochain" as const, toutes: true as const } : {}) });
         log(g, null, `${p.name} sautera ${effect.quand === "prochainTour" ? "toutes les phases de combat de son prochain tour" : `sa prochaine ${NOM_PHASE[effect.quoi]}${effect.quand ? " de ce tour" : ""}`}.`);
       }
       break;

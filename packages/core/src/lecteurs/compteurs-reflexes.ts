@@ -273,7 +273,7 @@ export function lireCompteursReflexes(c: Lecture): boolean {
     // « When you do, attach it to target creature » : « it » est le jeton Équipement créé par la phrase d'avant, pas la source.
     const jetonNomme = before?.type === "customArtifactToken" && before.subtype === "Equipment" && /^attach it to /i.test(m[1]!) ? before.name : undefined;
     if (jetonNomme) body.effects = body.effects.map((e) => (e.type === "attach" ? { ...e, type: "attachEventTo" as const } : e));
-    result.effects.push({ type: "reflexive", ...(jetonNomme ? { jetonNomme } : {}), effects: { targets: body.targets, effects: body.effects, ...(body.modes ? { modes: body.modes } : {}), unknown: [] }, ...(before?.type === "exileSelfPermanent" || before?.type === "payEnergy" || before?.type === "mayPayCost" || before?.type === "peutReveler" || before?.type === "retirerMarqueurs" ? { afterCost: true } : {}), ...(optional ? { optional: true as const } : {}), ...(ifSelfCounters ? { ifSelfCounters } : {}) });
+    result.effects.push({ type: "reflexive", ...(jetonNomme ? { jetonNomme } : {}), effects: { targets: body.targets, effects: body.effects, ...(body.modes ? { modes: body.modes } : {}), unknown: [] }, ...(before?.type === "exileSelfPermanent" || before?.type === "sacrificeSelf" || before?.type === "payEnergy" || before?.type === "mayPayCost" || before?.type === "peutReveler" || before?.type === "retirerMarqueurs" ? { afterCost: true } : {}), ...(optional ? { optional: true as const } : {}), ...(ifSelfCounters ? { ifSelfCounters } : {}) });
     result.unknown.push(...body.unknown);
     return true;
   }

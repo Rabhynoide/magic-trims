@@ -582,7 +582,7 @@ export function lireDessus(c: Lecture): boolean {
         c.result.targets.splice(cibles);
         return illisible();
       }
-      ajouter(c, effets.map((e): Effect => (e.ifTop ? e : Object.assign({}, e, { ifTop: cond.cond }))));
+      ajouter(c, effets.map((e): Effect => (e.ifTop ? e : ({ ...(e as object), ifTop: cond.cond } as Effect))));
       c.condDessus = { index: c.index, cond: cond.cond, ...(sujet ? { sujet } : {}) };
       return true;
     }

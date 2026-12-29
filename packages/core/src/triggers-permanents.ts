@@ -20,6 +20,7 @@ import { grantedTextsRead } from "./triggers-acces.js";
 import { parseTantQue } from "./statics-tant-que.js";
 import { relireSurLHote } from "./hote-evenement.js";
 import { parseStatiqueHote } from "./statics-hote.js";
+import { coutParAge } from "./lecteurs/entretien.js";
 import { RE_SORTIE_DU_CHAMP_DE_BATAILLE } from "./motifs-phrases.js";
 
 /** Capacités (déclenchées, activées, statiques) d'une face de permanent. */
@@ -323,6 +324,21 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ifUntapped: false,
         optional: false,
         unless: { payer: "you", perAge: true, ...(cumulative[1] ? { mana: cumulative[1] } : cumulative[3] ? { pieces: 1 } : { life: parseInt(cumulative[2]!, 10) }) },
+      });
+      continue;
+    }
+    const autreCout = /^Cumulative upkeep(?: |—)(.+)$/i.exec(tilde);
+    // « {W} or {U} » (Jötun Owl Keeper) : un symbole hybride, choisi à chaque paiement (702.24a).
+    const auChoix = autreCout && /^\{([WUBRG])\} or \{([WUBRG])\}\.?$/.exec(autreCout[1]!);
+    const parAge = autreCout && !auChoix ? coutParAge(autreCout[1]!) : null;
+    if (auChoix || parAge) {
+      result.triggers.push({
+        text: line,
+        condition: { on: "step", step: "upkeep", whose: "you" },
+        effects: { targets: [], effects: [parAge ? { type: "entretienCumulatif", cout: parAge } : { type: "sacrificeSelf" }], unknown: [] },
+        ifUntapped: false,
+        optional: false,
+        ...(auChoix ? { unless: { payer: "you", perAge: true, mana: `{${auChoix[1]!}/${auChoix[2]!}}` } } : {}),
       });
       continue;
     }

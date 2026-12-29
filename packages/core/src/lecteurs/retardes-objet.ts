@@ -14,12 +14,12 @@ import { parsePermanentAbilities } from "../triggers.js";
 const REFERENT = /(?<!\w)(~|this (?:creature|artifact|permanent|enchantment|land|aura|equipment|vehicle|card)|it|that (?:token|creature|card|permanent)|the token|those (?:tokens|creatures|cards|permanents|lands)|the (?:[A-Z][a-z]+ )?tokens|them|each of them)(?!\w)/i;
 /** Effets dont l'objet est noté pour l'effet suivant (jeton créé, carte revenue, copie) : « it » les désigne. */
 const NOTE = new Set(["token", "copyTarget", "copyEventCard", "copySelf", "copyEach", "copyEquipped", "jetonsCopies", "returnSelfToBattlefield", "fromGraveyard", "returnEventCard", "populate", "returnCards"]);
-const QUAND = "at the beginning of (?:the|your) next (?:end|cleanup) step|at (?:this turn's next )?end of combat";
+const QUAND = "at the beginning of (?:the|your) next (?:end|cleanup) step|at the beginning of (?:your|their|the) next upkeep|at (?:this turn's next )?end of combat";
 
 type Retarde = Extract<Effect, { type: "delayedObject" }>;
 type Etape = Retarde["step"];
-const etapeDe = (when: string): Etape => (/end of combat/i.test(when) ? "endCombat" : /cleanup/i.test(when) ? "cleanup" : /your next end step/i.test(when) ? "yourEnd" : "end");
-const INTROS: Record<Etape, string> = { endCombat: "At end of combat", cleanup: "At the beginning of the cleanup step", yourEnd: "At the beginning of the end step", end: "At the beginning of the end step" };
+const etapeDe = (when: string): Etape => (/end of combat/i.test(when) ? "endCombat" : /cleanup/i.test(when) ? "cleanup" : /your next end step/i.test(when) ? "yourEnd" : /upkeep/i.test(when) ? (/your next/i.test(when) ? "yourUpkeep" : /their next/i.test(when) ? "ownerUpkeep" : "upkeep") : "end");
+const INTROS: Record<Etape, string> = { endCombat: "At end of combat", cleanup: "At the beginning of the cleanup step", yourEnd: "At the beginning of the end step", end: "At the beginning of the end step", yourUpkeep: "At the beginning of your upkeep", ownerUpkeep: "At the beginning of your upkeep", upkeep: "At the beginning of your upkeep" };
 
 /** L'effet de la phrase `s` (sans le point final), ou `null` : `precedents` : les effets qui la précèdent, le dernier est `prev` (l'objet qu'il note est celui que « it » désigne), `targetCount` le nombre de cibles déjà lues (« it » ne peut être l'objet de l'événement que sans cible : sinon il peut désigner une cible que `prev` ne porte pas). */
 export function lireRetardesObjet(s: string, precedents: Effect[], cardName: string, targetCount: number, suivante?: string): (Extract<Effect, { type: "delayedObject" }> & { phraseSuivante?: true }) | null {
@@ -139,6 +139,8 @@ export function lireRetardesSuite(s: string, effects: Effect[], cardName: string
   // Les phrases qui suivent, tant qu'elles dépendent de la capacité retardée.
   let n = 0;
   while (n < Math.min(2, suivantes.length) && /^(?:if you (?:do|don't|lose|win)|when you do|otherwise|the token enters)\b/i.test(suivantes[n]!)) n++;
+  // Obzedat : « return it to the battlefield … at the beginning of your next upkeep. It gains haste. » : le permanent revenu, pas la carte encore en exil.
+  if (n === 0 && /^(?:return|put) .+ (?:to|onto) the battlefield\b/i.test(corps) && /^(?:it|that creature|that permanent) gains haste\b/i.test(suivantes[0] ?? "")) n = 1;
   for (let k = n; k >= 0; k--) {
     const texte = [corps, ...suivantes.slice(0, k).map((p) => p.replace(/\.$/, ""))].join(". ");
     if (of && OBJETS.test(texte)) {

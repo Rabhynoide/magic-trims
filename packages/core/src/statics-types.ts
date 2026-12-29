@@ -276,6 +276,8 @@ export type StaticAbility =
   | { kind: "entersPrepared" }
   /** 103.6, Chancellor of the Annex : « You may reveal this card from your opening hand. If you do, when each opponent casts their first spell of the game, counter that spell unless that player pays {1}. » */
   | { kind: "openingHandReveal"; unlessMana: string }
+  /** Chancellor of the Forge, Devourer of Destiny (103.6) : « If you do, at the beginning of the first / your first upkeep, … ». */
+  | { kind: "openingHandUpkeep"; corps: string; tien?: true }
   /** 103.6a, Leyline of Sanctity : « If this card is in your opening hand, you may begin the game with it on the battlefield. » */
   | { kind: "openingHandBattlefield"; /** Gemstone Caverns : « and you're not the starting player ». */ notStarting?: boolean; /** « with a luck counter on it ». */ counter?: string; /** « If you do, exile a card from your hand. » */ exileFromHand?: boolean }
   /**
@@ -1304,6 +1306,32 @@ export type ConditionFinDeTour =
   /** High Score : vous contrôlez une créature dont aucune autre ne dépasse la force. */
   | { kind: "laPlusForte" };
 
+/** Conditions de `conditions-entretien.ts` (« At the beginning of … upkeep, if … »). */
+export type ConditionEntretien =
+  /** « if you lost life last turn » : la condition « this turn », vue à la fin du tour précédent (`GameState.tourPasse`). */
+  | { kind: "tourPrecedent"; cond: StaticCondition }
+  /** Marchesa, Resolute Monarch : aucune blessure de combat depuis votre dernier tour. */
+  | { kind: "sansBlessureDepuis" }
+  /** « more lands than each other player ». */
+  | { kind: "seulEnTete"; filtre: PermanentFilter }
+  /** « ~ is prepared ». */
+  | { kind: "preparee" }
+  /** Abzan Beastmaster : aucune créature n'a plus d'endurance que l'une des vôtres. */
+  | { kind: "laPlusEndurante" }
+  /** Mask of Intolerance : types de terrain de base parmi vos terrains. */
+  | { kind: "typesDeBase"; min: number }
+  /** Happily Ever After : types de carte parmi vos permanents et les cartes de votre cimetière. */
+  | { kind: "typesEnTout"; min: number }
+  /** Tovolar : « three or more Wolves and/or Werewolves ». */
+  | { kind: "nombreControle"; filtre: PermanentFilter; min: number }
+  | { kind: "bibliothequeVide" }
+  /** Mindstorm Crown (`GameState.debutTour`). */
+  | { kind: "mainVideAuDebut" }
+  /** Wiitigo, Shape of the Wiitigo : depuis votre dernier entretien. */
+  | { kind: "combatDepuisEntretien"; qui: "soi" | "hote"; quoi: "attaqueOuBloque" | "bloqueOuEteBloquee" }
+  /** Artificer's Hex : l'Équipement enchanté est attaché à une créature. */
+  | { kind: "hoteAttache" };
+
 export type ConditionActivation =
   /** Arcum's Sleigh : « defending player controls a snow land » (802.2a) ; Groundling Pouncer : « an opponent controls a creature with flying » ; `aucun` : « controls no … ». */
   | { kind: "autreControle"; qui: "defenseur" | "adversaire"; filtre: PermanentFilter; aucun?: true }
@@ -1332,6 +1360,7 @@ export type StaticCondition =
   | ConditionEnPlus
   | ConditionActivation
   | ConditionFinDeTour
+  | ConditionEntretien
   /** « you don't control another Dinosaur », « no Zombies are on the battlefield » : la condition niée. */
   | { kind: "not"; cond: StaticCondition }
   | { kind: "count"; count: CountSpec; min?: number; max?: number; /** Zimone, All-Questioning : « you control a prime number of lands ». */ prime?: boolean }

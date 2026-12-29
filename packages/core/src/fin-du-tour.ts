@@ -26,6 +26,7 @@ export function terminerLeTour(g: GameState): true {
   g.priority = null;
   // 724.1d : les phases et étapes restantes, supplémentaires comprises, sont sautées.
   delete g.turn.extraPhases;
+  delete g.turn.entretienSeul;
   delete g.turn.extraCombatOnly;
   delete g.turn.resumeStep;
   enterStep(g, "cleanup");

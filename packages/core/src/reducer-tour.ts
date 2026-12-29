@@ -353,11 +353,11 @@ export function followingStep(g: GameState): TurnStep {
   if (g.turn.step === "upkeep" && (g.turn.extraUpkeeps ?? 0) > 0) return "upkeep";
   const normal = g.turn.step === "declareAttackers" && noAttack(g) ? "endCombat" : TURN_STEPS[stepIndex(g.turn.step) + 1]!;
   // Fin d'une phase : les phases supplémentaires créées (500.8) ont lieu avant la phase normale suivante.
-  if (PHASE_END_STEPS.includes(g.turn.step)) {
+  if (finDePhase(g)) {
     const queue = g.turn.extraPhases ?? [];
     if (queue.length > 0) {
       g.turn.resumeStep ??= normal;
-      return queue[0] === "combat" ? "beginCombat" : queue[0] === "beginning" ? "untap" : "main2";
+      return queue[0] === "combat" ? "beginCombat" : queue[0] === "beginning" ? "untap" : queue[0] === "upkeep" ? "upkeep" : "main2";
     }
     if (g.turn.resumeStep) return g.turn.resumeStep;
   }
@@ -366,7 +366,10 @@ export function followingStep(g: GameState): TurnStep {
 
 
 /** Dernières étapes de phase où une phase supplémentaire peut s'insérer. */
-export const PHASE_END_STEPS: TurnStep[] = ["draw", "main1", "endCombat", "main2"];
+const PHASE_END_STEPS: TurnStep[] = ["draw", "main1", "endCombat", "main2"];
+
+/** L'étape en cours est la dernière de sa phase ; une phase de début créée pour un entretien n'a que lui (500.10). */
+export const finDePhase = (g: GameState): boolean => PHASE_END_STEPS.includes(g.turn.step) || (g.turn.step === "upkeep" && !!g.turn.entretienSeul);
 
 
 /** Les attaquants sont déclarés, et il n'y en a aucun. */

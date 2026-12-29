@@ -393,6 +393,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         of === "self" ? [ability?.sourceId ?? source.instanceId] : of === "event" ? (ability?.eventCardId ? [ability.eventCardId] : []) : typeof of === "object" && "avant" in of ? objetsAvant(of.avant) : of === "last" ? (state.lastObjectsEffect === state.current - 1 || state.lastObjectsEffect === state.current ? [...state.lastObjects] : []) : legal[of.target] ? [card(of.target)?.instanceId].filter((id): id is CardInstanceId => !!id) : [];
       if (effect.siObjets && objetsAvant(effect.siObjets).length === 0) break;
       const inEnd = g.turn.step === "end" || g.turn.step === "cleanup";
+      const entretien = effect.step === "yourUpkeep" || effect.step === "ownerUpkeep" || effect.step === "upkeep";
       const nextPlayer = g.turnOrder[(g.turnOrder.indexOf(g.turn.activePlayerId) + 1) % g.turnOrder.length] ?? g.turn.activePlayerId;
       // 712.21c, 730.3c : un permanent fusionné que cet effet vient de faire partir : chacune de ses cartes est suivie.
       for (const id of ids.flatMap((x) => [x, ...(V.scissions?.get(x)?.autres ?? [])])) {
@@ -400,18 +401,19 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         // Ideas Unbound, Bearer of the Heavens : une capacité retardée qui ne parle d'aucun objet ne dépend pas de l'endroit où est sa source (603.7d).
         if (!c || (/~|\bit\b/i.test(effect.text) && (c.zone === "stack" || c.zone === "library"))) continue;
         (g.delayedTriggers ??= []).push({
-          text: `${effect.step === "endCombat" ? "At end of combat" : effect.step === "cleanup" ? "At the beginning of the cleanup step" : "At the beginning of the end step"}, ${effect.text}.`,
+          text: `${effect.step === "endCombat" ? "At end of combat" : effect.step === "cleanup" ? "At the beginning of the cleanup step" : entretien ? "At the beginning of your upkeep" : "At the beginning of the end step"}, ${effect.text}.`,
           sourceId: effect.porteur ? (ability?.sourceId ?? source.instanceId) : c.instanceId,
           controllerId: caster.id,
           cardId: c.instanceId,
-          step: effect.step === "yourEnd" ? "end" : effect.step,
+          step: effect.step === "yourEnd" ? "end" : effect.step === "yourUpkeep" || effect.step === "ownerUpkeep" ? "upkeep" : effect.step,
+          ...(effect.step === "upkeep" ? { afterTurn: g.turn.number } : {}),
           // Un autre objet que la source : parti et revenu, c'en est un nouveau (400.7).
           ...(OBJET_SEUL.test(effect.text) && !effect.porteur ? { mouvements: mouvementsDe(g, [c.instanceId]) } : {}),
-          playerId: effect.step === "yourEnd" ? caster.id : effect.step === "endCombat" || effect.step === "cleanup" || !inEnd ? g.turn.activePlayerId : nextPlayer,
+          playerId: effect.step === "yourEnd" || effect.step === "yourUpkeep" ? caster.id : effect.step === "ownerUpkeep" ? c.ownerId : effect.step === "upkeep" ? nextPlayer : effect.step === "endCombat" || effect.step === "cleanup" || !inEnd ? g.turn.activePlayerId : nextPlayer,
           zone: c.zone,
         });
       }
-      if (ids.length > 0) log(g, null, `Une capacité retardée est créée (${effect.step === "endCombat" ? "à la fin du combat" : "à la prochaine étape de fin"}) : ${effect.text.replace(/~/g, "l'objet")}.`);
+      if (ids.length > 0) log(g, null, `Une capacité retardée est créée (${effect.step === "endCombat" ? "à la fin du combat" : entretien ? "à l'entretien" : "à la prochaine étape de fin"}) : ${effect.text.replace(/~/g, "l'objet")}.`);
       break;
     }
     case "delayReturnSelfAttached": {

@@ -2,6 +2,7 @@ import type { Amount } from "./effects-types-quantites.js";
 import type { PermanentFilter } from "./effects-types-filtres.js";
 
 /** Dés (706) et pile ou face (705) : lecture `lecteurs/des-et-pieces.ts`, exécution `spell-exec/des-et-pieces.ts`. Tous les choix se font à la résolution (608.2d). */
+import type { Who } from "./effects-types.js";
 export type EffectPart14 =
   /**
    * Plusieurs pièces à la suite, comptées par `flipsWon` / `flipsLost` : « Choose a number between 1 and 5. Flip that many coins » (`entre`), « Choose a number.
@@ -11,7 +12,7 @@ export type EffectPart14 =
   /** Yusri : « you may cast spells from your hand this turn without paying their mana costs » (118.9). */
   | { type: "mainGratuite" }
   /** Une phrase « You may … » d'un rang de table ou d'une issue de tirage : le joueur décide, les effets suivants portent `ifPaid`. */
-  | { type: "peut" }
+  | { type: "peut"; /** Ley Line : « that player may … » (absent : le contrôleur). */ who?: Who; question?: string }
   /** Six-Sided Die : « It has base toughness 1 until end of turn. » (613.4b) */
   | { type: "baseEndurance"; target: number; toughness: number }
   /** Ydwen Efreet : « remove ~ from combat …. Creatures it was blocking that had become blocked by only this creature this combat become unblocked. » (506.4, 509.1h) */

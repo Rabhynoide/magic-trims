@@ -130,6 +130,10 @@ export interface TargetSpec {
   maxDistinct?: number;
   /** « … that player controls » : un permanent du joueur de l'événement (le joueur attaqué, pour The Spear of Bashenga) ; « from that player's graveyard » : une carte de son cimetière (Wrexial). */
   eventPlayer?: boolean;
+  /** Culling Scales : aucun permanent de ce genre sur le champ de bataille n'a une valeur de mana plus petite. */
+  plusPetiteValeur?: true;
+  /** Les serments (Oath of Druids…) : un adversaire du joueur de l'événement qui a plus que lui de points de vie, de cartes en main, de permanents de ce filtre, ou moins de cartes de créature au cimetière. */
+  serment?: "vie" | "main" | "moinsDeCreaturesAuCimetiere" | PermanentFilter;
   /** Dans une liste développée par `expandTargetSpecs` où un mot « target » en vaut plusieurs sans être le dernier : le rang de ce mot dans la liste d'origine. */
   mot?: number;
 }
@@ -355,6 +359,11 @@ export interface ResolutionCost {
   removeCounter?: { kind?: string; count: number; all?: true };
   /** Sanctuary Warden : « you may remove a counter from a creature or planeswalker you control » : un marqueur de la sorte au choix, sur un permanent du filtre. */
   /** `kind` : cette sorte seulement ; `count` : un marqueur de chacun de N permanents (Dyadrine : « from each of two creatures you control »). */
+  /** Forsaken City : « exile a card from your hand » ; Priest of the Wakening Sun : « reveal a Dinosaur card from your hand ». */
+  exilerDeLaMain?: { filter?: PermanentFilter };
+  revelerDeLaMain?: { filter?: PermanentFilter };
+  /** Entrails Feaster : « exile a creature card from a graveyard » (n'importe lequel). */
+  exilerDUnCimetiere?: { filter?: PermanentFilter };
   removeCounterFrom?: { filter: PermanentFilter; kind?: string; count?: number };
   /** Sourbread Auntie (701.68a) : « you may blight 2 » : marqueurs -1/-1 sur une créature que tu contrôles. */
   blight?: number;

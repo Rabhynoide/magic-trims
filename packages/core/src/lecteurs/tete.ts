@@ -39,7 +39,7 @@ export function lireTete(c: Lecture): boolean {
       const sub = parseSpellEffects(`${lm[1]!.replace(/^if you do, /i, "")}. ${group.charAt(0).toUpperCase()}${group.slice(1)} gain ${kw} until end of turn.`, cardName);
       if (sub.unknown.length === 0 && sub.targets.length === 0 && sub.effects.length === 2) {
         const ifPaid = /^if you do, /i.test(lm[1]!) && result.effects.some((e) => e.type === "payEnergy");
-        for (const e of sub.effects) result.effects.push(ifPaid ? { ...e, ifPaid: true } : e);
+        for (const e of sub.effects) result.effects.push(ifPaid ? ({ ...(e as object), ifPaid: true } as Effect) : e);
         return true;
       }
     }
