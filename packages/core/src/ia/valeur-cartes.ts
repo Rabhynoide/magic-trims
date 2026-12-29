@@ -94,6 +94,7 @@ function effectValue(e: Effect, ev: number): number {
     case "pumpSelf":
     case "pumpEvent":
     case "pumpAttached": return 0.5;
+    case "devientEnPlus": return e.filter ? 1 : 0.5;
     case "grantAll": return 1;
     default: return FIXED[e.type] ?? 0.4;
   }

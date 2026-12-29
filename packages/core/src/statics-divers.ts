@@ -35,7 +35,7 @@ export function graveyardsUntargetable(g: GameState): boolean {
 
 /** Le joueur a-t-il la défense talismanique (Shalai, Leyline of Sanctity…) ? */
 export function playerHasHexproof(g: GameState, playerId: PlayerId): boolean {
-  return g.players[playerId]?.hexproofTurn === g.turn.number || playerKeywords(g, playerId).includes("hexproof");
+  return g.players[playerId]?.hexproofTurn === g.turn.number || !!g.players[playerId]?.untilNextTurn?.hexproof || playerKeywords(g, playerId).includes("hexproof");
 }
 
 

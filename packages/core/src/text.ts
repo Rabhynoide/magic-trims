@@ -222,6 +222,10 @@ export const mustBeBlockedBySubtype = (k: string): string | null => /^must be bl
 export const BLOCKS_EACH_COMBAT = "blocks each combat if able";
 /** Obligation d'attaque (508.1d) : « ~ attacks each combat if able ». */
 export const ATTACKS_EACH_COMBAT = "attacks each combat if able";
+/** Nahiri, the Unforgiving : attaquer un joueur, pas un planeswalker ni une bataille (508.1d). */
+export const ATTACKS_A_PLAYER = "attacks a player each combat if able";
+/** Silver Surfer : « attacks that player each combat if able » : suivi du joueur désigné (en minuscules dans les couches). */
+export const ATTACKS_THAT_PLAYER = "attacks each combat if able player ";
 /** Restrictions (508.1c, 509.1b) données par une aura ou un effet : « Enchanted creature can't attack or block », « Target creature can't block this turn ». */
 export const CANT_ATTACK = "can't attack";
 export const CANT_BLOCK = "can't block";

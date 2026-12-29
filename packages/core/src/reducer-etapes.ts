@@ -5,7 +5,7 @@ import { isActivePlayer, isArchenemy } from "./modes.js";
 import { emptyPool, type ManaOrigin, type ManaPool, type ManaType } from "./mana.js";
 import { sagaChapters } from "./triggers.js";
 import { cardTypeLine, doesntUntap, limitesDeDegagement, matchesFilter, untapDuringOthers, hasNoMaxHandSize, maxHandSizeOf, mayStayTapped, staticsOf, staticsOfKind, typeLineHasCreatureType } from "./statics.js";
-import { endCombatEffects, endEffectsUntilTurnOf, endTurnEffects } from "./layers.js";
+import { endCombatEffects, endEffectsUntilTurnOf, endEffectsUntilUpkeepOf, endTurnEffects } from "./layers.js";
 import { canAttack, canBlock, hasKeyword } from "./combat.js";
 import { type TurnStep } from "./turn.js";
 import { type GameState, type PhaseSautable, type PlayerId } from "./types.js";
@@ -39,6 +39,10 @@ function endTableEffectsUntilTurnOf(g: GameState, active: PlayerId[]): void {
     if (g.playerBans.length === 0) delete g.playerBans;
   }
   avancerInterdictions(g, active);
+  if (g.obligationsAttaque) {
+    g.obligationsAttaque = g.obligationsAttaque.filter((o) => !active.includes(o.jusqua));
+    if (g.obligationsAttaque.length === 0) delete g.obligationsAttaque;
+  }
   if (g.manaTapEffects) {
     g.manaTapEffects = g.manaTapEffects.filter((e) => !active.includes(e.controllerId) && (e.tour === undefined || e.tour === g.turn.number));
     if (g.manaTapEffects.length === 0) delete g.manaTapEffects;
@@ -74,6 +78,7 @@ export function startTurn(g: GameState, playerId: PlayerId, extra = false): void
       if (!g.players[id]!.hasConceded) continue;
       const before = g.continuousEffects?.length ?? 0;
       endEffectsUntilTurnOf(g, id);
+      endEffectsUntilUpkeepOf(g, id);
       endTableEffectsUntilTurnOf(g, [id]);
       delete g.players[id]!.untilNextTurn;
       if ((g.continuousEffects?.length ?? 0) < before) log(g, null, `Les effets « jusqu'au prochain tour de ${g.players[id]!.name} » prennent fin : son tour aurait commencé (800.4m).`);
@@ -257,6 +262,7 @@ export function enterStep(g: GameState, step: TurnStep): void {
       if (p?.until && (p.until === "nextTurn" || step === "upkeep") && p.caster === g.turn.activePlayerId && g.turn.number > p.turn) delete editCardOf(g, card).castPermission;
     }
   }
+  if (step === "upkeep") for (const p of activePlayers(g)) endEffectsUntilUpkeepOf(g, p.id);
   // Monarque : il pioche une carte au début de son étape de fin (règle 724.2).
   if (step === "end" && g.monarch) {
     const monarch = activePlayers(g).find((p) => p.id === g.monarch);
@@ -431,6 +437,15 @@ export function enterStep(g: GameState, step: TurnStep): void {
         const p = card.castPermission;
         if (!p?.untilNextTurnEnd || p.caster !== g.turn.activePlayerId || g.turn.number <= p.turn) continue;
         delete editCardOf(g, card).castPermission;
+      }
+      for (const p of Object.values(g.players)) {
+        for (const cid of [...p.zones.command]) {
+          const fin = g.cards[cid]?.expireFinDe;
+          if (!fin || fin.playerId !== g.turn.activePlayerId || g.turn.number <= fin.apres) continue;
+          p.zones.command = p.zones.command.filter((x) => x !== cid);
+          log(g, null, `« ${g.cardData[g.cards[cid]!.cardId]?.oracleText ?? ""} » prend fin.`);
+          delete g.cards[cid];
+        }
       }
       // Les blessures et les effets « jusqu'à la fin du tour » disparaissent (règle 514.2).
       for (let card of Object.values(g.cards)) {

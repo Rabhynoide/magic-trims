@@ -1,7 +1,7 @@
 {
  "lot": "tant-que-permanent-2",
  "titre": "Effets permanents conditionnels « as long as », lot 1 (partie 2)",
- "moteur": 288,
+ "moteur": 307,
  "cartes": [
   {
    "carte": {
@@ -4636,25 +4636,13 @@
       {
        "kind": "conditionalSelf",
        "condition": {
-        "kind": "all",
-        "conds": []
+        "kind": "etatSource",
+        "etat": "creature"
        },
        "power": 0,
        "toughness": 0,
        "keywords": [
         "prowess"
-       ],
-       "siSoi": [
-        {
-         "filtres": [
-          {
-           "types": [
-            "creature"
-           ],
-           "whose": "all"
-          }
-         ]
-        }
        ]
       },
       {

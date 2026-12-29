@@ -1,7 +1,7 @@
 {
  "lot": "fin-de-tour-si-1",
  "titre": "Au début de l'étape de fin, si …, lot 1",
- "moteur": 306,
+ "moteur": 307,
  "cartes": [
   {
    "carte": {
@@ -532,7 +532,13 @@
         "targets": [],
         "effects": [
          {
-          "type": "grantAll",
+          "type": "devientEnPlus",
+          "forme": {
+           "bonus": {
+            "power": -2,
+            "toughness": 0
+           }
+          },
           "filter": {
            "types": [
             "creature"
@@ -540,9 +546,6 @@
            "notTypes": [],
            "controller": "notYou"
           },
-          "keywords": [],
-          "power": -2,
-          "toughness": 0,
           "duration": "untilYourNextTurn"
          }
         ],

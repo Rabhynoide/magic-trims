@@ -1,7 +1,7 @@
 {
  "lot": "tant-que-1",
  "titre": "Durées « for as long as … », lot 1",
- "moteur": 281,
+ "moteur": 307,
  "cartes": [
   {
    "carte": {
@@ -6399,14 +6399,14 @@
         ],
         "effects": [
          {
-          "type": "pumpTarget",
+          "type": "devientEnPlus",
+          "forme": {
+           "keywords": [
+            "can't attack",
+            "can't block"
+           ]
+          },
           "target": 0,
-          "power": 0,
-          "toughness": 0,
-          "keywords": [
-           "can't attack",
-           "can't block"
-          ],
           "duration": "untilYourNextTurn"
          }
         ],

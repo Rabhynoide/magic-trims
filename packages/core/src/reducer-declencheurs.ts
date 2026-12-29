@@ -653,6 +653,8 @@ export function flushTriggers(g: GameState): boolean {
       instance.ability.eventAmount = lanceur?.spells.find((s) => s.cardId === ev.cardId)?.manaValue ?? 0;
     }
     if ((ev.type === "dies" || ev.type === "leaves") && ev.counters) instance.ability.eventCounters = { ...ev.counters };
+    // Shadow Urchin : « a creature you control with one or more counters on it dies, exile that many cards » : ses marqueurs en mourant.
+    if (ev.type === "dies" && trigger.condition.filter?.counters === "any" && instance.ability.eventAmount === undefined) instance.ability.eventAmount = Object.values(ev.counters ?? {}).reduce((a, n) => a + n, 0);
     if (ev.type === "dies" && ev.auraControllers) instance.ability.eventAuraControllers = [...ev.auraControllers];
     if (ev.type === "dies" && ev.attachedIds) instance.ability.eventAttachedIds = [...ev.attachedIds];
     if (ev.type === "countersPut") {

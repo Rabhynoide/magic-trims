@@ -43,7 +43,7 @@ const AVEC_CHOIX = new Set<Effect["type"]>([
   "defenderSacrifices", "delayedCopyTriggers", "digPicks", "digTop", "discardChoose", "distributeAmong",
   "distributeCounters", "donateSelfGoaded", "eachChooseTypeReturn", "eachPutCounter", "endure", "exileChosenOwn", "exileCounterToHand",
   "exileFromEachGraveyardChoose", "exileFromHandTime", "exileMilledBecomeCopy", "exileNamedAll", "goadChosenName", "handSwapTop", "handToBottomDraw",
-  "handToTop", "hideaway", "imprint", "keepOnePerPlayer", "lifeUnlessSacrificeOrDiscard", "lookSplit", "lookTopChosen",
+  "handToTop", "hideaway", "imprint", "interdire", "keepOnePerPlayer", "lifeUnlessSacrificeOrDiscard", "lookSplit", "lookTopChosen",
   "lookTopKeepOne", "mayPayMana", "moveCountersFromSelf", "namedRevealUntil", "opponentChoosesHand", "othersBecomeCopy",
   "payLifeOrTop", "phaseOutProliferated", "populate", "proliferate", "putExiledLand", "putFromHand", "removeCounterEach",
   "removeTimeSuspended", "replaceCreatureType", "returnCards", "returnChoose", "revealHandChoose", "revealLandRestGraveyard",
@@ -64,6 +64,7 @@ function demandeChoix(effects: Effect[], index: number): boolean {
   if (e.type === "fromGraveyard") return e.to === "libraryBottom" || !!e.battlefieldIfEvent;
   // Plaguecrafter : « each player who can't » se lit dans les sacrifices possibles avant qu'ils n'aient lieu.
   if (e.type === "discardPlayers") return !e.ifCantSacrifice && !e.random;
+  if (e.type === "interdire") return !!e.nommer;
   if (e.type === "exileNamedAll") return "choose" in e.name;
   return AVEC_CHOIX.has(e.type);
 }

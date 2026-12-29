@@ -204,8 +204,8 @@ export function activerInterdit(g: GameState, playerId: PlayerId, cap: { mana: b
 }
 
 /** Ce joueur ne peut-il pas jouer de terrain depuis cette zone ? */
-export function terrainInterdit(g: GameState, playerId: PlayerId, zone?: string): boolean {
-  return interditsSur(g, playerId, "terrain").some(({ interdit: i }) => i.quoi === "terrain" && (!i.deLaMain || zone === "hand"));
+export function terrainInterdit(g: GameState, playerId: PlayerId, zone?: string, /** Le terrain, s'il est connu : une interdiction par nom ne vise que lui. */ carte?: CardInstance): boolean {
+  return interditsSur(g, playerId, "terrain").some(({ interdit: i }) => i.quoi === "terrain" && (!i.deLaMain || zone === "hand") && (!i.noms || (!!carte && nomsDe(g, carte).some((n) => i.noms!.includes(n)))));
 }
 
 export const gainInterdit = (g: GameState, playerId: PlayerId): boolean => interditsSur(g, playerId, "gagnerPv").length > 0;

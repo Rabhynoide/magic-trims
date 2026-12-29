@@ -1,4 +1,5 @@
 import type { Effect } from "../effects.js";
+import type { Duration } from "../effects-types-condition.js";
 import { addContinuousEffect } from "../layers.js";
 import { askReplacementChoice } from "../replacement.js";
 import { cardName, log } from "../reducer.js";
@@ -63,9 +64,9 @@ export function permanentsTouches(c: EffectContext, e: ObjetTouche): CardInstanc
 export function applyTypesCreatureEffect(c: EffectContext, effect: Effect): boolean {
   const { g, source, caster, ability, sourceName } = c;
   const objets = (e: ObjetTouche) => permanentsTouches(c, e);
-  const dureeDe = (d: "forever" | "untilYourNextTurn" | undefined): ContinuousEffect["duration"] =>
+  const dureeDe = (d: Duration | undefined): ContinuousEffect["duration"] =>
     d === "forever" ? { type: "forever" } : d === "untilYourNextTurn" ? { type: "untilTurnOf", playerId: caster.id } : { type: "endOfTurn" };
-  const jusqua = (d: "forever" | "untilYourNextTurn" | undefined) => (d === "forever" ? "" : d ? ` jusqu'au prochain tour de ${caster.name}` : " jusqu'à la fin du tour");
+  const jusqua = (d: Duration | undefined) => (d === "forever" ? "" : d ? ` jusqu'au prochain tour de ${caster.name}` : " jusqu'à la fin du tour");
   const noms = (list: CardInstance[]) => list.map((x) => cardName(g, x)).join(", ");
   switch (effect.type) {
     case "choixType": {

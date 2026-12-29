@@ -41,6 +41,7 @@ function hostile(e: Effect): boolean {
   if (HOSTILE.has(e.type)) return true;
   if (e.type === "counterTarget") return e.kind.startsWith("-");
   if (e.type === "pumpTarget") return (typeof e.power === "number" && e.power < 0) || (typeof e.toughness === "number" && e.toughness < 0);
+  if (e.type === "devientEnPlus") return !!e.forme.perdTout || (e.forme.bonus?.power ?? 0) < 0 || (e.forme.bonus?.toughness ?? 0) < 0 || (e.forme.keywords ?? []).some((k) => /^can't /i.test(k));
   return false;
 }
 

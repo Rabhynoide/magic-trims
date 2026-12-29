@@ -318,6 +318,13 @@ export function lireCombatControle(c: Lecture): boolean {
   // Taunt from the Rampart : « Goad all creatures your opponents control. Until your next turn, those creatures can't block. » : les créatures
   // incitées, fixées à la résolution (611.2c) comme celles de « goad all ».
   const prevGoad = result.effects.at(-1);
+  // Kros : « tap that creature and goad it » : la créature de l'événement.
+  const engageEtProvoque = /^tap that creature and goad it$/i.test(s) && result.targets.length === 0;
+  if (engageEtProvoque) result.effects.push({ type: "tapEvent" });
+  if (engageEtProvoque || (/^goad it$/i.test(s) && prevGoad?.type === "tapEvent")) {
+    result.effects.push({ type: "goad", targets: [], each: { types: ["creature"], notTypes: [], objets: ["event"] } });
+    return true;
+  }
   if ((m = /^(?:until your next turn, those creatures can't block|those creatures can't block (this turn|until your next turn))$/i.exec(s)) && prevGoad?.type === "goad" && prevGoad.each && prevGoad.targets.length === 0) {
     result.effects.push({ type: "grantAll", filter: prevGoad.each, keywords: [CANT_BLOCK], power: 0, toughness: 0, ...(/this turn/i.test(m[1] ?? "") ? {} : { duration: "untilYourNextTurn" as const }) });
     return true;

@@ -45,6 +45,9 @@ export function splitPropositions(s: string): string[] | null {
     const verb = quotedGrant[3]!.toLowerCase() === "gets" ? "gains" : "gain";
     return [`${cap(quotedGrant[2]!)} ${quotedGrant[3]!} ${quotedGrant[4]!} until end of turn.`, `${cap(quotedGrant[2]!)} ${verb} ${quotedGrant[5]!} until end of turn.`];
   }
+  // Perch Protection : « all permanents you control phase out, and until your next turn, your life total can't change and … » : la durée ne porte que sur la fin.
+  const puisDuree = /^((?!until |for as long )[^,"]+ phase out), and (until your next turn, [^"]+)$/i.exec(text);
+  if (puisDuree) return [`${cap(puisDuree[1]!)}.`, `${cap(puisDuree[2]!)}.`];
   // Un préfixe qui n'est pas une condition porte sur toute la phrase : coût (« As an additional cost to cast ~, discard a card and sacrifice a creature »),
   // durée (« Until end of turn, … »), répétition (« For each … ») : rien à couper.
   if (/^(?:as |until |during |for each |each time |starting )/i.test(text)) return null;

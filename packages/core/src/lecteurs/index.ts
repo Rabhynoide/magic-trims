@@ -47,6 +47,7 @@ import { lirePermanentsChoisis } from "./permanents-choisis.js";
 import { lireControle } from "./controle.js";
 import { lireEnPlus } from "./en-plus.js";
 import { lireCibleDuJoueur, lireTantQue } from "./tant-que.js";
+import { lireJusquAuTour } from "./jusqu-au-tour.js";
 import { lireInterdictionsSuite, lireObligationsEtRegeneration } from "./interdictions-suite.js";
 import { lireRetraitMarqueurs } from "./retrait-marqueurs.js";
 import { lireRemplacementsDuTour } from "./remplacements-du-tour.js";
@@ -63,6 +64,7 @@ export const lireFace: Lecteur = lireFaceAFace(() => LECTEURS);
 const lireTypes: Lecteur = lireTypesCreature(autresLecteurs);
 const lirePlus: Lecteur = lireEnPlus(() => LECTEURS.filter((l) => l !== lirePlus));
 const lireDurees: Lecteur = lireTantQue(() => LECTEURS.filter((l) => l !== lireDurees));
+const lireJusquA: Lecteur = lireJusquAuTour(() => LECTEURS.filter((l) => l !== lireJusquA));
 const lirePrises: Lecteur = lireControle(() => LECTEURS.filter((l) => l !== lirePrises));
 const lireChoisis: Lecteur = lirePermanentsChoisis(() => LECTEURS.filter((l) => l !== lireChoisis));
 const lireCibleJoueur: Lecteur = lireCibleDuJoueur(() => LECTEURS.filter((l) => l !== lireCibleJoueur));
@@ -120,6 +122,7 @@ export const LECTEURS: Lecteur[] = [
   lireInterdictionsSuite,
   lirePlus,
   lireDurees,
+  lireJusquA,
   lirePrises,
   lireCibleJoueur,
   lireRemplacementsDuTour,

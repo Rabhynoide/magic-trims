@@ -9,6 +9,7 @@
  */
 import type { Effect } from "../effects-types.js";
 import { lireFormeEnPlus } from "../forme-en-plus.js";
+import { dureeImposable } from "../duree-imposee.js";
 import type { TantQue } from "../types.js";
 import type { Lecteur, Lecture } from "./contexte.js";
 import { sujetDe } from "./en-plus.js";
@@ -37,26 +38,8 @@ export function lireDuree(texte: string, sujetSource = false): TantQue[] | null 
 /** Les effets dont tout ce qui dure passe par `addContinuousEffect` ou `addPtBoost` (`layers.ts`), donc par la durée imposée. */
 function accepte(e: Effect): boolean {
   if (e.duration && e.duration !== "forever") return false;
-  switch (e.type) {
-    case "pumpTarget":
-    case "pumpSelf":
-    case "grantAll":
-    case "grantTrigger":
-    case "grantTriggerSelf":
-    case "setBasePT":
-    case "loseAllAbilities":
-    case "takeControl":
-    case "devientEnPlus":
-    case "changerTypes":
-    case "changerTerrain":
-      return true;
-    case "animate":
-      return !e.setTypes && !e.name;
-    case "noUntap":
-      return !e.steps && !e.hold;
-    default:
-      return false;
-  }
+  if (e.type === "noUntap") return !e.steps && !e.hold;
+  return e.type === "takeControl" || dureeImposable(e);
 }
 
 /** Relit la phrase par les autres lecteurs ; ses effets s'ils acceptent tous la durée, sinon tout est remis comme avant. */
@@ -81,7 +64,7 @@ function relire(c: Lecture, phrase: string, autres: () => readonly Lecteur[]): E
 }
 
 /** L'effet « de durée » d'une phrase sans sa durée. */
-function lireCorps(c: Lecture, corps: string, autres: () => readonly Lecteur[]): Effect[] | null {
+export function lireCorps(c: Lecture, corps: string, autres: () => readonly Lecteur[]): Effect[] | null {
   const { result } = c;
   const effets = result.effects.length;
   const cibles = result.targets.length;
@@ -122,12 +105,12 @@ function lireCorps(c: Lecture, corps: string, autres: () => readonly Lecteur[]):
   }
   const phrase = corps.replace(/^its activated abilities can't be activated$/i, "it can't have its activated abilities activated").replace(/^(it|he|she|that \w+|each of those \w+)(?:'s| is) (an? )/i, "$1 becomes $2");
   // Une capacité donnée entre guillemets, un changement de type de terrain, « loses all abilities » : prédicats communs (`lireFormeEnPlus`).
-  if ((m = /^(.+?) (?=(?:gets?|gains?|has|have|is|are|becomes?|loses?|can't) )(.+)$/i.exec(phrase))) {
+  if ((m = /^(.+?) (?=(?:gets?|gains?|has|have|is|are|becomes?|loses?|can't|attacks) )(.+)$/i.exec(phrase))) {
     const forme = lireFormeEnPlus(m[2]!, true);
     if (forme) {
       const objet = sujet(m[1]!);
-      if (!objet) return annuler();
-      return [{ type: "devientEnPlus", forme, ...objet }];
+      if (objet) return [{ type: "devientEnPlus", forme, ...objet }];
+      annuler();
     }
   }
   for (const fin of [" until end of turn", " this turn"]) {

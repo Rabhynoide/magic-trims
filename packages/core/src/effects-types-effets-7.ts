@@ -142,7 +142,9 @@ export type EffectPart7 =
    */
   /** Gideon Jura : « During target opponent's next turn, creatures that player controls attack ~ if able. » */
   /** Ravener : « target creature attacks target opponent this turn if able » (`creature` / `player` : numéros des cibles). */
-  | { type: "forceAttackPlayer"; creature: number; player: number }
+  | { type: "forceAttackPlayer"; creature: number; /** `event` : « that player » (Silver Surfer), avec `duration`. */ player: number | "event" }
+  /** The Brothers' War : « Until your next turn, each creature they control attacks the other chosen player each combat if able » (`players` : les deux cibles). */
+  | { type: "attaquesCroisees"; players: [number, number] }
   | { type: "forceAttackSelf"; target: number; /** Gideon, Battle-Forged : « Up to one target creature an opponent controls attacks ~ during its controller's next turn if able » (la cible est la créature). */ creature?: boolean }
   /** The Chain Veil : « For each planeswalker you control, you may activate one of its loyalty abilities once this turn as though none … had been activated » (606.3). */
   | { type: "extraLoyaltyEach" }

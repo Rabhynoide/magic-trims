@@ -103,7 +103,7 @@ export function lireCompteursReflexes(c: Lecture): boolean {
   // The Night of the Doctor : « Put your choice of a first strike, vigilance, or lifelink counter on it. » (la cible de l'effet précédent).
   if ((m = /^put your choice of an? (.+?) counter on it$/i.exec(s)) && result.targets.length > 0) {
     const kinds = m[1]!.split(/,? or |, /).map((k) => k.trim().toLowerCase()).filter(Boolean);
-    if (kinds.length >= 2 && kinds.every((k) => KEYWORD_HELP[k] || /^[+-]\d+\/[+-]\d+$/.test(k))) {
+    if (kinds.length >= 2 && kinds.every((k) => KEYWORD_HELP[k] || k === "loyalty" || /^[+-]\d+\/[+-]\d+$/.test(k))) {
       result.effects.push({ type: "counterTarget", target: result.targets.length - 1, kind: kinds[0]!, count: 1, choiceKinds: kinds });
       return true;
     }
@@ -398,7 +398,7 @@ export function lireCompteursReflexes(c: Lecture): boolean {
   }
   // « Target creature gets +2/+2 … If it's a Goblin, it also gains haste » ; « If that creature is legendary, … » (608.2c : la créature visée,
   // telle qu'elle est à la résolution).
-  if ((m = /^if (?:it's|it is|that creature is) (?:an? )?(legendary|artifact creature|[A-Z][a-z]+), (.+)$/i.exec(s)) && result.targets.length > 0 && result.targets.at(-1)!.permanent && result.effects.at(-1)?.type === "pumpTarget") {
+  if ((m = /^if (?:it's|it is|that creature is) (?:an? )?(legendary|artifact creature|[A-Z][a-z]+), (.+)$/i.exec(s)) && result.targets.length > 0 && result.targets.at(-1)!.permanent && (result.effects.at(-1)?.type === "pumpTarget" || (result.effects.at(-1) as { type?: string; target?: number } | undefined)?.type === "devientEnPlus" && (result.effects.at(-1) as { target?: number }).target !== undefined)) {
     const mot = m[1]!;
     const low = mot.toLowerCase();
     const cond = low === "legendary" ? { cardType: "legendary" } : low === "artifact creature" ? { cardType: "artifact" } : isCreatureSubtype(mot) || /^(?:Spacecraft|Vehicle|Equipment|Aura)$/.test(mot) ? { subtype: mot } : null;

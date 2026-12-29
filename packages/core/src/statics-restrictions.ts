@@ -236,8 +236,8 @@ export function landPlaysAllowed(g: GameState, playerId: PlayerId): number {
 
 
 /** Un permanent empêche-t-il ce joueur de jouer des terrains (Aggressive Mining) ? */
-export function cantPlayLands(g: GameState, playerId: PlayerId, /** D'où viendrait le terrain. */ zone?: string): boolean {
-  return terrainInterdit(g, playerId, zone) || controls(g, playerId, "cantPlayLands") || mostPermanentsBan(g, playerId, "land") !== null;
+export function cantPlayLands(g: GameState, playerId: PlayerId, /** D'où viendrait le terrain. */ zone?: string, carte?: CardInstance): boolean {
+  return terrainInterdit(g, playerId, zone, carte) || controls(g, playerId, "cantPlayLands") || mostPermanentsBan(g, playerId, "land") !== null;
 }
 
 

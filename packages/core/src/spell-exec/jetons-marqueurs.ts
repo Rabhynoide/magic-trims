@@ -118,7 +118,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         set: "emb",
         collectorNumber: "0",
       };
-      if (effect.duration === "untilYourNextTurn") g.cardData[dataId] = { ...g.cardData[dataId]!, name: `Effet de ${sourceName}` };
+      if (effect.duration && effect.duration !== "forever") g.cardData[dataId] = { ...g.cardData[dataId]!, name: `Effet de ${sourceName}` };
       for (const owner of effect.who ? whoOf(effect.who, "seat") : [caster]) {
         const emblem = newInstance(g, dataId, owner.id, "command");
         owner.zones.command.push(emblem.instanceId);
@@ -129,6 +129,9 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         if (effect.duration === "untilYourNextTurn") {
           emblem.expiresTurnOf = caster.id;
           log(g, null, `Jusqu'au prochain tour de ${caster.name} : « ${effect.text} » (${sourceName}).`);
+        } else if (effect.duration === "untilEndOfYourNextTurn") {
+          emblem.expireFinDe = { playerId: caster.id, apres: g.turn.number };
+          log(g, null, `Jusqu'à la fin du prochain tour de ${caster.name} : « ${effect.text} » (${sourceName}).`);
         } else log(g, null, `${owner.name} obtient un emblème : « ${effect.text} »`);
       }
       break;

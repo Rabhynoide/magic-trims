@@ -33,7 +33,7 @@ export interface SortInterdit {
 export type Interdit =
   /** `parTour` : « can't cast more than one … spell each turn » (les sorts lancés avant l'arrivée de la source comptent). */
   | { quoi: "lancer"; sort: SortInterdit; parTour?: number }
-  | { quoi: "terrain"; /** « can't play … from your hand » : un terrain joué d'une autre zone reste permis. */ deLaMain?: true }
+  | { quoi: "terrain"; /** « can't play … from your hand » : un terrain joué d'une autre zone reste permis. */ deLaMain?: true; /** Conjurer's Ban : « lands with the chosen name » ; `noms` : fixés à la résolution. */ nom?: "choisi"; noms?: string[] }
   /** `saufMana` : « that aren't mana abilities » ; `loyaute` : « planeswalkers' loyalty abilities » ; `cimetiere` : « of cards in graveyards ». */
   | { quoi: "activer"; saufMana?: true; loyaute?: true; cimetiere?: true }
   | { quoi: "gagnerPv" };
@@ -106,6 +106,7 @@ export function lireInterdits(texte: string): Interdit[] | null {
   for (const morceau of t.split(/,? (?:or|and) (?:can't )?(?=(?:activate|cast|play|gain) )/i)) {
     if (/^gain life$/i.test(morceau)) out.push({ quoi: "gagnerPv" });
     else if (/^play lands$/i.test(morceau)) out.push({ quoi: "terrain", ...(deLaMain ? { deLaMain: true as const } : {}) });
+    else if (/^play lands with the chosen name$/i.test(morceau)) out.push({ quoi: "terrain", nom: "choisi" });
     else if (/^activate abilities$/i.test(morceau)) out.push({ quoi: "activer" });
     else if (/^activate abilities that aren't mana abilities$/i.test(morceau)) out.push({ quoi: "activer", saufMana: true });
     else if (/^activate (?:planeswalkers' )?loyalty abilities(?: of planeswalkers)?$/i.test(morceau)) out.push({ quoi: "activer", loyaute: true });
@@ -127,7 +128,7 @@ const TYPES_FR: Record<string, string> = { creature: "de créature", artifact: "
 
 /** « lancer de sort de créature », « jouer de terrain » : ce qui est interdit, en français (journal). */
 export function interditFr(i: Interdit): string {
-  if (i.quoi === "terrain") return "jouer de terrain";
+  if (i.quoi === "terrain") return `jouer de terrain${i.noms ? ` nommé « ${i.noms.join(" », « ")} »` : ""}`;
   if (i.quoi === "gagnerPv") return "gagner de points de vie";
   if (i.quoi === "activer") return i.loyaute ? "activer de capacité de loyauté" : i.cimetiere ? "activer de capacité de carte de cimetière" : `activer de capacité${i.saufMana ? " autre que de mana" : ""}`;
   const c = i.sort.classes.flatMap((x) => [...x.types.map((t) => TYPES_FR[t] ?? t), ...x.notTypes.map((t) => `non ${TYPES_FR[t] ?? t}`)]);

@@ -7,9 +7,10 @@
 import { COLORS, singularSubtypeName } from "./effects-filters.js";
 import { RE_EN_PLUS } from "./motifs-phrases.js";
 import { capacitesLisibles } from "./effects-helpers.js";
+import { interditObjetKeyword } from "./interdits-objet.js";
 import { knownKeyword } from "./effects-support.js";
 import type { CountSpec } from "./statics-types.js";
-import { CANT_ACTIVATE, CANT_ATTACK, CANT_BLOCK, keywordList } from "./text.js";
+import { ATTACKS_A_PLAYER, CANT_ACTIVATE, CANT_ATTACK, CANT_BLOCK, keywordList } from "./text.js";
 import { parsePermanentAbilities } from "./triggers.js";
 
 /** « quantité » : le X défini par « where X is … » (`devientEnPlus.xDe`). */
@@ -42,7 +43,7 @@ export interface FormeEnPlus {
 
 const COULEUR = "white|blue|black|red|green|colorless";
 const TYPES = new Set(["artifact", "creature", "enchantment", "land"]);
-const SUITE_DE_PREDICAT = "gets?|gains?|has|have|is|are|becomes?|loses?|it's|they're|can't";
+const SUITE_DE_PREDICAT = "gets?|gains?|has|have|is|are|becomes?|loses?|it's|they're|can't|attacks";
 
 const lettres = (texte: string): string[] => texte.split(/,? and |, | /).filter((w) => w && w !== "colorless").map((w) => COLORS[w]!);
 
@@ -86,6 +87,14 @@ export function lireFormeEnPlus(texte: string, /** « for as long as … » (`le
     else if (libre && (m = /^(?:is|becomes) an? (Plains|Island|Swamp|Mountain|Forest)$/.exec(p))) out.terrain = [m[1]!];
     else if (libre && /^can't have its activated abilities activated$/i.test(p)) (out.keywords ??= []).push(CANT_ACTIVATE);
     else if (libre && (m = /^can't (attack or block|attack|block)$/i.exec(p))) (out.keywords ??= []).push(...m[1]!.toLowerCase().split(" or ").map((v) => (v === "attack" ? CANT_ATTACK : CANT_BLOCK)));
+    // Hydro-Man : « becomes a land and gains … » : son type de carte est remplacé (205.1a), il garde ses capacités.
+    else if (libre && (m = /^becomes an? (land|artifact|enchantment)$/i.exec(p))) {
+      out.types = [m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase()];
+      out.remplace = true;
+    }
+    // Ertai's Familiar, Nahiri : « can't phase out », « attacks a player each combat if able ».
+    else if (libre && /^can't /i.test(p) && !/^can't be the target/i.test(p) && interditObjetKeyword(p)) (out.keywords ??= []).push(interditObjetKeyword(p)!);
+    else if (libre && /^attacks a player each combat if able$/i.test(p)) (out.keywords ??= []).push(ATTACKS_A_PLAYER);
     else if ((m = /^(?:gains?|ha(?:s|ve)) (.+)$/i.exec(p))) {
       if (!lireCapacites(m[1]!, textes, out)) return null;
     } else if ((m = /^(?:is|are|becomes?) (.+)$/i.exec(p)) && RE_EN_PLUS.test(m[1]!)) {

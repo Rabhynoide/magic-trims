@@ -1530,6 +1530,10 @@ describe("Archenemy, lot 17 : machinations qui en remettent d'autres en marche, 
     const mine = creaturesOf(g, "p1");
     expect(mine.map((id) => [nameOf(g, id), g.cards[id]!.tapped, hasKeyword(g, g.cards[id]!, "Haste"), forcedPlayerAttackFor(g, id)])).toEqual([["Ours A", false, true, "p2"], ["Ours B", false, true, "p3"]]);
     expect(named(g, "p3", "Forêt adverse").length).toBe(1);
+    // 508.1d : l'archenemy ne peut pas finir son tour sans ces attaques.
+    expect(() => passTurn(g)).toThrow(/attaque/);
+    g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: mine[0]!, defender: "p2" }, { cardId: mine[1]!, defender: "p3" }] });
     g = passTurn(g);
     expect([named(g, "p2", "Ours A").length, named(g, "p3", "Ours B").length]).toEqual([1, 1]);
   });

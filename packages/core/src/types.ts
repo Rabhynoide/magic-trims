@@ -240,6 +240,8 @@ export type EffectDuration =
   | { type: "untilTurnOf"; playerId: PlayerId }
   /** « Until the end of your next turn » (Treasure Nabber) : jusqu'au nettoyage du premier tour de ce joueur après le tour `apres` (514.2). */
   | { type: "finDuTourDe"; playerId: PlayerId; apres: number }
+  /** « Until your next upkeep » (Erhnam Djinn) : jusqu'au début du prochain entretien de ce joueur (611.2b), donc encore vrai pendant son étape de dégagement. */
+  | { type: "entretienDe"; playerId: PlayerId }
   /** « For as long as you control ~ » (Kellogg, 611.2b) : tant que la source est sur le champ de bataille sous le contrôle de ce joueur. */
   | { type: "sourceControlled"; playerId: PlayerId }
   /** « For as long as it has a flood counter on it » (Aquitect's Will) : tant que l'objet touché porte un marqueur de ce genre (611.2b). */
@@ -539,6 +541,8 @@ export interface CardInstance {
   extraLoyalty?: { turn: number; count: number };
   /** Jace, Architect of Thought : objet de la zone de commandement qui porte une capacité « until your next turn » : retiré au début du tour de ce joueur. */
   expiresTurnOf?: PlayerId;
+  /** Season of the Bold : « until the end of your next turn, whenever … » : retiré au nettoyage du premier tour de ce joueur après le tour `apres` (514.2). */
+  expireFinDe?: { playerId: PlayerId; apres: number };
   /** Arena of Glory : le mana dépensé pour ce sort de créature donne la célérité jusqu'à la fin du tour à son arrivée. */
   enterHaste?: boolean;
   /** Sort de permanent qui a reçu des capacités sur la pile (Nalfeshnee : « the copy gains haste and "…" ») : le permanent qu'il devient les garde (400.7a). */
@@ -1164,7 +1168,7 @@ export interface PlayerState {
    * au début de son prochain tour. `lifeCantChange` : ses points de vie ne changent pas ;
    * `protection` : protection contre tout (ni ciblé, ni blessé) ; `protectionFromOpponents` : protection contre chaque adversaire.
    */
-  untilNextTurn?: { lifeCantChange?: boolean; protection?: boolean; protectionFromOpponents?: boolean; noMaxHandSize?: boolean; /** Cone of Cold : les créatures des adversaires de ce joueur arrivent engagées jusqu'à son prochain tour. */ opponentsCreaturesEnterTapped?: boolean };
+  untilNextTurn?: { hexproof?: boolean; lifeCantChange?: boolean; protection?: boolean; protectionFromOpponents?: boolean; noMaxHandSize?: boolean; /** Cone of Cold : les créatures des adversaires de ce joueur arrivent engagées jusqu'à son prochain tour. */ opponentsCreaturesEnterTapped?: boolean };
   /** « You have no maximum hand size for the rest of the game » (Praetor's Counsel, Wisdom of Ages, Sea Gate Restoration). */
   noMaxHandSizeGame?: boolean;
   /** The Great Synthesis : pas de taille de main maximale « for as long as you control ~ » : les permanents en question. */
@@ -1599,6 +1603,8 @@ export interface GameState {
     /** Rotted Ones, Lay Siege : « attacks that player each combat if able » : l'obligation dure tant que ce jeton reste sur le champ de bataille. */
     eachCombat?: boolean;
   }[];
+  /** The Brothers' War : jusqu'au prochain tour de `jusqua`, chaque créature de `controllerId` attaque `defender` à chaque combat si elle le peut. */
+  obligationsAttaque?: { controllerId: PlayerId; defender: PlayerId; jusqua: PlayerId }[];
   forcedAttacks?: { playerId: PlayerId; permanentId: CardInstanceId; created: number; turn?: number; /** Gideon, Battle-Forged : seulement cette créature. */ creatureId?: CardInstanceId }[];
   /** 103.6 : les actions de la main de départ (Leylines : « begin the game with it on the battlefield ») ont été proposées. */
   openingHandActionsDone?: boolean;

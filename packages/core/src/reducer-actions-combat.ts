@@ -1,5 +1,5 @@
 import { editCardOf } from "./etat-copie.js";
-import { ATTACKS_EACH_COMBAT } from "./text.js";
+import { ATTACKS_A_PLAYER, ATTACKS_EACH_COMBAT } from "./text.js";
 import { isActivePlayer } from "./modes.js";
 import { formatMana } from "./mana.js";
 import { goadersOf, attackTaxPerCreature, attackTaxFor, combatTaxOn, blockTaxFor, canAttackAsThoughHaste, maxOneCreature, maxAttackersOnPlayer, mayExert, hasEnlist, combatDuties } from "./statics.js";
@@ -126,6 +126,12 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
         const declared = attackers.find((a) => a.cardId === id);
         if (goaders.includes(defender) && declared && !declared.permanent && !goaders.includes(declared.defender)) continue;
         throw new ActionError(`${cardName(g, c)} doit attaquer ${getPlayer(g, defender).name} si elle le peut.`);
+      }
+      // Nahiri (508.1d) : « attacks a player each combat if able » : pas un planeswalker ni une bataille, si un joueur peut être attaqué sans taxe.
+      for (const a of attackers) {
+        const c = g.cards[a.cardId]!;
+        if (!a.permanent || !combatDuties(g, c).has(ATTACKS_A_PLAYER) || forcedAttackFor(g, actor.id, a.cardId)?.instanceId === a.permanent) continue;
+        if (g.turnOrder.some((f) => !g.players[f]!.hasConceded && !isActivePlayer(g, f) && !cantAttackPlayer(g, c, f) && attackTaxPerCreature(g, f) === 0)) throw new ActionError(`${cardName(g, c)} doit attaquer un joueur si elle le peut.`);
       }
       // Provocation : la créature doit attaquer, et un autre joueur que celui qui l'a provoquée si elle le peut.
       const foes = g.turnOrder.filter((id) => !g.players[id]!.hasConceded && !isActivePlayer(g, id));

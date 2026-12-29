@@ -21,7 +21,7 @@ import { activeTurnControl, controlledToAct } from "./clock.js";
 import { MAX_HAND_SIZE } from "./turn.js";
 import { CANT_CREW } from "./restrictions-combat.js";
 import { grantedTo, attackTaxFor, attackTaxPerCreature, combatDuties, landPlaysAllowed, crewCost, crewPower, goadersOf, maxOneCreature, hasNoMaxHandSize, maxHandSizeOf } from "./statics.js";
-import { ATTACKS_EACH_COMBAT } from "./text.js";
+import { ATTACKS_A_PLAYER, ATTACKS_EACH_COMBAT } from "./text.js";
 import { withLayerScope } from "./layers.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
 import { availableManaUpperBound, lancerObligatoire, legalActions } from "./ia/coups.js";
@@ -497,9 +497,13 @@ function chooseAttacks(g: GameState, botId: PlayerId, free: FreeAttacks = choose
   }
   // « Attacks each combat if able » (Khârn) : vers un adversaire sans taxe d'attaque.
   for (const card of attackersOf(g, botId)) {
-    if (!combatDuties(g, card).has(ATTACKS_EACH_COMBAT) || chosen.some((a) => a.cardId === card.instanceId)) continue;
+    const devoirs = combatDuties(g, card);
+    const deja = chosen.find((a) => a.cardId === card.instanceId);
+    if (!devoirs.has(ATTACKS_EACH_COMBAT) || (deja && !(deja.permanent && devoirs.has(ATTACKS_A_PLAYER)))) continue;
     const defender = foes.find((f) => !cantAttackPlayer(g, card, f) && attackTaxPerCreature(g, f) === 0);
-    if (defender) chosen.push({ cardId: card.instanceId, defender });
+    if (deja) {
+      if (defender && forcedAttackFor(g, botId, card.instanceId)?.instanceId !== deja.permanent) Object.assign(deja, { defender, permanent: undefined });
+    } else if (defender) chosen.push({ cardId: card.instanceId, defender });
   }
   // 508.1d : « une seule créature peut attaquer » (Silent Arbiter) : l'attaque d'une seule créature qui respecte le plus
   // d'obligations (Gideon Jura, provocation, « attaque à chaque combat »), comme l'exige le moteur.

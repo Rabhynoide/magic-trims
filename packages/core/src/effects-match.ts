@@ -299,6 +299,7 @@ function matchesPermanentIn(g: GameState, card: CardInstance, filter: PermanentF
   const kwOf = (k: string) => (k.charAt(0).toUpperCase() + k.slice(1)) as CombatKeyword;
   if (filter.withAnyKeyword && !filter.withAnyKeyword.some((k) => hasKeyword(g, card, kwOf(k)))) return false;
   if (filter.withAllKeywords && !filter.withAllKeywords.every((k) => hasKeyword(g, card, kwOf(k)))) return false;
+  if (filter.withoutAnyKeyword?.some((k) => hasKeyword(g, card, (k.charAt(0).toUpperCase() + k.slice(1)) as CombatKeyword))) return false;
   if (filter.withoutKeyword && hasKeyword(g, card, (filter.withoutKeyword.charAt(0).toUpperCase() + filter.withoutKeyword.slice(1)) as CombatKeyword)) return false;
   // « enchanted creature and other creatures that share a creature type with it » : l'objet lui-même, même sans type de créature.
   if (filter.typesResolus?.ouId === card.instanceId) filter = { ...filter, typesResolus: {} };
@@ -613,6 +614,11 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
       const src = g.cards[sourceId];
       const perm = src?.ability ? g.cards[src.ability.sourceId] : src;
       if (perm && perm.ownerId === p.id) return false;
+    }
+    if (spec.blesseParSource) {
+      const src = sourceId ? g.cards[sourceId] : undefined;
+      const lui = src?.ability?.sourceId ?? sourceId;
+      if (p.combatDamagedBy?.turn !== g.turn.number || !p.combatDamagedBy.sources.some((s) => s.id === lui)) return false;
     }
     return !spec.opponent || (p.id !== casterId && !areTeammates(g, p.id, casterId));
   }

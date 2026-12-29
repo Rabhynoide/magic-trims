@@ -114,7 +114,7 @@ export type EffectPart2 =
   /** Flare of Fortitude : « Until end of turn, your life total can't change » (614, 119.7 : ni gain ni perte jusqu'à la fin du tour). */
   | { type: "lifeLockTurn" }
   /** Teferi's Protection : « Until your next turn, your life total can't change and you gain protection from everything. » */
-  | { type: "playerUntilNextTurn"; lifeCantChange: boolean; protection: boolean; protectionFromOpponents?: boolean; /** Cone of Cold : « Until your next turn, creatures your opponents control enter tapped » (614.1c, remplacement). */ opponentsCreaturesEnterTapped?: boolean }
+  | { type: "playerUntilNextTurn"; lifeCantChange: boolean; protection: boolean; protectionFromOpponents?: boolean; /** Blossoming Calm : « You gain hexproof until your next turn » (702.11e). */ hexproof?: boolean; /** Cone of Cold : « Until your next turn, creatures your opponents control enter tapped » (614.1c, remplacement). */ opponentsCreaturesEnterTapped?: boolean }
   /** `fromIndex` : Vronos, « For each opponent, return up to one target nonland permanent that player controls to its owner's hand » (toutes les cibles à partir de `target`). */
   | { type: "bounce"; target: number; fromIndex?: boolean }
   /** « Return each nonland permanent you don't control to its owner's hand » (Cyclonic Rift surchargé). */
