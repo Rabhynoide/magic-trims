@@ -5,6 +5,9 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- « … de cette façon » : 100 cartes Commander de plus sont gérées (Remand, Desertion, Memory Jar, Saw in Half, Tishana's Tidebinder, Grindstone, Keranos, God of Storms, Elsha of the Infinite, Galea, Kindler of Hope, Noctis, Prince of Lucis, Kaima, the Fractured Calm, Sorin, Lord of Innistrad…) : créatures mortes ou blessées ainsi, sorts contrecarrés mis ailleurs, permissions de lancer avec un avantage, première carte piochée révélée. (PR 1200)
+- Correctif : « deals 2 damage to any target … they discard a card » (Sonic Shrieker) fait bien défausser le joueur blessé. (PR 1200)
+- Correctif : lancer plusieurs fois par tour un sort de son cimetière grâce à Haakon n'écrit plus « une fois par tour » au journal. (PR 1200)
 - **103 cartes de plus gérées (28 508 en Commander)** : celles qui réagissent quand un joueur lance un sort, comme Judith, Counterbalance, Possibility Storm, Lilah, Vial Smasher, Standstill, Dovescape ou The Fantastic Four. Moteur 320 (PR 1199).
 - **Correctif : « choose up to one »** : tu peux maintenant ne choisir aucun mode quand la carte le permet (Ertai Resurrected, Hullbreaker Horror) (PR 1199).
 - Blessures de combat : 83 cartes Commander de plus sont gérées (Saskia the Unyielding, Yidris, Maelstrom Wielder, Etrata, the Silencer, Blim, Comedic Genius, Kediss, Emberclaw Familiar, Super State, Hellcarver Demon, Breath of Fury, Witch-king of Angmar, Storm, Force of Nature…) : blessures en excès, créatures qui blessent comme si elles n'étaient pas bloquées, joueur choisi, déluge et cascade donnés. (PR 1197)
