@@ -630,7 +630,7 @@ export function resolutionCostOf(text: string): ResolutionCost | null {
     }
     if (c.exileFromGraveyard) {
       if (out.exileFromGraveyard) return null;
-      out.exileFromGraveyard = { filter: c.exileFromGraveyard.filter, count: c.exileFromGraveyard.count };
+      out.exileFromGraveyard = { filter: c.exileFromGraveyard.filter, count: c.exileFromGraveyard.count, ...(c.exileFromGraveyard.sousBibliotheque ? { sousBibliotheque: true as const } : {}) };
     }
     if (c.discardCards) {
       if (out.discard) return null;

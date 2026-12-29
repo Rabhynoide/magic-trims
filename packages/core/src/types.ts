@@ -553,6 +553,8 @@ export interface CardInstance {
   extraLoyalty?: { turn: number; count: number };
   /** Jace, Architect of Thought : objet de la zone de commandement qui porte une capacité « until your next turn » : retiré au début du tour de ce joueur. */
   expiresTurnOf?: PlayerId;
+  /** Vraska the Unseen : une règle temporaire qui nomme sa source (« deals combat damage to ~ ») : ce permanent, tant qu'il est le même objet (400.7). */
+  regleDe?: { id: CardInstanceId; moves: number };
   /** Season of the Bold : « until the end of your next turn, whenever … » : retiré au nettoyage du premier tour de ce joueur après le tour `apres` (514.2). */
   expireFinDe?: { playerId: PlayerId; apres: number };
   /** Arena of Glory : le mana dépensé pour ce sort de créature donne la célérité jusqu'à la fin du tour à son arrivée. */
@@ -704,6 +706,10 @@ export interface CardInstance {
   phasedUntil?: { sourceId: CardInstanceId; whileTapped?: boolean; /** The Phasing of Zhalfir : « can't phase in for as long as you control ~ » : ce joueur contrôle la source ; ensuite elle revient à l'étape de dégagement suivante (702.26a). */ controlee?: PlayerId };
   /** Provoquée par ces joueurs (jusqu'à leur prochain tour) : doit attaquer, et un autre joueur si possible. */
   goadedBy?: PlayerId[];
+  /** Nettling Nuisance : « goaded for the rest of the game » : les joueurs qui la provoquent sans fin (701.15). */
+  goadedForever?: PlayerId[];
+  /** Le tour où ce permanent a été retourné face visible (`moves` : le même objet, 400.7) : Kaust. */
+  retourneFaceVisible?: { turn: number; moves: number };
   /** Vislor Turlough : provoquée par `by` tant que `controller` la contrôle (« goaded for as long as they control it »). */
   goadedWhile?: { by: PlayerId; controller: PlayerId };
   /** Hot Pursuit : « As long as this enchantment remains on the battlefield, that creature is also goaded » (retiré quand la source part). */
@@ -1186,6 +1192,8 @@ export interface PlayerState {
   castHistory?: { turn: number; spells: CastRecord[] };
   /** TARDIS : « the next spell you cast this turn has cascade » : numéro du tour ; le prochain sort lancé ce tour reçoit le mot-clé. */
   nextSpellCascade?: number;
+  /** Yidris : le tour où les sorts lancés de sa main ont la cascade. */
+  cascadeDeLaMain?: number;
   /** Leonin Arbiter : les permanents dont ce joueur ignore l'interdiction de chercher, ce tour. */
   ignoreInterditRecherche?: { turn: number; sources: CardInstanceId[] };
   /** Marshland Bloodcaster : « Rather than pay the mana cost of the next spell you cast this turn, you may pay life equal to that spell's mana value » (tour et source de la permission). */
@@ -1200,6 +1208,8 @@ export interface PlayerState {
   activationsMotCle?: { turn: number; cycling: number; powerUp: number };
   /** Archway of Innovation, Mistrise Village : « the next spell you cast this turn has improvise / can't be countered » : mots-clés donnés au prochain sort lancé ce tour (`spellGrants`). */
   nextSpellGrants?: { turn: number; grants: string[] };
+  /** Storm, Force of Nature : ce que gagne le prochain sort de l'un de ces types lancé ce tour (un seul par entrée). */
+  prochainSortGagne?: { turn: number; types: string[]; grant: string }[];
   /** Domri, Anarch of Bolas : « Creature spells you cast this turn can't be countered » ; `prochain` : Insist, « The next creature spell you cast this turn … » ; `par` : Autumn's Veil, « … by blue or black spells ». */
   sortsIncontrables?: { turn: number; classes: SpellClass[]; prochain?: true; par?: string[] }[];
   /** « You may cast spells this turn as though they had flash », « The next creature spell you cast this turn can be cast as though it had flash » : dons valables ce tour (`classes` vide = tous les sorts). */
@@ -1633,7 +1643,9 @@ export interface GameState {
   priority: PriorityState | null;
   /** Combat en cours (de l'étape de début de combat à la fin du combat). */
   /** Orzhov Advokist : les créatures de `attacker` ne peuvent pas attaquer `protectedId` ni ses planeswalkers jusqu'au prochain tour de `protectedId`. */
-  attackBans?: { attacker: PlayerId; protectedId: PlayerId; source: string; /** Champions of Minas Tirith : « this combat » (tour et numéro du combat, `turn.combats`). */ combat?: { turn: number; n: number }; /** « can't attack you » : le joueur seul, pas ses planeswalkers. */ playerOnly?: boolean }[];
+  /** Gurzigost, Predatory Focus : ce tour, ces créatures (ou celles de ce joueur) peuvent infliger leurs blessures de combat comme si elles n'étaient pas bloquées. */
+  commeNonBloquees?: { turn: number; carte?: CardInstanceId; joueur?: PlayerId }[];
+  attackBans?: { /** Willie Lumpkin : « during their next turn » : l'interdiction ne finit qu'après ce tour-là. */ sonProchainTour?: { cree: number; en?: number }; attacker: PlayerId; protectedId: PlayerId; source: string; /** Champions of Minas Tirith : « this combat » (tour et numéro du combat, `turn.combats`). */ combat?: { turn: number; n: number }; /** « can't attack you » : le joueur seul, pas ses planeswalkers. */ playerOnly?: boolean }[];
   /** Know Evil, Choose Your Champion : ce que `playerId` ne peut pas faire jusqu'au prochain tour de `untilTurnOf`, ou pendant le tour `turn` (508.1c, 601.3). */
   playerBans?: { playerId: PlayerId; what: PlayerBan; untilTurnOf?: PlayerId; /** Silence : « this turn » (514.2), le numéro de ce tour. */ turn?: number; /** Épique (702.50a) : « for the rest of the game ». */ forever?: true; source: string }[];
   /** Interdictions des sorts et capacités résolus : « Target player can't play lands this turn », « … until your next turn » (`interdictions.ts`). */

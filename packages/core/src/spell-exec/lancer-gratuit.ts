@@ -28,6 +28,7 @@ export function lancerGratuit(c: EffectContext, effect: CastFree): void {
   // Les cartes d'où l'on choisit, et celles qui suivent `rest` (« the rest ») : regardées, révélées ou exilées par l'effet.
   let pool: CardInstanceId[] = [];
   if (effect.from === "hand") pool = [...caster.zones.hand];
+  else if (effect.from === "eventHand") pool = ability?.eventPlayerId ? [...(g.players[ability.eventPlayerId]?.zones.hand ?? [])] : [];
   else if (effect.from === "opponentsHands") pool = opponentsOf(g, caster.id).flatMap((p) => p.zones.hand);
   else if (effect.from === "graveyard") pool = [...caster.zones.graveyard];
   else if (effect.from === "graveyards") pool = g.turnOrder.flatMap((id) => g.players[id]!.zones.graveyard);
@@ -128,7 +129,7 @@ export function lancerGratuit(c: EffectContext, effect: CastFree): void {
   if (candidates.length === 1) pick = candidates[0];
   else if (candidates.length > 1) {
     const best = [...candidates].sort((a, b) => (g.cardData[g.cards[b]!.cardId]?.manaValue ?? 0) - (g.cardData[g.cards[a]!.cardId]?.manaValue ?? 0))[0]!;
-    const secret = effect.from === "hand" || (effect.from === "libraryTop" && !effect.reveal);
+    const secret = effect.from === "hand" || effect.from === "eventHand" || (effect.from === "libraryTop" && !effect.reveal);
     const answer = askReplacementChoice(
       caster.id,
       `${sourceName} : quel${effect.play ? "le carte jouer" : " sort lancer"}${gratuit} ?`,

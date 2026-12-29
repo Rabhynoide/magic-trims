@@ -26,6 +26,7 @@ import { type EffectPart17 } from "./effects-types-effets-17.js";
 import { type EffectPart18 } from "./effects-types-effets-18.js";
 import { type EffectPart19 } from "./effects-types-effets-19.js";
 import { type EffectPart21 } from "./effects-types-effets-21.js";
+import { type EffectPart22 } from "./effects-types-effets-22.js";
 import { type EffectPart20 } from "./effects-types-effets-20.js";
 
 export type EffectPart8 =
@@ -200,7 +201,7 @@ export type EffectPart8 =
    */
   | { type: "exileFromHandTime"; nonland?: boolean; who: "you" | { target: number }; gainSuspend?: boolean }
   /** Pistus Strike, Fynn : « Its controller gets a poison counter », « that player gets two poison counters ». */
-  | { type: "poison"; who: Who; count: number; /** Vraska, Betrayal's Sting : « if target player has fewer than nine poison counters, they get a number of poison counters equal to the difference » : complète jusqu'à ce total. */ jusqua?: number }
+  | { type: "poison"; who: Who; count: Amount; /** Vraska, Betrayal's Sting : « if target player has fewer than nine poison counters, they get a number of poison counters equal to the difference » : complète jusqu'à ce total. */ jusqua?: number }
   /** Fight for the Throne : « When that creature dies this turn, if you control your commander, you become the monarch. » */
   | { type: "monarchIfDies"; target: number; ifCommander: boolean }
   /** King Solomon's Frogs : « for each opponent, exile up to one target permanent that player controls with mana value 3 or greater. For each permanent exiled this way, its controller draws a card. » */
@@ -271,7 +272,7 @@ export type EffectPart8 =
   /** TARDIS : « the next spell you cast this turn has cascade » (capacité retardée « quand tu lances ton prochain sort », comme une cascade). */
   | { type: "nextSpellCascade"; /** Bigger on the Inside : « The next spell they cast this turn has cascade » : le joueur visé (n° de cible). */ player?: number }
   /** « The next spell you cast this turn has improvise » (Archway of Innovation), « can't be countered » (Mistrise Village). */
-  | { type: "nextSpellGrant"; grant: "Improvise" | "Can't be countered" }
+  | { type: "nextSpellGrant"; grant: "Improvise" | "Can't be countered" | "Storm"; /** Storm, Force of Nature : « the next instant or sorcery spell » : un sort de l'un de ces types. */ types?: string[] }
   /** Glimpse of Nature : « Whenever you cast a creature spell this turn, draw a card » (capacité retardée qui se répète jusqu'à la fin du tour). */
   /** `once` : « When you next cast … this turn » (Yuna, Grand Summoner) : une seule fois, au lieu de chaque sort du tour. */
   | { type: "castTriggerThisTurn"; types: string[]; text: string; once?: boolean; /** Narset Transcendent : « from your hand » : seulement un sort lancé depuis la main. */ fromHand?: boolean }
@@ -326,7 +327,7 @@ export type EffectPart8 =
        * `hand` / `graveyard` (les siennes), `graveyards` (« from a graveyard »), `thisWay` (cartes exilées ou meulées par l'effet précédent),
        * `libraryTop` (les `count` cartes du dessus de sa bibliothèque, regardées ou révélées, `reveal`), `exiledWith` (cartes exilées avec la source, 607.2a).
        */
-      from: "hand" | /** My Wish Is Your Command : les mains que les adversaires viennent de révéler. */ "opponentsHands" | "graveyard" | "graveyards" | "thisWay" | /** Jace's Mindseeker : les cartes meulées par l'effet précédent, encore au cimetière. */ "milled" | "libraryTop" | "exiledWith" | /** Dragon-Kami's Egg : « cards you own in exile with hatching counters on them » (`marqueur`). */ "exil";
+      from: "hand" | /** Mindleech Mass : la main du joueur de l'événement. */ "eventHand" | /** My Wish Is Your Command : les mains que les adversaires viennent de révéler. */ "opponentsHands" | "graveyard" | "graveyards" | "thisWay" | /** Jace's Mindseeker : les cartes meulées par l'effet précédent, encore au cimetière. */ "milled" | "libraryTop" | "exiledWith" | /** Dragon-Kami's Egg : « cards you own in exile with hatching counters on them » (`marqueur`). */ "exil";
       marqueur?: string;
       /** Esper Valigarmanda : « mana of any type can be spent to cast that spell » (avec `pay`). */
       anyType?: boolean;
@@ -436,4 +437,4 @@ export interface FiltreLancerGratuit {
 }
 
 
-export type EffectBase = EffectPart1 | EffectPart2 | EffectPart3 | EffectPart4 | EffectPart5 | EffectPart6 | EffectPart7 | EffectPart8 | EffectPart9 | EffectPart10 | EffectPart11 | EffectPart12 | EffectPart13 | EffectPart14 | EffectPart15 | EffectPart16 | EffectPart17 | EffectPart18 | EffectPart19 | EffectPart20 | EffectPart21;
+export type EffectBase = EffectPart1 | EffectPart2 | EffectPart3 | EffectPart4 | EffectPart5 | EffectPart6 | EffectPart7 | EffectPart8 | EffectPart9 | EffectPart10 | EffectPart11 | EffectPart12 | EffectPart13 | EffectPart14 | EffectPart15 | EffectPart16 | EffectPart17 | EffectPart18 | EffectPart19 | EffectPart20 | EffectPart21 | EffectPart22;

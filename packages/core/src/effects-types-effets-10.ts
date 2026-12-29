@@ -104,7 +104,7 @@ export type EffectPart10 =
    * quelle sorte, au choix marqueur par marqueur ; `jusqua` : « up to N », « any number of » ; `fois` : « twice X ». `ouMettre` : en mettre un ou en retirer un, au
    * choix (`chaqueSorte` : pour chaque sorte présente). Note le nombre retiré (« … removed this way ») et si tout a été fait (« If you do »).
    */
-  | { type: "retirerMarqueurs"; de: SourceDeMarqueurs; nombre: Amount | "tous"; sorte?: string; jusqua?: true; fois?: number; ouMettre?: true; chaqueSorte?: true; /** « you may remove three … . If you do » : rien si le compte n'y est pas. */ exact?: true }
+  | { type: "retirerMarqueurs"; de: SourceDeMarqueurs; nombre: Amount | "tous"; sorte?: string; jusqua?: true; fois?: number; ouMettre?: true; chaqueSorte?: true; /** Skyship Plunderer : « give that permanent or player another counter of that kind » : en mettre un, sans choix. */ sansRetirer?: true; /** « you may remove three … . If you do » : rien si le compte n'y est pas. */ exact?: true }
   /** Porphyry Nodes : « Destroy the creature with the least power » (à égalité, le contrôleur choisit). */
   | { type: "detruireExtreme"; filter: PermanentFilter; stat: "power" | "toughness"; min?: true; noRegen?: true; /** Fall of the Impostor : « exile … among creatures target opponent controls » : seulement les siennes, exilée. */ exil?: true; joueur?: number }
   /** « If planeswalk gets more votes, planeswalk. » (701.31 ; sans la variante Planechase, rien). */

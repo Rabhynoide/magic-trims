@@ -117,7 +117,7 @@ export type EffectPart1 =
   /** Desdemona : « … gains escape until end of turn. The escape cost is equal to its mana cost plus exile N other cards from your graveyard » (702.138). */
   | { type: "grantEscape"; target: number; exile: number }
   /** Snapcaster Mage : « target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost » (702.34). */
-  | { type: "grantFlashback"; target: number; /** The Fugitive Doctor : « gains flashback {2}{R}{G} ». */ cout?: string }
+  | { type: "grantFlashback"; target: number; /** The Fugitive Doctor : « gains flashback {2}{R}{G} ». */ cout?: string; /** Archmage's Newt : « gains flashback {0} … instead if ~ is saddled » : le coût si la source est sellée. */ coutSiSellee?: string }
   /** Past in Flames, Will of the Jeskai, Backdraft Hellkite : « Each instant and sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. »
    *  (611.2c : seulement les cartes présentes à la résolution). */
   | { type: "grantFlashbackAll"; types: string[] }
@@ -156,6 +156,8 @@ export type EffectPart1 =
       tapped?: boolean;
       /** Paladin Elizabeth Taggerdy : « with mana value X or less …, where X is ~'s power » (force de la source au moment du choix). */
       maxMvSelfPower?: boolean;
+      /** Broodcaller Scourge : « with mana value less than or equal to that damage » (la quantité de l'événement). */
+      maxMvEvent?: true;
       /** Zara, Renegade Recruiter : « look at defending player's hand. You may put a creature card from it onto the battlefield under your control tapped and attacking … » (carte de la main du joueur attaqué). */
       fromDefenderHand?: boolean;
       /** Zara : « Return that creature to its owner's hand at the beginning of the next end step. » */

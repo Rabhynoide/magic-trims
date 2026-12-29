@@ -742,7 +742,7 @@ export type StaticAbility =
    * Zilortha, Apex of Ikoria : « For each non-Human creature you control, you may have that creature assign … » (`filter`). Le joueur attaquant
    * choisit à la répartition des blessures (510.1) : toutes les blessures au joueur ou permanent attaqué, comme sans blocage.
    */
-  | { kind: "assignAsUnblocked"; filter?: PermanentFilter }
+  | { kind: "assignAsUnblocked"; filter?: PermanentFilter; /** Indomitable Might : « enchanted creature's controller may have it … ». */ hote?: true; /** Siege Behemoth : « as long as ~ is attacking, for each creature you control, … ». */ siAttaque?: true }
   /** 615.12 Excruciator : « Damage that would be dealt by this creature can't be prevented. » */
   | { kind: "selfDamageUnpreventable" }
   /** « If an instant or sorcery source you control would deal damage…, it deals that much damage plus 2… » */
@@ -1248,7 +1248,7 @@ export type ConditionTour =
   | { kind: "plusFortes" }
   | { kind: "cimetiereSource"; seule?: true; auDessus?: number }
   /** « ~ is renowned », « ~ isn't suspected », « ~ dealt damage to an opponent this turn », « ~ isn't a creature ». */
-  | { kind: "etatSource"; etat: "renowned" | "suspected" | "blesseAdversaire" | "creature" }
+  | { kind: "etatSource"; etat: "renowned" | "suspected" | "monstrous" | "blesseAdversaire" | "creature" }
   /** « enchanted creature's power is 4 or greater », « enchanted permanent is tapped » : le permanent auquel la source est attachée. */
   | { kind: "hote"; filtre: PermanentFilter };
 

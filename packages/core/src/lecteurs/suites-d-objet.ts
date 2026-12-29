@@ -115,8 +115,8 @@ export function lireSuiteObjet(c: Lecture, phrase: string, avantPhrase: Effect[]
     return true;
   }
   // Skirk Alarmist : « Turn target face-down creature you control face up ».
-  if ((m = /^turn target face-down (creature|permanent)( you control)? face up$/i.exec(phrase))) {
-    const filter = { ...parsePermanentFilter(`${m[1]!}${m[2] ?? ""}`)!, faceDown: true };
+  if ((m = /^turn target face-down (attacking )?(creature|permanent)( you control)? face up$/i.exec(phrase))) {
+    const filter = { ...parsePermanentFilter(`${m[1] ?? ""}${m[2]!}${m[3] ?? ""}`)!, faceDown: true };
     effets.push({ type: "retournerCible", target: c.target({ label: permanentLabel(filter), permanent: filter }) });
     return true;
   }

@@ -9,7 +9,7 @@ import { editCardOf } from "../etat-copie.js";
 import { sacrificedInfo } from "../combat.js";
 import { isLegalTarget, matchesCardInHand, matchesPermanent, permanentLabel } from "../effects.js";
 import { graveyardLabel, type Effect } from "../effects-types.js";
-import { addCounters, addRevealed, announceReveal, cardName, currentTypeLine, dealDamage, discardCards, emit, changeLife, discardCard, log, moveCardTo, payLife, plural, removeCounters, sacrificePermanent, spendEnergy, tapCard } from "../reducer.js";
+import { addCounters, addRevealed, announceReveal, askOrderByChoice, cardName, currentTypeLine, dealDamage, discardCards, emit, changeLife, discardCard, log, moveCardTo, payLife, plural, removeCounters, sacrificePermanent, spendEnergy, tapCard } from "../reducer.js";
 import { choisirFletrie, choisirMaitriseEau, choisirPreuves, creaturesAFletrir, exilerPreuves, peutMaitriserEau, peutPayerMana, peutRassemblerPreuves } from "../reducer-mots-cles-cout.js";
 import { payMana } from "../reducer-pile.js";
 import { withZoneBatch } from "../reducer-effets.js";
@@ -243,7 +243,7 @@ function preparerCout(c: EffectContext, caster: PlayerState, brut: ResolutionCos
   // Marqueurs retirés de la source : la sorte du coût, sinon choisie un par un.
   const deLaSource: string[] = [];
   if (cost.removeCounter && host && !cost.removeCounter.kind) for (let i = 0; i < cost.removeCounter.count; i++) deLaSource.push(quelleSorte(host, deLaSource));
-  const toExile = cost.exileFromGraveyard ? pick(exilable, cost.exileFromGraveyard.count, `quelle carte de ton cimetière exiler ?`) : [];
+  const toExile = cost.exileFromGraveyard ? pick(exilable, cost.exileFromGraveyard.count, cost.exileFromGraveyard.sousBibliotheque ? "quelle carte de ton cimetière mettre au-dessous de ta bibliothèque ?" : "quelle carte de ton cimetière exiler ?") : [];
   const toDiscard = d ? pick(discardable, d.count, "quelle carte défausser ?") : [];
   const aFletrir = cost.blight ? choisirFletrie(g, caster.id, cost.blight, sourceName) : undefined;
   const aVoir = cost.behold ? pick(vus, 1, `quel(le) ${cost.behold} choisir ou révéler ?`) : [];
@@ -323,7 +323,11 @@ function preparerCout(c: EffectContext, caster: PlayerState, brut: ResolutionCos
   if (cost.exilerCimetiere) for (const id of [...caster.zones.graveyard]) moveCardTo(g, id, "exile", "top");
   if (cost.defausserMain) for (const id of [...caster.zones.hand]) discardCard(g, id, { cost: true });
   if (cost.blessures !== undefined) dealDamage(g, sourceName, { kind: "player", id: caster.id }, Math.max(0, c.amountOf(cost.blessures)), c.damageFrom);
-  for (const k of toExile) moveCardTo(g, k.instanceId, "exile", "top");
+  if (cost.exileFromGraveyard?.sousBibliotheque) {
+    // Dans l'ordre que le joueur veut (401.4).
+    const ids = toExile.map((k) => k.instanceId);
+    for (const id of ids.length > 1 ? askOrderByChoice(g, caster.id, ids, `${sourceName} : cartes mises sous la bibliothèque`) : ids) moveCardTo(g, id, "library", "bottom");
+  } else for (const k of toExile) moveCardTo(g, k.instanceId, "exile", "top");
   if (cost.exileSelfFromGraveyard && host) moveCardTo(g, host.instanceId, "exile", "top");
   for (const k of toDiscard) discardCard(g, k.instanceId, { cost: true });
   if (aFletrir) addCounters(g, aFletrir, "-1/-1", cost.blight!);

@@ -1131,6 +1131,7 @@ export function moveCardTo(
     delete card.bondedTo;
     delete card.manifested;
     delete card.goadedWhile;
+    delete card.goadedForever;
     delete card.goadedWhileSource;
     delete card.secretPlayer;
     delete card.secretRevealed;
@@ -1426,7 +1427,7 @@ function nomALArrivee(g: GameState, entered: CardInstance): string {
  * Nevermore, Phyrexian Revoker : « choose a nonland card name » sans choix (bot, copie, jeu depuis une zone) : le nom, public, d'un commandant adverse, sinon d'un
  * permanent non-terrain d'un adversaire.
  */
-function nomParDefaut(g: GameState, controllerId: PlayerId): string {
+export function nomParDefaut(g: GameState, controllerId: PlayerId): string {
   const foes = g.turnOrder.filter((p) => p !== controllerId && !areTeammates(g, p, controllerId));
   const nonLand = (c: CardInstance) => !/\bLand\b/.test(g.cardData[c.cardId]?.typeLine ?? "");
   const commanders = foes.flatMap((p) => Object.values(g.cards).filter((c) => c.ownerId === p && c.isCommander && nonLand(c)));

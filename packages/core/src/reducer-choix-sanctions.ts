@@ -4,7 +4,7 @@ import { countValue, sacrifiables } from "./statics.js";
 import { type CardInstanceId, type GameState, type PlayerId } from "./types.js";
 import { BOTTOM_ORDER_LABEL, WORD_OPTION, actingPermanent, apnapRank, askOrder, conniveKey, inChosenOrder, orderKey, pileOpponentKey, pilePickKey, pileSplitKey } from "./reducer-effets.js";
 import { currentTypeLine } from "./reducer-mana.js";
-import { cardName, drawCards, log, names } from "./reducer-divers.js";
+import { cardName, drawCards, drawFirstCount, log, names } from "./reducer-divers.js";
 import { addRevealed, announceReveal } from "./reducer-instances.js";
 import { discardCards, moveCardTo } from "./reducer-zones.js";
 import { changeLife, opponentsOf } from "./reducer-degats.js";
@@ -270,7 +270,7 @@ export function choixSanctions(c: ContexteChoix, effect: Effect, index: number):
   // Karn, Scion of Urza +1 : l'adversaire choisit l'une des cartes révélées (dans la main), l'autre est exilée avec un marqueur.
   if (effect.type === "revealOpponentPicks") {
     if (card.choices?.[index]) return false;
-    const want = typeof effect.count === "number" ? effect.count : effect.count === "X" ? (card.xValue ?? 0) : 0;
+    const want = typeof effect.count === "number" ? effect.count : effect.count === "X" ? (card.xValue ?? 0) : drawFirstCount(g, controller, effect.count, card);
     const top = controller.zones.library.slice(0, Math.max(0, want));
     const opps = opponentsOf(g, controller.id).filter((p) => !p.hasConceded);
     if (top.length === 0) {
@@ -312,7 +312,7 @@ export function choixSanctions(c: ContexteChoix, effect: Effect, index: number):
     const finish = () => {
       card.choices = { ...(card.choices ?? {}), [index]: [] };
     };
-    const want = typeof effect.count === "number" ? effect.count : effect.count === "X" ? (card.xValue ?? 0) : 0;
+    const want = typeof effect.count === "number" ? effect.count : effect.count === "X" ? (card.xValue ?? 0) : drawFirstCount(g, controller, effect.count, card);
     const top = controller.zones.library.slice(0, Math.max(0, want));
     const opps = opponentsOf(g, controller.id).filter((p) => !p.hasConceded);
     if (top.length === 0 || opps.length === 0) {

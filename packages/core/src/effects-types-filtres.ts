@@ -411,6 +411,14 @@ export interface PermanentFilter {
   attackingYou?: "you" | "youOrPlaneswalker" | "opponent";
   /** Otherworldly Escort : « creature that dealt damage to you this turn » (`CardInstance.dealtDamageTo`). */
   dealtDamageToYou?: boolean;
+  /** Witch-king of Angmar : « that dealt combat damage to you this turn » (`"toi"`) ; Indulge : « … to a player this turn ». */
+  blesseAuCombat?: "toi" | "joueur" | { joueur: string };
+  /** Aragorn, Hornburg Hero : « a renowned creature » (702.112b). */
+  renommee?: true;
+  /** Kaust, Eyes of the Glade : « that was turned face up this turn ». */
+  retourneeCeTour?: true;
+  /** Kassandra, Eagle Bearer : « with a legendary Equipment attached to it ». */
+  equipementLegendaire?: true;
   /** « with no counters on them » (Damning Verdict) : `none` ; « with a counter on it » : `any`. */
   counters?: "none" | "any";
   /** Hauntwoods Shrieker : « target face-down permanent » (`true`) ; Whisperwood Elemental : « face-up » (`false`). */

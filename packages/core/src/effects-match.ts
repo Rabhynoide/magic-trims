@@ -340,6 +340,9 @@ export function resoudreTypes(g: GameState, filter: PermanentFilter, source: Car
   return { ...reste, typesResolus: { parmi, ...(partage!.compris && id ? { ouId: id } : {}) } };
 }
 
+/** « each opponent sacrifices a creature … that dealt combat damage to you » (Witch-king of Angmar) : « you » reste celui qui contrôle l'effet, pas le joueur qui sacrifie. */
+export const filtreVuDe = (filter: PermanentFilter, joueur: string): PermanentFilter => (filter.blesseAuCombat === "toi" ? { ...filter, blesseAuCombat: { joueur } } : filter);
+
 /** Le permanent correspond-il au filtre, du point de vue du lanceur ? */
 export function matchesPermanent(...args: Parameters<typeof matchesPermanentIn>): ReturnType<typeof matchesPermanentIn> {
   return withReadOnlyLayers(args[0], () => matchesPermanentIn(...args));
@@ -391,6 +394,10 @@ function matchesPermanentIn(g: GameState, card: CardInstance, filter: PermanentF
   if (filter.enteredUnder && card.enteredUnder !== undefined && card.enteredUnder !== card.controllerId) return false;
   if (filter.attackedThisTurn && card.attackedTurn !== g.turn.number) return false;
   if (filter.quietThisTurn && (card.enteredTurn === g.turn.number || card.attackedTurn === g.turn.number)) return false;
+  if (filter.blesseAuCombat && !(card.damagedPlayers?.turn === g.turn.number && (filter.blesseAuCombat !== "joueur" ? card.damagedPlayers.combat.includes(filter.blesseAuCombat === "toi" ? casterId : filter.blesseAuCombat.joueur) : card.damagedPlayers.combat.length > 0))) return false;
+  if (filter.renommee && !card.renowned) return false;
+  if (filter.retourneeCeTour && !(card.retourneFaceVisible?.turn === g.turn.number && card.retourneFaceVisible.moves === (card.moves ?? 0))) return false;
+  if (filter.equipementLegendaire && !Object.values(g.cards).some((a) => a.attachedTo === card.instanceId && a.zone === "battlefield" && /\bLegendary\b.*\bEquipment\b/.test(cardTypeLine(g, a)))) return false;
   if (filter.dealtDamageToYou && !(card.damagedPlayers?.turn === g.turn.number && card.damagedPlayers.players.includes(casterId))) return false;
   if (filter.equipped !== undefined && Object.values(g.cards).some((a) => a.attachedTo === card.instanceId && a.zone === "battlefield" && /\bEquipment\b/.test(cardTypeLine(g, a))) !== filter.equipped) return false;
   if (filter.enchanted !== undefined && Object.values(g.cards).some((a) => a.attachedTo === card.instanceId && a.zone === "battlefield" && /\bAura\b/.test(cardTypeLine(g, a))) !== filter.enchanted) return false;

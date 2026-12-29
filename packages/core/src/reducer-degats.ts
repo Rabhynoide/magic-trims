@@ -11,6 +11,7 @@ import { applyEffetsIsoles } from "./spell-exec/effets-isoles.js";
 import { applyCiblesFacultativesEffect } from "./spell-exec/cibles-facultatives.js";
 import { applyDefausseEffect } from "./spell-exec/defausse.js";
 import { applyAttaqueEffect } from "./spell-exec/attaque.js";
+import { applyBlessuresDeCombatEffect } from "./spell-exec/blessures-de-combat.js";
 import { applyCouleursEffect } from "./spell-exec/couleurs.js";
 import { applyEntretienEffect } from "./spell-exec/entretien.js";
 import { applyEquipementEffect } from "./spell-exec/equipement.js";
@@ -217,7 +218,9 @@ function infliger(g: GameState, sourceName: string, t: Target, raw: number, from
   // « Whenever ~ deals damage » (Mourning Thrull) : la source, son contrôleur et le destinataire.
   if (from.sourceId && g.cards[from.sourceId] && (t.kind === "player" || g.cards[t.id]?.zone === "battlefield")) {
     const src = g.cards[from.sourceId]!;
-    emit(g, { type: "damageDealt", ...(from.spell ? { sort: true } : {}), cardId: from.sourceId, controllerId: from.controllerId, amount, combat: from.combat, ...(t.kind === "player" ? { playerId: t.id } : { targetId: t.id }), ...(src.zone === "battlefield" && !src.faceDown ? { was: { dataId: src.cardId, faceIndex: src.faceIndex }, ...attachmentsOf(g, src) } : {}) });
+    const touche = t.kind === "card" ? g.cards[t.id] : undefined;
+    const exces = touche ? Math.max(0, amount - mortelles(g, touche, hasKeyword(g, src, "Deathtouch"))) : 0;
+    emit(g, { type: "damageDealt", ...(from.spell ? { sort: true } : {}), cardId: from.sourceId, controllerId: from.controllerId, amount, combat: from.combat, ...(exces > 0 ? { excess: exces } : {}), ...(t.kind === "player" ? { playerId: t.id } : { targetId: t.id }), ...(src.zone === "battlefield" && !src.faceDown ? { was: { dataId: src.cardId, faceIndex: src.faceIndex }, ...attachmentsOf(g, src) } : {}) });
   }
   // Infection et flétrissure (120.3) valent aussi hors combat : marqueurs poison pour un joueur, marqueurs -1/-1 pour une créature.
   let dealer = from.sourceId ? g.cards[from.sourceId] : undefined;
@@ -272,14 +275,8 @@ function infliger(g: GameState, sourceName: string, t: Target, raw: number, from
   const card = (g.cards[t.id] && editCard(g, t.id));
   if (!card || card.zone !== "battlefield") return 0;
   // 120.4a, 120.10 : le surplus au-delà des blessures mortelles, de la loyauté ou de la défense (le plus grand si plusieurs s'appliquent).
-  const lethal: number[] = [];
-  if (isCreature(g, card)) {
-    const left = Math.max(0, creatureStats(g, card).toughness - (card.damage ?? 0));
-    lethal.push(mots.includes("Deathtouch") ? Math.min(1, left) : left);
-  }
-  if (card.hasLoyalty) lethal.push(card.counters["loyalty"] ?? 0);
-  if (card.hasDefense) lethal.push(card.counters["défense"] ?? 0);
-  if (lethal.length > 0) V.excessDamage += Math.max(0, amount - Math.min(...lethal));
+  const seuil = mortelles(g, card, mots.includes("Deathtouch"));
+  if (seuil !== Infinity) V.excessDamage += Math.max(0, amount - seuil);
   if (card.hasLoyalty) card.counters["loyalty"] = Math.max(0, (card.counters["loyalty"] ?? 0) - amount);
   if (card.hasDefense) card.counters["défense"] = Math.max(0, (card.counters["défense"] ?? 0) - amount);
   if (isCreature(g, card)) {
@@ -294,6 +291,19 @@ function infliger(g: GameState, sourceName: string, t: Target, raw: number, from
   card.lastDamagedTurn = g.turn.number;
   log(g, null, `${sourceName} inflige ${amount} blessure${amount > 1 ? "s" : ""} à ${cardName(g, card)}.`);
   return amount;
+}
+
+
+/** 120.4a : les blessures mortelles pour ce permanent (contact mortel : 1 suffit), ce qu'il reste de sa loyauté ou de sa défense ; le plus petit si plusieurs s'appliquent. */
+function mortelles(g: GameState, card: CardInstance, contactMortel: boolean): number {
+  const seuils: number[] = [];
+  if (isCreature(g, card)) {
+    const reste = Math.max(0, creatureStats(g, card).toughness - (card.damage ?? 0));
+    seuils.push(contactMortel ? Math.min(1, reste) : reste);
+  }
+  if (card.hasLoyalty) seuils.push(card.counters["loyalty"] ?? 0);
+  if (card.hasDefense) seuils.push(card.counters["défense"] ?? 0);
+  return Math.min(...seuils);
 }
 
 
@@ -679,7 +689,7 @@ export function createRoleTokens(g: GameState, owner: PlayerState, role: string,
 
 
 /** Les familles d'effets, essayées dans l'ordre ; chacune ignore les effets qui ne sont pas les siens. */
-export const EFFECT_FAMILIES: ((c: EffectContext, effect: Effect) => boolean)[] = [applyEffetsIsoles, applyEquipementEffect, applyCiblesFacultativesEffect, applyNomsEffect, applyDesEtPiecesEffect, applyChapitresEffect, applyTypesCreatureEffect, applyDevientCopieEffect, applyRetraitMarqueursEffect, applyEnPlusEffect, applySuitesDObjetEffect, applyVotesDesSallesEffect, applyChoixTableEffect, applyDessusEffect, applyFouilleEffect, applyRetraitEffect, applyBibliothequeEffect, applyLancerJouerEffect, applyCopiesEffect, applyJetonsCopiesEffect, applyJetonsMarqueursEffect, applyManaEffect, applyBlessuresVieEffect, applyModificationsEffect, applyTourCombatEffect, applyRemplacementsEffect, applyPeutPayerEffect, applyDefausseEffect, applyEntretienEffect, applyCouleursEffect, applyAttaqueEffect];
+export const EFFECT_FAMILIES: ((c: EffectContext, effect: Effect) => boolean)[] = [applyEffetsIsoles, applyEquipementEffect, applyCiblesFacultativesEffect, applyNomsEffect, applyDesEtPiecesEffect, applyChapitresEffect, applyTypesCreatureEffect, applyDevientCopieEffect, applyRetraitMarqueursEffect, applyEnPlusEffect, applySuitesDObjetEffect, applyVotesDesSallesEffect, applyChoixTableEffect, applyDessusEffect, applyFouilleEffect, applyRetraitEffect, applyBibliothequeEffect, applyLancerJouerEffect, applyCopiesEffect, applyJetonsCopiesEffect, applyJetonsMarqueursEffect, applyManaEffect, applyBlessuresVieEffect, applyModificationsEffect, applyTourCombatEffect, applyRemplacementsEffect, applyPeutPayerEffect, applyDefausseEffect, applyEntretienEffect, applyCouleursEffect, applyAttaqueEffect, applyBlessuresDeCombatEffect];
 
 
 /** Undead Alchemist (614.1a) : le joueur meule `n` cartes à la place des blessures (701.17a), au moment de l'événement remplacé. */
