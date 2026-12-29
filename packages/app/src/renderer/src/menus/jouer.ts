@@ -225,7 +225,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
         if (!what) return undefined;
         if (what === "option") {
           const options = chooseOptionsOf(data, f.face ?? 0) ?? [];
-          return ui.askChoice("Choix à l'arrivée", options.map((o) => ({ value: o, ...(TERRAINS_DE_BASE_FR[o] ? { label: TERRAINS_DE_BASE_FR[o] } : {}) })), options[0]);
+          return ui.askChoice("Choix à l'arrivée", options.map((o) => ({ value: o, ...((TERRAINS_DE_BASE_FR[o] ?? CARD_TYPE_FR[o.toLowerCase()]) ? { label: TERRAINS_DE_BASE_FR[o] ?? CARD_TYPE_FR[o.toLowerCase()]! } : {}) })), options[0]);
         }
         if (what === "color") {
           // Terrains « Thriving » : « choose a color other than red » (seules les couleurs permises sont proposées).

@@ -57,6 +57,8 @@ export function auraTarget(typeLine: string, oracleText: string): TargetSpec | n
     const filter = parsePermanentFilter(m[1]!);
     return filter ? { label: permanentLabel(filter), permanent: filter } : null;
   }
+  // Cloudform : « When ~ enters, it becomes an Aura with enchant creature » : elle n'est une Aura (type vérifié plus haut) qu'une fois devenue telle.
+  if (/\bbecomes an Aura with enchant creature\. /i.test(oracleText)) return { label: "créature", permanent: { types: ["creature"], notTypes: [] } };
   return null;
 }
 

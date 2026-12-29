@@ -477,7 +477,9 @@ export interface PermanentFilter {
    */
   anyOf?: PermanentFilter[];
   /** Symmetry Matrix : « with power equal to its toughness » ; Fecund Greenshell : « with toughness greater than its power » ; Ms. Marvel : « with power greater than its base power » (208.4). */
-  rapportForce?: "egale" | "enduranceSup" | "plusQueBase";
+  /** Dwarven Lightsmith : « your team controls » : le joueur ou un coéquipier. */
+  equipe?: true;
+  rapportForce?: "egale" | "inegale" | "enduranceSup" | "plusQueBase";
   /** Rapid Augmenter : « with base power 1 » (208.4b). */
   basePower?: number;
 }

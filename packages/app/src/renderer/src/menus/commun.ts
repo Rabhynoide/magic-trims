@@ -9,7 +9,7 @@ export const DISCARD_TYPES_FR: Record<string, string> = { creature: "créature",
 
 export const act = session.act.bind(session);
 
-export const CARD_TYPE_FR: Record<string, string> = { artifact: "Artefact", creature: "Créature", enchantment: "Enchantement", instant: "Éphémère", sorcery: "Rituel" };
+export const CARD_TYPE_FR: Record<string, string> = { artifact: "Artefact", creature: "Créature", enchantment: "Enchantement", instant: "Éphémère", sorcery: "Rituel", battle: "Bataille", kindred: "Tribal", land: "Terrain", planeswalker: "Planeswalker" };
 
 /**
  * Équipage : demande les créatures à engager, une par une, jusqu'à une force

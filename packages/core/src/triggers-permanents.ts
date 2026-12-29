@@ -20,6 +20,7 @@ import { grantedTextsRead } from "./triggers-acces.js";
 import { parseTantQue } from "./statics-tant-que.js";
 import { relireSurLHote } from "./hote-evenement.js";
 import { parseStatiqueHote } from "./statics-hote.js";
+import { lireStatiquesArrivee } from "./lecteurs/arrivee-statique.js";
 import { coutParAge } from "./lecteurs/entretien.js";
 import { RE_SORTIE_DU_CHAMP_DE_BATAILLE } from "./motifs-phrases.js";
 
@@ -1054,7 +1055,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
     else {
       // « … as long as … » coupé en sujet, prédicats et condition (`statics-tant-que.ts`), les capacités données lues.
       // Puis « Enchanted … is / has / loses … » coupé en prédicats (`statics-hote.ts`).
-      const lus = parseTantQue(tilde, (x) => parseStaticLine(x)) ?? parseStatiqueHote(tilde, (x) => parseStaticLine(x));
+      const lus = parseTantQue(tilde, (x) => parseStaticLine(x)) ?? parseStatiqueHote(tilde, (x) => parseStaticLine(x)) ?? lireStatiquesArrivee(tilde, (x) => parseStaticLine(x));
       if (lus?.every((s) => !("grantText" in s) || !s.grantText || grantedTextsRead(s.grantText, line, cardName))) result.statics.push(...lus);
     }
   }

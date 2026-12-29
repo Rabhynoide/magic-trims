@@ -167,6 +167,10 @@ export type Effect = EffectBase & {
   ifFirstResolution?: boolean;
   /** Nissa, Resurgent Animist : « if this is the second time this ability has resolved this turn » (rang exact de cette résolution ce tour). */
   ifNthResolution?: number;
+  /** « If this is the second time this ability has resolved this turn, … instead », « the first or second time … Otherwise » : le rang de la résolution est (ou non, `non`) l'un de ceux-là. */
+  ifRangResolution?: { rangs: number[]; non?: true };
+  /** « Draw a card if its power is 3 or greater. Otherwise, … » (Tribute to the World Tree) : l'objet de l'événement ou l'hôte de la source, à la résolution. */
+  ifObjet?: import("./effects-types-effets-26.js").ConditionObjet;
   /** Amped Raptor : « if you cast it from your hand, … » (la source, permanent ou sort, a été lancée depuis la main). */
   ifCastFromHand?: boolean;
   /** Delayed Blast Fireball : « If this spell was cast from exile, … » (le sort, ou le permanent source, a été lancé depuis l'exil) ; `false` : la phrase remplacée par « … instead ». */

@@ -119,7 +119,7 @@ export function costReductions(g: GameState, playerId: PlayerId, spell: { /** La
         if (s.chosenType) {
           const chosen = source.chosenType;
           if (!chosen) continue;
-          const isCardType = ["artifact", "creature", "enchantment", "instant", "sorcery"].includes(chosen.toLowerCase());
+          const isCardType = ["artifact", "battle", "creature", "enchantment", "instant", "kindred", "land", "planeswalker", "sorcery"].includes(chosen.toLowerCase());
           if (isCardType ? !has(chosen.toLowerCase()) : !typeLineHasCreatureType(spell.typeLine, spell.oracleText ?? "", chosen)) continue;
         }
         if (s.perOpponentLifeLost) {
