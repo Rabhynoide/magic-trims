@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Capacités activées et de planeswalkers : 223 cartes Commander de plus sont gérées (Mishra's Factory, Arena, Tasigur, the Golden Fang, Polukranos, World Eater, Tree of Perdition, Evra, Halcyon Witness, Mangara of Corondor, Tinybones, Trinket Thief, Witch's Oven, Elspeth Tirel, Nicol Bolas, God-Pharaoh…) : permanents qui deviennent des créatures, choix faits pendant la résolution, cibles choisies par un adversaire, échanges de points de vie. (PR 1201)
+- Correctifs : « adversaire ou planeswalker ciblé » ne permet plus de se viser soi-même ; retirer de la loyauté (coût ou blessures) déclenche les capacités qui le surveillent. (PR 1201)
 - « … de cette façon » : 100 cartes Commander de plus sont gérées (Remand, Desertion, Memory Jar, Saw in Half, Tishana's Tidebinder, Grindstone, Keranos, God of Storms, Elsha of the Infinite, Galea, Kindler of Hope, Noctis, Prince of Lucis, Kaima, the Fractured Calm, Sorin, Lord of Innistrad…) : créatures mortes ou blessées ainsi, sorts contrecarrés mis ailleurs, permissions de lancer avec un avantage, première carte piochée révélée. (PR 1200)
 - Correctif : « deals 2 damage to any target … they discard a card » (Sonic Shrieker) fait bien défausser le joueur blessé. (PR 1200)
 - Correctif : lancer plusieurs fois par tour un sort de son cimetière grâce à Haakon n'écrit plus « une fois par tour » au journal. (PR 1200)
