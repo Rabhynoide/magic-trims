@@ -206,6 +206,8 @@ const NONCREATURE_SUBTYPES: Record<string, "artifact" | "enchantment" | "land"> 
 };
 
 function parsePermanentFilterCore(text: string): PermanentFilter | null {
+  // Thelonite Druid : « Forests you control » (les types de créature au pluriel se lisent plus bas).
+  text = text.replace(/^(Island|Swamp|Mountain|Forest)s(?= |$)/, "$1");
   // Hauntwoods Shrieker : « face-down permanent » ; Whisperwood Elemental : « face-up nontoken creatures you control » (708).
   const face = /^(face-down|face-up) (.+)$/i.exec(text.trim());
   if (face) {
@@ -352,6 +354,11 @@ function parsePermanentFilterCore(text: string): PermanentFilter | null {
     else if (counterSuffix[5]) filter.withoutCounter = counterSuffix[5];
     else filter.counters = counterSuffix[2] === "no counters" ? "none" : "any";
     t = t.slice(0, counterSuffix.index);
+  }
+  // Pentarch Paladin : « permanent of the chosen color ».
+  if (/ of the chosen color$/.test(t)) {
+    filter.couleurChoisie = true;
+    t = t.replace(/ of the chosen color$/, "");
   }
   // Raise the Palisade : « creatures that aren't of the chosen type ».
   const ofChosen = / that (aren't|are|isn't|is) of the chosen type$/.exec(t) ?? / of the chosen (?:creature )?type()$/.exec(t);

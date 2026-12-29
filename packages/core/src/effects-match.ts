@@ -274,6 +274,20 @@ export function resoudreTypes(g: GameState, filter: PermanentFilter, source: Car
     const sansNom = porteur?.zone === "battlefield" ? stateOf(g, porteur).name : undefined;
     filter = { ...filter, sansNom: sansNom ?? source?.ability?.sourceName ?? nomsDeCarte(g, porteur)[0] ?? "~" };
   }
+  if (filter.couleurChoisie) {
+    const { couleurChoisie: _c, ...autres } = filter;
+    const porteur = source?.ability ? g.cards[source.ability.sourceId] : source;
+    const couleur = source?.chosenType ?? porteur?.chosenType;
+    filter = couleur ? { ...autres, colors: [couleur] } : { ...autres, ids: [] };
+  }
+  if (filter.couleurPartagee !== undefined) {
+    const { couleurPartagee, ...autres } = filter;
+    const t = targets?.[couleurPartagee];
+    const cible = t?.kind === "card" ? g.cards[t.id] : undefined;
+    // 608.2h : la cible peut être partie pendant la résolution : ses couleurs telles qu'elles étaient.
+    const couleurs = !cible ? [] : cible.zone === "battlefield" ? colorsOf(g, cible) : (cible.lastKnown?.colors ?? []);
+    filter = { ...autres, ...(cible ? { anyOf: [{ types: autres.types, notTypes: [], ids: [cible.instanceId] }, ...(couleurs.length > 0 ? [{ types: autres.types, notTypes: [], colors: couleurs }] : [])] } : { ids: [] }) };
+  }
   if (filter.memeNom) {
     const { memeNom, ...autres } = filter;
     const t = memeNom.cible === "source" ? undefined : targets?.[memeNom.cible];
@@ -318,7 +332,7 @@ export function matchesPermanent(...args: Parameters<typeof matchesPermanentIn>)
 }
 function matchesPermanentIn(g: GameState, card: CardInstance, filter: PermanentFilter, casterId: PlayerId): boolean {
   if (card.zone !== "battlefield") return false;
-  if (filter.face || filter.objets || filter.attacheA || filter.saufHote || filter.saufIds?.includes(card.instanceId) || (filter.ids && !filter.ids.includes(card.instanceId))) return false;
+  if (filter.face || filter.couleurChoisie || filter.couleurPartagee !== undefined || filter.objets || filter.attacheA || filter.saufHote || filter.saufIds?.includes(card.instanceId) || (filter.ids && !filter.ids.includes(card.instanceId))) return false;
   if (filter.anyOf) {
     const { anyOf, types: _t, ...rest } = filter;
     return anyOf.some((f) => matchesPermanent(g, card, { ...rest, ...f, controller: f.controller ?? rest.controller }, casterId));
@@ -682,7 +696,7 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
   }
   if (card.zone === "graveyard" && !spec.choice && graveyardsUntargetable(g)) return false;
   if (card.zone === "battlefield") {
-    if (spec.permanent && (spec.permanent.chosenType || spec.permanent.partage || spec.permanent.face || spec.permanent.saufHote || spec.permanent.sansNom === "~" || spec.permanent.named === "~" || spec.permanent.objets?.includes("hote") || spec.permanent.anyOf?.some((f) => f.face))) spec = { ...spec, permanent: resoudreTypes(g, spec.permanent, sourceId ? g.cards[sourceId] : undefined) };
+    if (spec.permanent && (spec.permanent.chosenType || spec.permanent.couleurChoisie || spec.permanent.partage || spec.permanent.face || spec.permanent.saufHote || spec.permanent.sansNom === "~" || spec.permanent.named === "~" || spec.permanent.objets?.includes("hote") || spec.permanent.anyOf?.some((f) => f.face))) spec = { ...spec, permanent: resoudreTypes(g, spec.permanent, sourceId ? g.cards[sourceId] : undefined) };
     if (!spec.permanent || !matchesPermanent(g, card, spec.permanent.threshold ? withThresholdBounds(spec.permanent, thresholdValue(g, spec.permanent.threshold.amount, casterId, sourceId, xValue)) : spec.permanent, casterId)) return false;
     if (spec.crewedIt) {
       const src = sourceId ? g.cards[sourceId] : undefined;
@@ -956,7 +970,7 @@ export function modesCost(effects: SpellEffects | null | undefined, chosen: numb
 }
 
 /** Les clés qui portent un numéro de cible, quantités comprises (Balor : « the number of cards in their hand » d'un second mode vise bien le joueur de ce mode). */
-const TARGET_KEYS = ["target", "player", "permanent", "a", "b", "controllerOf", "first", "from", "to", "targetsFrom", "onlyTargetsFrom", "creature", "source", "ownerOf", "handOf", "libraryOf", "exileOf", "manaValueOf", "chosenTypeOf", "countersAmongOf", "of", "ofTarget"];
+const TARGET_KEYS = ["target", "player", "permanent", "a", "b", "controllerOf", "first", "from", "to", "targetsFrom", "onlyTargetsFrom", "creature", "source", "ownerOf", "handOf", "libraryOf", "exileOf", "manaValueOf", "chosenTypeOf", "countersAmongOf", "couleursDe", "of", "ofTarget"];
 
 /** Change les numéros de cible d'un effet par `f`. */
 function mapTargets<T>(value: T, f: (i: number) => number): T {

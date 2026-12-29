@@ -174,9 +174,9 @@ export type EffectPart9 =
   | { type: "counterExiled"; kind: string; count: number }
   /**
    * Aisling Leprechaun : « that creature becomes green » (couche 5) : un groupe (`filter`), une cible, ou la source (`soi`). Tam : « becomes all colors » ;
-   * `auChoix` : « becomes the color of your choice » (« plusieurs » : « the color or colors of your choice »), choisie à la résolution (608.2d).
+   * `auChoix` : « becomes the color of your choice » (« plusieurs » : « the color or colors of your choice » ; « choisie » : « the chosen color », celle de la source), choisie à la résolution (608.2d).
    */
-  | { type: "changerCouleur"; filter?: PermanentFilter; target?: number; soi?: true; auChoix?: true | "plusieurs"; colors: string[] }
+  | { type: "changerCouleur"; filter?: PermanentFilter; target?: number; soi?: true; auChoix?: true | "plusieurs" | "choisie"; colors: string[] }
   /** Turf Wound, Living Breakthrough, Single Combat, Skullcrack : ce que ces joueurs ne peuvent pas faire, et combien de temps (`interdictions.ts`). `ownerOf` : le propriétaire de cette cible. */
   | { type: "interdire"; who: Who | { ownerOf: number }; quoi: Interdit[]; duree: DureeInterdiction; /** « Choose a [nonland] card name » : le nom demandé pendant la résolution (`nom: "choisi"`). */ nommer?: "tous" | "nonland" | "creature" }
   /** Domri, Insist (`prochain`), Autumn's Veil (`par` : ces couleurs seulement) : les sorts de ces catégories que le contrôleur lance ce tour ne peuvent pas être contrecarrés. */

@@ -1,7 +1,7 @@
 {
  "lot": "kicker-2",
  "titre": "Kicker, lot 2 (#231)",
- "moteur": 223,
+ "moteur": 317,
  "cartes": [
   {
    "carte": {
@@ -3064,6 +3064,7 @@
         ],
         "notTypes": []
        },
+       "distinct": true,
        "upTo": true
       },
       {
@@ -3074,6 +3075,7 @@
         ],
         "notTypes": []
        },
+       "distinct": true,
        "upTo": true
       }
      ],

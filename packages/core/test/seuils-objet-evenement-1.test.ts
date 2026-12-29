@@ -61,7 +61,7 @@ describe("Seuils variables : lecture", () => {
   it("« X or less, where X is … » devient un seuil", () => {
     const deluge = parseSpellEffects("Return each creature your opponents control with toughness X or less to its owner's hand, where X is the number of Islands you control.", "Spectral Deluge");
     expect(deluge.unknown).toEqual([]);
-    expect(deluge.effects[0]).toMatchObject({ type: "bounceAll", filter: { controller: "opponent", threshold: { stat: "toughness", cmp: "le", amount: { q: { count: { kind: "permanents", filter: { subtype: "Island" } } } } } } });
+    expect(deluge.effects[0]).toMatchObject({ type: "bounceAll", filter: { controller: "opponent", threshold: { stat: "toughness", cmp: "le", amount: { perPermanent: { types: ["land"], controller: "you", subtype: "Island" } } } } });
   });
 });
 

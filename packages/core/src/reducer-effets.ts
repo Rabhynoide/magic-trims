@@ -3,11 +3,11 @@ import { regardRemplace } from "./remplacements-actifs.js";
 import type { ObjetsVote } from "./effects-types-effets-10.js";
 import { editCard, editCardOf } from "./etat-copie.js";
 import { counterLabel } from "./counters.js";
-import { CANT_BE_BLOCKED_BY_COLOR_OF_CHOICE, CANT_BE_BLOCKED_BY_COLOR_PREFIX, HEXPROOF_COLOR_OF_CHOICE, PROTECTION_COLOR_OF_CHOICE } from "./text.js";
+import { CANT_BE_BLOCKED_BY_COLOR_OF_CHOICE, CANT_BE_BLOCKED_BY_COLOR_PREFIX, HEXPROOF_COLOR_OF_CHOICE, PROTECTION_COLOR_OF_CHOICE, PROTECTION_CHOSEN_COLOR, HEXPROOF_CHOSEN_COLOR } from "./text.js";
 import { isActivePlayer, areTeammates } from "./modes.js";
 import { depuis, isLegalTarget, matchesPermanent, spellEffectsOf, typeLineMatches, type Effect, type SpellEffects, type Target, type Who, type VillainWho, type VillainFacing, type DigPick } from "./effects.js";
 import { countValue, isSuspended, staticConditionHolds, kickConditionHolds, manaSpentCondHolds, staticsOf, staticsOfKind, cardTypeLine, isCreatureSubtype, hasCreatureType } from "./statics.js";
-import { withEffectSource, parseTypeLine } from "./layers.js";
+import { COULEURS_EN_TOUTES_LETTRES, withEffectSource, parseTypeLine } from "./layers.js";
 import { askReplacementChoice } from "./replacement.js";
 import { sortSurLaPile } from "./spell-exec/copies-sorts.js";
 import { colorsOf, creatureStats, hasKeyword, isCreature, objectInfo, type CombatKeyword } from "./combat.js";
@@ -176,6 +176,16 @@ function effetALieu(c: EffectContext, effects: Effect[], at: number): boolean {
     const same = !!ev && ev.zone === "battlefield" && (ab?.eventCardMoves === undefined || (ev.moves ?? 0) === ab.eventCardMoves);
     const typeLine = !ev ? undefined : same ? currentTypeLine(g, ev) : (ev.lastKnown?.typeLine ?? currentTypeLine(g, ev));
     if (typeLine === undefined || /\bLegendary\b/.test(typeLine) === !!effect.ifEventLegendary.not) return false;
+  }
+  if (effect.ifEventEst) {
+    const { sousType, couleurs, not } = effect.ifEventEst;
+    const ab = source.ability;
+    const ev = ab?.eventCardId ? g.cards[ab.eventCardId] : undefined;
+    if (!ev) return false;
+    const present = ev.zone === "battlefield";
+    const ligne = present ? currentTypeLine(g, ev) : (ev.lastKnown?.typeLine ?? currentTypeLine(g, ev));
+    const est = (!sousType || new RegExp(`\\b${sousType}\\b`).test(ligne)) && (!couleurs || (present ? colorsOf(g, ev) : (ev.lastKnown?.colors ?? colorsOf(g, ev))).some((k) => couleurs.includes(k)));
+    if (est === !!not) return false;
   }
   if (effect.ifDesignation) {
     const d = effect.ifDesignation;
@@ -474,6 +484,12 @@ const COLOR_WORDS_FR: Record<string, string> = { white: "blanc", blue: "bleu", b
  * une seule fois pour tout l'effet. Recommandée : la couleur la plus présente chez les adversaires.
  */
 function withChosenProtection(g: GameState, effect: Effect, playerId: PlayerId, source: CardInstance): Effect {
+  // « … from the chosen color » : déjà choisie, gardée par la source de l'effet.
+  if ("keywords" in effect && Array.isArray(effect.keywords) && effect.keywords.some((k: string) => k === PROTECTION_CHOSEN_COLOR || k === HEXPROOF_CHOSEN_COLOR)) {
+    const lettre = source.chosenType ?? (source.ability ? g.cards[source.ability.sourceId]?.chosenType : undefined);
+    const mot = lettre ? COULEURS_EN_TOUTES_LETTRES[lettre] : undefined;
+    effect = { ...effect, keywords: effect.keywords.flatMap((k: string) => (k !== PROTECTION_CHOSEN_COLOR && k !== HEXPROOF_CHOSEN_COLOR ? [k] : mot ? [k.replace("the chosen color", mot)] : [])) } as Effect;
+  }
   const placeholders = [PROTECTION_COLOR_OF_CHOICE, HEXPROOF_COLOR_OF_CHOICE, CANT_BE_BLOCKED_BY_COLOR_OF_CHOICE];
   if (!("keywords" in effect) || !Array.isArray(effect.keywords) || !effect.keywords.some((k: string) => placeholders.includes(k))) return effect;
   const letters: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };

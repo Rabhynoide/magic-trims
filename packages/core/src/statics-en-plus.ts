@@ -10,6 +10,8 @@ type Donnes = StatiqueEnPlus & { keywords: string[]; power: number; toughness: n
 /** La forme lue, en champs d'effet statique ; `null` si une valeur dépend d'un X. */
 function donnes(f: FormeEnPlus): Donnes | null {
   const { base } = f;
+  // Choix ou retraits que seuls les effets à résolution appliquent.
+  if (f.auChoix || f.sansTypes || f.terrain) return null;
   if (base && ("compte" in base || typeof base.power !== "number" || typeof base.toughness !== "number")) return null;
   return {
     keywords: f.keywords ?? [],

@@ -1,7 +1,7 @@
 {
  "lot": "n-importe-combien-2",
  "titre": "« any number of », lot 2",
- "moteur": 238,
+ "moteur": 317,
  "cartes": [
   {
    "carte": {
@@ -761,15 +761,13 @@
        "anyNumber": true,
        "repeatable": true,
        "maxOf": {
-        "q": {
-         "count": {
-          "kind": "permanents",
-          "filter": {
-           "types": [],
-           "whose": "you",
-           "subtype": "Mountain"
-          }
-         }
+        "perPermanent": {
+         "types": [
+          "land"
+         ],
+         "notTypes": [],
+         "controller": "you",
+         "subtype": "Mountain"
         }
        }
       }
@@ -779,15 +777,13 @@
        "type": "damageDivided",
        "from": 0,
        "amount": {
-        "q": {
-         "count": {
-          "kind": "permanents",
-          "filter": {
-           "types": [],
-           "whose": "you",
-           "subtype": "Mountain"
-          }
-         }
+        "perPermanent": {
+         "types": [
+          "land"
+         ],
+         "notTypes": [],
+         "controller": "you",
+         "subtype": "Mountain"
         }
        }
       }

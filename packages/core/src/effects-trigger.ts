@@ -479,7 +479,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
       const tapping = /^tap$/i.test(m[1]!);
       return Array.from({ length: amount(m[3]!) as number }, () => ({
         type: tapping ? ("tap" as const) : ("untapTarget" as const),
-        target: target({ label: permanentLabel(filter), permanent: filter, ...(m![2] ? { upTo: true } : {}) }),
+        // Un seul mot « target » : des objets tous différents (115.3), choisis d'un coup.
+        target: target({ label: permanentLabel(filter), permanent: filter, distinct: true, ...(m![2] ? { upTo: true } : {}) }),
       }));
     }
   }

@@ -9,6 +9,7 @@
  */
 import { lireNoms, relireNoms } from "./lecteurs/noms.js";
 import { lireCiblesEnNombre } from "./lecteurs/cibles-en-nombre.js";
+import { lireCouleurs, relireCouleurs } from "./lecteurs/couleurs.js";
 import { lireDefausse, relireDefausse } from "./lecteurs/defausse.js";
 import { lireEntretien } from "./lecteurs/entretien.js";
 import { lireFacultatives, relireFacultatives } from "./lecteurs/cibles-facultatives.js";
@@ -69,7 +70,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   // Paiements proposés à la résolution et leurs suites, sur plusieurs phrases (lecteurs/peut-payer.ts).
   if ((options.relecture ?? 0) >= 3) return lu;
   const relire = (texte: string) => parseSpellEffects(texte, cardName, { ...options, relecture: (options.relecture ?? 0) + 1 });
-  return relireEntier(oracleText, relire) ?? lireSelonCondition(oracleText, relire) ?? relireChapitre(oracleText, relire) ?? relireTirages(oracleText, cardName, relire) ?? relireNoms(oracleText, cardName, relire) ?? relireFacultatives(oracleText, cardName, relire) ?? relireDefausse(oracleText, cardName, relire) ?? lu;
+  return relireEntier(oracleText, relire) ?? lireSelonCondition(oracleText, relire) ?? relireChapitre(oracleText, relire) ?? relireTirages(oracleText, cardName, relire) ?? relireNoms(oracleText, cardName, relire) ?? relireFacultatives(oracleText, cardName, relire) ?? relireDefausse(oracleText, cardName, relire) ?? relireCouleurs(oracleText, relire) ?? lu;
 }
 
 type OptionsLecture = { alternative?: boolean; /** Brique « dessus de la bibliothèque » en premier (voir `parseSpellEffects`) ; `false` : jamais, même en relecture. */ dessus?: boolean; relecture?: number };
@@ -256,6 +257,7 @@ function lireTexte(oracleText: string, cardName: string, options: { alternative?
       return;
     }
     if (lireCiblesEnNombre(c, true) || lireFacultatives(c, phrase, (texte) => relireAvec(snap, texte)) || lireDefausse(c, phrase, (texte) => relireAvec(snap, texte)) || lireEntretien(c, phrase, (texte) => relireAvec(snap, texte))) return;
+    if (lireCouleurs(c, phrase, () => LECTEURS, (texte) => relireAvec(snap, texte), () => result.effects.slice(debuts.at(-2) ?? 0))) return;
     Object.assign(c, etat);
     result.effects.splice(0, result.effects.length, ...avant.effects);
     result.targets.splice(0, result.targets.length, ...avant.targets);

@@ -1,7 +1,7 @@
 {
  "lot": "cibles-facultatives-1",
  "titre": "Cibles facultatives, lot 1 : « up to N target … »",
- "moteur": 312,
+ "moteur": 317,
  "cartes": [
   {
    "carte": {
@@ -376,6 +376,7 @@
            ],
            "notTypes": []
           },
+          "distinct": true,
           "upTo": true
          },
          {
@@ -386,6 +387,7 @@
            ],
            "notTypes": []
           },
+          "distinct": true,
           "upTo": true
          },
          {
@@ -396,6 +398,7 @@
            ],
            "notTypes": []
           },
+          "distinct": true,
           "upTo": true
          }
         ]
@@ -3396,6 +3399,7 @@
         ],
         "notTypes": []
        },
+       "distinct": true,
        "upTo": true
       },
       {
@@ -3406,6 +3410,7 @@
         ],
         "notTypes": []
        },
+       "distinct": true,
        "upTo": true
       },
       {
@@ -6189,6 +6194,7 @@
          }
         ]
        },
+       "distinct": true,
        "upTo": true
       },
       {
@@ -6214,6 +6220,7 @@
          }
         ]
        },
+       "distinct": true,
        "upTo": true
       },
       {
@@ -6239,6 +6246,7 @@
          }
         ]
        },
+       "distinct": true,
        "upTo": true
       },
       {
@@ -6264,6 +6272,7 @@
          }
         ]
        },
+       "distinct": true,
        "upTo": true
       }
      ],
@@ -7679,6 +7688,7 @@
            ],
            "notTypes": []
           },
+          "distinct": true,
           "upTo": true
          },
          {
@@ -7689,6 +7699,7 @@
            ],
            "notTypes": []
           },
+          "distinct": true,
           "upTo": true
          },
          {
@@ -7699,6 +7710,7 @@
            ],
            "notTypes": []
           },
+          "distinct": true,
           "upTo": true
          },
          {
@@ -7709,6 +7721,7 @@
            ],
            "notTypes": []
           },
+          "distinct": true,
           "upTo": true
          }
         ],
@@ -9380,6 +9393,7 @@
         ],
         "notTypes": []
        },
+       "distinct": true,
        "upTo": true
       },
       {
@@ -9390,6 +9404,7 @@
         ],
         "notTypes": []
        },
+       "distinct": true,
        "upTo": true
       }
      ],

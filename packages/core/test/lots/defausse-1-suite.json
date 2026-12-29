@@ -1,7 +1,7 @@
 {
  "lot": "defausse-1-suite",
  "titre": "Défausse, lot 1 (#57), cartes de L à Z",
- "moteur": 315,
+ "moteur": 317,
  "cartes": [
   {
    "carte": {
@@ -770,15 +770,13 @@
         "target": 0
        },
        "nombre": {
-        "q": {
-         "count": {
-          "kind": "permanents",
-          "filter": {
-           "types": [],
-           "whose": "you",
-           "subtype": "Swamp"
-          }
-         }
+        "perPermanent": {
+         "types": [
+          "land"
+         ],
+         "notTypes": [],
+         "controller": "you",
+         "subtype": "Swamp"
         }
        }
       }
@@ -6389,15 +6387,15 @@
         "targets": [],
         "effects": [
          {
-          "type": "pumpSelf",
-          "power": 1,
-          "toughness": 1
-         },
-         {
-          "type": "changerCouleur",
-          "soi": true,
-          "colors": [],
-          "auChoix": true
+          "type": "devientEnPlus",
+          "forme": {
+           "bonus": {
+            "power": 1,
+            "toughness": 1
+           },
+           "auChoix": "couleur"
+          },
+          "sur": "source"
          }
         ],
         "unknown": []

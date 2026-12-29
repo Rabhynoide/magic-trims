@@ -1,6 +1,6 @@
 # Écarts aux règles officielles : synthèse par famille
 
-**Point d'entrée pour traiter les écarts.** Un fil prend **une famille entière** ici, sans relire #231 ni tout `docs/regles.md`. État au 2026-12-11 : **74 entrées ouvertes** (famille 4 recomptée le 24/12 : 25 → 13) (une entrée = une ligne ci-dessous, certaines regroupent plusieurs cartes ; dans #231 : 51 cases ouvertes, 57 cochées, la liste de #231 étant plus fine par PR d'origine). Depuis le 06/12 sont comblés : transformation retardée (592), pactes (598), rachat « Sacrifice a land » (603), émeute / déchaînement, vitesse maximale et mutation (601, 607), Fusion et Station (595), départ d'un joueur (590), copies de sorts et de capacités (623, 625). #231 et `regles.md` ne répètent plus le détail : ils pointent ici.
+**Point d'entrée pour traiter les écarts.** Un fil prend **une famille entière** ici, sans relire #231 ni tout `docs/regles.md`. État au 2026-12-11 : **75 entrées ouvertes** (famille 4 recomptée le 24/12 : 25 → 13) (une entrée = une ligne ci-dessous, certaines regroupent plusieurs cartes ; dans #231 : 51 cases ouvertes, 57 cochées, la liste de #231 étant plus fine par PR d'origine). Depuis le 06/12 sont comblés : transformation retardée (592), pactes (598), rachat « Sacrifice a land » (603), émeute / déchaînement, vitesse maximale et mutation (601, 607), Fusion et Station (595), départ d'un joueur (590), copies de sorts et de capacités (623, 625). #231 et `regles.md` ne répètent plus le détail : ils pointent ici.
 
 **Tenue à jour (obligatoire)** : un nouvel écart s'ajoute ici (une ligne dans sa famille : carte ou mécanique, règle, actuel → attendu, PR d'origine) et la case est cochée dans #231 en un lien. Un écart comblé : le retirer d'ici, cocher #231, mettre à jour la ligne de `regles.md`, ajuster les chiffres de la table ci-dessous.
 
@@ -16,7 +16,7 @@ Gravité : **G** = peut fausser une partie réelle ; **d** = détail (cas rare o
 | 6 | Mécaniques à moitié lues (Anneau, hors de la partie, relance…) | 7 | d | M | 4 |
 | 7 | Mana, coûts, réserve | 9 | d | S | 4 |
 | 8 | Interface et face cachée | 4 | d | S | 5 |
-| 9 | Divers (cartes isolées) | 23 | d | S | 5 |
+| 9 | Divers (cartes isolées) | 24 | d | S | 5 |
 
 Ordre conseillé : 1, puis 2 et 4 (même mécanisme : moment de la résolution), puis 3 par morceaux, le reste à la demande. Aucune de ces familles ne bloque un deck « full ».
 
@@ -127,6 +127,7 @@ Faits (PR 928) : objets désignés par l'effet précédent (« dealt damage this
 - 106 / 401 : voir `regles.md` pour les affichages liés.
 
 ## 9. Divers (cartes isolées, d, S)
+- Planar Nexus (604.3, PR 1195) : « is every nonbasic land type » ne vaut que sur le champ de bataille (attendu : dans toutes les zones, par exemple pour une recherche de carte Porte). d, S.
 - « End the turn » (724.1f, PR 1163) : après l'effet, le joueur actif passe lui-même le nettoyage (attendu : le tour suivant commence seul si rien ne s'est déclenché). d, S.
 - « Return ~ and another target creature to their owners' hands » (Coastal Wizard, Lady Sun ; PR 1163) : les deux permanents partent l'un après l'autre dans la même résolution (attendu : en même temps). d, S.
 - « N damage to any target and M damage to itself » (Psionic Entity, Sunflare Shaman ; PR 1145) : les deux blessures sont infligées l'une après l'autre dans la même résolution (attendu : en même temps, 120.4). d, S.

@@ -1,7 +1,7 @@
 {
  "lot": "declencheurs-1",
  "titre": "Déclencheurs, lot 1 : « si », « tant que », deux événements",
- "moteur": 306,
+ "moteur": 317,
  "cartes": [
   {
    "carte": {
@@ -4850,7 +4850,18 @@
         "effects": [
          {
           "type": "destroy",
-          "target": 0
+          "target": 0,
+          "ifControls": {
+           "filter": {
+            "types": [
+             "land"
+            ],
+            "notTypes": [],
+            "controller": "you",
+            "subtype": "Mountain"
+           },
+           "atLeast": 2
+          }
          }
         ],
         "unknown": []
@@ -5743,7 +5754,18 @@
           "type": "counterTarget",
           "target": 0,
           "kind": "-1/-1",
-          "count": 1
+          "count": 1,
+          "ifControls": {
+           "filter": {
+            "types": [
+             "land"
+            ],
+            "notTypes": [],
+            "controller": "you",
+            "subtype": "Swamp"
+           },
+           "atLeast": 2
+          }
          }
         ],
         "unknown": []

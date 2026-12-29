@@ -11,7 +11,7 @@ import { AWAKEN_RE, parseSpellEffects } from "./effects.js";
 import { grantedManaAbility, manaOptions, manaTapEffect } from "./mana.js";
 import { escapeCost, warpCost, warpFromGraveyard, flashbackCompose, foretellCost, kickerInfo, morphInfo, parseStatics, printedEvoke, squadCost, offspringCost, type StaticAbility } from "./statics.js";
 import { conditionDepuisCimetiere } from "./statics-zones-de-jeu.js";
-import { BLOCKS_EACH_ATTACKER, CAN_BLOCK_ANY, canBlockExtra, extraBlocksOf, CANT_BE_BLOCKED_BY_COLOR_OF_CHOICE, HEXPROOF_COLOR_OF_CHOICE, ASSIGNS_NO_DAMAGE, ASSIGNS_TOUGHNESS, ASSIGNS_TOUGHNESS_IF_GREATER, ALL_MUST_BLOCK, ATTACKS_A_PLAYER, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BE_REGENERATED, CAN_ATTACK_DESPITE_DEFENDER, CANT_BLOCK, CANT_BLOCK_THIS, CANT_BE_BLOCKED_POWER_LE_2, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, MUST_BE_BLOCKED, PROTECTION_COLOR_OF_CHOICE, RE_REGLE_DE_CONSTRUCTION, estPalierDeNiveau, joinModes, selfToTilde } from "./text.js";
+import { BLOCKS_EACH_ATTACKER, CAN_BLOCK_ANY, canBlockExtra, extraBlocksOf, CANT_BE_BLOCKED_BY_COLOR_OF_CHOICE, HEXPROOF_COLOR_OF_CHOICE, ASSIGNS_NO_DAMAGE, ASSIGNS_TOUGHNESS, ASSIGNS_TOUGHNESS_IF_GREATER, ALL_MUST_BLOCK, ATTACKS_A_PLAYER, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BE_REGENERATED, CAN_ATTACK_DESPITE_DEFENDER, CANT_BLOCK, CANT_BLOCK_THIS, CANT_BE_BLOCKED_POWER_LE_2, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, MUST_BE_BLOCKED, PROTECTION_COLOR_OF_CHOICE, PROTECTION_DE_SES_COULEURS, PROTECTION_CHOSEN_COLOR, HEXPROOF_CHOSEN_COLOR, RE_REGLE_DE_CONSTRUCTION, estPalierDeNiveau, joinModes, selfToTilde } from "./text.js";
 import { keywordReminderLines, parsePermanentAbilities, parseWard } from "./triggers.js";
 import type { CardData, CardFace } from "./types.js";
 import { ALT_KEYWORDS, ALT_KEYWORD_TITRE, printedAltKeyword } from "./statics-cout-mot-cle.js";
@@ -280,7 +280,7 @@ function faceSupport(typeLine: string, oracleText: string, name: string): { know
     // Stonecoil Serpent : « protection from multicolored » (702.16, `protectedFromObject`).
     // Needlebug : « protection from artifacts » ; « everything », « creatures », « colorless »… : lus par `protectedFromObject` (combat.ts).
     const isProtection = (p: string) => /^protection from (?:white|blue|black|red|green|each opponent|opponents|multicolored|monocolored|artifacts|artifact creatures|creatures|everything|colorless|all colors|each color|auras|equipment|instants|sorceries|enchantments|planeswalkers)(?:,? and from (?:white|blue|black|red|green|each opponent|opponents|artifacts|creatures))*$/.test(p);
-    if (parts.every((p) => HANDLED_KEYWORDS.has(p) || isProtection(p) || protectionFromCreatureType(p) || parseWard(p) || /^dredge \d+$/.test(p) || (parts.length > 1 && /^(?:and )?(?:annihilator|toxic) \d+$/.test(p)))) {
+    if (parts.every((p) => HANDLED_KEYWORDS.has(p) || /^(?:snow|legendary|nonbasic) (?:land|plains|island|swamp|mountain|forest)walk$/.test(p) || isProtection(p) || protectionFromCreatureType(p) || parseWard(p) || /^dredge \d+$/.test(p) || (parts.length > 1 && /^(?:and )?(?:annihilator|toxic) \d+$/.test(p)))) {
       known++;
       continue;
     }
@@ -376,6 +376,9 @@ export const KEYWORD_HELP: Record<string, { name: string; help: string }> = {
   "protection from each color": { name: "Protection contre chaque couleur", help: "Ni ciblée, ni bloquée, ni blessée par une source de couleur." },
   [HEXPROOF_COLOR_OF_CHOICE]: { name: "Défense talismanique contre la couleur de ton choix", help: "La couleur est choisie à la résolution ; les sources adverses de cette couleur ne peuvent pas la cibler." },
   [CANT_BE_BLOCKED_BY_COLOR_OF_CHOICE]: { name: "Ne peut pas être bloquée par la couleur de ton choix", help: "La couleur est choisie à la résolution ; les créatures de cette couleur ne peuvent pas la bloquer." },
+  [HEXPROOF_CHOSEN_COLOR]: { name: "Défense talismanique contre la couleur choisie", help: "Les sources adverses de cette couleur ne peuvent pas la cibler." },
+  [PROTECTION_DE_SES_COULEURS]: { name: "Protection contre chacune de ses couleurs", help: "Ni ciblée, ni bloquée, ni blessée par une source d'une de ses couleurs." },
+  [PROTECTION_CHOSEN_COLOR]: { name: "Protection contre la couleur choisie", help: "Ni ciblée, ni bloquée, ni blessée par une source de cette couleur." },
   [PROTECTION_COLOR_OF_CHOICE]: { name: "Protection contre la couleur de ton choix", help: "La couleur est choisie à la résolution ; ni ciblée, ni bloquée, ni blessée par une source de cette couleur." },
   "protection from white": { name: "Protection contre le blanc", help: "Ni ciblée, ni bloquée, ni blessée par une source blanche." },
   "protection from blue": { name: "Protection contre le bleu", help: "Ni ciblée, ni bloquée, ni blessée par une source bleue." },

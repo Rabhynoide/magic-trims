@@ -206,6 +206,8 @@ export type Effect = EffectBase & {
   ifEventSpellMv?: { min?: number; max?: number };
   /** Andúril, Flame of the West : « If that creature is legendary, instead … » : la créature de l'événement est (ou non, `not`) légendaire à la résolution (608.2h si elle est partie). */
   ifEventLegendary?: { not?: boolean };
+  /** « Whenever a land you control enters, … . If that land is a Mountain, … » (Akoum Hellkite) : le type ou les couleurs (une au moins) de l'objet de l'événement à la résolution (608.2h s'il est parti) ; `not` : la phrase remplacée par « … instead ». */
+  ifEventEst?: { sousType?: string; couleurs?: string[]; not?: true };
 };
 
 /**

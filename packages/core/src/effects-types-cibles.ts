@@ -102,6 +102,8 @@ export interface TargetSpec {
   eachRequired?: boolean;
   /** « any number of target … » (115.1, 601.2c) : de zéro à autant de cibles qu'il y a d'objets légaux, choisies en mettant sur la pile ; la dernière spécification de la liste (les cibles de l'effet sont celles à partir de son indice). */
   anyNumber?: boolean;
+  /** Avec `anyNumber` : une cible au moins (« one or more target creatures », 601.2c). */
+  auMoinsUne?: true;
   /** V.A.T.S. : « any number of target creatures with equal toughness » (contrainte sur l'ensemble des cibles, 601.2c). */
   sameToughness?: boolean;
   /** Rampaging Yao Guai : « any number of target artifacts and/or enchantments with total mana value X or less » (X : le X de la source). */
@@ -161,7 +163,7 @@ export function expandTargetSpecs(specs: TargetSpec[], opponents: number, anySlo
       ? Array.from({ length: Math.max(1, s.perPlayer ? players : opponents) }, () => s)
       : s.anyNumber
         ? // « Any number of target » : autant d'emplacements facultatifs et distincts que d'objets qui pourraient être visés.
-          Array.from({ length: Math.max(1, s.repeatable && s.max !== undefined ? s.max : s.repeatable && s.maxX ? Math.max(anySlots, 40) : Math.min(s.max ?? anySlots, anySlots)) }, () => ({ ...s, upTo: true, distinct: !s.repeatable }))
+          Array.from({ length: Math.max(1, s.repeatable && s.max !== undefined ? s.max : s.repeatable && s.maxX ? Math.max(anySlots, 40) : Math.min(s.max ?? anySlots, anySlots)) }, (_, i) => ({ ...s, upTo: !(s.auMoinsUne && i === 0), distinct: !s.repeatable }))
         : [s],
   );
 }

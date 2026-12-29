@@ -188,6 +188,15 @@ export const OPPONENT_UNTARGETABLE = "untargetable by opponents of ";
 export const PROTECTION_COLOR_OF_CHOICE = "protection from the color of your choice";
 /** Skrelv, Defector Mite : « hexproof from that color » : même choix de couleur que la protection ci-dessus, remplacé par `hexproof from <couleur>`. */
 export const HEXPROOF_COLOR_OF_CHOICE = "hexproof from the color of your choice";
+/** Mondo Gecko, Bathe in Light : « … from the chosen color » : la couleur choisie par une phrase d'avant (`nommerCouleur`) ou en arrivant, gardée par la source. */
+export const PROTECTION_CHOSEN_COLOR = "protection from the chosen color";
+/** Earnest Fellowship : une protection par couleur de l'objet, dans l'état laissé par la couche 5 (`addKeywords`, layers.ts). */
+export const PROTECTION_DE_SES_COULEURS = "protection from each of its colors";
+/** Les types de terrain de base (305.6). */
+export const TERRAINS_DE_BASE = ["Plains", "Island", "Swamp", "Mountain", "Forest"];
+/** Leurs noms français (journal, choix proposés). */
+export const TERRAINS_DE_BASE_FR: Record<string, string> = { Plains: "Plaine", Island: "Île", Swamp: "Marais", Mountain: "Montagne", Forest: "Forêt" };
+export const HEXPROOF_CHOSEN_COLOR = "hexproof from the chosen color";
 /** Skrelv, Defector Mite : « can't be blocked by creatures of that color this turn » : remplacé par `CANT_BE_BLOCKED_BY_COLOR_PREFIX + <couleur anglaise>`. */
 export const CANT_BE_BLOCKED_BY_COLOR_OF_CHOICE = "can't be blocked by creatures of the color of your choice";
 export const CANT_BE_BLOCKED_BY_COLOR_PREFIX = "can't be blocked by color #";

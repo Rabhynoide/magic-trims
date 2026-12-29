@@ -128,6 +128,14 @@ export const COMBAT_KEYWORDS = [
 /** Marcheurs (702.14) : mot-clé → type de terrain de base. */
 const LANDWALKS: Record<string, string> = { Plainswalk: "Plains", Islandwalk: "Island", Swampwalk: "Swamp", Mountainwalk: "Mountain", Forestwalk: "Forest" };
 
+/** Les traversées qualifiées d'une créature, imprimées ou données : la qualité du terrain et son type de base s'il est dit. */
+function traverseesQualifiees(g: GameState, card: CardInstance): { qualite: "snow" | "legendary" | "nonbasic"; type?: string }[] {
+  const imprimees = card.faceDown ? "" : faceOf(g, card).oracleText.replace(/\([^)]*\)/g, "").split("\n").filter((l) => !/["“:.]/.test(l)).join("\n");
+  const texte = `${imprimees}\n${grantedTo(g, card).keywords.join("\n")}`;
+  if (!/walk\b/i.test(texte)) return [];
+  return [...texte.matchAll(/\b(snow|legendary|nonbasic) (land|plains|island|swamp|mountain|forest)walk\b/gi)].map((m) => ({ qualite: m[1]!.toLowerCase() as "snow", ...(/^land$/i.test(m[2]!) ? {} : { type: LANDWALKS[`${m[2]!.charAt(0).toUpperCase()}${m[2]!.slice(1).toLowerCase()}walk`]! }) }));
+}
+
 const COLOR_NAMES: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
 
 /** « Protection from white and from black » : les couleurs dont le permanent est protégé. */
@@ -829,7 +837,20 @@ function blockRestrictionIn(g: GameState, blocker: CardInstance, attacker: CardI
   // Marcheurs de terrain : imblocable si le joueur attaqué contrôle un terrain de ce type.
   const defenderId = g.combat?.attackers[attacker.instanceId] ?? blocker.controllerId;
   const defender = g.players[defenderId];
+  // Traversées qualifiées (702.14a) : « snow swampwalk », « legendary landwalk », « nonbasic landwalk ».
+  const qualifiees = traverseesQualifiees(g, attacker);
+  if (qualifiees.length > 0 && defender && !restrictions.includes(BLOCKS_LANDWALK) && !g.turnOrder.some((id) => g.players[id]!.zones.battlefield.some((p) => staticsOfKind(g, g.cards[p]!, "ignoreLandwalk").some((s) => s.walk === "*")))) {
+    for (const { qualite, type } of qualifiees) {
+      const convient = defender.zones.battlefield.some((id) => {
+        const ligne = g.cards[id]!.faceDown ? "" : faceOf(g, g.cards[id]!).typeLine;
+        return /\bLand\b/.test(ligne) && (!type || new RegExp(`\\b${type}\\b`).test(ligne)) && (qualite === "nonbasic" ? !/\bBasic\b/.test(ligne) : qualite === "snow" ? /\bSnow\b/.test(ligne) : /\bLegendary\b/.test(ligne));
+      });
+      if (convient) return `${aName} ne peut pas être bloqué(e) : ${defender.name} contrôle un terrain ${qualite === "nonbasic" ? "non de base" : qualite === "snow" ? `neigeux${type ? ` ${type}` : ""}` : "légendaire"}.`;
+    }
+  }
   for (const [keyword, landType] of Object.entries(LANDWALKS)) {
+    // Legions of Lim-Dûl : « Snow swampwalk » n'est pas une traversée des marais, même si la liste de mots-clés de la carte le dit.
+    if (qualifiees.some((q) => q.type === landType) && !grantedTo(g, attacker).keywords.includes(keyword.toLowerCase())) continue;
     if (!hasKeyword(g, attacker, keyword as CombatKeyword) || !defender || restrictions.includes(BLOCKS_LANDWALK)) continue;
     // Undertow : « Creatures with islandwalk can be blocked as though they didn't have islandwalk. »
     if (g.turnOrder.some((id) => g.players[id]!.zones.battlefield.some((p) => staticsOfKind(g, g.cards[p]!, "ignoreLandwalk").some((s) => s.walk === keyword || s.walk === "*")))) continue;

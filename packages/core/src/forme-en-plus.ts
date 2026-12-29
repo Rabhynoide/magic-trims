@@ -10,7 +10,7 @@ import { capacitesLisibles } from "./effects-helpers.js";
 import { interditObjetKeyword } from "./interdits-objet.js";
 import { knownKeyword } from "./effects-support.js";
 import type { CountSpec } from "./statics-types.js";
-import { ATTACKS_A_PLAYER, CANT_ACTIVATE, CANT_ATTACK, CANT_BLOCK, keywordList } from "./text.js";
+import { ATTACKS_A_PLAYER, CANT_ACTIVATE, CANT_ATTACK, CANT_BLOCK, keywordList, TERRAINS_DE_BASE } from "./text.js";
 import { parsePermanentAbilities } from "./triggers.js";
 
 /** « quantité » : le X défini par « where X is … » (`devientEnPlus.xDe`). */
@@ -43,11 +43,17 @@ export interface FormeEnPlus {
   remplace?: true;
   /** « is an Island », « loses all land types and abilities » (vide) : ces types de terrain remplacent les siens (305.7), couche 4. */
   terrain?: string[];
+  /** « becomes the color of your choice », « becomes a Plains or an Island » : choisi à la résolution par le contrôleur de l'effet (608.2d) ; les types de terrain proposés. */
+  auChoix?: "couleur" | string[];
+  /** Neurok Transmuter : « isn't an artifact » : types de carte retirés, couche 4. */
+  sansTypes?: string[];
 }
 
 const COULEUR = "white|blue|black|red|green|colorless";
 const TYPES = new Set(["artifact", "creature", "enchantment", "land"]);
-const SUITE_DE_PREDICAT = "gets?|gains?|has|have|is|are|becomes?|loses?|it's|they're|can't|attacks";
+const SUITE_DE_PREDICAT = "gets?|gains?|has|have|is|are|isn't|becomes?|loses?|it's|they're|can't|attacks";
+const UN_TERRAIN = "(?:an? )?(Plains|Islands?|Swamps?|Mountains?|Forests?)";
+const leTerrain = (t: string): string => (t === "Plains" ? t : t.replace(/s$/, ""));
 
 const lettres = (texte: string): string[] => texte.split(/,? and |, | /).filter((w) => w && w !== "colorless").map((w) => COLORS[w]!);
 
@@ -87,8 +93,13 @@ export function lireFormeEnPlus(texte: string, /** « for as long as … » (`le
     else if (/^loses? all (?:other )?abilities$/i.test(p) || /^has no abilities$/i.test(p)) out.perdTout = true;
     else if ((m = /^ha(?:s|ve) base power and toughness (\d+|X)\/(\d+|X)$/i.exec(p))) out.base = { power: nombreOuX(m[1]!), toughness: nombreOuX(m[2]!) };
     else if ((m = new RegExp(`^(?:is|are|becomes?) (${COULEUR})$`).exec(p))) out.setColors = lettres(m[1]!);
+    else if (libre && /^(?:is|are|becomes?) all colors$/.test(p)) out.setColors = Object.values(COLORS);
+    else if (libre && /^becomes? the color of your choice$/.test(p)) out.auChoix = "couleur";
     else if (libre && /^loses all land types and abilities$/i.test(p)) out.terrain = [];
-    else if (libre && (m = /^(?:is|becomes) an? (Plains|Island|Swamp|Mountain|Forest)$/.exec(p))) out.terrain = [m[1]!];
+    else if (libre && (m = new RegExp(`^(?:is|are|becomes?) ${UN_TERRAIN}$`).exec(p))) out.terrain = [leTerrain(m[1]!)];
+    else if (libre && (m = new RegExp(`^becomes? ${UN_TERRAIN} or ${UN_TERRAIN}$`).exec(p))) out.auChoix = [leTerrain(m[1]!), leTerrain(m[2]!)];
+    else if (libre && /^gains? all basic land types$/.test(p)) out.subtypes = [...TERRAINS_DE_BASE];
+    else if (libre && (m = /^isn't an (artifact|enchantment)$/.exec(p))) out.sansTypes = [m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1)];
     else if (libre && /^can't have its activated abilities activated$/i.test(p)) (out.keywords ??= []).push(CANT_ACTIVATE);
     else if (libre && (m = /^can't (attack or block|attack|block)$/i.exec(p))) (out.keywords ??= []).push(...m[1]!.toLowerCase().split(" or ").map((v) => (v === "attack" ? CANT_ATTACK : CANT_BLOCK)));
     // Hydro-Man : « becomes a land and gains … » : son type de carte est remplacé (205.1a), il garde ses capacités.
