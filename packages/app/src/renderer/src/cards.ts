@@ -1,5 +1,5 @@
 import { localizer } from "./localization";
-import { tokenImages } from "./token-images";
+import { donneesImageJeton, tokenArtImages, tokenImages } from "./token-images";
 import { cardSupport, creatureStats, stateFromView, isCreature, manaOptions, permanentManaOptions, convertisseursDe, type ManaSource, type CardSupport, type CardData, type CardView, type GameView, type ManaType, type VisibleCardView } from "@magic-trims/core";
 
 export function cardData(view: GameView, card: CardView): CardData | undefined {
@@ -36,12 +36,10 @@ export function cardImage(
   const data = cardData(view, card);
   if (!data || card.hidden) return null;
   const index = (card as VisibleCardView).faceIndex;
-  const renamed = (card as VisibleCardView).layered?.name;
-  if (renamed) return renamed;
   const localized = data.localized;
   const images = localized
     ? (localized.faces?.[index]?.image ?? localized.image)
-    : (data.faces?.[index]?.image ?? data.image ?? tokenImages(data));
+    : (data.faces?.[index]?.image ?? data.image ?? tokenImages(donneesImageJeton(data, (card as VisibleCardView).layered?.typeLine)));
   return images ? images[size] : null;
 }
 
@@ -53,8 +51,7 @@ export function cardArt(view: GameView, card: CardView): string | null {
   const data = cardData(view, card);
   if (!data || card.hidden) return null;
   const v = card as VisibleCardView;
-  if (v.layered?.name) return v.layered.name;
-  const images = data.faces?.[v.faceIndex]?.image ?? data.image ?? tokenImages(data);
+  const images = data.faces?.[v.faceIndex]?.image ?? data.image ?? tokenArtImages(donneesImageJeton(data, v.layered?.typeLine));
   if (!images) return null;
   return images.artCrop ?? images.normal.replace("/normal/", "/art_crop/");
 }
@@ -70,6 +67,8 @@ export function cardName(view: GameView, card: CardView): string {
   const data = cardData(view, card);
   if (!data || card.hidden) return "Carte cachée";
   const index = (card as VisibleCardView).faceIndex;
+  const renamed = (card as VisibleCardView).layered?.name;
+  if (renamed) return renamed;
   const localized = data.localized;
   if (localized) return localized.faces?.[index]?.name ?? localized.name;
   return data.faces?.[index]?.name ?? data.name;

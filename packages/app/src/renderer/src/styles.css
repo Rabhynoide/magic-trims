@@ -2421,6 +2421,40 @@ body:has(.fenetre-choix) .toasts {
   cursor: help;
 }
 /* Donjon : carte des salles. */
+.dungeon-vue {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 12px;
+}
+.dungeon-vue .dungeon-choix {
+  flex: 0 1 260px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px;
+  border: 2px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-sunken);
+  color: var(--text);
+  cursor: pointer;
+}
+.dungeon-choix h4 {
+  margin: 0 0 8px;
+}
+.dungeon-choix.on {
+  border-color: var(--warn);
+  box-shadow: 0 0 10px var(--warn);
+}
+.dungeon-map {
+  flex: 1 1 260px;
+}
+.dungeon-image {
+  width: min(300px, 100%);
+  height: auto;
+  border-radius: 14px;
+}
 .dungeon-map {
   display: flex;
   flex-direction: column;
