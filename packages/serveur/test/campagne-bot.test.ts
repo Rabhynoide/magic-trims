@@ -48,9 +48,12 @@ async function partie(botCartes: number, niveau: "facile" | "expert", issueAtten
   await vi.waitFor(() => expect(a.lobby?.players.length).toBe(2));
   const gains: any[] = []; a.on("campaignGains", (m) => gains.push(m));
   a.on("botTurn", (t) => { const act = botAbandonne ? ({ type: "concede" } as const) : chooseBotAction(t.state, t.botId); if (act) a.sendBotAction(t.botId, t.version, act); });
-  let busy = false;
+  // Un état reçu pendant qu'une action attend sa réponse n'est pas perdu : il est traité juste après. Sinon la partie se fige
+  // quand le bot garde sa main pendant que l'hôte refuse notre « passTurn » venu trop tôt (vu en CI).
+  let busy = false; let enAttente = false;
   const pump = async () => {
-    const v = a.view; if (!v || busy || v.outcome?.winners?.length) return; busy = true;
+    if (busy) { enAttente = true; return; }
+    const v = a.view; if (!v || v.outcome?.winners?.length) return; busy = true;
     try {
       if (!v.players[me]!.handKept) await a.act({ type: "keepHand" });
       else if (v.priority?.playerId === me && v.turn.activePlayerId !== me) await a.act({ type: "passPriority" } as never);
@@ -60,6 +63,7 @@ async function partie(botCartes: number, niveau: "facile" | "expert", issueAtten
         else await a.act({ type: "passTurn" });
       }
     } finally { busy = false; }
+    if (enAttente) { enAttente = false; void pump(); }
   };
   a.on("state", () => void pump());
   a.start();

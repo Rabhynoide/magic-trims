@@ -1,0 +1,83 @@
+{
+ "lot": "capacite-retardee-suite-1",
+ "titre": "Suite d'une capacité retardée (#1191)",
+ "moteur": 313,
+ "cartes": [
+  {
+   "carte": {
+    "id": "b5345934-60eb-417c-9716-477882c4796d",
+    "oracleId": "8ea414c1-88cf-46d4-9a54-6dee9847c537",
+    "name": "Surge to Victory",
+    "manaCost": "{4}{R}{R}",
+    "manaValue": 6,
+    "typeLine": "Sorcery",
+    "oracleText": "Exile target instant or sorcery card from your graveyard. Creatures you control get +X/+0 until end of turn, where X is that card's mana value. Whenever a creature you control deals combat damage to a player this turn, copy the exiled card. You may cast the copy without paying its mana cost.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "soc",
+    "collectorNumber": "256",
+    "artist": "Grzegorz Rutkowski",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "carte de éphémère ou rituel de ton cimetière",
+       "graveyard": {
+        "types": [
+         "instant",
+         "sorcery"
+        ],
+        "whose": "you"
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "exileGraveyardCard",
+       "target": 0
+      },
+      {
+       "type": "grantAll",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       },
+       "keywords": [],
+       "power": "X",
+       "toughness": 0,
+       "xFrom": {
+        "q": {
+         "objet": {
+          "ref": 0,
+          "value": "manaValue"
+         }
+        }
+       }
+      },
+      {
+       "type": "delayedTrigger",
+       "text": "Whenever a creature you control deals combat damage to a player, copy the exiled card. You may cast the copy without paying its mana cost.",
+       "once": false
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  }
+ ]
+}

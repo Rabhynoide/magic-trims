@@ -1,7 +1,7 @@
 {
  "lot": "sagas-1",
  "titre": "Sagas, lot 1",
- "moteur": 308,
+ "moteur": 313,
  "cartes": [
   {
    "carte": {
@@ -2500,8 +2500,8 @@
           "type": "customArtifactToken",
           "name": "Axe",
           "count": 1,
-          "subtype": "Equipment",
-          "text": "Equipped creature gets +1/+0.\nEquip {2}"
+          "text": "Equipped creature gets +1/+0.\nEquip {2}",
+          "subtype": "Equipment"
          },
          {
           "type": "reflexive",
@@ -2613,14 +2613,8 @@
         "effects": [
          {
           "type": "delayedTrigger",
-          "text": "Whenever you attack, create two 1/1 red Warrior creature tokens that are tapped and attacking.",
+          "text": "Whenever you attack, create two 1/1 red Warrior creature tokens that are tapped and attacking. Sacrifice them at the beginning of the next end step.",
           "once": false
-         },
-         {
-          "type": "delayedObject",
-          "text": "Sacrifice ~",
-          "step": "end",
-          "of": "last"
          }
         ],
         "unknown": []
@@ -5262,8 +5256,8 @@
           "type": "customArtifactToken",
           "name": "Axe",
           "count": 1,
-          "subtype": "Equipment",
-          "text": "Equipped creature gets +1/+0.\nEquip {2}"
+          "text": "Equipped creature gets +1/+0.\nEquip {2}",
+          "subtype": "Equipment"
          }
         ],
         "unknown": []
@@ -7097,8 +7091,8 @@
           "type": "customArtifactToken",
           "name": "Sturdy Shield",
           "count": 1,
-          "subtype": "Equipment",
-          "text": "Equipped creature gets +1/+2.\nEquip {2}"
+          "text": "Equipped creature gets +1/+2.\nEquip {2}",
+          "subtype": "Equipment"
          }
         ],
         "unknown": []
