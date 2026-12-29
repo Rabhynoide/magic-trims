@@ -16,7 +16,7 @@ import { counterKey } from "./counters.js";
 import { parseCount, parseXValue, parseStaticCondition, type CountSpec, type StaticCondition } from "./statics.js";
 import { filtreAttacheASource, parsePermanentFilterText, parseSpellEffects, permanentLabel, type Amount, type GraveyardFilter, type PermanentFilter, type SpellEffects } from "./effects.js";
 import { parseGraveyardTarget, type ResolutionCost } from "./effects-types.js";
-import { COLORS } from "./effects-filters.js";
+import { COLORS, filtreDeCarteAuChoix } from "./effects-filters.js";
 import { quantityOf } from "./effects-variable.js";
 import { RE_DEFAUSSER_SA_MAIN } from "./motifs-phrases.js";
 
@@ -456,6 +456,16 @@ function parseActivationCost(text: string): ActivationCost | null {
       else filter.colors = [COLORS[w]!];
       cost.discardCards = 1;
       cost.discardFilter = filter;
+    }
+    // Slumbering Tora (« a Spirit or Arcane card »), Sanctum of Shattered Heights (« a land card or Shrine card »), Chandra's Regulator (« a Mountain card or a red card »).
+    else if ((m = /^discard an? (.+ or .+) card$/i.exec(part)) && filtreDeCarteAuChoix(m[1]!)) {
+      cost.discardCards = 1;
+      cost.discardFilter = filtreDeCarteAuChoix(m[1]!)!;
+    }
+    // Psychic Overload : « Discard two artifact cards ».
+    else if ((m = /^discard (two|three) (artifact|creature|enchantment|instant|land|sorcery) cards$/i.exec(part))) {
+      cost.discardCards = NUMBER_WORDS[m[1]!.toLowerCase()]!;
+      cost.discardFilter = { types: [m[2]!.toLowerCase()], notTypes: [] };
     }
     // Ormos, Sphinx of the Chimes, Key to the Side-Door (201.2).
     else if ((m = /^discard (two|three) (nonland )?cards with (different names|the same name)$/i.exec(part))) {

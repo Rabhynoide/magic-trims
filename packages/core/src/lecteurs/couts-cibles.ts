@@ -90,6 +90,12 @@ export function lireCoutsCibles(c: Lecture): boolean {
       (result.additionalCosts ??= []).push(cost);
       return true;
     }
+    // Ruthless Disposal : « discard a card and sacrifice a creature » : deux coûts, payés tous les deux (601.2b).
+    const deux = /^(discard .+?) and (sacrifice .+)$/i.exec(m[1]!)?.slice(1).map((x) => parseAdditionalCost(x, true));
+    if (deux?.every((x) => x && !x.orMana && x.kind !== "choice")) {
+      (result.additionalCosts ??= []).push(...(deux as NonNullable<typeof cost>[]));
+      return true;
+    }
   }
   // Rampaging Yao Guai : « destroy any number of target artifacts and/or enchantments with total mana value X or less ».
   if ((m = /^destroy any number of target (.+?) with total mana value X or less$/i.exec(s)) && parsePermanentFilter(m[1]!.replace(/ and\/or /g, " or ").replace(/s\b/g, ""))) {

@@ -1,7 +1,7 @@
 {
  "lot": "seuil-variable-1",
  "titre": "Filtres à seuil variable, lot 1",
- "moteur": 246,
+ "moteur": 315,
  "cartes": [
   {
    "carte": {
@@ -68,7 +68,7 @@
               ],
               "notTypes": [],
               "controller": "you",
-              "subtype": "Allie"
+              "subtype": "Ally"
              }
             }
            }

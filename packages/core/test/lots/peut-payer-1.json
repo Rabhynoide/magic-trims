@@ -1,7 +1,7 @@
 {
  "lot": "peut-payer-1",
  "titre": "« You may pay … », lot 1",
- "moteur": 304,
+ "moteur": 315,
  "cartes": [
   {
    "carte": {
@@ -2978,26 +2978,16 @@
         "targets": [],
         "effects": [
          {
-          "type": "mayPayCost",
-          "cost": {
-           "text": "payer {X}",
-           "mana": "{1}",
-           "fois": {
-            "min": 0
-           }
-          }
-         },
-         {
           "type": "revelerEtDefausser",
           "who": "event",
-          "nombre": "X",
-          "ifPaid": true
+          "nombre": "X"
          }
         ],
         "unknown": []
        },
        "ifUntapped": false,
-       "optional": false
+       "optional": true,
+       "payMana": "{X}"
       }
      ],
      "activated": [],
@@ -8181,7 +8171,14 @@
           "target": 0,
           "amount": {
            "q": {
-            "eventManaValue": true
+            "objet": {
+             "ref": "moved",
+             "way": {
+              "from": "hand",
+              "discarded": true
+             },
+             "value": "manaValue"
+            }
            }
           },
           "ifPaid": true

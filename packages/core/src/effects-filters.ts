@@ -189,6 +189,8 @@ export function singularSubtypeName(word: string): string {
   if (IRREGULAR_SUBTYPES[word]) return IRREGULAR_SUBTYPES[word]!;
   // Locus, Octopus, Fungus : le « s » final n'est pas un pluriel.
   if (/us$/.test(word)) return word;
+  // « Allies » → « Ally », « Harpies » → « Harpy » ; Zombie et Faerie sont les seuls sous-types en « -ie ».
+  if (/ies$/.test(word) && !/^(?:Zombies|Faeries)$/i.test(word)) return `${word.slice(0, -3)}y`;
   if (/(x|ch|sh)es$/.test(word)) return word.slice(0, -2);
   return /s$/.test(word) && !/ss$/.test(word) ? word.slice(0, -1) : word;
 }
@@ -884,9 +886,11 @@ export function permanentLabel(f: PermanentFilter): string {
     basic: "de base",
     snow: "neige",
     token: "jeton",
+    instant: "éphémère",
+    sorcery: "rituel",
   };
   const colorNames: Record<string, string> = { W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" };
-  let label = f.subtype ? (f.types.includes("creature") ? `créature ${f.subtype}` : f.subtype) : f.types.length > 0 ? f.types.map((t) => labels[t]).join(" ou ") : "permanent";
+  let label = f.subtype ? (f.types.includes("creature") ? `créature ${f.subtype}` : f.subtype) : f.types.length > 0 ? f.types.map((t) => labels[t]).join(" ou ") : f.anyOf?.length ? f.anyOf.map((x) => permanentLabel(x).replace(/^permanent /, "")).join(" ou ") : "permanent";
   if (f.alsoTypes?.length) label += ` ${f.alsoTypes.map((t) => labels[t]).join(" ")}`;
   if (f.colors?.length) label += ` ${f.colors.map((c) => colorNames[c] ?? c).join(" ou ")}`;
   if (f.anySubtype?.length) label += ` ${f.anySubtype.join(", ").replace(/, ([^,]+)$/, " ou $1")}`;
@@ -977,3 +981,25 @@ export function quantiteDeSeuil(a: Amount): boolean {
 }
 
 export const neg = (a: Amount): Amount => (a === "X" ? "-X" : a === "event" ? "-event" : -(a as number));
+
+/**
+ * Une carte (en main, défaussée…) décrite par plusieurs qualités au choix : « Spirit or Arcane », « Island, Pirate, or Vehicle », « land card or Shrine »,
+ * « Mountain card or a red », « Spirit card or a card with disturb » (le mot « card » final est déjà retiré). Un sous-type ne suppose aucun type : une carte
+ * Arcane est un éphémère ou un rituel (205.3k), une carte tribale n'est pas une créature. `null` : une des qualités n'est pas comprise.
+ */
+export function filtreDeCarteAuChoix(texte: string): PermanentFilter | null {
+  const morceaux = texte.trim().replace(/ cards?(?=,| or |$)/gi, "").split(/,? or (?:an? )?|, (?:an? )?/i);
+  if (morceaux.length < 2) return null;
+  const choix: PermanentFilter[] = [];
+  for (const mot of morceaux) {
+    const motCle = /^card with ([a-z]+)$/i.exec(mot);
+    if (motCle) choix.push({ types: [], notTypes: [], withKeyword: motCle[1]!.toLowerCase() });
+    else if (/^(?:artifact|creature|enchantment|instant|land|planeswalker|sorcery|battle)$/i.test(mot)) choix.push({ types: [mot.toLowerCase()], notTypes: [] });
+    else if (/^(?:white|blue|black|red|green)$/i.test(mot)) choix.push({ types: [], notTypes: [], colors: [COLORS[mot.toLowerCase()]!] });
+    else if (/^[A-Z][a-z]+$/.test(mot)) choix.push({ types: [], notTypes: [], subtype: mot });
+    else return null;
+  }
+  // « an instant or sorcery card » : deux types, un seul filtre.
+  if (choix.every((f) => f.types.length === 1)) return { types: choix.flatMap((f) => f.types), notTypes: [] };
+  return { types: [], notTypes: [], anyOf: choix };
+}

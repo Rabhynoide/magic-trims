@@ -10,6 +10,7 @@
  * Une nouvelle tournure de suite va dans `REECRITURES` ; un nouveau genre de coût dans `coutsProposes` et `ResolutionCost`.
  */
 import { resolutionCostOf } from "../activated.js";
+import { lireCouts } from "./a-moins-que.js";
 import { parseSpellEffects } from "../effects.js";
 import { parsePermanentFilter, permanentLabel } from "../effects-filters.js";
 import type { ResolutionCost } from "../effects-types-cibles.js";
@@ -98,13 +99,15 @@ export function relireEntier(texte: string, lire: (texte: string) => SpellEffect
 /** Une lecture par couleur : le joueur choisit la couleur à la résolution. */
 function parCouleur(suite: string, lire: (texte: string) => { targets: TargetSpec[]; effects: Effect[]; unknown?: string[] } | null): SpellEffects | null {
   const choix: Record<string, Effect[]> = {};
+  let cibles: TargetSpec[] | undefined;
   for (const [lettre, mot] of Object.entries(COULEURS)) {
     const lu = lire(cap(selonLaCouleur(suite, mot)));
-    // Les cibles d'une lecture à l'autre seraient les mêmes : aucune carte n'en a.
-    if (!lu || lu.unknown?.length || lu.effects.length === 0 || lu.targets.length > 0) return null;
+    // Persecute, Addle : les cibles sont les mêmes d'une couleur à l'autre.
+    if (!lu || lu.unknown?.length || lu.effects.length === 0 || (cibles && JSON.stringify(lu.targets) !== JSON.stringify(cibles))) return null;
+    cibles = lu.targets;
     choix[lettre] = lu.effects;
   }
-  return { targets: [], effects: [{ type: "choixCouleur", parCouleur: choix }], unknown: [] };
+  return { targets: cibles ?? [], effects: [{ type: "choixCouleur", parCouleur: choix }], unknown: [] };
 }
 
 /** Phrases isolées qu'aucun lecteur ne connaît, et leur effet. */
@@ -182,7 +185,9 @@ const selonLaCouleur = (texte: string, mot: string): string =>
   texte
     // Darigaaz : « that player reveals their hand and ~ deals damage to the player equal to the number of cards of that color revealed this way ».
     .replace(/^that player reveals their hand and (~ deals damage to )the player (equal to the number of cards of that color) revealed this way/i, "$1that player $2 in their hand")
-    .replace(/\b(permanents?|creatures?|cards?|spells?) of that color\b/gi, `${mot} $1`);
+    .replace(/\b(permanents?|creatures?|cards?|spells?) of that color\b/gi, `${mot} $1`)
+    // Mondo Gecko : « becomes that color », « hexproof from that color ».
+    .replace(/\b(becomes|from) that color\b/gi, `$1 ${mot}`);
 
 /** Mots d'une suite rendus sous la forme que les lecteurs connaissent ; ici « that card » et « it » sont toujours l'objet de l'événement. */
 const SUITES: [RegExp, string][] = [
@@ -204,7 +209,7 @@ const SUITES: [RegExp, string][] = [
 /** Qui paie : les mots du texte, et le joueur (`undefined` : le contrôleur). */
 const JOUEURS: [RegExp, Who | undefined][] = [
   [/^you$/i, undefined],
-  [/^(?:that player|they|its controller|that creature's controller)$/i, "event"],
+  [/^(?:that player|that attacking player|they|its controller|that creature's controller)$/i, "event"],
   [/^defending player$/i, "defending"],
   // 101.4 : chacun à son tour, jusqu'au premier qui paie (`sauf: "quiconque"`).
   [/^any player$/i, "all"],
@@ -213,6 +218,7 @@ const JOUEURS: [RegExp, Who | undefined][] = [
 /** Le coût en jeu dit au joueur ; `texte` (l'Oracle) si ce coût n'a pas de nom ici. */
 const enFrancais = (cout: ResolutionCost, texte: string): string =>
   cout.discard && !cout.discard.filter && !cout.discard.type && !cout.discard.subtype ? `défausser ${cout.discard.count === 1 ? "une carte" : `${cout.discard.count} cartes`}`
+    : cout.discard?.count === 1 && cout.discard.filter && !cout.discard.type && !cout.discard.subtype ? `défausser une carte (${permanentLabel({ ...cout.discard.filter, controller: undefined }).replace(/^permanent /, "")})`
     : cout.sacrifice?.count === 1 ? `sacrifier : ${permanentLabel({ ...cout.sacrifice.filter, controller: undefined })}`
     : texte;
 
@@ -253,6 +259,12 @@ export function coutsProposes(texte: string): ResolutionCost[] | null {
   return seul ? [seul.life !== undefined ? { ...seul, text: `payer ${seul.life} PV` } : seul] : null;
 }
 
+/** « sacrifice an artifact or discard a card », « discard a card or pay {2} », « discard your hand » : lus comme les coûts des phrases « … unless … ». */
+function coutsEnObjets(texte: string): ResolutionCost[] | null {
+  const couts = lireCouts(texte.replace(/ of their choice\b/gi, ""), undefined, -1);
+  return couts && couts.map((k) => ({ ...k, text: enFrancais(k, k.text) }));
+}
+
 /** Les suites : « If you do, A[. Otherwise, B] », « If they don't, B », « When you do, A », « When you pay this cost one or more times, A ». */
 function suites(texte: string): { siPaye?: string; sinon?: string; reflexe?: boolean } | null {
   const t = texte.trim();
@@ -283,7 +295,7 @@ export function corpsPeutPayer(text: string): SpellEffects | null {
     for (const e of lu.effects) if (e.type === "mayPayCost") Object.assign(e, cond);
     return lu;
   }
-  const m = /^(?:([^"]+?)(?:\. |, then )(?:Then )?)?(you|that player|they|its controller|that creature's controller|defending player|any player) may pay ([^."]+)\. ([^]+)$/i.exec(text);
+  const m = /^(?:([^"]+?)(?:\. |, then )(?:Then )?)?(you|that player|they|its controller|that creature's controller|defending player|any player|that attacking player) may (?:pay|(?=discard|sacrifice|have ~ deal)) ?([^."]+)\. ([^]+)$/i.exec(text);
   if (!m || /\bmay\b/i.test(m[1] ?? "")) return null;
   // Relentless Dead : la cible, choisie avant le paiement, fixe X (107.3) : « another target Zombie creature card with mana value X ».
   const cibleX = /^\{X\}$/i.test(m[3]!) && !m[1] ? /^(If you do, .*\btarget [^.]+?) with mana value X\b([^.]*)$/i.exec(m[4]!.replace(/\.$/, "")) : null;
@@ -295,7 +307,7 @@ export function corpsPeutPayer(text: string): SpellEffects | null {
     return lu;
   }
   const joueur = JOUEURS.find(([re]) => re.test(m[2]!));
-  const couts = coutsProposes(m[3]!);
+  const couts = /^(?:discard|sacrifice) /i.test(m[3]!) ? coutsEnObjets(m[3]!) : coutsProposes(m[3]!);
   const suite = suites(m[4]!);
   if (!joueur || !couts || !suite) return null;
   const who = joueur[1];

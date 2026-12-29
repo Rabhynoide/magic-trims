@@ -1,5 +1,6 @@
 import { corpsPeutPayer } from "./lecteurs/peut-payer.js";
 import { corpsChapitres } from "./lecteurs/chapitres.js";
+import { corpsDefausse } from "./lecteurs/defausse.js";
 import { corpsEquipement } from "./lecteurs/equipement.js";
 import { corpsDessus } from "./lecteurs/dessus.js";
 import { quantityOf } from "./effects-variable.js";
@@ -51,6 +52,7 @@ export function parseWard(part: string): Unless | null {
   if ((m = /^ward\s*[—-]\s*blight (\d+)$/i.exec(p))) return { payer: "event", blight: parseInt(m[1]!, 10) };
   if ((m = /^ward\s*[—-]\s*collect evidence (\d+)$/i.exec(p))) return { payer: "event", evidence: parseInt(m[1]!, 10) };
   if (/^ward\s*[—-]\s*discard a card$/i.test(p)) return { payer: "event", discard: 1 };
+  if (/^ward\s*[—-]\s*discard a card at random$/i.test(p)) return { payer: "event", discard: 1, discardRandom: true };
   // Ulamog, the Defiler : « Ward—Sacrifice two permanents. » ; Valgavoth, Terror Eater : « Ward—Sacrifice three nonland permanents. »
   if ((m = /^ward\s*[—-]\s*sacrifice (two|three|four) ((?:nonland |noncreature )?(?:permanents|creatures|artifacts|lands))$/i.exec(p))) {
     const filter = parsePermanentFilterText(`${m[2]!.replace(/s$/, "")} you control`);
@@ -128,7 +130,11 @@ export function parseTriggerBody(text: string): ReturnType<typeof lireCorps> {
   const equipement = corpsEquipement(text, parseTriggerBody);
   if (equipement) return equipement;
   // Chapitres de Sagas et tournures voisines (lecteurs/chapitres.ts) : texte réécrit, ou choix portés par les effets.
-  return corpsChapitres(text, parseTriggerBody) ?? lu;
+  const chapitre = corpsChapitres(text, parseTriggerBody);
+  if (chapitre) return chapitre;
+  // Défausse (lecteurs/defausse.ts) : chaque « may » du texte est porté par un effet.
+  const defausse = corpsDefausse(text);
+  return defausse ? { effects: defausse, optional: false } : lu;
 }
 
 function lireCorps(text: string): { effects: SpellEffects; optional: boolean; payMana?: string; payMax?: Amount; payLife?: number; unless?: Unless } | null {

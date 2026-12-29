@@ -12,7 +12,7 @@
  */
 import { parseConditionActivation } from "./conditions-activation.js";
 import { colorsOf } from "./combat.js";
-import { parsePermanentFilter } from "./effects-filters.js";
+import { filtreDeCarteAuChoix, parsePermanentFilter } from "./effects-filters.js";
 import { matchesCardInHand, matchesPermanent, permanentMatches } from "./effects-match.js";
 import type { Effect, PermanentFilter } from "./effects-types.js";
 import { areTeammates } from "./modes.js";
@@ -286,6 +286,14 @@ function lireCartes(t: string): TriggerCondition | null {
   let m: RegExpExecArray | null;
   if (/^you discard ~$/i.test(t)) return evt({ ev: "defausse", par: "you", soi: true });
   if (/^a spell or ability an opponent controls causes you to discard ~$/i.test(t)) return evt({ ev: "defausse", par: "you", soi: true, cause: "opponent" });
+  // Spiritual Focus : un déclenchement par carte défaussée (603.2c).
+  if (/^a spell or ability an opponent controls causes you to discard a card$/i.test(t)) return evt({ ev: "defausse", par: "you", cause: "opponent" });
+  if ((m = /^(you|an opponent|a player) discards? a card with (madness|flashback|cycling|disturb)$/i.exec(t))) return evt({ ev: "defausse", par: quiFait(m[1]!), carte: { types: [], notTypes: [], withKeyword: m[2]!.toLowerCase() } });
+  // Shipwreck Sifters : « a Spirit card or a card with disturb » ; Mary Read : « an Island, Pirate, or Vehicle card ».
+  if ((m = /^(you|an opponent|a player) discards? an? (.+ or .+?)(?: card)?$/i.exec(t))) {
+    const carte = filtreCarte(m[2]) === null || /[A-Z]/.test(m[2]!) ? filtreDeCarteAuChoix(m[2]!) : null;
+    if (carte) return evt({ ev: "defausse", par: quiFait(m[1]!), carte });
+  }
   if ((m = /^(you|an opponent|a player|one or more players) discards? (one or more|an?) (?:(.+?) )?cards?( for the first time each turn)?$/i.exec(t))) {
     const carte = filtreCarte(m[3]);
     if (carte === null) return null;

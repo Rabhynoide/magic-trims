@@ -1,7 +1,7 @@
 {
  "lot": "seuils-objet-evenement-1",
  "titre": "Seuils variables et « its power » d'un objet désigné, lot 1",
- "moteur": 217,
+ "moteur": 315,
  "cartes": [
   {
    "carte": {
@@ -482,7 +482,14 @@
           "target": 0,
           "amount": {
            "q": {
-            "eventManaValue": true
+            "objet": {
+             "ref": "moved",
+             "way": {
+              "from": "hand",
+              "discarded": true
+             },
+             "value": "manaValue"
+            }
            }
           }
          }
@@ -1588,7 +1595,14 @@
              "players": "opponents",
              "amount": {
               "q": {
-               "eventManaValue": true
+               "objet": {
+                "ref": "moved",
+                "way": {
+                 "from": "hand",
+                 "discarded": true
+                },
+                "value": "manaValue"
+               }
               }
              }
             }

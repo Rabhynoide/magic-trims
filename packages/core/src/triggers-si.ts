@@ -55,6 +55,12 @@ export function relireDeclencheur(tilde: string, lire: Lire): TriggeredAbility[]
   if (!m) return null;
   const mot = m[1]!;
   const suite = m[2]!;
+  // Anje Falkenrath : « Whenever you discard a card, if it has madness, … » : une qualité imprimée de la carte défaussée, la même au déclenchement et à la résolution.
+  const motCle = /^((?:you|an opponent|a player) discards? a card), if it has (madness|flashback|cycling|disturb), (.+)$/is.exec(suite);
+  if (motCle) return lireLigne(`${mot} ${motCle[1]!} with ${motCle[2]!}, ${motCle[3]!}`, lire);
+  // Mary Read and Anne Bonny : « Whenever you discard an Island, Pirate, or Vehicle card » : une énumération, dont la virgule ne finit pas l'événement.
+  const liste = /^((?:you|an opponent|a player) discards? an? )([A-Z][a-z]+), ([A-Z][a-z]+), or ([A-Z][a-z]+ card, .+)$/s.exec(suite);
+  if (liste) return lireLigne(`${mot} ${liste[1]!}${liste[2]!} or ${liste[3]!} or ${liste[4]!}`, lire);
   return relireSi(mot, suite, lire) ?? relireTantQue(mot, suite, lire) ?? relireDeuxEvenements(mot, suite, lire);
 }
 

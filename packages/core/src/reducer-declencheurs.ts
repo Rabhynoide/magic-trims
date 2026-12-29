@@ -625,6 +625,8 @@ export function flushTriggers(g: GameState): boolean {
     if ("playerId" in ev) instance.ability.eventPlayerId = ev.type === "unblocked" && trigger.condition.filter ? ev.defender : ev.playerId;
     // Najeela, Revenge of Ravens, Contaminated Bond : « its controller », « that creature's controller » d'un « Whenever a creature attacks / blocks » : le contrôleur de cette créature, pas le joueur attaqué.
     if ((ev.type === "attacks" || ev.type === "blocks") && trigger.condition.on === "combat" && trigger.condition.anyCreature && g.cards[ev.cardId] && /\b(?:its|that creature's) controller\b/i.test(trigger.text) && !/\b(?:that|defending) player\b/i.test(trigger.text)) instance.ability.eventPlayerId = g.cards[ev.cardId]!.controllerId;
+    // Psychic Purge : « … an opponent controls causes you to discard this card, that player loses 5 life » : cet adversaire, pas celui qui a défaussé.
+    if (ev.type === "discarded" && ev.cause && trigger.condition.on === "evenement" && trigger.condition.quoi.ev === "defausse" && trigger.condition.quoi.cause) instance.ability.eventPlayerId = ev.cause;
     if (p.delayedPlayerId) instance.ability.eventPlayerId = p.delayedPlayerId;
     // Rona : « that source's controller » (la source de blessures de l'événement).
     if (ev.type === "damaged" && trigger.condition.on === "damaged" && trigger.condition.sourceController && ev.sourceControllerId) instance.ability.eventPlayerId = ev.sourceControllerId;
