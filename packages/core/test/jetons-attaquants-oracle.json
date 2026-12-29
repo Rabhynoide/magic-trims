@@ -1,0 +1,122 @@
+[
+ {
+  "name": "Burn Down the House",
+  "typeLine": "Sorcery",
+  "oracleText": "Choose one —\n• Burn Down the House deals 5 damage to each creature and each planeswalker.\n• Create three 1/1 red Devil creature tokens with \"When this token dies, it deals 1 damage to any target.\" They gain haste until end of turn.",
+  "manaCost": "{3}{R}{R}"
+ },
+ {
+  "name": "Parhelion II",
+  "typeLine": "Legendary Artifact — Vehicle",
+  "oracleText": "Flying, first strike, vigilance\nWhenever Parhelion II attacks, create two 4/4 white Angel creature tokens with flying and vigilance that are attacking.\nCrew 4 (Tap any number of creatures you control with total power 4 or more: This Vehicle becomes an artifact creature until end of turn.)",
+  "manaCost": "{6}{W}{W}",
+  "power": "5",
+  "toughness": "5"
+ },
+ {
+  "name": "Diabolical Salvation",
+  "typeLine": "Instant",
+  "oracleText": "Split second\nCreate four 4/4 red Devil creature tokens with haste and \"When this creature dies, create a colorless Treasure artifact token with '{T}, Sacrifice this artifact: Add one mana of any color.'\" Sacrifice the Devil tokens at the beginning of the next end step.",
+  "manaCost": "{2}{R}{R}{R}{R}"
+ },
+ {
+  "name": "Davros, Dalek Creator",
+  "typeLine": "Legendary Artifact Creature — Alien Scientist",
+  "oracleText": "Menace\nAt the beginning of your end step, create a 3/3 black Dalek artifact creature token with menace if an opponent lost 3 or more life this turn. Then each opponent who lost 3 or more life this turn faces a villainous choice — You draw a card, or that player discards a card.",
+  "manaCost": "{1}{U}{B}{R}",
+  "power": "3",
+  "toughness": "4"
+ },
+ {
+  "name": "Kuja, Genome Sorcerer",
+  "typeLine": "Legendary Creature — Human Mutant Wizard",
+  "oracleText": "At the beginning of your end step, create a tapped 0/1 black Wizard creature token with \"Whenever you cast a noncreature spell, this token deals 1 damage to each opponent.\" Then if you control four or more Wizards, transform Kuja.",
+  "manaCost": "{2}{B}{R}",
+  "power": "3",
+  "toughness": "4"
+ },
+ {
+  "name": "Giant Caterpillar",
+  "typeLine": "Creature — Insect",
+  "oracleText": "{G}, Sacrifice this creature: Create a 1/1 green Insect creature token with flying named Butterfly at the beginning of the next end step.",
+  "manaCost": "{3}{G}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Brimaz, King of Oreskos",
+  "typeLine": "Legendary Creature — Cat Soldier",
+  "oracleText": "Vigilance\nWhenever Brimaz attacks, create a 1/1 white Cat Soldier creature token with vigilance that's attacking.\nWhenever Brimaz blocks a creature, create a 1/1 white Cat Soldier creature token with vigilance that's blocking that creature.",
+  "manaCost": "{1}{W}{W}",
+  "power": "3",
+  "toughness": "4"
+ },
+ {
+  "name": "Inquisitorial Rosette",
+  "typeLine": "Artifact — Equipment",
+  "oracleText": "Inquisition Agents — Whenever equipped creature attacks, create a 2/2 white Astartes Warrior creature token with vigilance that's attacking. Then attacking creatures gain menace until end of turn.\nEquip {3} ({3}: Attach to target creature you control. Equip only as a sorcery.)",
+  "manaCost": "{2}"
+ },
+ {
+  "name": "Ogre Chitterlord",
+  "typeLine": "Creature — Ogre Warrior",
+  "oracleText": "Menace\nWhenever this creature enters or attacks, create two 1/1 black Rat creature tokens with \"This token can't block.\" Then if you control five or more Rats, each Rat you control gets +2/+0 until end of turn.",
+  "manaCost": "{4}{R}{R}",
+  "power": "6",
+  "toughness": "5"
+ },
+ {
+  "name": "Song of Totentanz",
+  "typeLine": "Sorcery",
+  "oracleText": "Create X 1/1 black Rat creature tokens with \"This token can't block.\" Creatures you control gain haste until end of turn.",
+  "manaCost": "{X}{R}"
+ },
+ {
+  "name": "Alien Invasion",
+  "typeLine": "Enchantment",
+  "oracleText": "At the beginning of combat on your turn, create a 1/1 red Alien creature token with haste and \"This token attacks each combat if able.\" Put a +1/+1 counter on it for each invasion counter on this enchantment, then put an invasion counter on this enchantment.",
+  "manaCost": "{1}{R}{R}{G}"
+ },
+ {
+  "name": "Rukh Egg",
+  "typeLine": "Creature — Bird Egg",
+  "oracleText": "When this creature dies, create a 4/4 red Bird creature token with flying at the beginning of the next end step.",
+  "manaCost": "{3}{R}",
+  "power": "0",
+  "toughness": "3"
+ },
+ {
+  "name": "White Sun's Twilight",
+  "typeLine": "Sorcery",
+  "oracleText": "You gain X life. Create X 1/1 colorless Phyrexian Mite artifact creature tokens with toxic 1 and \"This token can't block.\" If X is 5 or more, destroy all other creatures. (Players dealt combat damage by a creature with toxic 1 also get a poison counter.)",
+  "manaCost": "{X}{W}{W}"
+ },
+ {
+  "name": "Anax, Hardened in the Forge",
+  "typeLine": "Legendary Enchantment Creature — Demigod",
+  "oracleText": "Anax's power is equal to your devotion to red. (Each {R} in the mana costs of permanents you control counts toward your devotion to red.)\nWhenever Anax or another nontoken creature you control dies, create a 1/1 red Satyr creature token with \"This token can't block.\" If the creature had power 4 or greater, create two of those tokens instead.",
+  "manaCost": "{1}{R}{R}",
+  "power": "*",
+  "toughness": "3"
+ },
+ {
+  "name": "Sigiled Sword of Valeron",
+  "typeLine": "Artifact — Equipment",
+  "oracleText": "Equipped creature gets +2/+0, has vigilance, and is a Knight in addition to its other types.\nWhenever equipped creature attacks, create a 2/2 white Knight creature token with vigilance that's attacking.\nEquip {3}",
+  "manaCost": "{3}"
+ },
+ {
+  "name": "Transluminant",
+  "typeLine": "Creature — Dryad Shaman",
+  "oracleText": "{W}, Sacrifice this creature: Create a 1/1 white Spirit creature token with flying at the beginning of the next end step.",
+  "manaCost": "{1}{G}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Jared Carthalion",
+  "typeLine": "Legendary Planeswalker — Jared",
+  "oracleText": "+1: Create a 3/3 Kavu creature token with trample that's all colors.\n−3: Choose up to two target creatures. For each of them, put a number of +1/+1 counters on it equal to the number of colors it is.\n−6: Return target multicolored card from your graveyard to your hand. If that card was all colors, draw a card and create two Treasure tokens.\nJared Carthalion can be your commander.",
+  "manaCost": "{W}{U}{B}{R}{G}"
+ }
+]

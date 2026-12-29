@@ -211,8 +211,8 @@ function parseVerb(rest: string, who: () => Who, lastTarget: () => number, subje
   }
   // Autres jetons : « creates a 1/1 white Soldier creature token ».
   // Najeela : « creates a 1/1 … token that's tapped and attacking » : son contrôleur choisit le joueur attaqué (508.4).
-  if ((m = new RegExp(`^creates? ${NUM} ([^".]+? tokens?(?: with [^".]+?)?) that(?:'s| are) tapped and attacking$`, "i").exec(rest)) && !/ (?:that|for each|equal)\b/i.test(m[2]!) && plainToken(m[2]!)) {
-    return [{ type: "token", count: amount(m[1]!), token: parseToken(m[2]!)!, tapped: true, attacking: true, who: who() }];
+  if ((m = new RegExp(`^creates? ${NUM} ([^".]+? tokens?(?: with [^".]+?)?) that(?:'s| are) (tapped and )?attacking$`, "i").exec(rest)) && !/ (?:that|for each|equal)\b/i.test(m[2]!) && plainToken(m[2]!)) {
+    return [{ type: "token", count: amount(m[1]!), token: parseToken(m[2]!)!, tapped: !!m[3], attacking: true, who: who() }];
   }
   if ((m = new RegExp(`^creates? ${NUM} (tapped )?(.+? tokens?(?: named [A-Z][\\w' -]*)?(?: with .+)?)$`, "i").exec(rest)) && !/ (?:that|for each|equal)\b/i.test(m[3]!.replace(/"[^"]*"/g, "")) && plainToken(m[3]!)) {
     return [{ type: "token", count: amount(m[1]!), token: parseToken(m[3]!)!, tapped: !!m[2], who: who() }];

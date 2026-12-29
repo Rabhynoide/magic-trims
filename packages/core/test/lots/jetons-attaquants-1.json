@@ -1,0 +1,405 @@
+{
+ "lot": "jetons-attaquants-1",
+ "titre": "Jetons attaquants et suites de phrase (#1187)",
+ "moteur": 313,
+ "cartes": [
+  {
+   "carte": {
+    "id": "fbe62f47-df17-4646-88ca-89a8ec4deee9",
+    "oracleId": "eedb1527-548a-435a-a3e1-8ad7d9d6d8a9",
+    "name": "Intrude on the Mind",
+    "manaCost": "{3}{U}{U}",
+    "manaValue": 5,
+    "typeLine": "Instant",
+    "oracleText": "Reveal the top five cards of your library and separate them into two piles. An opponent chooses one of those piles. Put that pile into your hand and the other into your graveyard. Create a 0/0 colorless Thopter artifact creature token with flying, then put a +1/+1 counter on it for each card put into your graveyard this way.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mkm",
+    "collectorNumber": "61",
+    "artist": "Magali Villeneuve",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "twoPiles",
+       "count": 5,
+       "separator": "you",
+       "rest": "graveyard"
+      },
+      {
+       "type": "token",
+       "count": 1,
+       "token": {
+        "power": "0",
+        "toughness": "0",
+        "colors": [],
+        "subtypes": [
+         "Thopter"
+        ],
+        "keywords": [
+         "Flying"
+        ],
+        "artifact": true
+       },
+       "tapped": false
+      },
+      {
+       "type": "gainPrecedents",
+       "avant": [
+        1
+       ],
+       "marqueurs": {
+        "kind": "+1/+1",
+        "n": {
+         "q": {
+          "thisWay": {
+           "to": "graveyard"
+          }
+         }
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "28494ff6-efb7-4d3b-a7b3-21425df80490",
+    "oracleId": "797d8776-9dcf-45b1-8c5e-1d025f916773",
+    "name": "Match the Odds",
+    "manaCost": "{2}{G}",
+    "manaValue": 3,
+    "typeLine": "Sorcery — Lesson",
+    "oracleText": "Create a 1/1 white Ally creature token. Put a +1/+1 counter on it for each creature your opponents control.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "tle",
+    "collectorNumber": "253",
+    "artist": "Eilene Cherie",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "token",
+       "count": 1,
+       "token": {
+        "power": "1",
+        "toughness": "1",
+        "colors": [
+         "W"
+        ],
+        "subtypes": [
+         "Ally"
+        ],
+        "keywords": [],
+        "artifact": false
+       },
+       "tapped": false
+      },
+      {
+       "type": "gainPrecedents",
+       "avant": [
+        1
+       ],
+       "marqueurs": {
+        "kind": "+1/+1",
+        "n": {
+         "perPermanent": {
+          "types": [
+           "creature"
+          ],
+          "notTypes": [],
+          "controller": "opponent"
+         }
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "630ce82b-0d09-4a12-8cba-0b0ed8415128",
+    "oracleId": "0b34581e-66df-4e2f-91fb-dddba632d203",
+    "name": "Sun-Blessed Guardian // Furnace-Blessed Conqueror",
+    "manaCost": "{1}{W}",
+    "manaValue": 2,
+    "typeLine": "Creature — Human Cleric // Creature — Phyrexian Cleric",
+    "oracleText": "{5}{R/P}: Transform this creature. Activate only as a sorcery. ({R/P} can be paid with either {R} or 2 life.)\n//\nWhenever this creature attacks, create a tapped and attacking token that's a copy of it. Put a +1/+1 counter on that token for each +1/+1 counter on this creature. Sacrifice that token at the beginning of the next end step.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "R",
+     "W"
+    ],
+    "keywords": [
+     "Transform"
+    ],
+    "commanderLegality": "legal",
+    "set": "mom",
+    "collectorNumber": "38",
+    "artist": "Brian Valeza",
+    "duelLegality": "legal",
+    "faces": [
+     {
+      "name": "Sun-Blessed Guardian",
+      "manaCost": "{1}{W}",
+      "typeLine": "Creature — Human Cleric",
+      "oracleText": "{5}{R/P}: Transform this creature. Activate only as a sorcery. ({R/P} can be paid with either {R} or 2 life.)",
+      "power": "2",
+      "toughness": "2",
+      "colors": [
+       "W"
+      ],
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/6/3/630ce82b-0d09-4a12-8cba-0b0ed8415128.jpg?1783917056",
+       "normal": "https://cards.scryfall.io/normal/front/6/3/630ce82b-0d09-4a12-8cba-0b0ed8415128.jpg?1783917056",
+       "large": "https://cards.scryfall.io/large/front/6/3/630ce82b-0d09-4a12-8cba-0b0ed8415128.jpg?1783917056",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/6/3/630ce82b-0d09-4a12-8cba-0b0ed8415128.jpg?1783917056"
+      }
+     },
+     {
+      "name": "Furnace-Blessed Conqueror",
+      "manaCost": "",
+      "typeLine": "Creature — Phyrexian Cleric",
+      "oracleText": "Whenever this creature attacks, create a tapped and attacking token that's a copy of it. Put a +1/+1 counter on that token for each +1/+1 counter on this creature. Sacrifice that token at the beginning of the next end step.",
+      "power": "3",
+      "toughness": "3",
+      "colors": [
+       "R",
+       "W"
+      ],
+      "image": {
+       "small": "https://cards.scryfall.io/small/back/6/3/630ce82b-0d09-4a12-8cba-0b0ed8415128.jpg?1783917056",
+       "normal": "https://cards.scryfall.io/normal/back/6/3/630ce82b-0d09-4a12-8cba-0b0ed8415128.jpg?1783917056",
+       "large": "https://cards.scryfall.io/large/back/6/3/630ce82b-0d09-4a12-8cba-0b0ed8415128.jpg?1783917056",
+       "artCrop": "https://cards.scryfall.io/art_crop/back/6/3/630ce82b-0d09-4a12-8cba-0b0ed8415128.jpg?1783917056"
+      }
+     }
+    ]
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{5}{R/P}: Transform this creature. Activate only as a sorcery.",
+       "costText": "{5}{R/P}",
+       "cost": {
+        "mana": "{5}{R/P}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "transformSelf"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    },
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature attacks, create a tapped and attacking token that's a copy of it. Put a +1/+1 counter on that token for each +1/+1 counter on this creature. Sacrifice that token at the beginning of the next end step.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "jetonsCopies",
+          "de": "event",
+          "attaque": true
+         },
+         {
+          "type": "gainPrecedents",
+          "avant": [
+           1
+          ],
+          "marqueurs": {
+           "kind": "+1/+1",
+           "n": {
+            "q": {
+             "counters": "+1/+1"
+            }
+           }
+          }
+         },
+         {
+          "type": "delayedObject",
+          "text": "Sacrifice ~",
+          "step": "end",
+          "of": {
+           "avant": [
+            2
+           ]
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "881e4c00-3b9a-47a1-bf66-1badda994c88",
+    "oracleId": "5f2b3ea8-99ee-47a4-8a1c-4b27478d524c",
+    "name": "Zanarkand, Ancient Metropolis // Lasting Fayth",
+    "manaCost": "{4}{G}{G}",
+    "manaValue": 0,
+    "typeLine": "Land — Town // Sorcery — Adventure",
+    "oracleText": "This land enters tapped.\n{T}: Add {G}.\n//\nCreate a 1/1 colorless Hero creature token. Put a +1/+1 counter on it for each land you control. (Then exile this card. You may play the land later from exile.)",
+    "colors": [],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "fin",
+    "collectorNumber": "293",
+    "artist": "Erikas Perl",
+    "duelLegality": "legal",
+    "faces": [
+     {
+      "name": "Zanarkand, Ancient Metropolis",
+      "manaCost": "",
+      "typeLine": "Land — Town",
+      "oracleText": "This land enters tapped.\n{T}: Add {G}.",
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/8/8/881e4c00-3b9a-47a1-bf66-1badda994c88.jpg?1783906545",
+       "normal": "https://cards.scryfall.io/normal/front/8/8/881e4c00-3b9a-47a1-bf66-1badda994c88.jpg?1783906545",
+       "large": "https://cards.scryfall.io/large/front/8/8/881e4c00-3b9a-47a1-bf66-1badda994c88.jpg?1783906545",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/8/8/881e4c00-3b9a-47a1-bf66-1badda994c88.jpg?1783906545"
+      }
+     },
+     {
+      "name": "Lasting Fayth",
+      "manaCost": "{4}{G}{G}",
+      "typeLine": "Sorcery — Adventure",
+      "oracleText": "Create a 1/1 colorless Hero creature token. Put a +1/+1 counter on it for each land you control. (Then exile this card. You may play the land later from exile.)",
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/8/8/881e4c00-3b9a-47a1-bf66-1badda994c88.jpg?1783906545",
+       "normal": "https://cards.scryfall.io/normal/front/8/8/881e4c00-3b9a-47a1-bf66-1badda994c88.jpg?1783906545",
+       "large": "https://cards.scryfall.io/large/front/8/8/881e4c00-3b9a-47a1-bf66-1badda994c88.jpg?1783906545",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/8/8/881e4c00-3b9a-47a1-bf66-1badda994c88.jpg?1783906545"
+      }
+     }
+    ]
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "entersTapped"
+      }
+     ],
+     "unknown": []
+    },
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "token",
+       "count": 1,
+       "token": {
+        "power": "1",
+        "toughness": "1",
+        "colors": [],
+        "subtypes": [
+         "Hero"
+        ],
+        "keywords": [],
+        "artifact": false
+       },
+       "tapped": false
+      },
+      {
+       "type": "gainPrecedents",
+       "avant": [
+        1
+       ],
+       "marqueurs": {
+        "kind": "+1/+1",
+        "n": {
+         "perPermanent": {
+          "types": [
+           "land"
+          ],
+          "notTypes": [],
+          "controller": "you"
+         }
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  }
+ ]
+}

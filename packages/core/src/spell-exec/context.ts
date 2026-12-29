@@ -814,7 +814,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         noteObject(instance.instanceId);
         emitEnters(g, instance);
       }
-      if (n > 0) log(g, null, `${owner.name} crée ${n > 1 ? `${n} jetons` : "un jeton"} ${name}${power === "" ? "" : ` ${power}/${toughness}`}${combat.attacking && g.combat ? ", engagé(s) et attaquant(s)" : ""}.`);
+      if (n > 0) log(g, null, `${owner.name} crée ${n > 1 ? `${n} jetons` : "un jeton"} ${name}${power === "" ? "" : ` ${power}/${toughness}`}${combat.attacking && g.combat ? (tapped ? ", engagé(s) et attaquant(s)" : ", attaquant(s)") : ""}.`);
     }
   };
   return {

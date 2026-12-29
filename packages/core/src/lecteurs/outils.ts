@@ -17,6 +17,9 @@ export function giftEffect(kind: string): Effect {
   return { type: "namedToken", name: kind === "a food" ? "Food" : "Treasure", count: 1, tapped: false, who: "gift" };
 }
 
+/** Une phrase qui crée des jetons et finit par leur capacité entre guillemets (Burn Down the House : « … tokens with "When this token dies, …." They gain haste until end of turn. ») : la phrase suivante est une autre instruction. */
+const CREE_AVEC_CAPACITE = /\bcreates? [^"]*\btokens? [^"]*\bwith "[^"]*"(?:,? (?:and )?"[^"]*")*$|\bcreates? [^"]*\btokens? [^"]*\bwith [^"]*"[^"]*"$/i;
+
 export function splitSentencesOutsideQuotes(line: string): string[] {
   const parts: string[] = [];
   let start = 0;
@@ -27,7 +30,7 @@ export function splitSentencesOutsideQuotes(line: string): string[] {
       quotes++;
       // Delina : « … it has "At end of combat, exile this token." 15—20 | … » : la phrase finit avec la citation (avant une ligne de table de dé).
       // Nissa, Who Shakes the World : « You get an emblem with "Lands you control have indestructible." Search your library … » : de même après le texte d'un emblème.
-      if (quotes % 2 === 0 && line[i - 1] === "." && (/^\s+\d+(?:\s*[—–-]\s*\d+|\+)? \| /.test(line.slice(i + 1)) || (/\bemblem with "[^"]*"$/i.test(line.slice(start, i + 1)) && /^\s+[A-Z]/.test(line.slice(i + 1))))) {
+      if (quotes % 2 === 0 && /\.'?$/.test(line.slice(start, i)) && (/^\s+\d+(?:\s*[—–-]\s*\d+|\+)? \| /.test(line.slice(i + 1)) || ((/\bemblem with "[^"]*"$/i.test(line.slice(start, i + 1)) || CREE_AVEC_CAPACITE.test(line.slice(start, i + 1))) && /^\s+[A-Z]/.test(line.slice(i + 1))))) {
         parts.push(line.slice(start, i + 1));
         start = i + 1;
       }

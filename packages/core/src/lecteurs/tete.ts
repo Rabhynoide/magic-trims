@@ -65,9 +65,19 @@ export function lireTete(c: Lecture): boolean {
     if (ep && result.targets.length === 0) {
       const sub = parseSpellEffects(`${ep[2]!.charAt(0).toUpperCase()}${ep[2]!.slice(1)}.`, cardName);
       if (sub.unknown.length === 0 && sub.targets.length === 0 && sub.effects.length > 0) {
-        for (const e of sub.effects) result.effects.push({ ...e, ifEventPower: parseInt(ep[1]!, 10) });
+        for (const e of sub.effects) result.effects.push({ ...e, ifEventPower: { min: parseInt(ep[1]!, 10) } });
         return true;
       }
+    }
+    // Anax, Hardened in the Forge : « create a 1/1 … token …. If the creature had power 4 or greater, create two of those tokens instead. » (608.2e).
+    const plus = /^if (?:the|that) creature had power (\d+) or greater, create (\w+) of those tokens instead$/i.exec(s);
+    const jeton = result.effects.at(-1);
+    const nombre = plus ? amount(plus[2]!) : undefined;
+    if (plus && jeton?.type === "token" && result.effects.length === 1 && result.targets.length === 0 && typeof nombre === "number" && !Number.isNaN(nombre)) {
+      const min = parseInt(plus[1]!, 10);
+      result.effects.push({ ...jeton, count: nombre, ifEventPower: { min } });
+      jeton.ifEventPower = { min, not: true };
+      return true;
     }
   }
   // Treebeard, Nykthos Paragon : « put that many +1/+1 counters on target Halfling or Treefolk / each creature you control » (autant que de PV gagnés, `eventAmount`) :

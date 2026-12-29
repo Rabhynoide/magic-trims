@@ -157,7 +157,8 @@ function effetALieu(c: EffectContext, effects: Effect[], at: number): boolean {
   if (effect.ifJoueur && !(c.eventPlayer && staticConditionHolds(g, effect.ifJoueur, { ...(source.ability ? (g.cards[source.ability.sourceId] ?? source) : source), controllerId: c.eventPlayer.id }))) return false;
   if (effect.ifEventPower !== undefined) {
     const ev = source.ability?.eventCardId ? g.cards[source.ability.eventCardId] : undefined;
-    if (!ev || ev.zone !== "battlefield" || !isCreature(g, ev) || creatureStats(g, ev).power < effect.ifEventPower) return false;
+    const force = !ev ? undefined : ev.zone !== "battlefield" ? ev.lastKnown?.stats?.power : isCreature(g, ev) ? creatureStats(g, ev).power : undefined;
+    if ((force !== undefined && force >= effect.ifEventPower.min) === !!effect.ifEventPower.not) return false;
   }
   if (effect.ifEventSpellMv) {
     const id = source.ability?.eventCardId;
