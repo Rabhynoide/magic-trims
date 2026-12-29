@@ -531,8 +531,9 @@ export function blockTaxFor(g: GameState, blocker: CardInstance, attacker: CardI
   let generic = 0;
   let mana = "";
   let life = 0;
-  for (const source of battlefield(g)) {
-    for (const s of staticsOfKind(g, source, "blockTax")) {
+  // War Cadence : la règle de ce tour est un emblème temporaire.
+  for (const source of [...battlefield(g), ...emblems(g)]) {
+    for (const s of source.zone === "command" ? staticsOfOrEmblem(g, source) : staticsOfKind(g, source, "blockTax")) {
       if (s.kind !== "blockTax") continue;
       if (s.yours && attacker.controllerId !== source.controllerId) continue;
       if (s.when && !staticConditionHolds(g, s.when, source)) continue;

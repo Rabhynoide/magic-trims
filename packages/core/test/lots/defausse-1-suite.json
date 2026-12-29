@@ -1,7 +1,7 @@
 {
  "lot": "defausse-1-suite",
  "titre": "Défausse, lot 1 (#57), cartes de L à Z",
- "moteur": 317,
+ "moteur": 320,
  "cartes": [
   {
    "carte": {
@@ -3190,8 +3190,9 @@
     {
      "targets": [
       {
-       "label": "joueur ou planeswalker",
+       "label": "adversaire ou planeswalker",
        "player": true,
+       "opponent": true,
        "permanent": {
         "types": [
          "planeswalker"

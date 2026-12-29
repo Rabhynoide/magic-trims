@@ -850,7 +850,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
         const s0 = addCreature(o);
         const s = animated.legendary ? { ...s0, supertypes: [...new Set([...s0.supertypes, "Legendary"])] } : s0;
         if (animated.setTypes) return { ...s, types: ["Creature"], subtypes: [...subs], changeling: false, allCreatureTypes: false };
-        const kept = animated.replaceCreatureTypes ? s.subtypes.filter((t) => !isCreatureSubtype(t)) : s.subtypes;
+        const kept = (animated.replaceCreatureTypes ? s.subtypes.filter((t) => !isCreatureSubtype(t)) : s.subtypes).filter((t) => !animated.sansSousTypes?.includes(t));
         return {
           ...s,
           types: [...new Set([...s.types, ...extraTypes])],

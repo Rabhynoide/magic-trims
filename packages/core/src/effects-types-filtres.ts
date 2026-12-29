@@ -458,6 +458,8 @@ export interface PermanentFilter {
   enchantedByYou?: true;
   /** Treefolk Mystic : « all Auras attached to that creature » : attaché à l'objet de l'événement ; résolu en `ids`. */
   attacheA?: "event" | "source";
+  /** Devout Harpist, Savaen Elves, Crown of the Ages : « Aura attached to a creature / a land [you control] » : attaché à un permanent de ce filtre. */
+  attacheAUn?: PermanentFilter;
   /** Seulement ces objets (`face`, `objets`, `attacheA` résolus). */
   ids?: string[];
   /**

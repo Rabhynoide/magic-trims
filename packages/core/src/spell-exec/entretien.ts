@@ -33,7 +33,7 @@ const CHOIX: Partial<Record<Effect["type"], (k: ContexteChoix, e: Effect, i: num
 };
 
 /** Ces effets, avec `p` à la place du contrôleur : « you », « your hand » y sont les siens ; la source reste la même. Leurs choix sont faits ici, l'un après l'autre. */
-function faireCommeJoueur(c: EffectContext, p: PlayerState, effets: Effect[]): void {
+function faireCommeJoueur(c: EffectContext, p: PlayerState, effets: Effect[], targets: EffectContext["targets"] = [], legal: EffectContext["legal"] = []): void {
   const { cardChoice: _, choices: __, ...reste } = c.source;
   const source: CardInstance = { ...reste, controllerId: p.id };
   effets.forEach((e, i) => {
@@ -46,7 +46,7 @@ function faireCommeJoueur(c: EffectContext, p: PlayerState, effets: Effect[]): v
       if (k.index === i) break;
     }
   });
-  applySpellEffects(c.g, source, effets, [], []);
+  applySpellEffects(c.g, source, effets, targets, legal);
 }
 
 /** Le coût d'entretien cumulatif multiplié par le nombre de marqueurs d'âge (702.24a). */
@@ -143,7 +143,9 @@ export function applyEntretienEffect(c: EffectContext, effect: Effect): boolean 
         const choix = askReplacementChoice(p.id, `${sourceName} : que choisis-tu ?`, options, "0");
         const pris = choix === "no" ? undefined : effect.options[Number(choix)];
         log(g, null, `${p.name} choisit : ${pris?.label ?? "rien"} (${sourceName}).`);
-        if (pris) faireCommeJoueur(c, p, pris.effets);
+        // Les cibles de la capacité (Vhati, Liliana of the Dark Realms) servent aux options de son contrôleur.
+        if (pris && p.id === caster.id) faireCommeJoueur(c, p, pris.effets, c.targets, c.legal);
+        else if (pris) faireCommeJoueur(c, p, pris.effets);
       }
       return true;
     case "degagerAuChoix": {

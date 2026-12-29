@@ -118,7 +118,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         set: "emb",
         collectorNumber: "0",
       };
-      if (effect.duration && effect.duration !== "forever") g.cardData[dataId] = { ...g.cardData[dataId]!, name: `Effet de ${sourceName}` };
+      if (effect.ceTour || (effect.duration && effect.duration !== "forever")) g.cardData[dataId] = { ...g.cardData[dataId]!, name: `Effet de ${sourceName}` };
       for (const owner of effect.who ? whoOf(effect.who, "seat") : [caster]) {
         const emblem = newInstance(g, dataId, owner.id, "command");
         owner.zones.command.push(emblem.instanceId);
@@ -127,7 +127,10 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         if (source.chosenType && /\bchosen type\b/i.test(effect.text)) emblem.chosenType = source.chosenType;
         if (self?.zone === "battlefield" && /~/.test(effect.text)) emblem.regleDe = { id: self.instanceId, moves: self.moves ?? 0 };
         // Capacité retardée à durée (603.7) : elle disparaît au début du prochain tour du lanceur.
-        if (effect.duration === "untilYourNextTurn") {
+        if (effect.ceTour) {
+          emblem.expireFinDe = { playerId: g.turn.activePlayerId, apres: g.turn.number - 1 };
+          log(g, null, `Ce tour : « ${effect.text} » (${sourceName}).`);
+        } else if (effect.duration === "untilYourNextTurn") {
           emblem.expiresTurnOf = caster.id;
           log(g, null, `Jusqu'au prochain tour de ${caster.name} : « ${effect.text} » (${sourceName}).`);
         } else if (effect.duration === "untilEndOfYourNextTurn") {
@@ -142,7 +145,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       for (const { owner, n } of (effect.who ? whoOf(effect.who) : [caster]).map((o) => ({ owner: o, n: Math.max(amountOf(effect.count, o), effect.atLeast ?? 0) }))) {
         const names = [effect.name, ...(effect.orName ? [effect.orName] : []), ...(effect.orNames ?? [])];
         const name = names.length > 1 ? askReplacementChoice(owner.id, `${sourceName} : quel jeton créer ?`, names.map((n) => ({ id: n, label: `Jeton ${n}` })), names[names.length - 1]!) : effect.name;
-        createNamedTokens(g, owner, name, n, effect.tapped);
+        createNamedTokens(g, owner, name, effect.siSacrifiee && ((ability?.sacrificedStats ?? state.sacrificedStats)?.toughness ?? 0) >= effect.siSacrifiee.endurance ? effect.siSacrifiee.nombre : n, effect.tapped);
       }
       break;
     }

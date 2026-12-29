@@ -444,6 +444,8 @@ export interface CardInstance {
     /** Couleurs fixées (« becomes a green Wurm », couche 5). */
     colors?: string[];
     /** Hunted by The Family : « becomes a 1/1 white Human creature » : n'a plus que le type créature et ces sous-types (205.1a). */
+    /** Haunted Plate Mail : « that's no longer an Equipment ». */
+    sansSousTypes?: string[];
     setTypes?: boolean;
     /** « … and loses all abilities » (couche 6). */
     loseAbilities?: boolean;
@@ -1209,7 +1211,7 @@ export interface PlayerState {
   /** Archway of Innovation, Mistrise Village : « the next spell you cast this turn has improvise / can't be countered » : mots-clés donnés au prochain sort lancé ce tour (`spellGrants`). */
   nextSpellGrants?: { turn: number; grants: string[] };
   /** Storm, Force of Nature : ce que gagne le prochain sort de l'un de ces types lancé ce tour (un seul par entrée). */
-  prochainSortGagne?: { turn: number; types: string[]; grant: string }[];
+  prochainSortGagne?: { turn: number; types: string[]; notTypes?: string[]; grant: string }[];
   /** Domri, Anarch of Bolas : « Creature spells you cast this turn can't be countered » ; `prochain` : Insist, « The next creature spell you cast this turn … » ; `par` : Autumn's Veil, « … by blue or black spells ». */
   sortsIncontrables?: { turn: number; classes: SpellClass[]; prochain?: true; par?: string[] }[];
   /** « You may cast spells this turn as though they had flash », « The next creature spell you cast this turn can be cast as though it had flash » : dons valables ce tour (`classes` vide = tous les sorts). */

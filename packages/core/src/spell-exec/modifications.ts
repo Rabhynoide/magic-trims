@@ -185,11 +185,12 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
           ...(effect.replaceCreatureTypes ? { replaceCreatureTypes: true } : {}),
           ...(effect.colors ? { colors: effect.colors } : {}),
           ...(effect.setTypes ? { setTypes: true } : {}),
+          ...(effect.sansSousTypes ? { sansSousTypes: effect.sansSousTypes } : {}),
           ...(effect.loseAbilities ? { loseAbilities: true } : {}),
           ...(effect.name ? { name: effect.name } : {}),
           ...(effect.legendary ? { legendary: true } : {}),
         };
-        if (effect.tantQue || dureeAImposer(effect)) {
+        if (effect.tantQue || dureeAImposer(effect) || effect.duration === "endOfCombat") {
           animerTantQue(g, c, effect, base);
         } else {
           c = editCardOf(g, c);

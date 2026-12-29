@@ -369,6 +369,12 @@ export interface KickerInfo {
 }
 
 
+/** « The next noncreature spell you cast this turn has … » (`prochainSortGagne`) : ce sort est-il celui-là ? */
+export function prochainSortConvient(g: GameState, offert: { turn: number; types: string[]; notTypes?: string[] }, typeLine: string): boolean {
+  const est = (t: string) => new RegExp(`\\b${t}\\b`, "i").test(typeLine);
+  return offert.turn === g.turn.number && (offert.types.length === 0 || offert.types.some(est)) && !offert.notTypes?.some(est);
+}
+
 /**
  * Mots-clés qu'un permanent de `playerId` donne au sort qu'il lance (Ashad : « The first nonlegendary artifact spell you cast each turn
  * has casualty 2 » ; Rassilon : « Each noncreature spell you cast from exile has conspire ») : « Casualty 2 », « Conspire ».
@@ -379,7 +385,8 @@ export function grantedSpellKeywords(g: GameState, playerId: PlayerId, typeLine:
 }
 
 function grantedSpellKeywordsIn(g: GameState, playerId: PlayerId, typeLine: string, fromZone: string, earlier: { typeLine: string }[], spellFacts?: { colorless: boolean; manaValue: number }): string[] {
-  const out: string[] = [];
+  // Wand of the Worldsoul : la convocation du prochain sort se propose en le lançant.
+  const out: string[] = (g.players[playerId]?.prochainSortGagne ?? []).some((x) => x.grant === "Convoke" && prochainSortConvient(g, x, typeLine)) ? ["Convoke"] : [];
   const fits = (st: Extract<StaticAbility, { kind: "grantSpellKeyword" }>, t: string) => {
     const has = (type: string) => new RegExp(`\\b${type}\\b`, "i").test(t);
     return (st.types.length === 0 || st.types.some(has)) && !st.notTypes.some(has) && !(st.nonlegendary && /\bLegendary\b/.test(t)) && (!st.historic || /\b(?:Artifact|Legendary|Saga)\b/.test(t)) && (!st.subtype || new RegExp(`—.*\\b${st.subtype}\\b`).test(t));

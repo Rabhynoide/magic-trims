@@ -188,6 +188,11 @@ export function flushTriggers(g: GameState): boolean {
         const ex = g.cards[event.cardId];
         if (ex?.zone === "exile") sources.push({ card: ex, dataId: ex.cardId, faceIndex: ex.faceIndex });
       }
+      // Chandra, Fire Artisan à qui on retire toute sa loyauté : la capacité s'est déclenchée avant qu'elle parte (603.2, 704.5i).
+      if (event.type === "countersRemoved" && event.zone === "battlefield") {
+        const parti = g.cards[event.cardId];
+        if (parti && parti.zone !== "battlefield" && parti.lastKnown) sources.push({ card: { ...parti, zone: "battlefield", controllerId: parti.lastKnown.controllerId }, dataId: parti.cardId, faceIndex: parti.faceIndex });
+      }
       if (event.type === "lastTimeCounter") {
         const sus = g.cards[event.cardId];
         if (sus?.zone === "exile" && hasSuspend(g, sus)) sources.push({ card: sus, dataId: sus.cardId, faceIndex: 0, granted: [SUSPEND_CAST], suspendOnly: true });

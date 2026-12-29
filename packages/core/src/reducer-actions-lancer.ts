@@ -10,7 +10,7 @@ import { thresholdValue, isLegalTarget, targetSetError, specAt, cibleDuMot, rang
 import { parsePermanentFilter } from "./effects-filters.js";
 import { colorsOfCost, manaValueOfCost, sagaChapters } from "./triggers.js";
 import { coutSupplementaireEnX } from "./effects-helpers.js";
-import { typeLineHasCreatureType, hasReadAhead, spellTypeLineFor, everyCreatureTypeSpells, typesDonnesAuxSorts, cantGainLife, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, castZoneRestriction, castOnlyFromGraveyard, kickerInfo, topPlayOption, graveyardPlayOption, evokeOptions, type EvokeCost, chooseTypeOf, chooseOptionsOf, grantedAltCosts, sortOffert, grantedSpellKeywords, casualtyPower, keywordAltCost, warpCost, warpFromGraveyard, mutateTarget, costReductions, selfCostColored, consumeNextReductions, applyColoredReductions, optionalLifeCosts, selfCostReduction, striveExtraCost } from "./statics.js";
+import { typeLineHasCreatureType, prochainSortConvient, hasReadAhead, spellTypeLineFor, everyCreatureTypeSpells, typesDonnesAuxSorts, cantGainLife, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, castZoneRestriction, castOnlyFromGraveyard, kickerInfo, topPlayOption, graveyardPlayOption, evokeOptions, type EvokeCost, chooseTypeOf, chooseOptionsOf, grantedAltCosts, sortOffert, grantedSpellKeywords, casualtyPower, keywordAltCost, warpCost, warpFromGraveyard, mutateTarget, costReductions, selfCostColored, consumeNextReductions, applyColoredReductions, optionalLifeCosts, selfCostReduction, striveExtraCost } from "./statics.js";
 import { askReplacementChoice } from "./replacement.js";
 import { colorsOf, creatureStats, isCreature, objectInfo, sacrificedInfo } from "./combat.js";
 import { noteFait } from "./statics-conditions-tour.js";
@@ -427,8 +427,8 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     if (actor.cascadeDeLaMain === g.turn.number && card.zone === "hand") spellGrants.push("Cascade");
     const nextGrants = actor.nextSpellGrants?.turn === g.turn.number ? actor.nextSpellGrants.grants : [];
     spellGrants.push(...nextGrants);
-    const gagnes = (actor.prochainSortGagne ?? []).filter((x) => x.turn === g.turn.number && x.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(typeLine)));
-    spellGrants.push(...gagnes.map((x) => x.grant));
+    const gagnes = (actor.prochainSortGagne ?? []).filter((x) => prochainSortConvient(g, x, typeLine));
+    spellGrants.push(...gagnes.map((x) => x.grant).filter((k) => k !== "Convoke"));
     // Insist, Overmaster : « The next creature spell you cast this turn can't be countered » : consommé par le premier sort de cette catégorie.
     const incontrable = actor.sortsIncontrables?.findIndex((x) => x.prochain && x.turn === g.turn.number && (x.classes.length === 0 || x.classes.some((c) => spellClassMatches(c, { typeLine, colors: faceData ? colorsOfCost(faceData.manaCost) : data.colors, oracleText: faceData?.oracleText ?? data.oracleText })))) ?? -1;
     if (incontrable >= 0) spellGrants.push("Can't be countered");
