@@ -1,7 +1,7 @@
 {
  "lot": "bonus-conferes-1",
  "titre": "Bonus temporaires, capacités conférées, seigneurs, lot 1 (#55 #56 #60)",
- "moteur": 232,
+ "moteur": 312,
  "cartes": [
   {
    "carte": {
@@ -2263,7 +2263,11 @@
           ],
           "ifTargetIs": {
            "target": 0,
-           "subtype": "token"
+           "filtre": {
+            "types": [],
+            "notTypes": [],
+            "token": true
+           }
           }
          }
         ],
