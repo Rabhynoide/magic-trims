@@ -10,6 +10,7 @@
 import { lireNoms, relireNoms } from "./lecteurs/noms.js";
 import { lireCiblesEnNombre } from "./lecteurs/cibles-en-nombre.js";
 import { lireAttaque } from "./lecteurs/attaque.js";
+import { lireLancement } from "./lecteurs/lancement.js";
 import { lireCombat, relireCombat } from "./lecteurs/blessures-de-combat.js";
 import { lireCouleurs, relireCouleurs } from "./lecteurs/couleurs.js";
 import { lireDefausse, relireDefausse } from "./lecteurs/defausse.js";
@@ -261,6 +262,7 @@ function lireTexte(oracleText: string, cardName: string, options: { alternative?
     if (lireCiblesEnNombre(c, true) || lireFacultatives(c, phrase, (texte) => relireAvec(snap, texte)) || lireDefausse(c, phrase, (texte) => relireAvec(snap, texte)) || lireEntretien(c, phrase, (texte) => relireAvec(snap, texte))) return;
     if (lireAttaque(c, phrase)) return;
     if (lireCombat(c, phrase)) return;
+    if (lireLancement(c, phrase)) return;
     if (lireCouleurs(c, phrase, () => LECTEURS, (texte) => relireAvec(snap, texte), () => result.effects.slice(debuts.at(-2) ?? 0))) return;
     Object.assign(c, etat);
     result.effects.splice(0, result.effects.length, ...avant.effects);

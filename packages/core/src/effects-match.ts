@@ -389,6 +389,7 @@ function matchesPermanentIn(g: GameState, card: CardInstance, filter: PermanentF
     if (n < want.min) return false;
   }
   if (filter.commander && !card.isCommander) return false;
+  if (filter.protegeeParAdversaire && !(card.protectorId && card.protectorId !== casterId && !areTeammates(g, card.protectorId, casterId))) return false;
   if (filter.commander === false && card.isCommander) return false;
   if (filter.enteredThisTurn && card.enteredTurn !== g.turn.number) return false;
   if (filter.enteredUnder && card.enteredUnder !== undefined && card.enteredUnder !== card.controllerId) return false;
@@ -696,6 +697,7 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
       const fromPerm = from?.ability ? g.cards[from.ability.sourceId] : from;
       if (fromPerm && colorsOf(g, fromPerm).some((c) => p.hexproofFrom!.colors.includes(c))) return false;
     }
+    if (spec.saufEvenement && sourceId && g.cards[sourceId]?.ability?.eventPlayerId === p.id) return false;
     if (spec.notOwner && sourceId) {
       const src = g.cards[sourceId];
       const perm = src?.ability ? g.cards[src.ability.sourceId] : src;
@@ -893,6 +895,19 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
       if (lu === undefined || !respecteSeuil(lu, f.threshold.cmp, thresholdValue(g, f.threshold.amount, casterId, sourceId, xValue))) return false;
     }
     if (f.manaValueX && (data?.manaValue ?? 0) !== (xValue ?? (sourceId ? g.cards[sourceId]?.xValue : undefined) ?? 0)) return false;
+    if (f.memeNomQueLeSort || f.autreTypeQueLeSort) {
+      const id = sourceId ? g.cards[sourceId]?.ability?.eventCardId : undefined;
+      const sort = id ? g.cards[id] : undefined;
+      const sien = sort && g.cardData[sort.cardId];
+      if (!sort || !sien) return false;
+      const face = sien.faces?.[sort.faceIndex];
+      if (f.memeNomQueLeSort && !nomsDeCarte(g, card).some((n) => memeNomQue(n, face?.name ?? sien.name))) return false;
+      if (f.autreTypeQueLeSort) {
+        const ligne = data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "";
+        const lance = face?.typeLine ?? sien.typeLine;
+        if (!((/\bInstant\b/.test(lance) && /\bSorcery\b/.test(ligne)) || (/\bSorcery\b/.test(lance) && /\bInstant\b/.test(ligne)))) return false;
+      }
+    }
     if (f.lesserThanEvent) {
       // Scrap Trawler : l'objet de l'événement (l'artefact parti au cimetière ; un jeton a cessé d'exister, sa valeur reste connue par ses données).
       // 603.10a / 608.2h : ses données au moment où il est parti (`eventDataId`), copie ou jeton compris.

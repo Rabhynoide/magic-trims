@@ -49,6 +49,9 @@ function namesToTilde(oracleText: string, cardName: string): string {
   if (shortOf) text = text.replace(new RegExp(`(?<!\\b(?:an?|another|other|each|target|all|the|this|non-?[a-z]*|nontoken) )(?<![A-Za-zÀ-ÿ])${shortOf}\\b(?= (?:enters|dies|attacks|blocks|deals|leaves|becomes|is|isn't|gets|has|can|can't|and|or|perpetually|then|remains|during)\\b|[,.:'])`, "g"), "~");
   // Nom court à deux mots : seulement en sujet d'un verbe (« Garruk deals », « When Garruk has ») ; pas « Create Mechtitan, … », « Sacrifice two Eldrazi: ».
   if (shortTwo) text = text.replace(new RegExp(`(?<=^|[.:—] |\\b(?:When|Whenever|If|if|As|then|until|and) )\\b${shortTwo}\\b(?= (?:enters|entered|dies|attacks|blocks|deals|leaves|becomes|is|isn't|gets|gains|has|can|can't|perpetually)\\b)`, "gm"), "~");
+  // « Tor Wauki the Younger », « Vial Smasher the Fierce » : le nom avant « the », en deux mots, seulement en sujet d'un verbe.
+  const shortDeux = /^([A-ZÀ-Þ][A-Za-zÀ-ÿ'-]+ [A-ZÀ-Þ][A-Za-zÀ-ÿ'-]+) the [A-Z][A-Za-zÀ-ÿ'-]+$/.exec(front)?.[1];
+  if (shortDeux) text = text.replace(new RegExp(`(?<![A-Za-zÀ-ÿ])${shortDeux}(?= (?:enters|entered|dies|attacks|blocks|deals|leaves|becomes|is|isn't|gets|gains|has|can|can't|perpetually)\\b)`, "gm"), "~");
   // Ryan Sinclair : « less than or equal to Ryan's power » : la force ou l'endurance de la carte, sous son nom court.
   if (shortTwo) text = text.replace(new RegExp(`\\b${shortTwo}'s (power|toughness)\\b`, "g"), "~'s $1");
   return text;

@@ -172,6 +172,8 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       break;
     }
     case "animate": {
+      const couleursDuSort = effect.protectionDesCouleursDuSort ? (Object.values(g.players).flatMap((p) => p.castHistory?.spells ?? []).find((r) => r.cardId === ability?.eventCardId)?.colors ?? []) : [];
+      const motsCles = [...effect.keywords, ...couleursDuSort.map((k) => `protection from ${({ W: "white", U: "blue", B: "black", R: "red", G: "green" } as Record<string, string>)[k]!}`)];
       const cards = effect.self ? [self] : effect.target !== undefined ? (effect.each ? rangsDepuis(targets, effect.target!).map((i) => card(i)) : [card(effect.target)]) : allMatching(effect.filter!);
       for (let c of cards) {
         if (!c || c.zone !== "battlefield" || c.faceDown) continue;
@@ -199,13 +201,13 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
           if (!forever && effect.duration === "untilYourNextTurn") c.animated.untilTurnOf = caster.id;
           else delete c.animated.untilTurnOf;
           if (effect.duration === "forever") {
-            if (effect.keywords.length > 0) addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [c.instanceId], mod: { kind: "keywords", keywords: effect.keywords.map((k) => k.toLowerCase()) } });
+            if (motsCles.length > 0) addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [c.instanceId], mod: { kind: "keywords", keywords: motsCles.map((k) => k.toLowerCase()) } });
             for (const text of effect.abilities ?? []) grantAbilityText(g, c, text, { type: "forever" });
           } else if (effect.duration === "untilYourNextTurn") {
-            grantKeywords(g, c, effect.keywords, caster.id);
+            grantKeywords(g, c, motsCles, caster.id);
             for (const text of effect.abilities ?? []) grantAbilityText(g, c, text, { type: "untilTurnOf", playerId: caster.id });
           } else {
-            grantKeywords(g, c, effect.keywords);
+            grantKeywords(g, c, motsCles);
             for (const text of effect.abilities ?? []) grantAbilityText(g, c, text);
           }
         }
@@ -214,7 +216,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
         const what = effect.subtypes || effect.colors
           ? `une créature${effect.types?.includes("Artifact") ? "-artefact" : ""} ${[...(effect.subtypes ?? []), ...(effect.colors ?? []).map((k) => colorNames[k] ?? k)].join(" ")}`
           : effect.types?.includes("Artifact") ? "une créature-artefact" : "une créature";
-        log(g, null, `${cardName(g, c)} devient ${what}${stats}${effect.keywords.length > 0 ? ` avec ${effect.keywords.map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k).join(" et ")}` : ""}${effect.duration === "forever" ? "" : effect.duration === "untilYourNextTurn" ? ` jusqu'au prochain tour de ${caster.name}` : " jusqu'à la fin du tour"}.`);
+        log(g, null, `${cardName(g, c)} devient ${what}${stats}${motsCles.length > 0 ? ` avec ${motsCles.map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k).join(" et ")}` : ""}${effect.duration === "forever" ? "" : effect.duration === "untilYourNextTurn" ? ` jusqu'au prochain tour de ${caster.name}` : " jusqu'à la fin du tour"}.`);
       }
       break;
     }

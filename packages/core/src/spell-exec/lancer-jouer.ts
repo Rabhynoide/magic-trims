@@ -330,7 +330,7 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
     }
     case "playExiledThisTurn": {
       const names: string[] = [];
-      for (const id of state.exiledThisWay) {
+      for (const id of effect.cartes ?? state.exiledThisWay) {
         const c = g.cards[id];
         if (!c || c.zone !== "exile") continue;
         if (effect.onlyTypes && !effect.onlyTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(g.cardData[c.cardId]?.faces?.[0]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? ""))) continue;

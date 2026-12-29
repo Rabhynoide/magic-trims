@@ -51,7 +51,11 @@ export function permanentsTouches(c: EffectContext, e: ObjetTouche): CardInstanc
   else if (e.sur === "hote") {
     const id = src?.zone === "battlefield" ? src.attachedTo : src?.lastKnown?.attachedTo;
     list = [id ? g.cards[id] : undefined];
-  } else if (e.sur === "event") list = [ability?.eventCardId ? g.cards[ability.eventCardId] : undefined];
+  } else if (e.sur === "event") {
+    // Loki, God of Lies : « a spell that targets only a single creature, gain control of that creature » : la cible du sort.
+    const id = ability?.eventCibleId ?? ability?.eventCardId;
+    list = [id ? g.cards[id] : undefined];
+  }
   else {
     const joueur = e.player !== undefined ? player(e.player) : undefined;
     list = e.player !== undefined && !joueur ? [] : allMatching(e.filter!).filter((x) => !joueur || x.controllerId === joueur.id);

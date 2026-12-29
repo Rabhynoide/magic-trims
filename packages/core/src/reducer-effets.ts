@@ -10,7 +10,7 @@ import { countValue, isSuspended, staticConditionHolds, kickConditionHolds, mana
 import { COULEURS_EN_TOUTES_LETTRES, withEffectSource, parseTypeLine } from "./layers.js";
 import { askReplacementChoice } from "./replacement.js";
 import { sortSurLaPile } from "./spell-exec/copies-sorts.js";
-import { colorsOf, creatureStats, hasKeyword, isCreature, objectInfo, type CombatKeyword } from "./combat.js";
+import { colorsOf, creatureStats, forceHorsJeu, hasKeyword, isCreature, objectInfo, type CombatKeyword } from "./combat.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PlayerState } from "./types.js";
 import { countThisWay, debutDesCibles, makeEffectContext, type EffectContext, type MoveRecord } from "./spell-exec/context.js";
 import { V } from "./reducer-variables.js";
@@ -157,7 +157,7 @@ function effetALieu(c: EffectContext, effects: Effect[], at: number): boolean {
   if (effect.ifJoueur && !(c.eventPlayer && staticConditionHolds(g, effect.ifJoueur, { ...(source.ability ? (g.cards[source.ability.sourceId] ?? source) : source), controllerId: c.eventPlayer.id }))) return false;
   if (effect.ifEventPower !== undefined) {
     const ev = source.ability?.eventCardId ? g.cards[source.ability.eventCardId] : undefined;
-    const force = !ev ? undefined : ev.zone !== "battlefield" ? ev.lastKnown?.stats?.power : isCreature(g, ev) ? creatureStats(g, ev).power : undefined;
+    const force = !ev ? undefined : ev.zone === "stack" ? forceHorsJeu(g, ev) : ev.zone !== "battlefield" ? (ev.lastKnown?.stats?.power ?? forceHorsJeu(g, ev)) : isCreature(g, ev) ? creatureStats(g, ev).power : undefined;
     if ((force !== undefined && force >= effect.ifEventPower.min) === !!effect.ifEventPower.not) return false;
   }
   if (effect.ifEventSpellMv) {
@@ -178,13 +178,14 @@ function effetALieu(c: EffectContext, effects: Effect[], at: number): boolean {
     if (typeLine === undefined || /\bLegendary\b/.test(typeLine) === !!effect.ifEventLegendary.not) return false;
   }
   if (effect.ifEventEst) {
-    const { sousType, couleurs, not } = effect.ifEventEst;
+    const { sousType, couleurs, nbCouleurs, not } = effect.ifEventEst;
     const ab = source.ability;
     const ev = ab?.eventCardId ? g.cards[ab.eventCardId] : undefined;
     if (!ev) return false;
     const present = ev.zone === "battlefield";
     const ligne = present ? currentTypeLine(g, ev) : (ev.lastKnown?.typeLine ?? currentTypeLine(g, ev));
-    const est = (!sousType || new RegExp(`\\b${sousType}\\b`).test(ligne)) && (!couleurs || (present ? colorsOf(g, ev) : (ev.lastKnown?.colors ?? colorsOf(g, ev))).some((k) => couleurs.includes(k)));
+    const siennes = () => (present ? colorsOf(g, ev) : (ev.lastKnown?.colors ?? colorsOf(g, ev)));
+    const est = (!nbCouleurs || siennes().length >= nbCouleurs) && (!sousType || new RegExp(`\\b${sousType}\\b`).test(ligne)) && (!couleurs || siennes().some((k) => couleurs.includes(k)));
     if (est === !!not) return false;
   }
   if (effect.ifDesignation) {
@@ -741,7 +742,8 @@ export function villainFacingPlayers(g: GameState, card: CardInstance, facing: V
   else if (facing === "defending") {
     const d = defendingPlayerOf(g, card, controller.id);
     players = live(d ? g.players[d] : undefined);
-  } else if (facing === "gift" || facing === "otherOpponents" || facing === "dealtThisWay" || facing === "impossibles" || facing === "adversairesImpossibles" || facing === "attackedBySource" || facing === "eventController" || facing === "mostLifeOpponent" || facing === "droite" || (typeof facing === "object" && ("choix" in facing || "enTete" in facing || "votants" in facing || "sansVote" in facing || "sansControle" in facing))) players = [];
+  } else if (facing === "adversairesDeLui") players = card.ability?.eventPlayerId ? opponentsOf(g, card.ability.eventPlayerId) : [];
+  else if (facing === "gift" || facing === "otherOpponents" || facing === "dealtThisWay" || facing === "impossibles" || facing === "adversairesImpossibles" || facing === "attackedBySource" || facing === "eventController" || facing === "mostLifeOpponent" || facing === "droite" || (typeof facing === "object" && ("choix" in facing || "enTete" in facing || "votants" in facing || "sansVote" in facing || "sansControle" in facing))) players = [];
   else if (facing === "attacking") players = live(g.players[g.turn.activePlayerId]);
   else if (facing === "owner") players = live(g.players[(card.ability ? g.cards[card.ability.sourceId] : card)?.ownerId ?? card.ownerId]);
   else if (facing === "enchanted") {

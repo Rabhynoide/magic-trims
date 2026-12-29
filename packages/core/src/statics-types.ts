@@ -1248,7 +1248,7 @@ export type ConditionTour =
   | { kind: "plusFortes" }
   | { kind: "cimetiereSource"; seule?: true; auDessus?: number }
   /** « ~ is renowned », « ~ isn't suspected », « ~ dealt damage to an opponent this turn », « ~ isn't a creature ». */
-  | { kind: "etatSource"; etat: "renowned" | "suspected" | "monstrous" | "blesseAdversaire" | "creature" }
+  | { kind: "etatSource"; etat: "renowned" | "suspected" | "monstrous" | "blesseAdversaire" | "creature" | /** Les enchantements endormis (Hidden, Opal, Veiled) : « if ~ is an enchantment ». */ "enchantment" }
   /** « enchanted creature's power is 4 or greater », « enchanted permanent is tapped » : le permanent auquel la source est attachée. */
   | { kind: "hote"; filtre: PermanentFilter };
 
