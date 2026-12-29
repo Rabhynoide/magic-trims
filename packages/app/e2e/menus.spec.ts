@@ -1362,8 +1362,9 @@ test("choix d'une cible : on clique le portrait du joueur (le sien compris), seu
 test("s'aventurer : un clic sur une salle choisit le donjon entier (#1153)", async () => {
   appli = await lancer(choixDonjon());
   const { page } = appli;
-  const salle = page.getByRole("dialog").getByText("Cave Entrance", { exact: true });
-  await salle.click();
+  // La carte du donjon (ou, sans réseau, le plan de ses salles) remplit le bouton : un clic dessus le choisit.
+  const carte = page.getByRole("dialog").locator(".dungeon-choix", { hasText: "Lost Mine of Phandelver" });
+  await carte.locator(".dungeon-image, .dungeon-map").click();
   await expect(page.getByTestId("touche-1")).toContainText("Lost Mine of Phandelver");
   await expect(page.getByTestId("touche-1")).toBeEnabled();
 });

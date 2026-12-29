@@ -1,5 +1,5 @@
 import { de } from "../../francais";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { dungeonRooms, counterLabel, apresSaut, choisiesPourMot, targetGroup, type GameView, type PlayerView, type VisibleCardView } from "@magic-trims/core";
 import { Card } from "../../components/Card";
 import { Modal } from "../../components/Modal";
@@ -299,6 +299,22 @@ function PilesPickChoice(props: { view: GameView; title: string; hint: string; c
   );
 }
 
+/** Visuels officiels des cartes de donjon (Scryfall n'en a pas en français : l'anglais sert de repli). */
+const DONJONS: Record<string, string> = {
+  "Lost Mine of Phandelver": "5/9/59b11ff8-f118-4978-87dd-509dc0c8c932.jpg?1783926340",
+  "Dungeon of the Mad Mage": "6/f/6f509dbe-6ec7-4438-ab36-e20be46c9922.jpg?1789711206",
+  "Tomb of Annihilation": "7/0/70b284bd-7a8f-4b60-8238-f746bdc5b236.jpg?1783926339",
+  Undercity: "2/c/2c65185b-6cf0-451d-985e-56aa45d9a57d.jpg?1788840929",
+};
+
+/** L'image de la carte du donjon ; rien si elle ne se charge pas (hors ligne) : `secours` la remplace alors. */
+function DungeonImage(props: { name: string; secours?: ReactNode }) {
+  const [manque, setManque] = useState(false);
+  const image = DONJONS[props.name];
+  if (!image || manque) return <>{props.secours}</>;
+  return <img className="dungeon-image" src={`https://cards.scryfall.io/normal/front/${image}`} alt={props.name} draggable={false} onError={() => setManque(true)} />;
+}
+
 /** Carte d'un donjon (309) : ses salles, la salle du marqueur d'aventure et, au choix, les salles atteignables. */
 function DungeonMap(props: { name: string; here?: string; selectable?: string[]; selected?: string | null; onSelect?: (room: string) => void }) {
   const rooms = dungeonRooms(props.name);
@@ -340,7 +356,14 @@ export function DungeonBadge(props: { player: PlayerView }) {
       </button>
       {open && (
         <Modal title={p.dungeon ? `${p.name} : ${p.dungeon.name}` : `Donjons ${de(p.name)}`} onClose={() => setOpen(false)}>
-          {p.dungeon ? <DungeonMap name={p.dungeon.name} here={p.dungeon.room} /> : <p className="hint">Aucun donjon en cours.</p>}
+          {p.dungeon ? (
+            <div className="dungeon-vue">
+              <DungeonImage name={p.dungeon.name} />
+              <DungeonMap name={p.dungeon.name} here={p.dungeon.room} />
+            </div>
+          ) : (
+            <p className="hint">Aucun donjon en cours.</p>
+          )}
           {p.completedDungeons?.length ? <p className="hint">Terminés : {p.completedDungeons.join(", ")}.</p> : null}
         </Modal>
       )}
@@ -360,13 +383,16 @@ function VentureChoice(props: { view: GameView; title: string; hint: string; cho
     <>
       <Fenetre titre={props.title} cachee={voir.cachee}>
         {rooms ? (
-          <DungeonMap name={current!.name} here={current!.room} selectable={choice.options.map(word)} selected={picked} onSelect={setPicked} />
+          <div className="dungeon-vue">
+            <DungeonImage name={current!.name} />
+            <DungeonMap name={current!.name} here={current!.room} selectable={choice.options.map(word)} selected={picked} onSelect={setPicked} />
+          </div>
         ) : (
-          <div className="piles">
+          <div className="dungeon-vue">
             {choice.options.map((o) => (
-              <button key={o} className={`pile pick ${picked === word(o) ? "on" : ""}`} onClick={() => setPicked(word(o))}>
+              <button key={o} className={`dungeon-choix ${picked === word(o) ? "on" : ""}`} onClick={() => setPicked(word(o))}>
                 <h4>{word(o)}</h4>
-                <DungeonMap name={word(o)} />
+                <DungeonImage name={word(o)} secours={<DungeonMap name={word(o)} />} />
               </button>
             ))}
           </div>
