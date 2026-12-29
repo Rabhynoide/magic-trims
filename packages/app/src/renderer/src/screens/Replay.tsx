@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { ENGINE_VERSION, SPECTATOR_ID, viewFor, type GameView } from "@magic-trims/core";
+import { ENGINE_VERSION, SPECTATOR_ID, viewFor, type GameView, type PlayerId } from "@magic-trims/core";
 import { StackTargetsProvider } from "../components/StackTargets";
 import { CardZoom } from "../components/CardZoom";
 import { EndScreen } from "../components/EndScreen";
@@ -7,6 +7,11 @@ import { backgroundCss, tableBackground } from "../table-bg";
 import { TABLE_BG_IMAGES } from "../table-bg-images";
 import { localizer } from "../localization";
 import { replayStore, type ReplayOpen } from "../replay-store";
+import { useEchap } from "../components/useEchap";
+import { bilanDeFin, useBilanFerme } from "../end-screen-store";
+import { storage } from "../storage";
+import "./table/table.css";
+import "./replay.css";
 import { type ZoneTarget } from "./table/utils";
 import { useCombatUi } from "./table/combat";
 import { PlayerArea } from "./table/joueur";
@@ -35,6 +40,14 @@ export function ReplayScreen(props: { open: ReplayOpen }) {
   const bgPrefs = useSyncExternalStore(tableBackground.subscribe, tableBackground.getPrefs);
   const fond = backgroundCss(bgPrefs, TABLE_BG_IMAGES);
   const lang = useSyncExternalStore(localizer.subscribe, () => localizer.version);
+  // Journal ouvert au départ (on revoit une partie pour la lire) ; sa largeur est celle choisie à la table.
+  const [logOpen, setLogOpen] = useState(true);
+  const [logWidth] = useState(() => storage.getLogWidth());
+  // Joueur dont le champ de bataille est agrandi.
+  const [agrandi, setAgrandi] = useState<PlayerId | null>(null);
+  // Échap ferme d'abord ce qui est par-dessus (fin de partie, zone consultée, agrandissement), puis le replay.
+  useEchap(() => replayStore.close());
+  useEchap(() => setAgrandi(null), agrandi !== null);
 
   // Le moteur rejoue la partie par morceaux, sans figer l'interface ; on peut déjà regarder le début.
   useEffect(() => {
@@ -74,12 +87,13 @@ export function ReplayScreen(props: { open: ReplayOpen }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
+      // Une fenêtre (zone consultée…) est ouverte : les touches ne font rien derrière elle.
+      if (document.querySelector(".modal-backdrop")) return;
       if (e.key === " ") {
         e.preventDefault();
         setPlaying((p) => !p);
       } else if (e.key === "ArrowRight") setStep((s) => (e.shiftKey ? replay.nextTurn(s) : replay.nextVisible(s)));
       else if (e.key === "ArrowLeft") setStep((s) => (e.shiftKey ? replay.previousTurn(s) : replay.previousVisible(s)));
-      else if (e.key === "Escape") replayStore.close();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -92,65 +106,29 @@ export function ReplayScreen(props: { open: ReplayOpen }) {
     setPlaying(false);
     setStep(s);
   };
+  const atStart = step === 0;
+  const atEnd = step >= ready;
+  const bilanFerme = useBilanFerme(view.id);
+  const basculer = () => setLogOpen((o) => !o);
+  const pile = (
+    <>
+      <RevealPanel view={view} />
+      <CenterStack view={view} />
+    </>
+  );
   return (
     <StackTargetsProvider view={view}>
-      <div className="table replay" data-testid="replay">
+      <div
+        className={`table replay ${logOpen ? "" : "log-closed"}`}
+        data-testid="replay"
+        style={{ "--log-w": logWidth ? `${logWidth}px` : "clamp(240px, 20vw, 520px)" } as React.CSSProperties}
+      >
         <div className="table-main" data-testid="table" style={fond ? { background: fond } : undefined}>
-          <div className="replay-bar" role="toolbar" aria-label="Revoir la partie">
-            <strong className="replay-title">🎞 {title}</strong>
-            <div className="replay-controls">
-              <button title="Début" onClick={() => go(0)} disabled={step === 0}>
-                ⏮
-              </button>
-              <button title="Tour précédent (Maj + ←)" data-testid="replay-tour-precedent" onClick={() => go(replay.previousTurn(step))} disabled={step === 0}>
-                « Tour
-              </button>
-              <button title="Étape précédente (←)" data-testid="replay-precedent" onClick={() => go(replay.previousVisible(step))} disabled={step === 0}>
-                ◀
-              </button>
-              <button
-                className="primary"
-                data-testid="replay-lecture"
-                title="Lecture / pause (espace)"
-                onClick={() => setPlaying((p) => !p)}
-                disabled={!playing && step >= ready && replay.done}
-              >
-                {playing ? "⏸ Pause" : "▶ Lecture"}
-              </button>
-              <button title="Étape suivante (→)" data-testid="replay-suivant" onClick={() => go(replay.nextVisible(step))} disabled={step >= ready}>
-                ▶
-              </button>
-              <button title="Tour suivant (Maj + →)" data-testid="replay-tour-suivant" onClick={() => go(replay.nextTurn(step))} disabled={step >= ready}>
-                Tour »
-              </button>
-              <button title="Fin" onClick={() => go(ready)} disabled={step >= ready}>
-                ⏭
-              </button>
-              <select value={speed} onChange={(e) => setSpeed(Number(e.target.value))} title="Vitesse de lecture" data-testid="replay-vitesse">
-                {SPEEDS.map((s, i) => (
-                  <option key={s.label} value={i}>
-                    {s.label}
-                  </option>
-                ))}
-              </select>
+          {!logOpen && (
+            <div className="communes-spectateur">
+              <SharedZones view={view} />
             </div>
-            <input
-              className="replay-progress"
-              type="range"
-              min={0}
-              max={Math.max(ready, 1)}
-              value={step}
-              onChange={(e) => go(Number(e.target.value))}
-              aria-label="Avancement de la partie"
-            />
-            <span className="hint" data-testid="replay-position" data-etape={step} data-total={replay.total}>
-              Tour {view.turn.number} · étape {step} / {replay.total}
-              {preparing && ` · préparation ${percent} %`}
-            </span>
-            <button onClick={() => replayStore.close()} data-testid="replay-quitter">
-              Quitter
-            </button>
-          </div>
+          )}
           {replay.stopped && step >= replay.stopped.at && (
             <p className="replay-warning" role="status" data-testid="replay-arret">
               Le replay s'arrête ici : le moteur actuel refuse l'action suivante ({replay.stopped.error}).
@@ -158,26 +136,115 @@ export function ReplayScreen(props: { open: ReplayOpen }) {
             </p>
           )}
           <div className="board">
-            <div className={`opponents opponents-${players.length}`}>
+            <div
+              className={`opponents opponents-${players.length}`}
+              // Les autres gardent une colonne étroite : leurs cartes et portraits restent cliquables.
+              style={agrandi ? { gridTemplateColumns: players.map((id) => (id === agrandi ? "minmax(0, 1fr)" : "clamp(112px, 10vw, 220px)")).join(" ") } : undefined}
+            >
               {players.map((id) => (
-                <PlayerArea key={id} view={view} playerId={id} compact onOpenZone={setZoneViewer} combat={combatUi} />
+                <PlayerArea
+                  key={id}
+                  view={view}
+                  playerId={id}
+                  compact
+                  onOpenZone={setZoneViewer}
+                  combat={combatUi}
+                  agrandi={agrandi === id}
+                  onAgrandir={() => setAgrandi((a) => (a === id ? null : id))}
+                />
               ))}
             </div>
-            <TurnBand view={view} isActive={false} />
-            <div className="center-layer">
-              <RevealPanel view={view} />
-              <CenterStack view={view} />
+            <TurnBand view={view} isActive={false} journal={{ ouvert: logOpen, nonLus: 0, basculer }} />
+            {!logOpen && <div className="center-layer">{pile}</div>}
+          </div>
+
+          <div className="replay-bar" role="toolbar" aria-label="Revoir la partie">
+            <div className="replay-suivi">
+              <div className="replay-infos">
+                <strong className="replay-title" title={title}>
+                  {title}
+                </strong>
+                <span data-testid="replay-position" data-etape={step} data-total={replay.total}>
+                  Tour {view.turn.number} · étape {step} / {replay.total}
+                  {preparing && ` · préparation ${percent} %`}
+                </span>
+              </div>
+              <input
+                className="replay-progress"
+                type="range"
+                min={0}
+                max={Math.max(ready, 1)}
+                value={step}
+                onChange={(e) => go(Number(e.target.value))}
+                aria-label="Avancement de la partie"
+              />
+            </div>
+            <div className="replay-controls">
+              <Commande libelle="⏮ Début" titre="Début" disabled={atStart} onClick={() => go(0)} />
+              <Commande touche="Maj ←" libelle="« Tour" titre="Tour précédent (Maj + ←)" testid="replay-tour-precedent" disabled={atStart} onClick={() => go(replay.previousTurn(step))} />
+              <Commande touche="←" libelle="‹ Étape" titre="Étape précédente (←)" testid="replay-precedent" disabled={atStart} onClick={() => go(replay.previousVisible(step))} />
+              <button
+                className="replay-lecture"
+                data-testid="replay-lecture"
+                title="Lecture / pause (espace)"
+                onClick={() => setPlaying((p) => !p)}
+                disabled={!playing && atEnd && replay.done}
+              >
+                <span>{playing ? "⏸\uFE0E Pause" : "▶\uFE0E Lecture"}</span>
+                <kbd>Espace</kbd>
+              </button>
+              <Commande touche="→" libelle="Étape ›" titre="Étape suivante (→)" testid="replay-suivant" disabled={atEnd} onClick={() => go(replay.nextVisible(step))} />
+              <Commande touche="Maj →" libelle="Tour »" titre="Tour suivant (Maj + →)" testid="replay-tour-suivant" disabled={atEnd} onClick={() => go(replay.nextTurn(step))} />
+              <Commande libelle="Fin ⏭" titre="Fin" disabled={atEnd} onClick={() => go(ready)} />
+            </div>
+            <div className="replay-fin">
+              <select value={speed} onChange={(e) => setSpeed(Number(e.target.value))} title="Vitesse de lecture" aria-label="Vitesse de lecture" data-testid="replay-vitesse">
+                {SPEEDS.map((s, i) => (
+                  <option key={s.label} value={i}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
+              {bilanFerme && step >= replay.total && view.outcome.winners && (
+                <button data-testid="voir-bilan" onClick={() => bilanDeFin.rouvrir()}>
+                  Voir le bilan
+                </button>
+              )}
+              <button onClick={() => replayStore.close()} data-testid="replay-quitter">
+                Quitter
+              </button>
             </div>
           </div>
         </div>
-        <aside className="sidebar">
-          <SharedZones view={view} />
-          <Log view={view} />
-        </aside>
+        {logOpen && (
+          <aside className="sidebar">
+            <SharedZones view={view} />
+            <div className="replay-pile">{pile}</div>
+            <div className="sidebar-tabs">
+              <button className="active" onClick={basculer} title="Fermer le journal">
+                Journal
+              </button>
+              <button className="sidebar-fermer" aria-label="Fermer le journal" title="Fermer le journal" data-testid="fermer-journal" onClick={basculer}>
+                ✕
+              </button>
+            </div>
+            <Log view={view} />
+          </aside>
+        )}
         {step >= replay.total && <EndScreen view={view} onQuit={() => replayStore.close()} />}
         {zoneViewer && <ZoneViewer view={view} target={zoneViewer} onClose={() => setZoneViewer(null)} />}
         <CardZoom view={view} />
       </div>
     </StackTargetsProvider>
+  );
+}
+
+/** Bouton de la barre de lecture : son raccourci en doré, comme les touches de la table. */
+function Commande(props: { touche?: string; libelle: string; titre: string; testid?: string; disabled: boolean; onClick: () => void }) {
+  return (
+    <button className="replay-touche" title={props.titre} data-testid={props.testid} disabled={props.disabled} onClick={props.onClick}>
+      <span>{props.libelle}</span>
+      {props.touche && <kbd>{props.touche}</kbd>}
+    </button>
   );
 }
