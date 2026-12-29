@@ -1,7 +1,7 @@
 {
  "lot": "declencheurs-1",
  "titre": "Déclencheurs, lot 1 : « si », « tant que », deux événements",
- "moteur": 317,
+ "moteur": 321,
  "cartes": [
   {
    "carte": {
@@ -283,32 +283,35 @@
          {
           "type": "counterSelf",
           "kind": "+1/+1",
-          "count": 1
+          "count": 1,
+          "ifControls": {
+           "filter": {
+            "types": [
+             "planeswalker"
+            ],
+            "notTypes": [],
+            "subtype": "Basri",
+            "controller": "you"
+           },
+           "atLeast": 1
+          }
          }
         ],
         "unknown": []
        },
        "ifUntapped": false,
        "optional": false,
-       "si": [
-        {
-         "de": "etat",
-         "cond": {
-          "kind": "count",
-          "count": {
-           "kind": "permanents",
-           "filter": {
-            "types": [
-             "planeswalker"
-            ],
-            "whose": "you",
-            "subtype": "Basri"
-           }
-          },
-          "min": 1
-         }
-        }
-       ]
+       "ifControls": {
+        "filter": {
+         "types": [
+          "planeswalker"
+         ],
+         "notTypes": [],
+         "subtype": "Basri",
+         "controller": "you"
+        },
+        "atLeast": 1
+       }
       }
      ],
      "activated": [],
@@ -442,32 +445,35 @@
          {
           "type": "counterSelf",
           "kind": "+1/+1",
-          "count": 1
+          "count": 1,
+          "ifControls": {
+           "filter": {
+            "types": [
+             "planeswalker"
+            ],
+            "notTypes": [],
+            "subtype": "Ajani",
+            "controller": "you"
+           },
+           "atLeast": 1
+          }
          }
         ],
         "unknown": []
        },
        "ifUntapped": false,
        "optional": false,
-       "si": [
-        {
-         "de": "etat",
-         "cond": {
-          "kind": "count",
-          "count": {
-           "kind": "permanents",
-           "filter": {
-            "types": [
-             "planeswalker"
-            ],
-            "whose": "you",
-            "subtype": "Ajani"
-           }
-          },
-          "min": 1
-         }
-        }
-       ]
+       "ifControls": {
+        "filter": {
+         "types": [
+          "planeswalker"
+         ],
+         "notTypes": [],
+         "subtype": "Ajani",
+         "controller": "you"
+        },
+        "atLeast": 1
+       }
       }
      ],
      "activated": [],
@@ -1115,6 +1121,17 @@
             "stat": "power",
             "of": "self"
            }
+          },
+          "ifControls": {
+           "filter": {
+            "types": [
+             "planeswalker"
+            ],
+            "notTypes": [],
+            "subtype": "Vraska",
+            "controller": "you"
+           },
+           "atLeast": 1
           }
          }
         ],
@@ -1122,25 +1139,17 @@
        },
        "ifUntapped": false,
        "optional": false,
-       "si": [
-        {
-         "de": "etat",
-         "cond": {
-          "kind": "count",
-          "count": {
-           "kind": "permanents",
-           "filter": {
-            "types": [
-             "planeswalker"
-            ],
-            "whose": "you",
-            "subtype": "Vraska"
-           }
-          },
-          "min": 1
-         }
-        }
-       ]
+       "ifControls": {
+        "filter": {
+         "types": [
+          "planeswalker"
+         ],
+         "notTypes": [],
+         "subtype": "Vraska",
+         "controller": "you"
+        },
+        "atLeast": 1
+       }
       }
      ],
      "activated": [],
