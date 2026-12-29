@@ -52,7 +52,8 @@ describe("vocabulaire du filtre de permanents", () => {
 
   it("ne prend pas un jeton Sang ou Trésor pour une créature", () => {
     expect(parsePermanentFilter("Blood token")).toBeNull();
-    expect(parsePermanentFilter("Treasure tokens you control")).toBeNull();
+    // Un jeton d'un sous-type d'artefact : lu comme un artefact, jamais comme une créature.
+    expect(parsePermanentFilter("Treasure tokens you control")).toMatchObject({ types: ["artifact"], subtype: "Treasure", token: true });
   });
 
   it("ne change pas les lectures existantes", () => {

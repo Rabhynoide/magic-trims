@@ -22,6 +22,7 @@ import { type EffectPart13 } from "./effects-types-effets-13.js";
 import { type EffectPart14 } from "./effects-types-effets-14.js";
 import { type EffectPart15 } from "./effects-types-effets-15.js";
 import { type EffectPart16 } from "./effects-types-effets-16.js";
+import { type EffectPart17 } from "./effects-types-effets-17.js";
 
 export type EffectPart8 =
   /** Desecration Demon : « any opponent may sacrifice a creature of their choice. If a player does, tap this creature and put a +1/+1 counter on it » (chaque adversaire décide, un par un ; la suite n'a lieu qu'une fois). */
@@ -156,7 +157,7 @@ export type EffectPart8 =
   | { type: "sacrificeTarget"; target: number }
   | { type: "bite"; a: number; b: number; trampleExcess?: boolean; /** Punishing Punch : « twice its power ». */ times?: number; /** Sea Gate Stormcaller : « If this creature was kicked, copy that spell twice instead » (nombre de copies si la source a été kickée). */ timesKicked?: number }
   /** Tangle Angler : « Target creature blocks ~ this turn if able » (règle 509.1c). */
-  | { type: "forceBlock"; target: number; /** Fighter Class : « blocks it this combat if able » : l'attaquant est la créature de l'événement (et non la source). */ attackerIsEvent?: boolean }
+  | { type: "forceBlock"; target: number; /** Fighter Class : « blocks it this combat if able » : l'attaquant est la créature de l'événement (et non la source). */ attackerIsEvent?: boolean; /** Monstrous Step : « Up to one other target creature blocks it this turn » : l'attaquant est une cible (son numéro). */ attaquant?: number }
   /**
    * Prolifération (701.27) : le contrôleur choisit autant de permanents et/ou de joueurs qu'il veut parmi ceux qui ont un marqueur,
    * puis chacun reçoit un marqueur de plus de chaque type déjà présent (Bloom Hulk, Contagion Clasp).
@@ -199,7 +200,7 @@ export type EffectPart8 =
   /** Fight for the Throne : « When that creature dies this turn, if you control your commander, you become the monarch. » */
   | { type: "monarchIfDies"; target: number; ifCommander: boolean }
   /** King Solomon's Frogs : « for each opponent, exile up to one target permanent that player controls with mana value 3 or greater. For each permanent exiled this way, its controller draws a card. » */
-  | { type: "exileTargets"; first: number; draw: boolean; /** Brago : « exile any number of target nonland permanents you control, then return those cards to the battlefield under their owner's control » (blink de toutes les cibles à la fois). */ thenReturn?: boolean; /** Curse of the Swine : « For each creature exiled this way, its controller creates a 2/2 green Boar creature token. » */ tokenForController?: TokenSpec; /** The Parting of the Ways : « destroy up to one target … » par adversaire. */ destroy?: boolean; /** Grasp of Fate : « … until ~ leaves the battlefield » (610.3). */ untilLeaves?: boolean }
+  | { type: "exileTargets"; first: number; draw: boolean; /** Brago : « exile any number of target nonland permanents you control, then return those cards to the battlefield under their owner's control » (blink de toutes les cibles à la fois). */ thenReturn?: boolean; /** Gandalf, Shadow's Foe : « … then return them to the battlefield tapped ». */ tapped?: true; /** Curse of the Swine : « For each creature exiled this way, its controller creates a 2/2 green Boar creature token. » */ tokenForController?: TokenSpec; /** Soul of Emancipation : « For each of those permanents, its controller creates … » : même s'il n'a pas été détruit (indestructible). */ jetonToujours?: true; /** The Parting of the Ways : « destroy up to one target … » par adversaire. */ destroy?: boolean; /** Grasp of Fate : « … until ~ leaves the battlefield » (610.3). */ untilLeaves?: boolean }
   /** Kimoyo Beads : « Exile ~, then return it to the battlefield under its owner's control. » */
   | { type: "blinkSelf"; /** « …, then return her to the battlefield transformed under her owner's control » (Liliana, Heretical Healer : 712.14a, face arrière ; « If you do » suit, `ifPaid`). */ transformed?: boolean }
   /** « Monstrosity 1 » : si elle n'est pas monstrueuse, N marqueurs +1/+1 et elle le devient. */
@@ -431,4 +432,4 @@ export interface FiltreLancerGratuit {
 }
 
 
-export type EffectBase = EffectPart1 | EffectPart2 | EffectPart3 | EffectPart4 | EffectPart5 | EffectPart6 | EffectPart7 | EffectPart8 | EffectPart9 | EffectPart10 | EffectPart11 | EffectPart12 | EffectPart13 | EffectPart14 | EffectPart15 | EffectPart16;
+export type EffectBase = EffectPart1 | EffectPart2 | EffectPart3 | EffectPart4 | EffectPart5 | EffectPart6 | EffectPart7 | EffectPart8 | EffectPart9 | EffectPart10 | EffectPart11 | EffectPart12 | EffectPart13 | EffectPart14 | EffectPart15 | EffectPart16 | EffectPart17;

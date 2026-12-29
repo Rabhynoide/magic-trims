@@ -202,6 +202,10 @@ export interface DebutCibles {
   /** Contrôleur (« its controller » après « destroy target creature ») et propriétaire. */
   controleurs: (PlayerId | undefined)[];
   proprietaires: (PlayerId | undefined)[];
+  /** « that creature wasn't dealt damage this turn » : le permanent visé a déjà reçu des blessures ce tour (absent : cible illégale ou qui n'est pas une carte). */
+  blessees: (boolean | undefined)[];
+  /** « If it was a token » : la cible était un jeton. */
+  jetons: (boolean | undefined)[];
 }
 
 export function debutDesCibles(g: GameState, targets: Target[], legal: boolean[]): DebutCibles {
@@ -224,6 +228,8 @@ export function debutDesCibles(g: GameState, targets: Target[], legal: boolean[]
     stats: legales.map((c) => (c && c.zone === "battlefield" && isCreature(g, c) ? creatureStats(g, c) : undefined)),
     controleurs: targets.map((t) => (t.kind === "card" ? g.cards[t.id]?.controllerId : undefined)),
     proprietaires: targets.map((t) => (t.kind === "card" ? g.cards[t.id]?.ownerId : undefined)),
+    blessees: legales.map((c) => (c ? c.lastDamagedTurn === g.turn.number : undefined)),
+    jetons: legales.map((c) => (c ? !!c.isToken : undefined)),
   };
 }
 

@@ -122,7 +122,7 @@ export type EffectPart6 =
   /** `position` numérique : Teferi, Hero of Dominaria −3, « third from the top » (index 2 depuis le dessus). */
   | { type: "permanentToLibrary"; target: number; position: "top" | "bottom" | number | /** Quarry Colossus : « just beneath the top X cards of that library ». */ { sous: Amount }; /** Riptide Gearhulk : « for each opponent, put up to one target … » : toutes les cibles à partir de `target`. */ each?: boolean }
   /** Aetherspouts : « For each attacking creature, its owner puts it on their choice of the top or bottom of their library » (401.4 : le propriétaire choisit aussi l'ordre de ses cartes). */
-  | { type: "groupToLibraryChoice"; filter?: PermanentFilter; /** Power of Persuasion : « Its owner puts it … » : cette cible. */ target?: number }
+  | { type: "groupToLibraryChoice"; filter?: PermanentFilter; /** Power of Persuasion : « Its owner puts it … » : cette cible. */ target?: number; /** Tolarian Contempt : une cible par adversaire, chacune à partir de `target`. */ each?: true }
   /**
    * Ghouls' Night Out : « For each player, choose a creature card in that player's graveyard. Put those cards onto the battlefield under your control.
    * They're black Zombies in addition to their other colors and types and they gain decayed. » (le lanceur choisit d'abord une carte par cimetière, puis elles arrivent ensemble).

@@ -358,10 +358,10 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
       return sp ? { spec: { ...sp, ...(m[1] ? { another: true } : {}), ...(typeof total === "number" ? { max: total } : {}) }, slots: 1, anyNumber: true } : null;
     }
     // Blaster Hulk : « 8 damage divided as you choose among up to eight targets ».
-    if ((m = new RegExp(`^up to ${NUM} (targets|target .+)$`, "i").exec(what))) {
+    if ((m = new RegExp(`^up to ${NUM} (other )?(targets|target .+)$`, "i").exec(what))) {
       const max = amount(m[1]!);
-      const sp = spec(m[2]!);
-      return sp && typeof max === "number" && max === total && max >= 1 && max <= 10 ? { spec: { ...sp, upTo: true, repeatable: true }, slots: max, anyNumber: false } : null;
+      const sp = spec(m[3]!);
+      return sp && typeof max === "number" && max === total && max >= 1 && max <= 10 ? { spec: { ...sp, upTo: true, repeatable: true, ...(m[2] ? { another: true } : {}) }, slots: max, anyNumber: false } : null;
     }
     if ((m = new RegExp(`^(?:${NUM}, )*${NUM},? or ${NUM} (targets|target .+)$`, "i").exec(what))) {
       const words = what.split(/ (?:targets|target )/i)[0]!.split(/,? or |, /);

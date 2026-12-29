@@ -1513,8 +1513,9 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
     case "groupToLibraryChoice": {
       // Aetherspouts : chaque propriétaire choisit, pour chacune de ses cartes, le dessus ou le dessous de sa bibliothèque, puis (401.4) l'ordre
       // dans lequel elles y sont posées. Les permanents quittent le champ de bataille ensemble ; les choix se font ensuite, joueur par joueur.
-      const visee = effect.target !== undefined ? card(effect.target) : undefined;
-      const group = effect.filter ? allMatching(effect.filter) : visee?.zone === "battlefield" ? [visee] : [];
+      // Subtlety : un sort sur la pile (pas un contre, 701.6) va aussi dans la bibliothèque de son propriétaire.
+      const visees = effect.target === undefined ? [] : (effect.each ? rangsDepuis(targets, effect.target) : [effect.target]).map((i) => card(i));
+      const group = effect.filter ? allMatching(effect.filter) : visees.filter((v): v is CardInstance => v !== undefined && (v.zone === "battlefield" || (v.zone === "stack" && !v.ability)));
       for (const pid of g.turnOrder) {
         const mine = group.filter((c) => c.ownerId === pid).map((c) => c.instanceId);
         if (mine.length === 0) continue;

@@ -344,6 +344,8 @@ export interface CardInstance {
   /** Index de la face visible pour les cartes double face (0 = recto). */
   faceIndex: number;
   counters: Record<string, number>;
+  /** Horodatage (613.7) des marqueurs de mot-clé : quand le dernier de chaque sorte a été mis. */
+  marqueursPoses?: Record<string, number>;
   isToken: boolean;
   /** Exploité (701.64) : désignation d'un permanent, qui active ses capacités « ∞ — » ; elle disparaît quand il quitte le champ de bataille. */
   harnessed?: boolean;

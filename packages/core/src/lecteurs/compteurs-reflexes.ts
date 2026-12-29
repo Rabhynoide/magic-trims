@@ -404,7 +404,7 @@ export function lireCompteursReflexes(c: Lecture): boolean {
   if ((m = /^if (?:it's|it is|that creature is) (?:an? )?(legendary|artifact creature|[A-Z][a-z]+), (.+)$/i.exec(s)) && result.targets.length > 0 && result.targets.at(-1)!.permanent && (result.effects.at(-1)?.type === "pumpTarget" || (result.effects.at(-1) as { type?: string; target?: number } | undefined)?.type === "devientEnPlus" && (result.effects.at(-1) as { target?: number }).target !== undefined)) {
     const mot = m[1]!;
     const low = mot.toLowerCase();
-    const cond = low === "legendary" ? { cardType: "legendary" } : low === "artifact creature" ? { cardType: "artifact" } : isCreatureSubtype(mot) || /^(?:Spacecraft|Vehicle|Equipment|Aura)$/.test(mot) ? { subtype: mot } : null;
+    const cond = low === "legendary" ? { cardType: "legendary" } : low === "artifact creature" ? { cardType: "artifact" } : COLORS[low] ? { color: COLORS[low] } : low === "suspected" ? { filtre: { types: [], notTypes: [], status: "suspected" as const } } : low === "token" ? { filtre: { types: [], notTypes: [], token: true } } : isCreatureSubtype(mot) || /^(?:Spacecraft|Vehicle|Equipment|Aura)$/.test(mot) ? { subtype: mot } : null;
     if (cond) {
       c.pendingTargetIs = { from: result.effects.length, cond: { target: result.targets.length - 1, ...cond } };
       s = c.s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);

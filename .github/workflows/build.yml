@@ -11,16 +11,16 @@ permissions:
   contents: read
 
 jobs:
-  # Les tests tournent en 2 parties parallèles (vitest --shard) : la suite
-  # (~15 000 tests) frôlait la limite de 20 min en un seul bloc.
+  # Les tests tournent en 3 parties parallèles (vitest --shard) : la suite
+  # (~24 000 tests) dépassait parfois la limite de 20 min en deux parties.
   tests-parties:
-    name: tests (partie ${{ matrix.partie }}/2)
+    name: tests (partie ${{ matrix.partie }}/3)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        partie: [1, 2]
+        partie: [1, 2, 3]
     permissions:
       contents: read
       pull-requests: read
@@ -73,14 +73,14 @@ jobs:
             tsc-${{ runner.os }}-${{ hashFiles('package-lock.json', 'tsconfig*.json', 'packages/*/tsconfig*.json') }}-
       - run: npm run typecheck
         if: steps.portee.outputs.complet == 'true'
-      - run: npm run test --workspaces --if-present -- --shard=${{ matrix.partie }}/2
+      - run: npm run test --workspaces --if-present -- --shard=${{ matrix.partie }}/3
         if: steps.portee.outputs.complet == 'true'
       # Contrôle de ENGINE_VERSION (doit rester lisible : la release la lit).
       - name: ENGINE_VERSION lisible
         if: steps.portee.outputs.complet == 'true' && matrix.partie == 1
         run: echo "ENGINE_VERSION = $(scripts/ci/version-moteur.sh)"
 
-  # Point de passage unique « tests » : réussi seulement si les deux parties
+  # Point de passage unique « tests » : réussi seulement si toutes les parties
   # le sont. Les autres jobs (needs: tests) et toute vérification obligatoire
   # gardent ce nom.
   tests:
@@ -89,7 +89,7 @@ jobs:
     needs: tests-parties
     if: ${{ always() }}
     steps:
-      - name: Les deux parties doivent réussir
+      - name: Toutes les parties doivent réussir
         run: |
           echo "Résultat des parties : ${{ needs.tests-parties.result }}"
           test "${{ needs.tests-parties.result }}" = "success"
