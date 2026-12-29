@@ -33,7 +33,7 @@ const CHOIX: Partial<Record<Effect["type"], (k: ContexteChoix, e: Effect, i: num
 };
 
 /** Ces effets, avec `p` à la place du contrôleur : « you », « your hand » y sont les siens ; la source reste la même. Leurs choix sont faits ici, l'un après l'autre. */
-function faireCommeJoueur(c: EffectContext, p: PlayerState, effets: Effect[], targets: EffectContext["targets"] = [], legal: EffectContext["legal"] = []): void {
+export function faireCommeJoueur(c: EffectContext, p: PlayerState, effets: Effect[], targets: EffectContext["targets"] = [], legal: EffectContext["legal"] = []): void {
   const { cardChoice: _, choices: __, ...reste } = c.source;
   const source: CardInstance = { ...reste, controllerId: p.id };
   effets.forEach((e, i) => {

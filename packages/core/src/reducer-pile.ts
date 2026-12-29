@@ -4,7 +4,7 @@ import { reduceGenericCost } from "./activated.js";
 import { depenserMana, type Depense } from "./choix-mana.js";
 import { emptyPool, formatMana, MANA_TYPES, parseManaCost, payFromPool, type CostSymbol, type ManaType } from "./mana.js";
 import { cardSupport, ciblesParRang, isLegalTarget, legaliteDesCibles, spellEffectsOf, auraTarget } from "./effects.js";
-import { impendingInfo, entersWithCounters, mutateTarget, enterAsCopyOf, devourCount } from "./statics.js";
+import { impendingInfo, entersWithCounters, mutateTarget, enterAsCopyOf, devourCount, marqueursDevores } from "./statics.js";
 import { isCreature } from "./combat.js";
 import { addContinuousEffect, effectiveControllers, nextTimestamp, pruneContinuousEffects } from "./layers.js";
 import { type CardInstance, type CardInstanceId, type EffectDuration, type GameState, type PlayerId, type PlayerState } from "./types.js";
@@ -136,7 +136,7 @@ export function resolveTop(g: GameState, stackId?: CardInstanceId): void {
     // Dévorer (702.82a) : « As this creature enters, you may sacrifice any number of creatures » : un remplacement de son arrivée,
     // le choix et les sacrifices se font avant qu'il n'arrive (il ne voit donc pas les créatures sacrifiées quitter le champ de bataille).
     const devour = !card.faceDown ? devourCount(g.cardData[copyDataId ?? card.cardId], card.faceIndex) : 0;
-    if (devour > 0) {
+    if (devour !== 0) {
       const fodder = Object.values(g.cards).filter((c) => c.zone === "battlefield" && c.controllerId === card.controllerId && c.instanceId !== id && isCreature(g, c)).map((c) => c.instanceId);
       if (fodder.length > 0) {
         const pick = card.choices?.[DEVOUR_CHOICE];
@@ -154,7 +154,7 @@ export function resolveTop(g: GameState, stackId?: CardInstanceId): void {
           eaten++;
           (card.devoured ??= []).push(line);
         }
-        if (eaten > 0) card.enterExtraCounters = [...(card.enterExtraCounters ?? []), { kind: "+1/+1", n: devour * eaten }];
+        if (eaten > 0) card.enterExtraCounters = [...(card.enterExtraCounters ?? []), { kind: "+1/+1", n: marqueursDevores(devour, eaten) }];
       }
     }
     const evoked = card.evoked;

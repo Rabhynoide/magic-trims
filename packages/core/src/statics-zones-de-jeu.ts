@@ -6,7 +6,7 @@ import { battlefield, staticsOf, staticsOfKind, staticsOfData } from "./statics-
 import { grantedAbilityTexts } from "./layers.js";
 import { controls } from "./statics-mots-cles.js";
 import { parseStaticCondition, staticConditionHolds } from "./statics-conditions.js";
-import type { StaticCondition } from "./statics-types.js";
+import type { AvecPermission, StaticCondition } from "./statics-types.js";
 import { hasCreatureType, typeLineHasCreatureType } from "./statics-couts.js";
 import { cardTypeLine, plusGrandGroupeDuMemeType, typesDeCreature } from "./statics-comptage.js";
 import { RE_EPHEMERE_RITUEL, RE_ARTEFACT_LEGENDAIRE_SAGA } from "./motifs-types.js";
@@ -58,7 +58,7 @@ export function donneParUnAttache(g: GameState, playerId: PlayerId, dit: (texte:
  * se paie en PV égaux à sa valeur de mana. Quand deux effets conviennent, celui qui se paie en mana est préféré (approximation : le
  * joueur ne peut pas choisir de payer en PV avec Realmwalker en jeu).
  */
-export function topPlayOption(g: GameState, card: CardInstance, playerId: PlayerId): { lifeForMv: boolean; mana: boolean; /** The Fourth Doctor : seule une permission « une fois par tour » s'applique : ce permanent la consomme. */ onceSource?: CardInstanceId; whenYouDo?: string } | null {
+export function topPlayOption(g: GameState, card: CardInstance, playerId: PlayerId): { lifeForMv: boolean; mana: boolean; /** « If you cast a spell this way, … » (Elsha, Galea, Thundermane Dragon, Mikey & Don) : les permanents dont la permission ajoute quelque chose au sort. */ avec?: { sourceId: CardInstanceId; quoi: AvecPermission }[]; /** The Fourth Doctor : seule une permission « une fois par tour » s'applique : ce permanent la consomme. */ onceSource?: CardInstanceId; whenYouDo?: string } | null {
   // `lifeForMv` : un effet permet de la lancer en payant des PV (Bolas's Citadel) ; `mana` : un effet permet de la lancer
   // en payant son coût (Realmwalker). Quand les deux s'appliquent, le joueur choisit lequel suivre (601.3).
   if (card.zone !== "library" || card.ownerId !== playerId || g.players[playerId]?.zones.library[0] !== card.instanceId) return null;
@@ -70,6 +70,7 @@ export function topPlayOption(g: GameState, card: CardInstance, playerId: Player
   let mana = false;
   let unlimited = false;
   let once: { id: CardInstanceId; text?: string } | undefined;
+  const avec: { sourceId: CardInstanceId; quoi: AvecPermission }[] = [];
   for (const id of g.players[playerId]!.zones.battlefield) {
     const source = g.cards[id]!;
     for (const s of staticsOfKind(g, source, "playFromTop")) {
@@ -79,6 +80,8 @@ export function topPlayOption(g: GameState, card: CardInstance, playerId: Player
       if (!land && s.spellTypes && !s.spellTypes.some((t) => (t === "noncreature" ? !/\bCreature\b/.test(typeLine) : t === "colorless" ? (data?.colors.length ?? 0) === 0 : new RegExp(`\\b${t}\\b`, "i").test(typeLine)))) continue;
       if (s.maxPower !== undefined && !land && !(/^\d+$/.test(String(data?.faces?.[card.faceIndex]?.power ?? data?.power ?? "")) && Number(data?.faces?.[card.faceIndex]?.power ?? data?.power) <= s.maxPower)) continue;
       if (s.when && !staticConditionHolds(g, s.when, source)) continue;
+      if (s.minPower !== undefined && !land && !(imprimee(data, card.faceIndex, "power") >= s.minPower)) continue;
+      if (s.sousTypes && !land && !s.sousTypes.some((t) => aLeSousType(typeLine, oracle, t))) continue;
       if (s.spellSubtype && !land && !typeLineHasCreatureType(typeLine, oracle, s.spellSubtype)) continue;
       if (s.chosenType && (land || !source.chosenType || !/\bCreature\b/.test(typeLine) || !typeLineHasCreatureType(typeLine, oracle, source.chosenType))) continue;
       if (s.historic && !HISTORIC.test(typeLine)) continue;
@@ -88,6 +91,7 @@ export function topPlayOption(g: GameState, card: CardInstance, playerId: Player
         continue;
       }
       unlimited = true;
+      if (s.avec && !land) avec.push({ sourceId: source.instanceId, quoi: s.avec });
       // Un terrain se joue sans coût : seul compte le fait qu'un effet le permette.
       if (s.lifeForMv && !land) lifeForMv = true;
       else mana = true;
@@ -102,12 +106,21 @@ export function topPlayOption(g: GameState, card: CardInstance, playerId: Player
   }
   // Une permission « une fois par tour » ne sert que si aucune autre ne s'applique (le joueur garde ainsi son usage du tour).
   if (!unlimited && once) return { lifeForMv: false, mana: true, onceSource: once.id, ...(once.text ? { whenYouDo: once.text } : {}) };
-  return lifeForMv || mana ? { lifeForMv, mana } : null;
+  return lifeForMv || mana ? { lifeForMv, mana, ...(avec.length > 0 ? { avec } : {}) } : null;
 }
 
 
 const HISTORIC = RE_ARTEFACT_LEGENDAIRE_SAGA;
 
+
+/** Force ou endurance imprimée d'une carte hors du champ de bataille (`*` compte pour 0, 208.2a) ; `NaN` si elle n'en a pas. */
+function imprimee(data: CardData | undefined, faceIndex: number, quoi: "power" | "toughness"): number {
+  const v = data?.faces?.[faceIndex]?.[quoi] ?? data?.[quoi];
+  return v === undefined ? NaN : parseInt(String(v), 10) || 0;
+}
+
+/** Aura, Équipement : lus sur la ligne de type ; un type de créature compte aussi pour un changelin (702.73a). */
+const aLeSousType = (typeLine: string, oracle: string, t: string): boolean => (/^(?:Aura|Equipment|Vehicle|Saga)$/.test(t) ? new RegExp(`\\b${t}\\b`).test(typeLine) : typeLineHasCreatureType(typeLine, oracle, t));
 
 /** Haakon, Stromgald Scourge : la carte ne se lance que depuis le cimetière (101.2). */
 export function castOnlyFromGraveyard(data: CardData | undefined, faceIndex = 0): boolean {
@@ -126,7 +139,7 @@ export function conditionDepuisCimetiere(oracle: string): StaticCondition | null
  * permanent du joueur, une fois pendant chacun de ses tours ? Rend ce permanent (qui consomme son usage du tour) et si la carte gagne
  * « exile it instead » en arrivant.
  */
-export function graveyardPlayOption(g: GameState, card: CardInstance, playerId: PlayerId, faceIndex = 0): { sourceId: CardInstanceId; exileIfLeaves: boolean; self?: boolean; /** Serra Paragon : la capacité donnée au permanent joué ainsi. */ gift?: string; /** Kess, Dissident Mage : le sort lancé ainsi est exilé au lieu d'aller au cimetière. */ exileSpell?: boolean; /** Muldrotha : les types de permanent encore libres pour cette carte (un seul sera utilisé, au choix du joueur). */ freeTypes?: string[] } | null {
+export function graveyardPlayOption(g: GameState, card: CardInstance, playerId: PlayerId, faceIndex = 0): { sourceId: CardInstanceId; exileIfLeaves: boolean; /** Haakon, Noctis, Leonardo : autant de fois que voulu (l'usage du tour n'est pas consommé). */ sansLimite?: true; /** « If you cast a spell this way, … » (Edgar, Leonardo, Noctis, Overflow Submatrix). */ avec?: AvecPermission; self?: boolean; /** Serra Paragon : la capacité donnée au permanent joué ainsi. */ gift?: string; /** Kess, Dissident Mage : le sort lancé ainsi est exilé au lieu d'aller au cimetière. */ exileSpell?: boolean; /** Muldrotha : les types de permanent encore libres pour cette carte (un seul sera utilisé, au choix du joueur). */ freeTypes?: string[] } | null {
   if (card.zone !== "graveyard" || card.ownerId !== playerId) return null;
   const data = g.cardData[card.cardId];
   // Haakon : « You may cast this card from your graveyard, but not from anywhere else. » (l'interdiction ailleurs : `castOnlyFromGraveyard`).
@@ -154,6 +167,8 @@ export function graveyardPlayOption(g: GameState, card: CardInstance, playerId: 
   // Forgotten Cellar, Yawgmoth's Will : permission du joueur pour tout le tour (sans limite de nombre ; terrains seulement si l'effet le dit).
   const turnWide = g.players[playerId]!.graveyardCastTurn;
   if (turnWide?.turn === g.turn.number && (turnWide.lands || !/\bLand\b/.test(typeLine))) return { sourceId: card.instanceId, exileIfLeaves: false, self: true };
+  // Une permission qui ajoute une contrainte (arrive engagé, marqueur « finality », PV) ne sert que si aucune autre ne convient.
+  let contrainte: ReturnType<typeof graveyardPlayOption> = null;
   for (const id of g.players[playerId]!.zones.battlefield) {
     const source = g.cards[id]!;
     for (const s of staticsOfKind(g, source, "playFromGraveyard")) {
@@ -168,6 +183,8 @@ export function graveyardPlayOption(g: GameState, card: CardInstance, playerId: 
         return { sourceId: source.instanceId, exileIfLeaves: false, freeTypes };
       }
       if (s.once !== "always" && ((s.once === "yourTurn" && !isActivePlayer(g, playerId)) || source.altGrantTurn === g.turn.number)) continue;
+      if (s.tonTour && !isActivePlayer(g, playerId)) continue;
+      if (s.maxForceOuEndurance !== undefined && !(imprimee(data, faceIndex, "power") <= s.maxForceOuEndurance || imprimee(data, faceIndex, "toughness") <= s.maxForceOuEndurance)) continue;
       if (s.milledThisTurn && (/\bLand\b/.test(typeLine) || (card.graveyardCause?.kind !== "mill" || card.graveyardCause.turn !== g.turn.number))) continue;
       if (s.maxManaValue !== undefined && ((/\bLand\b/.test(typeLine) && !s.orLand) || (!/\bLand\b/.test(typeLine) && (data?.manaValue ?? 0) > s.maxManaValue))) continue;
       if (s.historic && !HISTORIC.test(typeLine)) continue;
@@ -175,10 +192,12 @@ export function graveyardPlayOption(g: GameState, card: CardInstance, playerId: 
       // Gisa and Geralf : seulement les sorts de ces types (jamais un terrain) et de ce sous-type.
       if (s.spellTypes && (/\bLand\b/.test(typeLine) || !s.spellTypes[s.spellTypesAny ? "some" : "every"]((t) => new RegExp(`\\b${t}\\b`, "i").test(typeLine)))) continue;
       if (s.spellSubtype && !typeLineHasCreatureType(typeLine, data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "", s.spellSubtype)) continue;
-      return { sourceId: source.instanceId, exileIfLeaves: s.exileIfLeaves, ...(s.exileSpell ? { exileSpell: true } : {}), ...(s.gift ? { gift: s.gift } : {}) };
+      const option = { sourceId: source.instanceId, exileIfLeaves: s.exileIfLeaves, ...(s.once === "always" ? { sansLimite: true as const } : {}), ...(s.avec ? { avec: s.avec } : {}), ...(s.exileSpell ? { exileSpell: true } : {}), ...(s.gift ? { gift: s.gift } : {}) };
+      if (!s.avec) return option;
+      if (!contrainte || (!contrainte.sansLimite && option.sansLimite)) contrainte = option;
     }
   }
-  return null;
+  return contrainte;
 }
 
 

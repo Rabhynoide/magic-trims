@@ -28,6 +28,7 @@ import { type EffectPart19 } from "./effects-types-effets-19.js";
 import { type EffectPart21 } from "./effects-types-effets-21.js";
 import { type EffectPart22 } from "./effects-types-effets-22.js";
 import { type EffectPart23 } from "./effects-types-effets-23.js";
+import { type EffectPart24 } from "./effects-types-effets-24.js";
 import { type EffectPart25 } from "./effects-types-effets-25.js";
 import { type EffectPart20 } from "./effects-types-effets-20.js";
 
@@ -385,6 +386,10 @@ export interface PermissionExil {
   exileInstead?: boolean;
   /** « A spell cast this way costs {2} more / less to cast » (négatif : de moins). */
   costMore?: number;
+  /** Soul Partition : « A spell cast by an opponent this way costs {2} more to cast » : seulement pour un adversaire du contrôleur de l'effet. */
+  costMoreAdverse?: number;
+  /** Inside Information, Xander's Pact : « If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost ». */
+  vie?: boolean;
   /** « Each land played this way enters tapped ». */
   landsTapped?: boolean;
   /** Airbend (701.65a) : « may cast it for {2} rather than its mana cost » : un coût alternatif (118.9). */
@@ -439,4 +444,4 @@ export interface FiltreLancerGratuit {
 }
 
 
-export type EffectBase = EffectPart1 | EffectPart2 | EffectPart3 | EffectPart4 | EffectPart5 | EffectPart6 | EffectPart7 | EffectPart8 | EffectPart9 | EffectPart10 | EffectPart11 | EffectPart12 | EffectPart13 | EffectPart14 | EffectPart15 | EffectPart16 | EffectPart17 | EffectPart18 | EffectPart19 | EffectPart20 | EffectPart21 | EffectPart22 | EffectPart23 | EffectPart25;
+export type EffectBase = EffectPart1 | EffectPart2 | EffectPart3 | EffectPart4 | EffectPart5 | EffectPart6 | EffectPart7 | EffectPart8 | EffectPart9 | EffectPart10 | EffectPart11 | EffectPart12 | EffectPart13 | EffectPart14 | EffectPart15 | EffectPart16 | EffectPart17 | EffectPart18 | EffectPart19 | EffectPart20 | EffectPart21 | EffectPart22 | EffectPart23 | EffectPart24 | EffectPart25;

@@ -144,7 +144,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     const spellInfo = { typeLine, colors: data.colors, oracleText: faceData?.oracleText ?? data.oracleText };
     // Flash du sort lui-même (Asinine Antics : « if you pay {2} more »), puis donné par un permanent ou par un effet de ce tour.
     const selfFlash = card.zone === "hand" ? selfFlashCost(g, actor.id, card, faceIndex, x ?? 0, !!payOptional) : null;
-    const otherFlash = /\bInstant\b/.test(typeLine) || data.keywords.includes("Flash") || (flashAllowed(g, actor.id, spellInfo));
+    const otherFlash = /\bInstant\b/.test(typeLine) || data.keywords.includes("Flash") || !!topCast?.avec?.some((a) => a.quoi.flash) || (flashAllowed(g, actor.id, spellInfo));
     // Offrande (702.48a) : sacrifier un permanent de la qualité voulue permet de lancer le sort à vitesse d'éphémère.
     const offeringQuality = offering ? /^([A-Za-z]+) offering\b/im.exec(faceData?.oracleText ?? data.oracleText)?.[1] : undefined;
     if (offering && !offeringQuality) throw new ActionError("Cette carte n'a pas l'offrande.");
@@ -367,7 +367,9 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     // Amped Raptor : des {E} égaux à la valeur de mana (X = 0, 202.3e) au lieu du coût de mana.
     const permEnergy = grant?.cost === "energy" ? (grant.energy ?? 0) : permission?.energyForMv ? (data.manaValue ?? 0) : 0;
     if (permEnergy > (actor.counters.energy ?? 0)) throw new ActionError(`Tu n'as pas assez d'énergie (${permEnergy} {E} à payer).`);
-    if (topLife > actor.life) throw new ActionError(`Tu n'as pas assez de points de vie (${topLife} à payer).`);
+    // Noctis, Prince of Lucis : des PV en plus des autres coûts (601.2f).
+    const vieEnPlus = !topCast && gyPlay?.avec?.vie ? gyPlay.avec.vie : 0;
+    if (topLife + vieEnPlus > actor.life) throw new ActionError(`Tu n'as pas assez de points de vie (${topLife + vieEnPlus} à payer).`);
     const costText = permission?.free || permission?.energyForMv || permission?.lifeForMv || topByLife || grant?.cost === "free" || grant?.cost === "energy" ? "" : grant?.cost === "mana" ? grant.mana! : permission?.altCost ? permission.altCost : altCost ? altCost : permission?.foretell ? permission.foretell : gyCast ? gyCast.mana : evokeCost ? evokeCost.mana : alternative ? effects!.alternativeCost! : faceData?.manaCost || data.manaCost;
     const tax = (fromCommand ? 2 * (actor.commanderCasts[card.instanceId] ?? 0) : 0) + (permission?.costMore ?? 0);
     const name = cardName(g, card);
@@ -620,6 +622,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     }
     // Coûts supplémentaires (601.2b) : exiler des cartes du cimetière, défausser, renvoyer en main, sacrifier ou engager plusieurs permanents, payer des PV, révéler (« or pay {N} » : au choix).
     const extraPlan: { cost: AdditionalCost; cards: CardInstance[] }[] = [];
+    let engagesPourLeCout: number | undefined;
     let sacrificedTotal: { power: number; toughness: number; manaValue: number; count: number } | undefined;
     let extraMana = "";
     let coutReduit = 0;
@@ -808,6 +811,10 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       spendEnergy(g, actor, permEnergy);
       log(g, actor.id, `${actor.name} paie ${permEnergy} {E} (${grant ? cardName(g, grant.source) : `valeur de mana de ${name}`}) à la place du coût de mana.`);
     }
+    if (vieEnPlus > 0) {
+      payLifeCost(g, actor, vieEnPlus);
+      log(g, actor.id, `${actor.name} paie ${vieEnPlus} PV en plus du coût de ${name}.`);
+    }
     if (topLife > 0) {
       payLifeCost(g, actor, topLife);
       log(g, actor.id, `${actor.name} paie ${topLife} PV (valeur de mana de ${name}) à la place du coût de mana${grant ? ` (${cardName(g, grant.source)})` : ""}.`);
@@ -856,6 +863,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
           break;
         case "tapMany":
           for (const c of cards) tapCard(g, c);
+          if (cost.count === "any") engagesPourLeCout = cards.length;
           if (cards.length > 0) log(g, actor.id, `${actor.name} engage ${list} pour lancer ${name}.`);
           break;
         case "payLife":
@@ -1075,7 +1083,8 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       cast.giftTo = gift;
       log(g, actor.id, `${actor.name} promet un cadeau à ${g.players[gift]!.name}.`);
     }
-    if (sacrificedStats ?? returnedStats ?? sacrificedTotal) cast.sacrificedStats = sacrificedStats ?? returnedStats ?? sacrificedTotal;
+    if (engagesPourLeCout !== undefined) cast.engagesPourLeCout = engagesPourLeCout;
+    if (sacrificedStats ?? returnedStats ?? sacrificedTotal) cast.sacrificedStats = sacrificedStats && sacrificedTotal ? { ...sacrificedStats, count: sacrificedTotal.count } : (sacrificedStats ?? returnedStats ?? sacrificedTotal);
     if (bargained) cast.bargained = true;
     if (permission?.foretell) cast.foretold = true;
     if (gyCast?.exile || permission?.exileInstead) cast.exileIfLeaves = true;

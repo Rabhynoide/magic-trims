@@ -476,6 +476,7 @@ export function enterStep(g: GameState, step: TurnStep): void {
         delete card.blesseePar;
         delete card.blockRequirements;
         delete card.regenerationShield;
+        delete card.regenerationSuite;
         { delete card.ptBoost; delete card.ptBoostFrom; }
         delete card.ptSwitches;
         delete card.crewed;
