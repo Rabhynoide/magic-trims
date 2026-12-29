@@ -184,6 +184,11 @@ function sanctionDe(t: string): SanctionSauf | null {
   let m: RegExpExecArray | null;
   if ((m = /^(?:(?:its controller|that player|you|they) )?loses? (\d+) life$/i.exec(t))) return { perte: parseInt(m[1]!, 10) };
   if ((m = /^(?:~|it) deals (\d+) damage to (?:that player|its controller|that (?:land|creature|artifact|permanent)'s controller|them)$/i.exec(t))) return { degats: parseInt(m[1]!, 10) };
+  // Osseous Sticktwister : « deals damage equal to its power to that player ».
+  if ((m = /^(?:~|it) deals damage equal to (.+?) to that player$/i.exec(t))) {
+    const degats = quantityOf(m[1]!, -1);
+    return degats === null ? null : { degats };
+  }
   if ((m = /^(?:(?:its controller|that player|you|they) )?discards? (an?|\w+) cards?$/i.exec(t)) && nombre(m[1]!)) return { defausse: nombre(m[1]!)! };
   if (/^its controller sacrifices (?:it|that creature|that permanent)$/i.test(t)) return { objet: "sacrifier" };
   if (/^destroy (?:it|that (?:land|creature|artifact|permanent|enchantment))$/i.test(t)) return { objet: "detruire" };

@@ -1086,6 +1086,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         if (n > 0) log(g, null, `${p.name} défausse sa main (${plural(n, "carte")}).`);
         return { p, n };
       });
+      state.mainsJetees = counts.map(({ p }) => p.id);
       // Your Plans Mean Nothing : « Each opponent draws … Then if you discarded a card this way, draw seven cards. »
       const others = effect.selfDraw === undefined ? counts : counts.filter(({ p }) => p.id !== caster.id);
       for (const { p, n } of others) drawCards(g, p, effect.pioche ?? Math.max(0, n - effect.minus));

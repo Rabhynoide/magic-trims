@@ -17,7 +17,8 @@ import { noteFait } from "./statics-conditions-tour.js";
 import { staticConditionHolds } from "./statics-conditions.js";
 import { type CardInstance, type CastRecord, type PlayerState } from "./types.js";
 import { ActionError, type Handler } from "./reducer-types.js";
-import { discardCard, getCard, moveCardTo, getCardToEdit } from "./reducer-zones.js";
+import type { MoveRecord } from "./spell-exec/context.js";
+import { defausseDeCout, discardCard, getCard, moveCardTo, getCardToEdit } from "./reducer-zones.js";
 import { emitTargeted, emplacementsCibles, splitSecondSpell, targetName } from "./reducer-cibles.js";
 import { bestowData, checkModes, controlsCommander, exilePermissionHolds, fusedData, prototypeData, splicedData, subtypesOf } from "./reducer-sorts.js";
 import { cartesMaitriseEau, cartesPreuves, exigerChoixMaitriseEau, exilerPreuves, manaGenerique } from "./reducer-mots-cles-cout.js";
@@ -606,6 +607,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       throw new ActionError(`Il faut ${gyCast.removeCounters} marqueurs parmi tes créatures pour lancer ${name} depuis le cimetière.`);
     }
     let discardedForCost: CardInstance | undefined;
+    const defaussesDuCout: MoveRecord[] = [];
     if (gyCast?.discard || printedCost?.discard) {
       const c = discardCost ? getCard(g, discardCost) : undefined;
       if (!c || c.zone !== "hand" || c.ownerId !== actor.id || c.instanceId === card.instanceId) throw new ActionError(`Choisis une carte de ta main à défausser pour lancer ${name}.`);
@@ -831,6 +833,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
           break;
         case "discard":
           log(g, actor.id, `${actor.name} défausse ${list}${cost.random ? " (au hasard)" : ""} pour lancer ${name}.`);
+          defaussesDuCout.push(...cards.map((c) => defausseDeCout(g, c)));
           for (const c of cards) discardCard(g, c.instanceId, { cost: true });
           if (cost.random && cards.length > 0) emit(g, { type: "action", action: "hasard", playerId: actor.id });
           break;
@@ -892,8 +895,12 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     }
     if (discardedForCost) {
       log(g, actor.id, `${actor.name} défausse ${cardName(g, discardedForCost)} pour lancer ${name}.`);
+      defaussesDuCout.push(defausseDeCout(g, discardedForCost));
       discardCard(g, discardedForCost.instanceId, { cost: true });
     }
+    // Grab the Prize, Nahiri's Wrath : « if the discarded card wasn't a land card », lu à la résolution (608.2h).
+    if (defaussesDuCout.length > 0) card.defausseesEnCout = defaussesDuCout;
+    else delete card.defausseesEnCout;
     // Quilled Greatwurm : le joueur choisit un à un les marqueurs retirés parmi ses créatures.
     if (gyCast?.removeCounters) {
       const removed: string[] = [];

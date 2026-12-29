@@ -22,7 +22,8 @@ import { hasCreatureType, activationRestriction, countersForbiddenOn, staticCond
 import { textBoxOf } from "./layers.js";
 import { creatureStats, hasKeyword, isCreature, sacrificedInfo } from "./combat.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerState } from "./types.js";
-import { discardCard, getCard, millTop, moveCardTo } from "./reducer-zones.js";
+import type { MoveRecord } from "./spell-exec/context.js";
+import { defausseDeCout, discardCard, getCard, millTop, moveCardTo } from "./reducer-zones.js";
 import { ActionError } from "./reducer-types.js";
 import { emitTargeted, emplacementsCibles, legalModes, modesMin, splitSecondSpell, targetName } from "./reducer-cibles.js";
 import { askOrderByChoice, cardName, log, names, plural } from "./reducer-divers.js";
@@ -609,6 +610,7 @@ export function activateAbility(
   // Les cartes défaussées ou exilées du cimetière pour le coût, qu'il s'agisse ou non d'une capacité de mana (Skirge Familiar : « Discard a card: Add {B}. »).
   const costExiledIds: CardInstanceId[] = [];
   let resultatDuCout: number | undefined;
+  const defaussesDuCout: MoveRecord[] = [];
   const payerCartes = (): void => {
     if (cost.de) {
       const lance = lancerDes(g, actor, cost.de, 1, name);
@@ -628,6 +630,7 @@ export function activateAbility(
       costParts.push(`en exilant ${toDiscard.map((c) => cardName(g, c)).join(" et ")} de sa main`);
       for (const c of toDiscard) moveCardTo(g, c.instanceId, "exile", "top");
     } else if (toDiscard.length > 0) {
+      defaussesDuCout.push(...toDiscard.map((c) => defausseDeCout(g, c)));
       const names = toDiscard.map((c) => cardName(g, c));
       for (const c of toDiscard) discardCard(g, c.instanceId, { cost: true });
       costParts.push(`en défaussant ${names.join(" et ")}`);
@@ -711,7 +714,8 @@ export function activateAbility(
   instance.faceIndex = sourceFaceIndex;
   instance.revealedTo = [...g.turnOrder];
   instance.ability = costExiledIds.length > 0 ? { ...stackAbility, costExiledIds } : stackAbility;
-  if (resultatDuCout !== undefined) instance.ability = { ...instance.ability, reprise: { moves: [], dieRoll: resultatDuCout } };
+  // « If the discarded card was a land card » : les cartes défaussées pour le coût, telles qu'elles étaient en main (608.2h).
+  if (resultatDuCout !== undefined || defaussesDuCout.length > 0) instance.ability = { ...instance.ability, reprise: { moves: defaussesDuCout, ...(resultatDuCout !== undefined ? { dieRoll: resultatDuCout } : {}) } };
   // Story Circle : la couleur ou le type choisi par la source reste connu si elle quitte le champ de bataille avant la résolution (113.7a).
   const chosenBySource = g.cards[card.instanceId]?.chosenType;
   if (chosenBySource) instance.chosenType = chosenBySource;

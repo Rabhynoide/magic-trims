@@ -4,7 +4,7 @@ import { playerCounterAmount } from "../counters.js";
 // Contexte partagé par les familles d'effets : tout ce que `applySpellEffects` calcule avant de parcourir les effets.
 import { blockedBy, blockersOf, creatureStats, hasKeyword, isCreature, objectInfo, type ObjectInfo } from "../combat.js";
 import { V } from "../reducer-variables.js";
-import { rangsDepuis, type Effect, type PermanentFilter, type SpellEffects, type Target, type ThisWay, type TokenSpec, type Who, matchesPermanent, resolveAmount, resoudreTypes, typeLineMatches, withThresholdBounds } from "../effects.js";
+import { rangsDepuis, type Effect, type PermanentFilter, type SpellEffects, type Target, type ThisWay, type TokenSpec, type Who, matchesCardInHand, matchesPermanent, resolveAmount, resoudreTypes, typeLineMatches, withThresholdBounds } from "../effects.js";
 import { type Duration } from "../effects-types.js";
 import { symbolesDepenses, isManaType } from "../mana.js";
 import { attackDefender, defendingPlayerOf, cardName, villainChoosers, currentTypeLine, emit, emitEnters, grantKeywords, log, moveCardTo, newInstance, opponentsOf, playersWithMoreLands, replaceDestruction, tokenCount, tokenReplacement, registerTokenData } from "../reducer.js";
@@ -16,6 +16,8 @@ import type { CardInstance, CardInstanceId, GameState, PlayerId, PlayerState, Zo
 import { RE_EPHEMERE_RITUEL } from "../motifs-types.js";
 import { joueursEnTete, noteFait } from "../statics-conditions-tour.js";
 import { descriptionFait } from "../reducer-instances.js";
+
+const RE_TYPE_DE_CARTE = /^(?:Artifact|Battle|Creature|Enchantment|Instant|Kindred|Land|Planeswalker|Sorcery)$/;
 
 /** Les valeurs qui changent d'un effet à l'autre pendant la résolution d'un même sort ou d'une même capacité. */
 export interface EffectState {
@@ -116,6 +118,8 @@ export interface EffectState {
   sacrificedCommander?: boolean;
   /** Les cartes meulées par le dernier effet « mill ». */
   milledThisWay?: CardInstanceId[];
+  /** Snort : les joueurs qui ont défaussé leur main (« who discarded their hand this way »). */
+  mainsJetees?: PlayerId[];
   /** Les cartes défaussées par l'effet `discardChoose` (Narset of the Ancient Way : « When you discard a nonland card this way »). */
   discardedThisWay?: CardInstanceId[];
   /** Valeur de mana totale des cartes non-terrain révélées par `revealTopToHand` ; absente si aucune ne l'a été. */
@@ -257,7 +261,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
     dealt: 0,
     exiledThisWay: [],
     // 603.12 : une capacité réflexe (« When you do, … cards discarded this way ») connaît la résolution qui l'a créée.
-    moves: ability?.reprise ? { [-1]: ability.reprise.moves } : {},
+    moves: ability?.reprise ? { [-1]: ability.reprise.moves } : !ability && source.defausseesEnCout ? { [-1]: source.defausseesEnCout } : {},
     kinds: effects.map((e) => e.type),
     ...(ability?.reprise?.dieRoll !== undefined ? { dieRoll: ability.reprise.dieRoll } : {}),
     ...(ability?.reprise?.amassed ? { amassed: ability.reprise.amassed } : {}),
@@ -313,7 +317,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         return who ? who.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, { ...filter, controller: "you" }, who.id)).length : 0;
       },
       quantity: (q) => {
-        if ("moins" in q) return Math.max(0, amountOf(q.moins[0]) - amountOf(q.moins[1]));
+        if ("moins" in q) return Math.max(0, amountOf(q.moins[0], who) - amountOf(q.moins[1], who));
         if ("votes" in q) return state.votes?.[q.votes === "@you" ? caster.id : q.votes] ?? 0;
         if ("counters" in q) return (self?.zone !== "battlefield" && ability?.sourceCounters ? ability.sourceCounters : self?.counters)?.[q.counters] ?? 0;
         if ("dieRoll" in q) return state.dieRoll ?? 0;
@@ -327,6 +331,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         if ("totalDice" in q) return (state.diceResults ?? []).reduce((a, b) => a + b, 0);
         if ("otherDie" in q) return state.otherDie ?? 0;
         if ("votants" in q) return votantsDe(q.votants).length;
+        if ("nbJoueurs" in q) return whoOf(q.nbJoueurs).length;
         if ("evenDice" in q) return (state.diceResults ?? []).filter((r) => r % 2 === 0).length;
         if ("sacrificed" in q && q.linked && !(ability?.sacrificedStats ?? source.sacrificedStats)) {
           // Bishop of Binding : sans carte exilée pour un coût, « the exiled card » est celle que la source a exilée (607.2a).
@@ -648,6 +653,16 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
     if ("opponentsWith" in who) {
       const { counter, atLeast } = who.opponentsWith;
       return apnap(opponentsOf(g, caster.id).filter((p) => playerCounterAmount(p, counter) >= atLeast));
+    }
+    if ("defausseurs" in who) {
+      const d = who.defausseurs;
+      const jetees = Object.values(state.moves).flat().filter((m) => m.discarded);
+      const plusGrande = Math.max(0, ...jetees.filter((m) => m.typeLine !== "").map((m) => m.info.manaValue));
+      const typesDe = (m: MoveRecord) => m.typeLine.split("—")[0]!.split(/\s+/).filter((t) => RE_TYPE_DE_CARTE.test(t));
+      const miens = jetees.filter((m) => m.controllerId === caster.id).flatMap(typesDe);
+      // Une carte partie cachée dans la bibliothèque n'a plus de caractéristiques connues (701.9c).
+      const compte = (p: PlayerState) => jetees.filter((m) => m.controllerId === p.id && (!d.filtre || (m.typeLine !== "" && matchesCardInHand(g, g.cards[m.cardId]!, d.filtre, p.id))) && (!d.plusGrande || (m.typeLine !== "" && m.info.manaValue === plusGrande)) && (!d.typeCommun || typesDe(m).some((t) => miens.includes(t)))).length;
+      return apnap((d.adversaires ? opponentsOf(g, caster.id) : g.turnOrder.map((id) => g.players[id]!)).filter((p) => !p.hasConceded && (d.main ? !!state.mainsJetees?.includes(p.id) : compte(p) >= (d.moins ?? 1)) !== !!d.not));
     }
     if ("votants" in who) return [...(who.toi ? [caster] : []), ...votantsDe(who.votants)];
     if ("sansVote" in who) return apnap(g.turnOrder.map((id) => g.players[id]!).filter((p) => !p.hasConceded && !(state.votes?.[p.id] ?? 0)));

@@ -462,6 +462,11 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if (/^you have no maximum hand size$/i.test(l)) return { kind: "noMaxHandSize" };
   // Library of Leng : « If an effect causes you to discard a card, discard it, but you may put it on top of your library instead of into your graveyard. » (614.1a, 701.9 : pas pour une défausse payée en coût ni pour la taille maximale de main).
   if (/^if an effect causes you to discard a card, discard it, but you may put it on top of your library instead of into your graveyard$/i.test(l)) return { kind: "discardToLibraryTop" };
+  // Loxodon Smiter, Wilt-Leaf Liege, Dodecapod ; Nephalia Academy : remplacements d'une défausse causée par un adversaire.
+  if ((m = /^if a spell or ability an opponent controls causes you to discard (?:this card|~), put it onto the battlefield(?: with (two|three|four) (\+1\/\+1) counters on it)? instead of putting it into your graveyard$/i.exec(l))) {
+    return { kind: "defausseeArrive", ...(m[1] ? { marqueurs: { genre: m[2]!, nombre: NUMBER_WORDS[m[1].toLowerCase()]! } } : {}) };
+  }
+  if (/^if a spell or ability an opponent controls causes you to discard a card, you may reveal that card and put it on top of your library instead of putting it anywhere else$/i.test(l)) return { kind: "defausseeSurBibliotheque" };
   if (/^you draw cards from the bottom of your library rather than the top$/i.test(l)) return { kind: "drawFromBottom" };
   if ((m = /^(as long as you're the monarch, )?damage doesn't cause you to lose life$/i.exec(l))) return { kind: "damageNoLifeLoss", ...(m[1] ? { monarch: true } : {}) };
   if (/^if an opponent would face a villainous choice, they face that choice an additional time$/i.test(l)) return { kind: "villainExtra" };

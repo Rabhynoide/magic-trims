@@ -52,6 +52,8 @@ function objetDe(texte: string, c: Contexte): Omit<Objet, "value"> | "cost" | "e
     }
     if (v === "milled") return lu.effects.some((e) => e.type === "mill" && e.count === 1) ? { ref: "moved", way: { from: "library", to: "graveyard" } } : null;
     if (v === "exiled" && c.effetsAvant === 0) return "exile";
+    // Mercurial Chemister, Slumbering Tora : la carte défaussée, par un effet d'avant ou pour payer le coût (`moves[-1]`).
+    if (v === "discarded") return { ref: "moved", way: { from: "hand", discarded: true } };
     // Sans effet avant la phrase : la carte révélée, exilée, engagée ou défaussée pour payer le coût.
     return c.effetsAvant === 0 ? "cost" : null;
   }
@@ -155,7 +157,8 @@ export function parseReferentSentence(sentence: string, ciblesAvant: number, eff
   let m: RegExpExecArray | null;
   if (x && (m = /^(.+?),? where X is (.+)$/i.exec(x)) && /\bX\b/.test(m[1]!)) {
     // « That creature gets +0/+X », « discard X cards » : des phrases qui ne se lisent qu'avec un nombre fixe : un nombre repère à la place du X.
-    const repere = relire(m[1]!) ? null : REPERE;
+    const direct = relire(m[1]!);
+    const repere = direct?.effects.slice(effetsAvant).some((e) => slots(e).some((slot) => slot.value === "X" || slot.value === "-X")) ? null : REPERE;
     const lu = relire(repere ? m[1]!.replace(/\bX\b/g, String(repere)) : m[1]!);
     const q = lu && lireReferent(m[2]!, { lu, ciblesAvant, effetsAvant, phrase: m[1]! });
     if (!lu || !q) return null;

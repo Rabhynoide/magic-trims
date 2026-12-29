@@ -1,4 +1,5 @@
 import type { Effect } from "./effects.js";
+import type { MoveRecord } from "./spell-exec/context.js";
 import { formeTiree, lancerPourArriver } from "./arrivee-des-pieces.js";
 import { executerRemplacement, statiquesActifs } from "./remplacements-actifs.js";
 import { editCard, editCardOf } from "./etat-copie.js";
@@ -23,7 +24,7 @@ import { addRevealed, announceReveal, descriptionFait, emit, emitEnters, emitUna
 import { currentTypeLine } from "./reducer-mana.js";
 import { entersUntapped, playerCounterCount, releasePhased, sacrificePermanent, tokenShielded } from "./reducer-permanents.js";
 import { V } from "./reducer-variables.js";
-import { copiable, emettreMarqueursArrivee, marqueursArrivee, copyDataWith, enterCopyData, setClassLevel } from "./reducer-marqueurs.js";
+import { addCounters, copiable, emettreMarqueursArrivee, marqueursArrivee, copyDataWith, enterCopyData, setClassLevel } from "./reducer-marqueurs.js";
 import { counterKey, counterLabel } from "./counters.js";
 import { isManaType, MANA_LABELS, type ManaType } from "./mana.js";
 import { changeLife, opponentsOf } from "./reducer-degats.js";
@@ -146,6 +147,13 @@ function noteDiscarded(cardId: CardInstanceId, hidden = false): void {
 }
 
 
+/** Une carte sur le point d'être défaussée pour un coût, telle qu'elle est en main : « the discarded card » de la résolution (608.2h). */
+export function defausseDeCout(g: GameState, card: CardInstance): MoveRecord {
+  const info = objectInfo(g, card);
+  return { cardId: card.instanceId, from: "hand", to: "graveyard", typeLine: currentTypeLine(g, card), controllerId: card.ownerId, discarded: true, colors: colorsOf(g, card), info };
+}
+
+
 /**
  * Défausse une carte de la main (701.9) : elle va au cimetière de son propriétaire, puis l'événement « discarded » est émis.
  * `cost` : défausse payée en coût (ou imposée par la taille maximale de main), qui n'est pas « causée par un effet » (Library of Leng).
@@ -158,14 +166,39 @@ export function discardCard(g: GameState, cardId: CardInstanceId, opts: { cost?:
   const cause = !opts.cost && V.countersActor ? { cause: V.countersActor } : {};
   // Library of Leng (614.1a) : « discard it, but you may put it on top of your library instead » ; avec la folie, le joueur choisit le remplacement appliqué (616.1).
   const leng = c.zone === "hand" && !opts.cost && controls(g, playerId, "discardToLibraryTop");
-  let where = (madness ? "madness" : "graveyard") as "graveyard" | "library" | "madness";
-  if (leng) {
+  // Loxodon Smiter, Nephalia Academy : seulement si un sort ou une capacité d'un adversaire en est la cause.
+  const parAdversaire = c.zone === "hand" && !!cause.cause && cause.cause !== playerId && !areTeammates(g, cause.cause, playerId);
+  const arrive = parAdversaire ? staticsOfData(g.cardData[c.cardId], c.faceIndex).find((x) => x.kind === "defausseeArrive") : undefined;
+  const academie = parAdversaire && controls(g, playerId, "defausseeSurBibliotheque");
+  let where = (arrive ? "battlefield" : madness ? "madness" : "graveyard") as "graveyard" | "library" | "madness" | "battlefield" | "revelee";
+  // Plusieurs remplacements possibles : le propriétaire de la carte choisit lequel s'applique (616.1) ; refuser le dessus de la bibliothèque n'est possible que si aucun autre n'est obligatoire.
+  if (leng || academie || (arrive && madness)) {
     const options = [
+      ...(arrive ? [{ id: "battlefield", label: "Champ de bataille" }] : []),
       ...(madness ? [{ id: "madness", label: "Exil (folie)" }] : []),
-      { id: "graveyard", label: "Cimetière" },
-      { id: "library", label: "Dessus de la bibliothèque" },
+      ...(arrive || madness && !leng ? [] : [{ id: "graveyard", label: "Cimetière" }]),
+      ...(leng ? [{ id: "library", label: "Dessus de la bibliothèque" }] : []),
+      ...(academie ? [{ id: "revelee", label: "Dessus de la bibliothèque, révélée" }] : []),
     ];
-    where = askReplacementChoice(playerId, `${cardName(g, c)} est défaussée : où la mettre ?`, options, madness ? "madness" : "library") as typeof where;
+    where = askReplacementChoice(playerId, `${cardName(g, c)} est défaussée : où la mettre ?`, options, arrive ? "battlefield" : madness ? "madness" : leng ? "library" : "revelee") as typeof where;
+  }
+  // Remplacement (614.6) : la carte est défaussée (701.9), mais ne passe jamais par le cimetière.
+  if (where === "battlefield") {
+    const entree = moveCardTo(g, cardId, "battlefield", "top", { controllerId: playerId });
+    if (entree.zone === "battlefield") {
+      const m = arrive!.kind === "defausseeArrive" ? arrive!.marqueurs : undefined;
+      if (m) {
+        // Les marqueurs d'une arrivée sont mis par le contrôleur du permanent, pas par l'adversaire dont l'effet se résout (122.6a).
+        const acteur = V.countersActor;
+        V.countersActor = playerId;
+        addCounters(g, editCardOf(g, entree), m.genre, m.nombre);
+        V.countersActor = acteur;
+      }
+      noteDiscarded(cardId);
+      log(g, null, `${cardName(g, entree)} est défaussée et arrive sur le champ de bataille${m ? ` avec ${m.nombre} marqueurs ${m.genre}` : ""} sous le contrôle de ${g.players[playerId]!.name}.`);
+      emit(g, { type: "discarded", playerId, cardId, ...cause });
+      return;
+    }
   }
   // Folie (702.35a) : défaussée en exil plutôt qu'au cimetière (remplacement), puis une capacité déclenchée permet de la lancer.
   if (where === "madness") {
@@ -178,12 +211,12 @@ export function discardCard(g: GameState, cardId: CardInstanceId, opts: { cost?:
       return;
     }
   }
-  if (where === "library") {
+  if (where === "library" || where === "revelee") {
     const name = cardName(g, c);
     const moved = moveCardTo(g, cardId, "library", "top");
     if (moved.zone === "library") {
-      noteDiscarded(cardId, true);
-      log(g, null, `${name} est défaussée sur le dessus de la bibliothèque de ${g.players[playerId]!.name}.`);
+      noteDiscarded(cardId, where === "library");
+      log(g, null, `${name} est ${where === "revelee" ? "révélée et " : ""}défaussée sur le dessus de la bibliothèque de ${g.players[playerId]!.name}.`);
       emit(g, { type: "discarded", playerId, cardId, ...cause });
       return moved.instanceId;
     }

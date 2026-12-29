@@ -164,7 +164,13 @@ function quantityDeBase(text: string, lastTarget: number): Amount | null {
   }
   // Aura Mutation, Aether Mutation : « that enchantment's mana value » (la dernière cible).
   // Narset of the Ancient Way : la carte défaussée par la capacité (carte de l'événement de la capacité réflexe).
-  if (/^the discarded card's mana value$/i.test(t)) return { q: { eventManaValue: true } };
+  // « that card's mana value », dit de la carte que la phrase d'avant (ou le coût) a fait défausser (`lecteurs/defausse.ts`).
+  if ((m = /^the (mana value|power|toughness|number of card types) of the card discarded this way$/i.exec(t))) return { q: { objet: { ref: "moved", way: { from: "hand", discarded: true }, value: ({ "mana value": "manaValue", "number of card types": "cardTypes" } as const)[m[1]!.toLowerCase() as "mana value"] ?? (m[1]!.toLowerCase() as "power") } } };
+  if (/^the total mana value of (?:the )?cards discarded this way$/i.test(t)) return { q: { objet: { ref: "moved", way: { from: "hand", discarded: true }, value: "totalManaValue" } } };
+  if (/^(?:3|three) minus the number of cards they discarded this way$/i.test(t)) return { q: { moins: [3, { perPlayer: { thisWay: { from: "hand", discarded: true, controlled: true } } }] } };
+  if (/^(?:2|two) minus the number of cards discarded this way$/i.test(t)) return { q: { moins: [2, { q: { thisWay: { from: "hand", discarded: true } } }] } };
+  // Mercurial Chemister, Spellbound Dragon : la carte défaussée par un effet d'avant ou pour payer le coût, jamais l'objet de l'événement.
+  if (/^the discarded card's mana value$/i.test(t)) return { q: { objet: { ref: "moved", way: { from: "hand", discarded: true }, value: "manaValue" } } };
   // Sans cible, « that permanent's mana value » : l'objet de l'événement déclencheur (Brainstealer Dragon, après le synonyme
   // « enters …, … equal to its mana value ») ; « its » ou « that card's » sans cible restent non lus (souvent une carte révélée ou exilée par l'effet).
   // Word of Blasting, Kaervek's Purge, Cinder Cloud : « the creature's power », « that Wall's mana value » (la dernière cible, après « Destroy target … »).

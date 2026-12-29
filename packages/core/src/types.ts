@@ -837,6 +837,8 @@ export interface CardInstance {
   countersPutTurn?: number;
   /** Carpet of Flowers : dernier tour où une capacité de cette carte a ajouté du mana en se résolvant (« if you haven't added mana with this ability this turn »). */
   manaAddedTurn?: number;
+  /** Les cartes défaussées pour lancer ce sort (« if the discarded card wasn't a land card », Nahiri's Wrath), telles qu'elles étaient en main. */
+  defausseesEnCout?: MoveRecord[];
   /** Sort lancé en sacrifiant une créature pour son coût supplémentaire : ses caractéristiques juste avant (Eldritch Evolution). */
   sacrificedStats?: { power: number; toughness: number; manaValue?: number; typesCreature?: string[]; /** « If the sacrificed creature was a Human / red / legendary / suspected » (`ifSacrificed`). */ typeLine?: string; colors?: string[]; suspected?: true; /** Corpse Cobble : « sacrifice any number of creatures » : le nombre de permanents sacrifiés (les autres valeurs sont des totaux). */ count?: number };
   /** Copie d'un sort sur la pile (Hatut Zeraze, Ancestral Communion) : elle n'a pas été lancée et disparaît hors de la pile. */

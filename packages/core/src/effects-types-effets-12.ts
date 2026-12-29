@@ -15,9 +15,9 @@ export type EffectPart12 =
   /** Join forces : « starting with you, each player may pay any amount of mana » (101.4) ; le total est lu comme X par la suite. */
   | { type: "unirLesForces" }
   /** Crosis : « that player reveals their hand and discards all white cards » : toutes les cartes de ce filtre (`PermanentFilter` lu sur la carte en main). */
-  | { type: "defausserFiltre"; who: Who; filtre: PermanentFilter }
+  | { type: "defausserFiltre"; who: Who; filtre: PermanentFilter; /** Infernal Kirin : « all cards with that spell's mana value ». */ valeur?: Amount; /** Rag Man : « a creature card at random » : ce nombre seulement. */ hasard?: number; /** Mind Extraction : « of each of the sacrificed creature's colors ». */ couleursSacrifiee?: true }
   /** Hollow Specter : « that player reveals X cards from their hand and you choose one of them. That player discards that card. » : le joueur choisit les cartes révélées. */
-  | { type: "revelerEtDefausser"; who: Who; nombre: Amount }
+  | { type: "revelerEtDefausser"; who: Who; nombre: Amount; /** Noggin Whack : « you choose two of them » ; absent : une. */ choisies?: number; /** Fall : révélées au hasard, toutes celles de ce filtre sont défaussées, sans choix. */ hasardPuis?: PermanentFilter }
   /** Marshland Bloodcaster : « rather than pay the mana cost of the next spell you cast this turn, you may pay life equal to that spell's mana value » (118.9). */
   | { type: "prochainSortEnPv" }
   /** Purgatory : « return a card exiled with ~ to the battlefield » : au choix du contrôleur, sous son contrôle (110.2a). */

@@ -179,6 +179,10 @@ export type StaticAbility =
   | { kind: "noMaxHandSize" }
   /** Library of Leng : une carte défaussée par un effet (pas un coût) peut aller sur le dessus de la bibliothèque au lieu du cimetière. */
   | { kind: "discardToLibraryTop" }
+  /** Loxodon Smiter, Dodecapod (614.1a) : défaussée à cause d'un sort ou d'une capacité d'un adversaire, cette carte arrive sur le champ de bataille au lieu d'aller au cimetière. */
+  | { kind: "defausseeArrive"; marqueurs?: { genre: string; nombre: number } }
+  /** Nephalia Academy : la carte défaussée à cause d'un adversaire peut être révélée et mise sur le dessus de la bibliothèque. */
+  | { kind: "defausseeSurBibliotheque" }
   /** River Song : « You draw cards from the bottom of your library rather than the top » (121.2 modifié). */
   | { kind: "drawFromBottom" }
   /** Archon of Coronation : « As long as you're the monarch, damage doesn't cause you to lose life » (les blessures restent infligées, 120.3a remplacé). */
