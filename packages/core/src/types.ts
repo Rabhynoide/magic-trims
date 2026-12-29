@@ -292,7 +292,7 @@ type EffectMod =
   /** Couche 5 : gagne ces couleurs en plus des siennes (Liliana, Death's Majesty : « That creature is a black Zombie in addition to its other colors and types », 105.3, 613.1e). */
   | { kind: "addColors"; colors: string[] }
   /** Couche 7b : force et endurance de base (Quandrix Charm : « has base power and toughness 5/5 until end of turn », 613.4b). */
-  | { kind: "basePT"; power?: number; toughness?: number; /** Myth Realized : « gains "This creature's power and toughness are each equal to …" » : recalculé en continu (613.4b : une capacité gagnée n'est pas une CDA, 604.3). */ compte?: CountSpec }
+  | { kind: "basePT"; power?: number; toughness?: number; /** Myth Realized : « gains "This creature's power and toughness are each equal to …" » : recalculé en continu (613.4b : une capacité gagnée n'est pas une CDA, 604.3). */ compte?: CountSpec; /** Ms. Marvel : « base power is equal to … » : la force seule. */ forceSeule?: true }
   /** Couche 6 : perd toutes ses capacités (Warkite Marauder : « loses all abilities … until end of turn », 613.1f). */
   | { kind: "loseAllAbilities" }
   /** Couche 7c : +X/+Y pour une durée autre que la fin du tour (Flowstone Armor : « gets +1/-1 for as long as ~ remains tapped »), 613.4c. */
@@ -689,6 +689,8 @@ export interface CardInstance {
   exileOnResolveWith?: CardInstanceId;
   /** Feather, the Redeemed : le joueur dont la capacité ramène en main, à la prochaine étape de fin, ce sort exilé en se résolvant. */
   exileOnResolveRetour?: PlayerId;
+  /** Lilah, Gandalf of the Secret Fire, Goliath Daydreamer : ce que devient la carte exilée en se résolvant : complotée (702.170c), avec des marqueurs, avec la suspension. */
+  exileOnResolvePuis?: { joueur: PlayerId; complot?: true; marqueurs?: { kind: string; n: number }; suspension?: true };
   /** Jeton créé par une capacité qui a exilé des cartes (Mechtitan Core) : la source à laquelle il est lié. */
   exileLink?: CardInstanceId;
   /** Palace Jailer : exilée jusqu'à ce qu'un adversaire de ce joueur devienne le monarque. */

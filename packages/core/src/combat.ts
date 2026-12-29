@@ -366,7 +366,8 @@ export function motsClesDeBlessures(g: GameState, card: CardInstance): MotCleDeB
   const mots: MotCleDeBlessures[] = ["Lifelink", "Deathtouch", "Infect", "Wither"];
   if (card.zone === "battlefield") return mots.filter((m) => hasKeyword(g, card, m));
   const donnes = withReadOnlyLayers(g, () => grantedTo(g, card).keywords);
-  return mots.filter((m) => donnes.includes(m.toLowerCase()) || (!card.faceDown && textHasKeyword(faceOf(g, card).oracleText, m)));
+  const auSort = card.zone === "stack" ? (card.spellGrants ?? []) : [];
+  return mots.filter((m) => auSort.includes(m) || donnes.includes(m.toLowerCase()) || (!card.faceDown && textHasKeyword(faceOf(g, card).oracleText, m)));
 }
 
 function textHasKeyword(text: string, keyword: string): boolean {
@@ -397,6 +398,15 @@ export function forceHorsJeu(g: GameState, card: CardInstance): number {
   if (/^-?\d+$/.test(imprimee)) return Number(imprimee);
   const cda = staticsOfData(g.cardData[card.cardId], card.faceIndex).find((s) => s.kind === "ptEquals");
   return cda?.kind === "ptEquals" && cda.only !== "toughness" ? countValue(g, cda.count, card) : creatureStats(g, card).power;
+}
+
+/** L'endurance d'une carte qui n'est pas sur le champ de bataille (208.2a), comme `forceHorsJeu`. */
+export function enduranceHorsJeu(g: GameState, card: CardInstance): number {
+  if (card.faceDown) return 2;
+  const imprimee = faceOf(g, card).toughness ?? "";
+  if (/^-?\d+$/.test(imprimee)) return Number(imprimee);
+  const cda = staticsOfData(g.cardData[card.cardId], card.faceIndex).find((s) => s.kind === "ptEquals");
+  return cda?.kind === "ptEquals" && cda.only !== "power" ? countValue(g, cda.count, card) : creatureStats(g, card).toughness;
 }
 
 /** L'endurance imprimée est-elle un nombre (et non « * » ou absente) ? */

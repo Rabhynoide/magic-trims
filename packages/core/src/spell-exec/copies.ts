@@ -169,6 +169,7 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       }
       if (!copier) break;
       const copies = copierSort(g, spell, copier.id, n, { newTargets: effect.newTargets || effect.perSpellCast || effect.forPlayer !== undefined || !!effect.chooseOpponent, except: effect.except });
+      state.copiesDuSort = copies.map((k) => k.instanceId);
       for (const copy of copies) {
         // Nalfeshnee : « If it's a permanent spell, the copy gains … » (400.7a : gardé par le jeton qu'elle devient).
         if (effect.permanentGains && estSortDePermanent(g, copy)) editCardOf(g, copy).enterGains = structuredClone(effect.permanentGains);

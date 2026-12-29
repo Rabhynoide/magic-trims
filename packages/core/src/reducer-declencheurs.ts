@@ -8,6 +8,7 @@ import { matchesPermanent } from "./effects.js";
 import { cleDuLot, montantDe, noterCartesVues, objetDuLot, referentsEvenement, repetitions } from "./triggers-evenements.js";
 import { siTient, statsConnues } from "./triggers-si.js";
 import { joinModes, texteDeHantise } from "./text.js";
+import { symbolesDuCout } from "./triggers-lancer.js";
 import { abilitiesOf, triggerConditionHolds, ifStateHolds, conditionMatches, repeatedTeamStep, parsePermanentAbilities, type TriggeredAbility, type TriggerEvent } from "./triggers.js";
 import { hasSuspend, isSuspended, morphInfo, kickConditionHolds, manaSpentHolds, manaSpentCondHolds, lostPrintedAbilities, isCommandObject } from "./statics.js";
 import { INITIATIVE_TEXT, dungeonRooms, roomTriggerText } from "./dungeons.js";
@@ -672,6 +673,10 @@ export function flushTriggers(g: GameState): boolean {
     if (ev.type === "step" && trigger.condition.on === "step" && trigger.condition.attachedController && g.cards[p.source.instanceId]?.attachedTo) instance.ability.eventCardId = g.cards[p.source.instanceId]!.attachedTo;
     // Voracious Bibliophile : « a spell with one or more targets, draw that many cards » : le nombre de cibles du sort.
     if (ev.type === "cast" && trigger.condition.on === "cast" && trigger.condition.targets?.any) instance.ability.eventAmount = g.cards[ev.cardId]?.targets?.length ?? 0;
+    // Namor : « … with one or more blue mana symbols in its mana cost, create that many … ».
+    if (ev.type === "cast" && trigger.condition.on === "cast" && trigger.condition.symbole && g.cards[ev.cardId]) instance.ability.eventAmount = symbolesDuCout(g, g.cards[ev.cardId]!, trigger.condition.symbole);
+    // Sentinel Tower : les éphémères et rituels lancés ce tour avant ce sort, par tous les joueurs (aucun autre n'a pu être lancé depuis : la capacité va sur la pile avant que quiconque ait la priorité).
+    if (ev.type === "cast" && /\bspells cast before that spell this turn\b/i.test(trigger.text)) instance.ability.eventAmount = g.turnOrder.reduce((n, id) => n + (g.players[id]!.castHistory?.turn === g.turn.number ? g.players[id]!.castHistory!.spells.filter((s) => s.cardId !== ev.cardId && /\b(?:Instant|Sorcery)\b/.test(s.typeLine)).length : 0), 1);
     // Vesuvan Duplimancy : « that artifact or creature » : la cible du sort.
     if (ev.type === "cast" && trigger.condition.on === "cast" && trigger.condition.singleTarget) {
       const cible = g.cards[ev.cardId]?.targets?.[0];

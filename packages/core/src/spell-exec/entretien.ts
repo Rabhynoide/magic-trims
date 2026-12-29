@@ -238,10 +238,11 @@ export function applyEntretienEffect(c: EffectContext, effect: Effect): boolean 
     }
     case "blesserJoueurOuPlaneswalker": {
       const [p] = c.whoOf(effect.who);
-      if (!p) return true;
+      const montant = Math.max(0, c.amountOf(effect.montant));
+      if (!p || montant === 0) return true;
       const pw = p.zones.battlefield.filter((id) => stateOf(g, g.cards[id]!).types.some((t) => /^planeswalker$/i.test(t)));
-      const choix = pw.length === 0 ? p.id : askReplacementChoice(caster.id, `${sourceName} : à qui infliger ${plural(effect.montant, "blessure")} ?`, [{ id: p.id, label: p.name }, ...pw.map((id) => ({ id, cardId: id, label: cardName(g, g.cards[id]!) }))], p.id);
-      dealDamage(g, sourceName, choix === p.id ? { kind: "player", id: p.id } : { kind: "card", id: choix }, effect.montant, c.damageFrom);
+      const choix = pw.length === 0 ? p.id : askReplacementChoice(caster.id, `${sourceName} : à qui infliger ${plural(montant, "blessure")} ?`, [{ id: p.id, label: p.name }, ...pw.map((id) => ({ id, cardId: id, label: cardName(g, g.cards[id]!) }))], p.id);
+      dealDamage(g, sourceName, choix === p.id ? { kind: "player", id: p.id } : { kind: "card", id: choix }, montant, c.damageFrom);
       return true;
     }
     case "perdentAvecPv": {

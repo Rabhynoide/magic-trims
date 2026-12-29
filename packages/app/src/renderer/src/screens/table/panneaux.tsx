@@ -447,7 +447,7 @@ export function ModesPanel(props: { view: GameView }) {
   const parJoueur = spec.list.flatMap((m) => m.targets ?? []).filter((t) => t.differentPlayers);
   const visables = Object.values(view.players).filter((p) => !p.hasConceded && !(parJoueur.every((t) => t.opponent) && p.id === view.viewerId)).length;
   const max = parJoueur.length > 0 ? Math.max(1, Math.min(maxTexte, visables)) : maxTexte;
-  const min = spec.countX ? max : Math.max(1, spec.min);
+  const min = spec.countX ? max : spec.aucun ? 0 : Math.max(1, spec.min);
   const ok = picked.length >= min && picked.length <= max;
   const toggle = (i: number) => setPicked((p) => (p.includes(i) ? p.filter((x) => x !== i) : max === 1 ? [i] : p.length < max ? [...p, i] : p));
   // Planewide Celebration : le même mode peut être choisi plusieurs fois.

@@ -12,11 +12,12 @@ import { areTeammates } from "./modes.js";
 import { creatureStats } from "./combat.js";
 import { reecrireLigneAttaque } from "./lecteurs/attaque.js";
 import { reecrireLigneCombat } from "./lecteurs/blessures-de-combat.js";
+import { reecrireLigneLancement } from "./lecteurs/lancement.js";
 import { reecrireLigneEntretien } from "./lecteurs/entretien.js";
 import { parseStaticCondition, staticConditionHolds, type StaticCondition } from "./statics.js";
 import { lastKnownMatches } from "./trigger-pieces.js";
 import type { PermanentFilter } from "./effects-types.js";
-import { castFilterMatches, parseCastFilter, type PermanentAbilities, type TriggeredAbility } from "./triggers-lancer.js";
+import { CARD_TYPE_WORDS, castFilterMatches, parseCastFilter, type PermanentAbilities, type TriggeredAbility } from "./triggers-lancer.js";
 import { parseTriggerConditions } from "./triggers-lecture-conditions.js";
 import type { CastFilter, TriggerCondition, TriggerEvent } from "./triggers-types.js";
 import type { CardInstance, CardInstanceId, GameState, LastKnown, PlayerId } from "./types.js";
@@ -46,6 +47,10 @@ export type SiDeclencheur = (
   | { de: "plusFort"; endurance?: true }
   /** Comment l'objet de l'événement a été lancé : « if you cast it from your hand », « if it wasn't cast », « if at least four mana was spent to cast it », « if that spell was kicked ». */
   | { de: "lance"; pasLance?: true; pasDeLaMain?: true; deLaMain?: boolean; /** Arrivé de ton cimetière, ou lancé par toi depuis ton cimetière. */ duCimetiere?: true; minMana?: number; minMemeCouleur?: number; sansCouleur?: true; kicke?: true; /** Ink-Treader Nephilim : « if that spell targets only ~ ». */ cibleSoiSeul?: true; /** Alania : « if it's the first instant spell, the first sorcery spell, or the first Otter spell other than ~ you've cast this turn ». */ premier?: { filtre: CastFilter; saufSoi?: true }[] }
+  /** Cemetery Protector : « if it shares a card type with the exiled card » (la carte jouée ou le sort lancé, et une carte exilée par la source, 607.2a). */
+  | { de: "typeDeLExilee" }
+  /** Obscura Ascendancy : « if its mana value is equal to 1 plus the number of soul counters on ~ ». */
+  | { de: "valeurSelonMarqueurs"; marqueur: string; plus: number }
   /** Comment la capacité de l'événement a été activée : « if life was paid to activate it » (Verrak), « if one or more permanents were sacrificed to activate it » (Ashnod). */
   | { de: "activee"; vie?: true; sacrifie?: true }
 ) & { /** « while » : vérifiée au déclenchement seulement. */ seulementAuDeclenchement?: true };
@@ -60,7 +65,7 @@ const NOMBRES: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, fiv
 export function relireDeclencheur(tilde: string, lire: Lire): TriggeredAbility[] | null {
   const m = /^(When|Whenever|At) (.+)$/s.exec(tilde);
   if (!m) return null;
-  const reecrite = reecrireLigneCombat(reecrireLigneAttaque(reecrireLigneEntretien(tilde)));
+  const reecrite = reecrireLigneLancement(reecrireLigneCombat(reecrireLigneAttaque(reecrireLigneEntretien(tilde))));
   if (reecrite !== tilde) return lireLigne(reecrite, lire);
   const mot = m[1]!;
   const suite = m[2]!;
@@ -336,6 +341,8 @@ export function lireSi(texte: string, evenement: string, c: TriggerCondition): S
       return premier.every((x) => x !== null) ? [{ de: "lance", premier: premier as { filtre: CastFilter; saufSoi?: true }[] }] : null;
     }
   }
+  if ((c.on === "cast" || c.on === "landPlayed") && /^it shares a card type with the exiled card$/i.test(t)) return [{ de: "typeDeLExilee" }];
+  if (c.on === "cast" && (m = /^its mana value is equal to (?:(\d+) plus )?the number of ([a-z]+) counters on ~$/i.exec(t))) return [{ de: "valeurSelonMarqueurs", marqueur: m[2]!.toLowerCase(), plus: parseInt(m[1] ?? "0", 10) }];
   if (c.on === "activated" || (c.on === "evenement" && c.quoi.ev === "active")) {
     if (/^life was paid to activate it$/i.test(t)) return [{ de: "activee", vie: true }];
     if (/^one or more permanents were sacrificed to activate it$/i.test(t)) return [{ de: "activee", sacrifie: true }];
@@ -450,6 +457,19 @@ function unSiTient(g: GameState, s: SiDeclencheur, ctx: ContexteSi): boolean {
       if (ctx.event.type !== "dies" && ctx.event.type !== "leaves") return false;
       const n = ctx.event.counters ?? {};
       return s.marqueur ? (n[s.marqueur] ?? 0) <= 0 : !Object.values(n).some((x) => x > 0);
+    }
+    case "typeDeLExilee": {
+      const types = (k: CardInstance | undefined): string[] => {
+        const d = k && g.cardData[k.cardId];
+        const ligne = k?.faceDown ? "" : k?.zone === "exile" ? (d?.typeLine.split(" // ")[0] ?? "") : (d?.faces?.[k!.faceIndex]?.typeLine ?? d?.typeLine ?? "");
+        return CARD_TYPE_WORDS.concat("land").filter((x) => new RegExp(`\\b${x}\\b`, "i").test(ligne));
+      };
+      const siens = types(objet);
+      return Object.values(g.cards).some((k) => k.zone === "exile" && !k.isToken && k.exiledWith === ctx.sourceId && types(k).some((x) => siens.includes(x)));
+    }
+    case "valeurSelonMarqueurs": {
+      const sort = Object.values(g.players).flatMap((p) => p.castHistory?.spells ?? []).find((r) => r.cardId === ctx.eventCardId);
+      return !!sort && !!src && sort.manaValue === s.plus + (src.counters[s.marqueur] ?? 0);
     }
     case "plusFort": {
       // 603.4 : revérifiée à la résolution ; un objet parti est lu sur sa dernière information connue (608.2h), l'autre tel qu'il est.

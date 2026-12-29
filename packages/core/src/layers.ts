@@ -945,7 +945,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
       const colors = e.mod.colors;
       out.push({ id: e.id, layer: 5, timestamp: e.timestamp, affects: () => target, apply: (o) => ({ ...o, colors: [...new Set([...o.colors, ...colors])] }) });
     } else if (e.mod.kind === "basePT") {
-      const { power, toughness, compte } = e.mod;
+      const { power, toughness, compte, forceSeule } = e.mod;
       out.push({
         id: e.id,
         layer: "7b",
@@ -953,7 +953,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
         affects: () => target,
         apply: (o) => {
           const n = compte ? count(compte, card) : undefined;
-          return { ...o, power: n ?? power ?? o.power, toughness: n ?? toughness ?? o.toughness };
+          return { ...o, power: n ?? power ?? o.power, toughness: (forceSeule ? undefined : n) ?? toughness ?? o.toughness };
         },
       });
     } else if (e.mod.kind === "bonus") {

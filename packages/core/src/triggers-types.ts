@@ -278,6 +278,8 @@ type TriggerConditionBase =
       ownedByOpponent?: boolean;
       /** « enters from anywhere other than a graveyard or exile ». */
       pasDepuis?: Zone[];
+      /** « enters from anywhere other than your hand » (un jeton n'arrive d'aucune zone, 111.7 : il ne compte pas). */
+      pasDeLaMain?: true;
       /** Triarch Praetorian : « enters from a graveyard » (la zone d'où le permanent arrive). */
       fromGraveyard?: boolean;
       /** Flayer of the Hatebound : « enters from your graveyard » (le propriétaire de la carte est le contrôleur de la source). */
@@ -530,6 +532,18 @@ type TriggerConditionBase =
  * than your hand »… Toutes les précisions doivent être vraies à la fois.
  */
 export interface CastFilter {
+  /** Zuko : « a spell during combat » (n'importe quelle étape de la phase de combat, 506.1). */
+  enCombat?: true;
+  /** Rashmi and Ragavan : « your first spell during each of your turns » : le tour du contrôleur de la source. */
+  tonTour?: true;
+  /** « that's exactly two colors ». */
+  nbCouleurs?: number;
+  /** Sarkhan's Unsealing : « with power 4, 5, or 6 » ; The Fantastic Four : « with power, toughness, or mana value 4 » : une de ces caractéristiques vaut un de ces nombres. */
+  chiffre?: { de: ("power" | "toughness" | "manaValue")[]; parmi: number[] };
+  /** Rage Extractor : « with {H} in its mana cost » (mana phyrexian) ; Namor : « with one or more blue mana symbols in its mana cost » (107.4). */
+  symbole?: string;
+  /** Riku of Many Paths : « a modal spell » (700.2). */
+  modal?: true;
   /** « a spell named X ». */
   named?: string;
   /** Au moins un de ces types de carte (vide : n'importe lequel). */
@@ -610,7 +624,7 @@ export interface CastFilter {
    * « a spell that targets a creature you control » (Season of Growth), « that targets an opponent or a creature an opponent controls » (Danitha),
    * « with one or more targets » : au moins une cible du sort correspond (un permanent par `filter`, un joueur par `player`).
    */
-  targets?: { filter?: PermanentFilter; player?: Whose; any?: boolean };
+  targets?: { filter?: PermanentFilter; player?: Whose; any?: boolean; /** Orvar : « other permanents » : pas la source. */ autre?: true };
   /** « a spell of the chosen color » (Diamond Knight) : la couleur choisie par la source. */
   chosenColor?: boolean;
   /** « a creature spell with power 4 or greater ». */

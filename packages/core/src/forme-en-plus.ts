@@ -28,7 +28,7 @@ export interface FormeEnPlus {
   /** Sans « other colors » : les couleurs remplacent les siennes (vide : incolore). */
   setColors?: string[];
   /** Force et endurance de base, couche 7b. */
-  base?: { power: ValeurDeBase; toughness: ValeurDeBase } | /** Myth Realized : « gains "This creature's power and toughness are each equal to …" » (recalculé en continu). */ { compte: CountSpec };
+  base?: { power: ValeurDeBase; toughness: ValeurDeBase } | /** Myth Realized : « gains "This creature's power and toughness are each equal to …" » (recalculé en continu). */ { compte: CountSpec; /** La force seule. */ forceSeule?: true };
   /** « gets +2/+2 », couche 7c. */
   bonus?: { power: number; toughness: number };
   keywords?: string[];

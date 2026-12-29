@@ -208,6 +208,7 @@ export function parseConditionTour(t: string, lire: Lire): StaticCondition | nul
     return m[1] ? { kind: "not", cond: c } : c;
   }
   if (/^~ dealt damage to an opponent this turn$/i.test(t)) return { kind: "etatSource", etat: "blesseAdversaire" };
+  if (/^~ is an enchantment$/i.test(t)) return { kind: "etatSource", etat: "enchantment" };
   if (/^~ is a creature$/i.test(t)) return { kind: "etatSource", etat: "creature" };
   if ((m = /^~ isn't an? (creature)$/i.exec(t))) return { kind: "not", cond: { kind: "etatSource", etat: "creature" } };
   if (/^~ is enchanted or equipped$/i.test(t)) return { kind: "any", conds: [{ kind: "self", state: "enchanted" }, { kind: "self", state: "equipped" }] };
@@ -368,7 +369,8 @@ export function conditionTourHolds(g: GameState, cond: ConditionTour, source: Ca
     case "etatSource":
       if (cond.etat === "blesseAdversaire") return source.damagedPlayers?.turn === g.turn.number && source.damagedPlayers.players.some((id) => id !== moi && !areTeammates(g, id, moi));
       if (cond.etat === "creature") return source.zone === "battlefield" && isCreature(g, source);
-      return !!source[cond.etat];
+      if (cond.etat === "enchantment") return source.zone === "battlefield" && (filterHooks.match?.(g, source, { types: ["enchantment"], notTypes: [] }, moi) ?? false);
+      return !!source[cond.etat as Exclude<typeof cond.etat, "enchantment">];
     case "hote": {
       const hote = source.attachedTo ? g.cards[source.attachedTo] : undefined;
       return !!hote && (filterHooks.match?.(g, hote, cond.filtre, moi) ?? false);

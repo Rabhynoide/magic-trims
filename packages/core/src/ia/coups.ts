@@ -479,7 +479,7 @@ function stackChoices(ctx: Ctx): boolean {
       const indices = choosing.ability && (choosing.modes?.atStack || choosing.ability.activated) ? legalModes(g, choosing) : spec.list.map((_, i) => i);
       // Doomsday Confluence : « Choose X » : exactement X modes (aucun si X = 0).
       const x = choosing.xValue ?? 0;
-      const lists = spec.countX ? (x === 0 ? [[]] : subsets(indices, x, x, ctx.limit, ctx)) : spec.repeat ? repeatedModes(indices, Math.max(1, spec.min), ctx) : subsets(indices, Math.max(1, spec.min), max, ctx.limit, ctx);
+      const lists = spec.aucun ? [[], ...subsets(indices, 1, max, ctx.limit, ctx)] : spec.countX ? (x === 0 ? [[]] : subsets(indices, x, x, ctx.limit, ctx)) : spec.repeat ? repeatedModes(indices, Math.max(1, spec.min), ctx) : subsets(indices, Math.max(1, spec.min), max, ctx.limit, ctx);
       for (const modes of lists) offer(ctx, { type: "chooseModes", cardId: choosing.instanceId, modes });
     }
     return true;

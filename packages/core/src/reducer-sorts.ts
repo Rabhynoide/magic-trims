@@ -7,7 +7,7 @@ import { nextRandom } from "./rng.js";
 import { type ManaType } from "./mana.js";
 import { spellEffectsOf, modesMax, type Effect, type SpellEffects, type Target, type CopyExcept } from "./effects.js";
 import { colorsOfCost, manaValueOfCost } from "./triggers.js";
-import { staticConditionHolds, unlockReduction, suspendInfo, kickerInfo, prototypeInfo } from "./statics.js";
+import { staticConditionHolds, unlockReduction, suspendInfo, hasSuspend, kickerInfo, prototypeInfo } from "./statics.js";
 import { addContinuousEffect, memoInScope, nextTimestamp } from "./layers.js";
 import { HIDDEN_ORDERED_ZONES, type CardData, type CardInstance, type CardInstanceId, type CastRecord, type EffectDuration, type GameState, type PlayerId, type Zone } from "./types.js";
 import { ActionError } from "./reducer-types.js";
@@ -35,8 +35,9 @@ export function checkModes(spec: NonNullable<SpellEffects["modes"]>, modes: numb
   // Intrication (702.42a) : un seul mode, ou tous (en payant le coût d'intrication).
   // Kaya's Guile : « Choose two — … Entwine {3} » : le nombre habituel de modes, ou tous.
   if (spec.entwine && chosen.length > spec.max && chosen.length !== spec.list.length) throw new ActionError(spec.max === 1 ? "Intrication : choisis un seul mode, ou tous les modes." : `Intrication : choisis ${plural(spec.max, "mode")}, ou tous les modes.`);
-  if (chosen.length < Math.max(1, spec.min) || chosen.length > max || chosen.some((i) => !Number.isInteger(i) || i < 0 || i >= spec.list.length)) {
-    throw new ActionError(spec.min === max ? `Choisis ${plural(spec.min, "mode")}.` : `Choisis entre ${Math.max(1, spec.min)} et ${max} modes.`);
+  const min = spec.aucun ? 0 : Math.max(1, spec.min);
+  if (chosen.length < min || chosen.length > max || chosen.some((i) => !Number.isInteger(i) || i < 0 || i >= spec.list.length)) {
+    throw new ActionError(spec.min === max ? `Choisis ${plural(spec.min, "mode")}.` : `Choisis entre ${min} et ${max} modes.`);
   }
   return chosen;
 }
@@ -337,6 +338,27 @@ export function exileResolvedAdventure(g: GameState, card: CardInstance, before?
 }
 
 
+/** « If you do, it becomes plotted », « … with three time counters on it » : la carte vient d'être exilée au lieu d'aller au cimetière. */
+function apresExilEnSeResolvant(g: GameState, carte: CardInstance, puis: NonNullable<CardInstance["exileOnResolvePuis"]>): void {
+  if (puis.marqueurs) {
+    addCounters(g, carte, puis.marqueurs.kind, puis.marqueurs.n);
+    log(g, null, `${cardName(g, carte)} reçoit ${plural(puis.marqueurs.n, "marqueur", "marqueurs")} ${counterLabel(puis.marqueurs.kind)}.`);
+  }
+  // 702.62a : la suspension (imprimée, ou gagnée ainsi) agit tant que la carte exilée a des marqueurs « temps ».
+  if (puis.suspension) {
+    const suspendue = editCardOf(g, carte);
+    if (!hasSuspend(g, suspendue)) suspendue.gainsSuspend = true;
+    suspendue.suspended = true;
+  }
+  if (puis.complot) {
+    // 702.170d : son propriétaire pourra la lancer sans payer, en rythme de rituel, lors d'un prochain tour.
+    editCardOf(g, carte).castPermission = { free: true, turn: g.turn.number, plotted: true, reason: "complot" };
+    log(g, null, `${cardName(g, carte)} est complotée : ${g.players[carte.ownerId]!.name} pourra la lancer gratuitement lors d'un prochain tour.`);
+    emit(g, { type: "action", action: "complote", playerId: carte.ownerId, cardId: carte.instanceId });
+  }
+}
+
+
 /** Un éphémère ou un rituel résolu va au cimetière, ou en exil avec le rebond ou l'aventure. */
 export function finishSpell(g: GameState, card: CardInstance): void {
   // 724.1b : le sort qui termine le tour est exilé avec le reste de la pile (`terminerLeTour`).
@@ -356,11 +378,13 @@ export function finishSpell(g: GameState, card: CardInstance): void {
     if (pick === "lien") {
       const name = cardName(g, card);
       const retour = card.exileOnResolveRetour;
+      const puis = card.exileOnResolvePuis;
       const exiled = moveCardTo(g, card.instanceId, "exile", "top");
       delete exiled.exileOnResolveWith;
       if (exiled.zone === "exile") {
         exiled.exiledWith = holder;
         log(g, null, `${name} est exilé(e) avec ${holderName} au lieu d'aller au cimetière.`);
+        if (puis) apresExilEnSeResolvant(g, exiled, puis);
         if (retour) addDelayedAction(g, { action: "returnHand", cardIds: [exiled.instanceId], controllerId: retour, player: "any" });
       }
       return;

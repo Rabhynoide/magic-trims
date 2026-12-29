@@ -49,6 +49,8 @@ export function lancerGratuit(c: EffectContext, effect: CastFree): void {
     if (effect.reveal) log(g, null, `${caster.name} révèle ${pool.length > 0 ? pool.map((id) => cardName(g, g.cards[id]!)).join(", ") : "aucune carte"} (${sourceName}).`);
     else log(g, null, `${caster.name} regarde ${plural(pool.length, "carte")} du dessus de sa bibliothèque (${sourceName}).`);
   }
+  // Rashmi and Ragavan : « If you don't cast it this way, you may cast it this turn » : la suite est exécutée après coup, elle garde ses cartes.
+  if (effect.ifNotCast?.some((e) => e.type === "playExiledThisTurn")) effect = { ...effect, ifNotCast: effect.ifNotCast.map((e) => (e.type === "playExiledThisTurn" ? { ...e, cartes: [...pool] } : e)) };
   const convient = filtreCartes(c, effect.filter);
   const terrains = !!effect.play && peutJouerTerrain(g, caster.id);
   const ok = (id: CardInstanceId) => {

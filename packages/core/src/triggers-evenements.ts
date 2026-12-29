@@ -19,6 +19,8 @@ import { lireAssaut, lotsDAssaut, type Assaut } from "./evenement-assaut.js";
 import { areTeammates } from "./modes.js";
 import { cardTypeLine, isRingBearer, parseStaticCondition } from "./statics.js";
 import { needsBattlefield, parseSubject, precisionsTiennent, type ConditionPieces } from "./trigger-pieces.js";
+import { parseCastFilter } from "./triggers-lancer.js";
+import { memeNomQue, nomsDeCarte } from "./statics-noms.js";
 import type { TriggerCondition, TriggerEvent, Whose } from "./triggers-types.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId, StackAbility, Zone } from "./types.js";
 import { NUMBER_WORDS } from "./text.js";
@@ -67,7 +69,7 @@ export type Evenement =
   /** Zellix : « a player mills one or more creature cards ». */
   | { ev: "meule"; par: Whose; carte?: PermanentFilter }
   /** Runic Armasaur : « an opponent activates an ability of a creature or land that isn't a mana ability » (605.5a : seules celles-là émettent l'événement). */
-  | { ev: "active"; par: Whose; source?: PermanentFilter; genre?: "exhaust" | "boast" | "outlast"; soi?: true; loyaute?: string; cible?: { creature: true; joueur: true } }
+  | { ev: "active"; par: Whose; source?: PermanentFilter; genre?: "exhaust" | "boast" | "outlast"; soi?: true; /** Neerdiv : « an ability of a card in your graveyard ». */ cimetiere?: true; /** Kai Winn : « of a source with the chosen name ». */ nomChoisi?: true; loyaute?: string; cible?: { creature: true; joueur: true } }
   /** Brood Keeper : « an Aura becomes attached to ~ » ; Siona : « an Aura you control becomes attached to a creature you control ». */
   | { ev: "attache"; aura: Objet; hote: Objet }
   /** Arthur, Marigold Knight : « ~ and at least one other creature attack » ; Merry : « you attack with ~ and another legendary creature ». */
@@ -156,6 +158,16 @@ export function lireEvenement(t: string, lire: (t: string) => TriggerCondition |
     if (etat?.kind === "count" || (etat?.kind === "not" && etat.cond.kind === "count")) return { on: "stateHolds", condition: etat };
   }
   // Erayo, Soratami Ascendant : « Whenever the fourth spell of a turn is cast » (tous joueurs confondus).
+  // Nullstone Gargoyle : « the first noncreature spell of a turn is cast ».
+  if ((m = /^the first (noncreature|creature|artifact|instant|sorcery) spell of a turn is cast$/i.exec(t))) {
+    const filtre = parseCastFilter(`a ${m[1]!} spell`);
+    return filtre && { on: "cast", whose: "any", ...filtre, rangDuTour: 1 };
+  }
+  // Sentinel Tower : « an instant or sorcery spell is cast » (« during your turn » : pièce commune).
+  if ((m = /^(an? .*spell) is cast$/i.exec(t))) {
+    const filtre = parseCastFilter(m[1]!);
+    return filtre && { on: "cast", whose: "any", ...filtre };
+  }
   if ((m = /^the (second|third|fourth|fifth) spell of a turn is cast$/i.exec(t))) return { on: "cast", whose: "any", types: [], notTypes: [], rangDuTour: { second: 2, third: 3, fourth: 4, fifth: 5 }[m[1]!.toLowerCase()]! };
   // Student of Elements : « When ~ has flying, flip it. »
   if (/^~ has flying$/i.test(t)) {
@@ -343,6 +355,8 @@ function lireActivation(t: string): TriggerCondition | null {
     let n: RegExpExecArray | null;
     if ((n = /^(exhaust|boast) ability(?: that isn't a mana ability)?$/i.exec(quoi))) return evt({ ev: "active", par, genre: n[1]!.toLowerCase() as "exhaust" | "boast" });
     if ((n = /^loyalty ability of an? ([A-Z][a-z]+) planeswalker$/.exec(quoi))) return evt({ ev: "active", par, loyaute: n[1]! });
+    if (/^ability of a card in your graveyard$/i.test(quoi) && par === "you") return evt({ ev: "active", par, cimetiere: true });
+    if (/^ability of a source with the chosen name$/i.test(quoi)) return evt({ ev: "active", par, nomChoisi: true });
     if (/^ability that isn't a mana ability$/i.test(quoi)) return evt({ ev: "active", par });
     if (/^ability that targets a creature or player$/i.test(quoi)) return evt({ ev: "active", par, cible: { creature: true, joueur: true } });
     if ((n = /^ability of an? (.+?)(?: on the battlefield| that isn't a mana ability)$/i.exec(quoi))) {
@@ -464,6 +478,8 @@ export function evenementTient(g: GameState, c: Condition, event: TriggerEvent, 
       if (event.type !== "activated" || !joueurOk(g, q.par, moi, event.playerId)) return false;
       if (q.genre && event.genre !== q.genre) return false;
       if (q.soi && event.sourceId !== source.instanceId) return false;
+      if (q.cimetiere && !event.duCimetiere) return false;
+      if (q.nomChoisi && !(g.cards[event.sourceId] && nomsDeCarte(g, g.cards[event.sourceId]!).some((n) => memeNomQue(n, g.cards[source.instanceId]?.chosenType)))) return false;
       if (q.loyaute && !(event.loyalty && new RegExp(`\\bPlaneswalker\\b.*—.*\\b${q.loyaute}\\b`).test(event.typeLine))) return false;
       if (q.source && !permanentMatches({ typeLine: event.typeLine, controllerId: event.playerId, tapped: false, attacking: false, blocking: false }, q.source, moi)) return false;
       if (q.cible) {

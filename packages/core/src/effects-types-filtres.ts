@@ -32,6 +32,10 @@ export interface GraveyardFilter {
   maxManaValueSelfPower?: boolean;
   /** Scrap Trawler : « with lesser mana value » : valeur de mana inférieure à celle de l'objet de l'événement (dernière information connue). */
   lesserThanEvent?: boolean;
+  /** Harness the Storm : « with the same name as that spell » (201.2a : le sort de l'événement). */
+  memeNomQueLeSort?: true;
+  /** Gale : « of the other type » : un éphémère si le sort de l'événement est un rituel, un rituel si c'est un éphémère. */
+  autreTypeQueLeSort?: true;
   /** Liliana, Defiant Necromancer : « with mana value X » (le X payé pour la capacité, 107.3m). */
   manaValueX?: boolean;
   /** Stir the Grave : « with mana value X or less » ; Fiendish Panda : « less than or equal to ~'s power » (évalué au ciblage et à la résolution). */
@@ -381,6 +385,8 @@ export interface PermanentFilter {
   damagedThisTurn?: boolean;
   /** Admiral Beckett Brass : « controlled by a player who was dealt combat damage by three or more Pirates this turn » (`PlayerState.combatDamagedBy`). */
   controllerCombatDamagedBy?: { subtype: string; min: number };
+  /** Joyful Stormsculptor : « each battle they protect » : une bataille dont le protecteur est un adversaire (310.8). */
+  protegeeParAdversaire?: true;
   /** Forge of Heroes : « target commander that entered this turn » (un commandant ; arrivé sur le champ de bataille ce tour) ; `false` : « noncommander » (pas un commandant). */
   commander?: boolean;
   enteredThisTurn?: boolean;

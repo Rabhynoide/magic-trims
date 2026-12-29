@@ -56,7 +56,7 @@ export function applyEnPlusEffect(c: EffectContext, effect: Effect): boolean {
   if (forme.base) {
     const { base } = forme;
     const valeur = (v: ValeurDeBase) => (v === "quantité" ? c.amountOf(effect.xDe ?? 0) : v === "X" ? c.x : v);
-    if ("compte" in base) ajoute("7b", { kind: "basePT", compte: base.compte });
+    if ("compte" in base) ajoute("7b", { kind: "basePT", compte: base.compte, ...(base.forceSeule ? { forceSeule: true } : {}) });
     else {
       const [power, toughness] = [valeur(base.power), valeur(base.toughness)];
       ajoute("7b", { kind: "basePT", power, toughness });
