@@ -4,13 +4,13 @@
  * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : inverser force et endurance, « becomes a N/N … creature », force et endurance de base, prolifération multiple, marqueurs déplacés ou retirés.
  * Effets produits : `switchPT`, `grantAll`, `pumpSelf`, `damageAttacked`, `token`, `animate`, `draw`, `proliferate`, `revealUntil`, `untapThisWay`, `eachPlayerTokenExiledPower`, `moveAllCounters`, `removeAllCounters`, `counterChosen`, `untapChosen`, `chooseParity`, `bounceAll`, `life`, `namedToken`, `setBasePT`.
  */
-import { amount, COLORS, NUM, parsePermanentFilter, permanentLabel, playerTarget } from "../effects-filters.js";
+import { amount, COLORS, parsePermanentFilter, permanentLabel, playerTarget } from "../effects-filters.js";
 import { parseToken } from "../effects-helpers.js";
 import { parsePumpSentence } from "../effects-pump.js";
 import { knownKeyword } from "../effects-support.js";
 import { quantityOf } from "../effects-variable.js";
 import { parseSpellEffects } from "../effects.js";
-import { ATTACKS_EACH_COMBAT, CANT_BE_BLOCKED, NUMBER_WORDS, keywordList } from "../text.js";
+import { ATTACKS_EACH_COMBAT, CANT_BE_BLOCKED, NUMBER_WORDS, keywordList, NUM } from "../text.js";
 import type { Lecture } from "./contexte.js";
 import { RE_JUSQU_A_LA_FIN_DU_TOUR_VIRGULE } from "../motifs-phrases.js";
 
@@ -536,8 +536,8 @@ export function lireAnimation(c: Lecture): boolean {
     }
   }
   // Zimone's Hypothesis : « You may put a +1/+1 counter on a creature. » (aucune cible : choisie à la résolution).
-  if ((m = /^(you may )?put an? (\+1\/\+1|-1\/-1) counter on an? (creature|creature you control|permanent you control|artifact or creature you control)$/i.exec(s)) && parsePermanentFilter(m[3]!)) {
-    result.effects.push({ type: "counterChosen", filter: parsePermanentFilter(m[3]!)!, kind: m[2]!, count: 1, ...(m[1] ? { optional: true } : {}) });
+  if ((m = /^(you may )?put an? (\+1\/\+1|-1\/-1) counter on an? (creature|creature you control|permanent you control|artifact or creature you control)$/i.exec(s) ?? /^(you may )?put an? (vigilance|flying|trample|lifelink|deathtouch|haste|reach|menace|indestructible|hexproof|first strike|double strike) counter on an? (creature you control)$/i.exec(s)) && parsePermanentFilter(m[3]!)) {
+    result.effects.push({ type: "counterChosen", filter: parsePermanentFilter(m[3]!)!, kind: m[2]!.toLowerCase(), count: 1, ...(m[1] ? { optional: true } : {}) });
     return true;
   }
   // Zimone's Hypothesis : « Then choose odd or even. Return each creature with power of the chosen quality to its owner's hand. »

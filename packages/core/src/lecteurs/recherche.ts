@@ -5,13 +5,13 @@
  * Effets produits : `discardHandDraw`, `search`, `shuffle`, `playExiledThisTurn`, `playExiledFree`, `putExiledLand`, `castExiledPerType`, `turnFaceUpChoose`, `revealFaceDown`, `skipNextUntap`, `noActivationsTurn`, `returnEventCard`, `landToken`, `selfToLibrary`, `searchEachBasic`, `coinFlipDamage`, `life`.
  */
 import { manaOptionsDetailed } from "../mana.js";
-import { amount, CARD_TYPE_LIST, cardTypeList, COLORS, NUM, parsePermanentFilter, playerTarget } from "../effects-filters.js";
+import { amount, CARD_TYPE_LIST, cardTypeList, COLORS, parsePermanentFilter, playerTarget } from "../effects-filters.js";
 import type { Effect, PermanentFilter, Who } from "../effects-types.js";
 import { quantityOf } from "../effects-variable.js";
 import { parseSpellEffects } from "../effects.js";
 import { isCreatureSubtype } from "../statics.js";
 import type { Lecture } from "./contexte.js";
-import { CANT_ACTIVATE, CANT_ATTACK, CANT_BLOCK, NUMBER_WORDS } from "../text.js";
+import { CANT_ACTIVATE, CANT_ATTACK, CANT_BLOCK, NUMBER_WORDS, NUM } from "../text.js";
 
 /** Recherche dans la bibliothèque et mélange : « search your library for … », tuteurs de terrains de base, « then shuffle », jouer la carte exilée, manifestations et retours d'événement. */
 export function lireRecherche(c: Lecture): boolean {

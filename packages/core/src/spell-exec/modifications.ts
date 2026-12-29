@@ -648,13 +648,14 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       const equipment = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
       const c = card(effect.target);
       if (!c || !equipment || c.zone !== "battlefield" || equipment.zone !== "battlefield") break;
-      const before = equipment.attachedTo;
-      equipment.attachedTo = c.instanceId;
-      emitAttache(g, equipment);
-      emitUnattached(g, equipment, before);
-      equipment.timestamp = nextTimestamp(g);
-      log(g, null, `${cardName(g, equipment)} est attaché(e) à ${cardName(g, c)}.`);
-      noteAttached(g, equipment);
+      const eq = editCardOf(g, equipment);
+      const before = eq.attachedTo;
+      eq.attachedTo = c.instanceId;
+      emitAttache(g, eq);
+      emitUnattached(g, eq, before);
+      eq.timestamp = nextTimestamp(g);
+      log(g, null, `${cardName(g, eq)} est attaché(e) à ${cardName(g, c)}.`);
+      noteAttached(g, eq);
       break;
     }
     case "attachEvent":

@@ -8,7 +8,7 @@ import { cardTypeLine, doesntUntap, limitesDeDegagement, matchesFilter, untapDur
 import { endCombatEffects, endEffectsUntilTurnOf, endEffectsUntilUpkeepOf, endTurnEffects } from "./layers.js";
 import { canAttack, canBlock, hasKeyword } from "./combat.js";
 import { type TurnStep } from "./turn.js";
-import { type GameState, type PhaseSautable, type PlayerId } from "./types.js";
+import { type DamagePrevention, type GameState, type PhaseSautable, type PlayerId } from "./types.js";
 import { NOM_PHASE, etapeSauteeParStatique, sauteMaintenant, sautsAuDebutDuTour } from "./sauts.js";
 import { activeNames, cardName, drawCards, log, names, setDayNight, skipsFirstDraw } from "./reducer-divers.js";
 import { activePlayers } from "./reducer-verification.js";
@@ -39,6 +39,10 @@ function endTableEffectsUntilTurnOf(g: GameState, active: PlayerId[]): void {
     if (g.playerBans.length === 0) delete g.playerBans;
   }
   avancerInterdictions(g, active);
+  if (g.damageRedirects?.some((r) => r.jusquAuTourDe)) {
+    g.damageRedirects = g.damageRedirects.filter((r) => !r.jusquAuTourDe || !active.includes(r.jusquAuTourDe));
+    if (g.damageRedirects.length === 0) delete g.damageRedirects;
+  }
   if (g.obligationsAttaque) {
     g.obligationsAttaque = g.obligationsAttaque.filter((o) => !active.includes(o.jusqua));
     if (g.obligationsAttaque.length === 0) delete g.obligationsAttaque;
@@ -310,7 +314,6 @@ export function enterStep(g: GameState, step: TurnStep): void {
         const mis = avecPoseur(p.id, () => addCounters(g, card, "lore", 1), true);
         if (mis === 0) continue;
         log(g, null, `${cardName(g, liveCard(g, card))} reçoit ${mis > 1 ? `${mis} marqueurs` : "un marqueur"} de savoir (${from + mis}).`);
-        emit(g, { type: "lore", cardId: id, from, to: from + mis });
       }
     }
   }
@@ -473,7 +476,9 @@ export function enterStep(g: GameState, step: TurnStep): void {
         if (card.animated && !card.animated.forever && !card.animated.untilTurnOf) delete card.animated;
       }
       // 514.2 : les préventions « jusqu'à la fin du tour » prennent fin ; celles « until your next turn » restent (`endEffectsUntilTurnOf`).
-      if (g.damagePreventions?.some((p) => p.untilTurnOf)) g.damagePreventions = g.damagePreventions.filter((p) => p.untilTurnOf);
+      // « For as long as ~ remains on the battlefield » : tant que l'objet est là.
+      const dure = (p: DamagePrevention) => !!p.untilTurnOf || !!p.tantQueReste?.every((x) => g.cards[x.id]?.zone === "battlefield" && (g.cards[x.id]!.moves ?? 0) === x.moves);
+      if (g.damagePreventions?.some(dure)) g.damagePreventions = g.damagePreventions.filter(dure);
       else delete g.damagePreventions;
       if (g.damageModifiers?.some((d) => d.untilTurnOf)) g.damageModifiers = g.damageModifiers.filter((d) => d.untilTurnOf);
       else delete g.damageModifiers;
@@ -484,7 +489,8 @@ export function enterStep(g: GameState, step: TurnStep): void {
       delete g.detruitesAuLieu;
       delete g.damageUnpreventableTurn;
       delete g.sansRegleLegendesTour;
-      delete g.damageRedirects;
+      g.damageRedirects = g.damageRedirects?.filter((r) => r.jusquAuTourDe);
+      if (!g.damageRedirects?.length) delete g.damageRedirects;
       // Fin des effets « jusqu'à la fin du tour » (514.2), contrôle compris (Dihada −11) : le contrôleur est recalculé.
       endTurnEffects(g);
       syncControl(g);

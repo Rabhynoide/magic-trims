@@ -170,9 +170,10 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
         const p = base();
         withTo(p);
         withBy(p);
+        if (effect.tantQue) p.tantQueReste = [selfId, ...(p.byCardIds ?? [])].map((id) => ({ id, moves: g.cards[id]?.moves ?? 0 }));
         list.push(p);
       }
-      log(g, null, `${sourceName} : ${next !== undefined ? `les ${next} prochaine${next > 1 ? "s" : ""} blessure${next > 1 ? "s" : ""}` : `les blessures${effect.combat ? " de combat" : effect.noncombat ? " hors combat" : ""}`} concernée${next !== undefined && next > 1 ? "s" : ""} ${next !== undefined ? "seront prévenues" : "sont prévenues"} ${effect.duration === "untilYourNextTurn" ? `jusqu'au prochain tour de ${caster.name}` : effect.duration === "endOfCombat" ? "jusqu'à la fin du combat" : "jusqu'à la fin du tour"}.`);
+      log(g, null, `${sourceName} : ${next !== undefined ? `les ${next} prochaine${next > 1 ? "s" : ""} blessure${next > 1 ? "s" : ""}` : `les blessures${effect.combat ? " de combat" : effect.noncombat ? " hors combat" : ""}`} concernée${next !== undefined && next > 1 ? "s" : ""} ${next !== undefined ? "seront prévenues" : "sont prévenues"} ${effect.duration === "untilYourNextTurn" ? `jusqu'au prochain tour de ${caster.name}` : effect.duration === "endOfCombat" ? "jusqu'à la fin du combat" : effect.tantQue ? `tant que ${sourceName} reste sur le champ de bataille` : "jusqu'à la fin du tour"}.`);
       break;
     }
     case "preventDivided": {

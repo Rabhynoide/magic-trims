@@ -318,6 +318,12 @@ export function miracleCostFor(g: GameState, card: CardInstance): string | null 
 /** Un coût alternatif donné à un sort par un permanent (118.9) ; `mana` et `energy` : ce qu'il faut payer. */
 export interface CoutDonne { source: CardInstance; cost: "free" | "lifeForMv" | "mana" | "energy"; mana?: string; energy?: number }
 
+/** Ce sort est-il « the next red or green creature spell you cast this turn » (`prochainSortGratuit`) ? */
+export function sortOffert(g: GameState, playerId: PlayerId, typeLine: string, colors: string[]): boolean {
+  const offert = g.players[playerId]?.prochainSortGratuit;
+  return offert?.turn === g.turn.number && new RegExp(`\\b${offert.type}\\b`, "i").test(typeLine) && offert.colors.some((c) => colors.includes(c));
+}
+
 /**
  * Les coûts alternatifs que les permanents d'un joueur donnent à un sort qu'il lance (118.9) : sans payer son coût de mana
  * (Omniscience), ou en payant des PV égaux à sa valeur de mana (Demon of Fate's Design). « Once during each of your turns » :
@@ -330,6 +336,9 @@ export function grantedAltCosts(g: GameState, playerId: PlayerId, card: CardInst
   // Marshland Bloodcaster : « the next spell you cast this turn » : la permission vient d'une capacité, pas d'un permanent présent.
   const prochain = g.players[playerId]?.prochainSortEnPv;
   if (prochain?.turn === g.turn.number && g.cards[prochain.sourceId]) out.push({ source: g.cards[prochain.sourceId]!, cost: "lifeForMv" });
+  // World War Hulk : le prochain sort de créature rouge ou vert, sans payer son coût de mana.
+  const offert = g.players[playerId]?.prochainSortGratuit;
+  if (offert && g.cards[offert.sourceId] && sortOffert(g, playerId, typeLine, g.cardData[card.cardId]?.colors ?? [])) out.push({ source: g.cards[offert.sourceId]!, cost: "free" });
   for (const id of g.players[playerId]?.zones.battlefield ?? []) {
     const source = g.cards[id]!;
     for (const st of staticsOf(g, source)) {

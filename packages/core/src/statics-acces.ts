@@ -150,6 +150,24 @@ function statiquesDonnes(g: GameState, card: CardInstance): StaticAbility[] {
 const AUCUN: StaticAbility[] = [];
 
 /**
+ * Les capacités de seigneur (« Creatures you control have … ») données à ce permanent entre guillemets par un effet : elles jouent dans les couches comme
+ * une capacité imprimée, avec l'horodatage de l'effet qui les donne (613.7 ; Roar of the Fifth People).
+ */
+export function seigneursDonnes(g: GameState, card: CardInstance): { statique: StaticAbility; timestamp: number }[] {
+  const effets = effetsDeCapacite(g);
+  if (effets.length === 0) return AUCUN_SEIGNEUR;
+  let out = AUCUN_SEIGNEUR;
+  for (const e of effets) {
+    if (e.mod.kind !== "ability" || !e.affected.includes(card.instanceId)) continue;
+    const lus = parseStatics(e.mod.text, "~").filter((s) => s.kind === "anthem");
+    if (lus.length === 0 || g.continuousEffects!.some((x) => x.mod.kind === "loseAllAbilities" && x.timestamp > e.timestamp && x.affected.includes(card.instanceId))) continue;
+    out = [...out, ...lus.map((statique) => ({ statique, timestamp: e.timestamp }))];
+  }
+  return out;
+}
+const AUCUN_SEIGNEUR: { statique: StaticAbility; timestamp: number }[] = [];
+
+/**
  * Les effets en cours qui donnent une capacité, triés une fois par liste d'effets et non une fois par permanent (#848). La liste d'effets
  * n'est modifiée en place que par ajout (`addContinuousEffect`) : même liste et même longueur, mêmes effets.
  */

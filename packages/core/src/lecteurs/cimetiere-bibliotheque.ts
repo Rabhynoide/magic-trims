@@ -6,11 +6,11 @@
  */
 import { lisibleAvantEffets } from "../effects-quantities.js";
 import { quantityOf } from "../effects-variable.js";
-import { amount, CARD_TYPE_LIST, cardTypeList, escapeRe, NUM, parseDigPicks, parsePermanentFilter, permanentLabel } from "../effects-filters.js";
+import { amount, CARD_TYPE_LIST, cardTypeList, escapeRe, parseDigPicks, parsePermanentFilter, permanentLabel } from "../effects-filters.js";
 import { parseCopyExcept, parseToken } from "../effects-helpers.js";
 import { type Amount, type Effect, type GraveyardFilter, graveyardLabel, parseGraveyardTarget } from "../effects-types.js";
 import { parseFlashClasses, parseGraveyardReplace } from "../statics.js";
-import { OPPONENT_UNTARGETABLE } from "../text.js";
+import { OPPONENT_UNTARGETABLE, NUM } from "../text.js";
 import type { Lecture } from "./contexte.js";
 import { RE_METTRE_CETTE_CARTE_SUR_LE_CHAMP } from "../motifs-phrases.js";
 
@@ -52,8 +52,8 @@ export function lireCimetiereBibliotheque(c: Lecture): boolean {
   }
   // King Narfi's Betrayal : « Each player mills four cards. Then you may exile a creature or planeswalker card from each graveyard. »
   // (choix à la résolution, au plus une carte par cimetière ; liée à la source pour « cards exiled with this Saga », 607.2a).
-  if ((m = /^(?:then )?you may exile an? ((?:creature|artifact|enchantment|land|planeswalker|instant|sorcery)(?:(?:,| or|, or) (?:creature|artifact|enchantment|land|planeswalker|instant|sorcery))*) card from each graveyard$/i.exec(s))) {
-    result.effects.push({ type: "exileFromEachGraveyardChoose", types: m[1]!.toLowerCase().split(/,? or |, /).filter(Boolean) });
+  if ((m = /^(?:then )?(you may )?exile an? ((?:creature|artifact|enchantment|land|planeswalker|instant|sorcery)(?:(?:,| or|, or) (?:creature|artifact|enchantment|land|planeswalker|instant|sorcery))*) card from each graveyard$/i.exec(s))) {
+    result.effects.push({ type: "exileFromEachGraveyardChoose", types: m[2]!.toLowerCase().split(/,? or |, /).filter(Boolean), ...(m[1] ? {} : { toutes: true as const }) });
     return true;
   }
   // Shadow Kin : « Each player mills three cards. You may exile a creature card from among the cards milled this way. If you do, this creature

@@ -60,7 +60,7 @@ export type EffectPart7 =
   /** Power Pack : « exile target … card from your graveyard chosen at random ». */
   | { type: "exileGraveyardCard"; target: number; /** Hour of Eternity : « Exile X target creature cards from your graveyard » : toutes les cibles à partir de `target` (spécification `anyNumber`). */ all?: boolean }
   /** King Narfi's Betrayal : « you may exile a creature or planeswalker card from each graveyard » (choix à la résolution, au plus une par cimetière, liée à la source). */
-  | { type: "exileFromEachGraveyardChoose"; types: string[] }
+  | { type: "exileFromEachGraveyardChoose"; types: string[]; /** Esper Valigarmanda : sans « you may » : une carte de chaque cimetière qui en a. */ toutes?: true }
   /** Shadow Kin : « You may exile a creature card from among the cards milled this way. If you do, this creature becomes a copy of that card, except it has this ability. » (choix à la résolution parmi les cartes meulées par l'effet d'avant ; la copie n'a lieu que si la carte est exilée). */
   | { type: "exileMilledBecomeCopy"; types: string[]; except?: CopyExcept }
   /** King Narfi's Betrayal : « Until end of turn, you may cast spells from among cards exiled with this Saga » (607.2a). */

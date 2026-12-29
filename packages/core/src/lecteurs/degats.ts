@@ -4,11 +4,11 @@
  * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : « deals N damage to … », blessures réparties, à chaque créature ou joueur, au contrôleur, blessures égales à une quantité.
  * Effets produits : `damageCreaturesOf`, `damageGroup`, `damage`, `damageSelf`, `countersDivided`, `damageDivided`, `life`.
  */
-import { amount, NUM, parsePermanentFilter, permanentLabel, playerTarget, quantiteDeSeuil } from "../effects-filters.js";
+import { amount, parsePermanentFilter, permanentLabel, playerTarget, quantiteDeSeuil } from "../effects-filters.js";
 import { quantityOf } from "../effects-variable.js";
 import { damageTarget, parseDamageGroup } from "../effects-helpers.js";
 import type { Amount, Effect, PermanentFilter, Who } from "../effects-types.js";
-import { NUMBER_WORDS } from "../text.js";
+import { NUMBER_WORDS, NUM } from "../text.js";
 import type { DamageRecipient, Lecture } from "./contexte.js";
 
 /** « each [nonartifact, tapped] creature » d'un joueur désigné : rien à filtrer pour « creature » seul ; `null` si le groupe n'est pas fait de créatures. */

@@ -10,7 +10,7 @@ import { thresholdValue, isLegalTarget, targetSetError, specAt, cibleDuMot, rang
 import { parsePermanentFilter } from "./effects-filters.js";
 import { colorsOfCost, manaValueOfCost, sagaChapters } from "./triggers.js";
 import { coutSupplementaireEnX } from "./effects-helpers.js";
-import { typeLineHasCreatureType, hasReadAhead, spellTypeLineFor, everyCreatureTypeSpells, typesDonnesAuxSorts, cantGainLife, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, castZoneRestriction, castOnlyFromGraveyard, kickerInfo, topPlayOption, graveyardPlayOption, evokeOptions, type EvokeCost, chooseTypeOf, chooseOptionsOf, grantedAltCosts, grantedSpellKeywords, casualtyPower, keywordAltCost, warpCost, warpFromGraveyard, mutateTarget, costReductions, selfCostColored, consumeNextReductions, applyColoredReductions, optionalLifeCosts, selfCostReduction, striveExtraCost } from "./statics.js";
+import { typeLineHasCreatureType, hasReadAhead, spellTypeLineFor, everyCreatureTypeSpells, typesDonnesAuxSorts, cantGainLife, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, castZoneRestriction, castOnlyFromGraveyard, kickerInfo, topPlayOption, graveyardPlayOption, evokeOptions, type EvokeCost, chooseTypeOf, chooseOptionsOf, grantedAltCosts, sortOffert, grantedSpellKeywords, casualtyPower, keywordAltCost, warpCost, warpFromGraveyard, mutateTarget, costReductions, selfCostColored, consumeNextReductions, applyColoredReductions, optionalLifeCosts, selfCostReduction, striveExtraCost } from "./statics.js";
 import { askReplacementChoice } from "./replacement.js";
 import { colorsOf, creatureStats, isCreature, objectInfo, sacrificedInfo } from "./combat.js";
 import { noteFait } from "./statics-conditions-tour.js";
@@ -1025,6 +1025,8 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     if (offTiming && selfFlash?.sacrifice) cast.sacrificeAtCleanup = true;
     if (tardisCascade) delete actor.nextSpellCascade;
     delete actor.prochainSortEnPv;
+    // Le prochain sort de cette sorte, payé ou non : l'offre ne vaut que pour lui.
+    if (sortOffert(g, actor.id, typeLine, faceData?.colors ?? data.colors)) delete actor.prochainSortGratuit;
     if (nextGrants.length > 0) delete actor.nextSpellGrants;
     if (incontrable >= 0) actor.sortsIncontrables = actor.sortsIncontrables!.filter((_, i) => i !== incontrable);
     if (spellGrants.length > 0) cast.spellGrants = spellGrants;

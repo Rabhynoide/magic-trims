@@ -4,12 +4,12 @@
  * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : « discard … », « if you do, draw that many », deux piles, rotation, mise hors phase, cascade, suspension, révélation répétée.
  * Effets produits : `discardPlayers`, `discardChoose`, `manaBonus`, `twoPiles`, `rotateControl`, `chooseKeepExileOthers`, `counterTweak`, `damageSharedType`, `phaseOut`, `phaseOutAll`, `destroyAll`, `nextSpellCascade`, `exileChosenOwn`, `token`, `exileAll`, `playersTurnShield`, `castFromHandFree`, `removeTimeSuspended`, `exileAllButBottom`, `revealTopSort`, `revealTopLoseLifeRepeat`, `lifeUnlessSacrificeOrDiscard`.
  */
-import { amount, escapeRe, NUM, parsePermanentFilter, playerTarget } from "../effects-filters.js";
+import { amount, escapeRe, parsePermanentFilter, playerTarget } from "../effects-filters.js";
 import type { Amount, Effect, PermanentFilter } from "../effects-types.js";
 import { parseSpellEffects } from "../effects.js";
 import { countOf } from "../effects-variable.js";
 import { parseChezJoueur } from "../statics-decomptes.js";
-import { NUMBER_WORDS } from "../text.js";
+import { NUMBER_WORDS, NUM } from "../text.js";
 import type { Lecture } from "./contexte.js";
 import { RE_CHOISIR_GAUCHE_OU_DROITE } from "../motifs-phrases.js";
 

@@ -4,12 +4,12 @@
  * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : « Spend this mana only … », « untap it / those creatures », « it gets … », conseils et votes secrets, « gets +X/+X ».
  * Effets produits : `namedRevealUntil`, `exileUntilKeepOrPair`, `mana`, `manaPer`, `manaRider`, `untapAll`, `untapTarget`, `untapSelf`, `pumpTarget`, `pumpBatch`, `counterBatch`, `vote`, `voteCreatureOutcome`, `voteDamage`, `draw`, `reflexive`.
  */
-import { amount, COUNTER_KIND_WORDS, escapeRe, NUM, parsePermanentFilter, permanentLabel } from "../effects-filters.js";
+import { amount, COUNTER_KIND_WORDS, escapeRe, parsePermanentFilter, permanentLabel } from "../effects-filters.js";
 import { KEYWORD_HELP, knownKeyword } from "../effects-support.js";
 import type { Amount, Effect } from "../effects-types.js";
 import { countOf, negate, quantityOf } from "../effects-variable.js";
 import { parseSpellEffects } from "../effects.js";
-import { CANT_ATTACK, CANT_BE_REGENERATED, CANT_BLOCK, keywordList } from "../text.js";
+import { CANT_ATTACK, CANT_BE_REGENERATED, CANT_BLOCK, keywordList, NUM } from "../text.js";
 import type { Lecture } from "./contexte.js";
 import { RE_EXILER_DESSUS_BIBLIOTHEQUE } from "../motifs-phrases.js";
 

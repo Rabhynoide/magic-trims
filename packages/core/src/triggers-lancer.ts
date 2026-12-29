@@ -66,6 +66,8 @@ export function parseCastFilter(text: string): CastFilter | null {
     else if ((m = / that's one or more colors$/i.exec(t))) f.minCouleurs = 1;
     // Mimics de Coucheciel (Riverfall Mimic) : « a spell that's both blue and red ».
     else if ((m = / that's both (white|blue|black|red|green) and (white|blue|black|red|green)$/i.exec(t))) f.toutesCouleurs = [COLOR_WORDS[m[1]!.toLowerCase()]!, COLOR_WORDS[m[2]!.toLowerCase()]!];
+    // Medomai's Prophecy : « a spell named X » (le nom choisi, écrit dans la capacité retardée).
+    else if ((m = / named ([A-Z][^"]*)$/.exec(t))) f.named = m[1]!;
     else if ((m = / from (?:your|their) library$/i.exec(t))) f.zone = "library";
     else if ((m = / (?:with|that has) the same name as a card in (?:your|their) graveyard$/i.exec(t))) f.memeNomCimetiere = true;
     else if ((m = / with mana value less than (?:~|this creature)'s power$/i.exec(t))) f.moinsQueForce = true;
@@ -205,11 +207,13 @@ function parseCastTargets(text: string): CastFilter["targets"] | null {
 /** Ce qui se lit sur l'objet lancé lui-même (kicker, mot-clé, aventure, cibles), pour le filtre et chacune de ses variantes. */
 export function castExtrasMatch(g: GameState, f: CastFilter, spellId: CardInstanceId, controllerId: PlayerId): boolean {
   if (f.anyOf && !f.anyOf.some((x) => castExtrasMatch(g, x, spellId, controllerId))) return false;
-  if (!f.kicked && !f.teamwork && !f.keyword && !f.adventure && !f.targets && !f.notOwned && !f.minPower && !f.commander && !f.memeNomCimetiere) return true;
+  if (!f.kicked && !f.teamwork && !f.keyword && !f.adventure && !f.targets && !f.notOwned && !f.minPower && !f.commander && !f.memeNomCimetiere && !f.named) return true;
   const spell = g.cards[spellId];
   const data = spell && g.cardData[spell.cardId];
   if (!spell || !data) return false;
   if (f.notOwned && spell.ownerId === controllerId) return false;
+  // 201.2a : le nom de la face lancée ; une carte double porte aussi ses deux noms (709.4b).
+  if (f.named && (data.faces?.[spell.faceIndex]?.name ?? data.name) !== f.named && data.name !== f.named) return false;
   if (f.kicked && !spell.kicked) return false;
   if (f.teamwork && !(spell.extraPaid && /^Teamwork \d/m.test(data.faces?.[spell.faceIndex]?.oracleText ?? data.oracleText))) return false;
   if (f.commander && !(spell.isCommander && spell.ownerId === controllerId)) return false;

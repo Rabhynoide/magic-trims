@@ -74,6 +74,8 @@ export interface EffectState {
   lost: number;
   // Ephemerate : « Exile target creature you control, then return it… » (la carte exilée par ce sort).
   lastExiled: { id: CardInstanceId; zone: Zone } | undefined;
+  /** La source que cette résolution vient d'exiler (« Exile ~, then return it to the battlefield »). */
+  sourceExilee?: CardInstanceId;
   // Fractured Identity : ses valeurs copiables et son contrôleur juste avant l'exil (dernières informations connues, 608.2h).
   lastExiledInfo: { values: { dataId: string; faceIndex: number }; controllerId: PlayerId; name: string } | undefined;
   exiledWithSource: boolean;

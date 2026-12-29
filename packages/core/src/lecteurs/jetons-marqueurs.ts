@@ -1,10 +1,11 @@
+import { NUM } from "../text.js";
 /**
  * Jetons, Rôles et marqueurs
  *
  * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : jetons Rôle, jetons copies, jetons nommés (Trésor, Indice…), jetons créatures et leurs suites, marqueurs sur une cible ou sur un groupe.
  * Effets produits : `roleToken`, `copyTarget`, `shieldCounter`, `namedToken`, `token`, `damage`, `counterTarget`, `counterAll`, `returnLinkedExile`.
  */
-import { amount, COLORS, COUNTER_KIND_WORDS, NUM, parsePermanentFilter, permanentLabel, playerTarget } from "../effects-filters.js";
+import { amount, COLORS, COUNTER_KIND_WORDS, parsePermanentFilter, permanentLabel, playerTarget } from "../effects-filters.js";
 import { lireJetonsCopies } from "./jetons-copies.js";
 import { counterKind, damageTarget, NAMED_TOKEN_RE, parseCopyExcept, parseToken, tokenGrant } from "../effects-helpers.js";
 import type { Effect } from "../effects-types.js";

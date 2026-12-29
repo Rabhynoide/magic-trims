@@ -91,7 +91,7 @@ export type EffectPart4 =
    * Siphon Insight, Gonti, Thief of Sanity : regarder les N cartes du dessus de la bibliothèque d'un joueur (`who` : cible ou joueur de l'événement),
    * en exiler une (face cachée si `faceDown` : seul celui qui l'exile la voit), le reste dessous (`randomOrder`) ou au cimetière ; suivi de `playExiledFree`.
    */
-  | { type: "lookTopExileOne"; who: Who; count: number; faceDown: boolean; rest: "bottom" | "graveyard"; randomOrder?: boolean }
+  | { type: "lookTopExileOne"; who: Who; count: number; faceDown: boolean; rest: "bottom" | "graveyard"; randomOrder?: boolean; /** The Dragon-Kami Reborn : « exile one of them face down with a hatching counter on it ». */ marqueur?: string }
   /** « You may play the exiled card this turn » / « You may play them this turn » : les cartes exilées par l'effet précédent, jouables ce tour. */
   /** `castOnly` : Ragavan, « Until end of turn, you may cast that card » (les terrains ne se jouent pas). */
   /** Tectonic Giant : « Exile the top two cards of your library. Choose one of them. » : le joueur choisit une des cartes exilées par l'effet précédent ; la suite (« you may play that card ») ne vise que celle-là. */

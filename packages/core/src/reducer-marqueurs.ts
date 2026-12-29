@@ -5,7 +5,7 @@ import { editCardOf, liveCard } from "./etat-copie.js";
 import { pairedPartner, playerCounterCount } from "./reducer-permanents.js";
 import { classLevelText, renameSelf } from "./text.js";
 import { parseToken, type AdditionalCost, type CopyExcept } from "./effects.js";
-import { abilitiesOf, abilitiesOfCard } from "./triggers.js";
+import { abilitiesOf, abilitiesOfCard, sagaChapters } from "./triggers.js";
 import { flashbackCompose, graveyardCounterCost, staticConditionHolds, countersForbiddenOn, playersCantGetCounters, flashbackCost, grantedFlashbackCost, grantedRetrace, harmonizeCost, disturbCost, escapeGranted, escapeCost, staticsOf, staticsOfKind, aftermathFace } from "./statics.js";
 import { withLayerScope } from "./layers.js";
 import { resolveReplacements, type Replacement } from "./replacement.js";
@@ -176,6 +176,8 @@ export function addCounters(g: GameState, card: CardInstance, kind: string, n: n
     const first = card.countersPutTurn !== g.turn.number;
     card.countersPutTurn = g.turn.number;
     emit(g, { type: "countersPut", cardId: card.instanceId, kind, amount: n, before, ...(first ? { first } : {}), ...(V.countersActor ? { by: V.countersActor } : {}) });
+    // 714.2b : quel que soit l'effet qui met les marqueurs (prolifération comprise), les chapitres franchis se déclenchent.
+    if (kind === "lore" && !card.faceDown && sagaChapters(g.cardData[card.cardId], card.faceIndex) > 0) emit(g, { type: "lore", cardId: card.instanceId, from: before, to: before + n });
   }
   return n;
 }

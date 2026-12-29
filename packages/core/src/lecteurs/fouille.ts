@@ -1,3 +1,4 @@
+import { NUM } from "../text.js";
 /**
  * Recherche dans la bibliothèque (701.23) : brique commune (qui cherche, où, quoi, puis ce que deviennent les cartes trouvées)
  *
@@ -7,7 +8,7 @@
  * - « [joueur] [may] search [zones] for [lots] [, reveal …] [, put …] [, shuffle] » (`topSearch`) ;
  * - « shuffle », « that player shuffles », « if you search your library this way, shuffle », « each player who searched … shuffles » (`topShuffle`).
  */
-import { amount, NUM, parsePermanentFilter, permanentLabel, playerTarget } from "../effects-filters.js";
+import { amount, parsePermanentFilter, permanentLabel, playerTarget } from "../effects-filters.js";
 import type { Amount, Effect, Who } from "../effects-types.js";
 import type { FiltreCarte, LotFouille, RefNom, ZoneFouille } from "../effects-types-effets-9.js";
 import { quantityOf } from "../effects-variable.js";

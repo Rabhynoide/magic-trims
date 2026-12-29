@@ -9,10 +9,10 @@
  *     from the command zone », « put a creature card exiled with ~ onto the battlefield » : une carte choisie sans cibler, à la résolution (608.2d).
  * Effets produits en propre : `gainPrecedents`, `deplacerCarte`, `retournerCible`.
  */
-import { amount, NUM, parsePermanentFilter, permanentLabel } from "../effects-filters.js";
+import { amount, parsePermanentFilter, permanentLabel } from "../effects-filters.js";
 import { knownKeyword } from "../effects-support.js";
 import type { Effect } from "../effects-types.js";
-import { keywordList } from "../text.js";
+import { keywordList, NUM } from "../text.js";
 import { parsePermanentAbilities } from "../triggers.js";
 import type { Lecture } from "./contexte.js";
 import { putHandFilter } from "./outils.js";

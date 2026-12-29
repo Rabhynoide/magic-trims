@@ -1,5 +1,6 @@
+import { NUM } from "../text.js";
 /** Aides de lecture des sorts partagées par `effects.ts` et les lecteurs (déplacées de `effects.ts`, issue #465). */
-import { amount, NUM, parsePermanentFilter } from "../effects-filters.js";
+import { amount, parsePermanentFilter } from "../effects-filters.js";
 import { parseSpellFilter, spellLabel } from "../effects-match.js";
 import type { Amount, Effect, PermanentFilter, SpellFilter, TargetSpec, VillainFacing } from "../effects-types.js";
 import { countOf, quantityOf } from "../effects-variable.js";

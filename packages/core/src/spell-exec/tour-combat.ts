@@ -342,6 +342,8 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
         discarded = (state.discardedThisWay ?? []).find((id) => g.cards[id] && (!effect.ifDiscarded!.type || new RegExp(`\\b${effect.ifDiscarded!.type}\\b`, "i").test(types(id))) && effect.ifDiscarded!.notTypes.every((t) => !new RegExp(`\\b${t}\\b`, "i").test(types(id))));
         if (!discarded) break;
       }
+      const jeton = effect.jetonNomme ? [...caster.zones.battlefield].reverse().find((id) => g.cards[id]!.isToken && cardName(g, g.cards[id]!) === effect.jetonNomme) : undefined;
+      if (effect.jetonNomme && !jeton) break;
       // 603.12 : la capacité réflexe est mise sur la pile maintenant ; son contrôleur choisit ses cibles à ce moment-là.
       const origin = ability ? g.cards[ability.sourceId] : source;
       const reflex = newInstance(g, source.cardId, source.controllerId, "stack");
@@ -356,7 +358,7 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
         faceIndex: source.faceIndex,
         reflexive: effect.effects,
         ...(effect.optional ? { reflexiveOptional: true } : {}),
-        ...(discarded ? { eventCardId: discarded } : ability?.eventCardId ? { eventCardId: ability.eventCardId } : {}),
+        ...(discarded ? { eventCardId: discarded } : jeton ? { eventCardId: jeton } : ability?.eventCardId ? { eventCardId: ability.eventCardId } : {}),
         ...(ability?.eventPlayerId ? { eventPlayerId: ability.eventPlayerId } : {}),
         ...(effect.revealedNonland ? { eventAmount: state.revealedNonlandMv } : effect.sacrificedThisWay ? { eventAmount: state.sacrificedCount ?? 0 } : ability?.eventAmount !== undefined ? { eventAmount: ability.eventAmount } : {}),
         ...(ability?.sacrificedStats ? { sacrificedStats: ability.sacrificedStats } : {}),

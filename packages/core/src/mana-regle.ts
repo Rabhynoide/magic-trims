@@ -25,6 +25,8 @@ export interface CoutPaye {
   xImprime?: boolean;
   /** Action spéciale : déverrouiller une porte de Salle (Smoky Lounge). */
   porte?: boolean;
+  /** Action spéciale : présager une carte (702.143a). */
+  presager?: boolean;
   /** Texte de la capacité activée (« Spend only black mana on X »). */
   texteCapacite?: string;
 }
@@ -45,6 +47,8 @@ export interface SortPayable {
   pasDepuis?: string;
   commandant?: true;
   kicke?: true;
+  /** Niko Defies Destiny : « spells that have foretell ». */
+  presage?: true;
 }
 
 export interface RegleMana {
@@ -53,6 +57,8 @@ export interface RegleMana {
   /** Capacités permises : toutes, ou celles d'une source d'un de ces types ; absent : aucune. */
   capacites?: true | string[];
   portes?: true;
+  /** « only to foretell cards » : l'action spéciale de présager (702.143a). */
+  presager?: true;
   /** Libellé français : « réservé : … ». */
   texte: string;
 }
@@ -120,6 +126,7 @@ export function lireRegleMana(phrase: string): RegleMana | null {
   if (/^this mana can't be spent to cast spells from your hand$/i.test(p)) return { sorts: [{ pasDepuis: "hand" }], capacites: true, portes: true, texte: "tout sauf des sorts lancés de ta main" };
   const m = /^spend (?:this|that) mana only to (.+)$/i.exec(p);
   if (!m) return null;
+  if (/^foretell cards or cast spells that have foretell$/i.test(m[1]!)) return { sorts: [{ presage: true }], presager: true, texte: "présager ou lancer des sorts avec présage" };
   const regle: RegleMana = { texte: "" };
   const textes: string[] = [];
   for (const morceau of m[1]!.split(/,? (?:or|and|and\/or) (?=(?:to )?(?:activate|unlock|cast) )/i)) {
@@ -155,6 +162,7 @@ const aUnMot = (typeLine: string, oracleText: string, mots: string[]) =>
 export function regleTient(r: RegleMana, paye: CoutPaye | undefined): boolean {
   if (!paye) return false;
   if (paye.porte) return !!r.portes;
+  if (paye.presager) return !!r.presager;
   if (paye.ability) return r.capacites === true || (!!r.capacites && aUnMot(paye.typeLine, paye.oracleText, r.capacites));
   return (r.sorts ?? []).some((s) => {
     if (s.mots && !aUnMot(paye.typeLine, paye.oracleText, s.mots)) return false;
@@ -167,6 +175,7 @@ export function regleTient(r: RegleMana, paye: CoutPaye | undefined): boolean {
     if (s.depuis && paye.depuis !== s.depuis) return false;
     if (s.pasDepuis && paye.depuis === s.pasDepuis) return false;
     if (s.commandant && !paye.commander) return false;
+    if (s.presage && !/^Foretell\b/m.test(paye.oracleText)) return false;
     return !s.kicke || !!paye.kicke;
   });
 }

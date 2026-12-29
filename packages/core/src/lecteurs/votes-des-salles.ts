@@ -8,11 +8,11 @@
  * `sacrificeNombre`, `defausseNombre`, `reprendreCartes`, `poserPermanents`, `revelerJusquaNombre`, `reanimerAvecMarqueurs`, `changerDePlan`,
  * `rollDie`, `porteDeSalle`, `marqueurPorteur`, `exilerCeSort`, `villainousChoice` (choix entre deux actions).
  */
-import { amount, NUM, parsePermanentFilter, permanentLabel, playerTarget } from "../effects-filters.js";
+import { amount, parsePermanentFilter, permanentLabel, playerTarget } from "../effects-filters.js";
 import type { Amount, Effect, Who } from "../effects-types.js";
 import { quantityOf } from "../effects-variable.js";
 import { parseSpellEffects } from "../effects.js";
-import { NUMBER_WORDS } from "../text.js";
+import { NUMBER_WORDS, NUM } from "../text.js";
 import type { Lecture } from "./contexte.js";
 
 const COULEURS = ["white", "blue", "black", "red", "green"];

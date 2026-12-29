@@ -522,6 +522,8 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
           if (moved.zone === "exile") moved.exiledWith = holder;
           log(g, null, `${caster.name} exile ${name} de sa main.`);
         }
+        if (chosen.length > 0) state.paid = state.optionalDone = true;
+        if (effect.thenDraw && chosen.length > 0) drawCards(g, caster, effect.thenDraw);
         break;
       }
       discardCards(g, chosen);
@@ -1274,7 +1276,8 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
           return !!d && (d.name === said || (d.faces ?? []).some((f) => f.name === said));
         };
         const fromHand = p.zones.hand.filter(nameOf);
-        const found = [...p.zones.graveyard.filter(nameOf), ...fromHand, ...p.zones.library.filter(nameOf)];
+        // « up to four cards » : d'abord celles que le joueur a déjà (main, cimetière) ; toutes portent le même nom.
+        const found = effect.max === undefined ? [...p.zones.graveyard.filter(nameOf), ...fromHand, ...p.zones.library.filter(nameOf)] : [...fromHand, ...p.zones.graveyard.filter(nameOf), ...p.zones.library.filter(nameOf)].slice(0, effect.max);
         for (const id of found) moveCardTo(g, id, "exile", "top");
         log(g, null, `${caster.name} exile ${plural(found.length, "carte")} nommée(s) « ${said} » du cimetière, de la main et de la bibliothèque de ${p.name} (${sourceName}).`);
         shuffleLibrary(g, p);
@@ -1706,6 +1709,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         if (ability && exiled.zone === "exile") exiled.exiledWith = ability.sourceId;
         if (effect.faceDown) exiled.revealedTo = [caster.id];
         else addRevealed(g, exiled, g.turnOrder);
+        if (effect.marqueur && exiled.zone === "exile") exiled.counters[effect.marqueur] = (exiled.counters[effect.marqueur] ?? 0) + 1;
         state.exiledThisWay.push(exiled.instanceId);
         const rest = looked.filter((id) => id !== pick);
         if (effect.rest === "graveyard") for (const id of rest) moveCardTo(g, id, "graveyard", "top");

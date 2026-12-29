@@ -1,3 +1,4 @@
+import { NUM } from "../text.js";
 /**
  * Ajout de mana que les lecteurs d'avant ne lisent pas : qui l'ajoute, combien, de quelles couleurs, à quel usage, jusqu'à quand.
  *
@@ -6,7 +7,7 @@
  * « … of the chosen color », et les phrases de suite « Spend this mana only … » (106.6), « you don't lose this mana … » (106.4).
  * Effets produits : `mana`, `manaPer`, `manaCombo`, avec `who`, `regle`, `persist`, `persistCombat`.
  */
-import { amount, NUM, playerTarget } from "../effects-filters.js";
+import { amount, playerTarget } from "../effects-filters.js";
 import type { Amount, Effect, Who } from "../effects-types.js";
 import { countOf, quantityOf } from "../effects-variable.js";
 import { parseSpellEffects } from "../effects.js";

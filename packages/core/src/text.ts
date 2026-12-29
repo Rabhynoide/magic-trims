@@ -59,7 +59,8 @@ function namesToTilde(oracleText: string, cardName: string): string {
 export function joinModes(oracleText: string): string {
   // Tables de dé (706.2) : « 1—9 | … » se rattache à la ligne qui lance le dé ; « 15+ | … » aussi, après une ligne de table de dé
   // (pas les paliers de station « 9+ | », 702.184). Comet, Stellar Pup : « 1 or 2 — … » (lignes liées au dé, sans barre).
-  return oracleText.replace(/\n\s*•/g, " •").replace(/\n(?=\d+(?:\s*[—–-]\s*\d+)? \| )/g, " ").replace(/\n(?=\d+(?: or \d+)? — )/g, " ").replace(/(\broll (?:a|an|one or more) d\d+[^\n]*? \d+(?:\s*[—–-]\s*\d+)? \| [^\n]*)\n(?=\d+\+ \| )/gi, "$1 ");
+  // Those Old Scientists : un rappel coupé par un retour à la ligne au milieu de sa phrase.
+  return oracleText.replace(/(\([^()\n]*[a-z,])\n(?=[a-z][^()\n]*\))/g, "$1 ").replace(/\n\s*•/g, " •").replace(/\n(?=\d+(?:\s*[—–-]\s*\d+)? \| )/g, " ").replace(/\n(?=\d+(?: or \d+)? — )/g, " ").replace(/(\broll (?:a|an|one or more) d\d+[^\n]*? \d+(?:\s*[—–-]\s*\d+)? \| [^\n]*)\n(?=\d+\+ \| )/gi, "$1 ");
 }
 
 export function oracleLines(oracleText: string): string[] {
@@ -458,3 +459,6 @@ export function capaciteNommantLEquipement(ligne: string, cardName: string, meme
   if (!m || (!meme && (!cardName || !m[2]!.includes(cardName)))) return null;
   return [`${m[1]!}.`, `${m[2]!.replace(/ this creature/, " equipped creature").replace(/^(Whenever equipped creature attacks, .*)\bthis creature (?=deals )/i, "$1it ")}.`];
 }
+
+/** Un nombre écrit en lettres ou en chiffres (groupe capturant). Ici, dans un module sans dépendance : lu au chargement de plusieurs lecteurs. */
+export const NUM = "(a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|x|\\d+)";

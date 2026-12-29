@@ -4,10 +4,11 @@
  * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : copier un sort ou une capacité (nouvelles cibles), copies retardées, jetons copies et leurs suites (célérité, sacrifice en fin de tour).
  * Effets produits : `untapSelf`, `copyTriggered`, `rampage`, `counterSelf`, `becomeRenowned`, `moveCounterToEvent`, `lifeForMana`, `doubleEventX`, `copyEventAbility`, `delayedCopyTriggers`, `copyStackSpell`, `copyAllOnStack`, `tokenCopyOfChosenEach`, `delayedCopyCast`, `copySpell`, `copyEventCard`, `copyExiledForOthers`, `handToBottomDraw`, `copyEach`, `copySelf`, `copyEquipped`.
  */
-import { amount, NUM, parsePermanentFilter } from "../effects-filters.js";
+import { parseSpellEffects } from "../effects.js";
+import { amount, parsePermanentFilter } from "../effects-filters.js";
 import { parseCopyExcept } from "../effects-helpers.js";
 import { knownKeyword } from "../effects-support.js";
-import { keywordList } from "../text.js";
+import { keywordList, NUM } from "../text.js";
 import { parseSpellFilter, spellLabel } from "../effects-match.js";
 import type { Lecture } from "./contexte.js";
 import { copieAuPronom } from "./copies-sorts.js";
@@ -227,7 +228,15 @@ export function lireCopies(c: Lecture): boolean {
   // At the beginning of your next end step, sacrifice it unless you pay {W}{U}{B}{R}{G}. »
   // The Scarab God : « Exile target creature card from a graveyard. Create a token that's a copy of it, except it's a 4/4 black Zombie. »
   // (« it » : la carte ciblée que la phrase d'avant vient d'exiler, pas la carte d'un événement.)
+  // The Apprentice's Folly : « Choose target nontoken creature …. Create a token that's a copy of it » : la créature choisie par la phrase d'avant.
   const exiled = prev?.type === "exileGraveyardCard" ? prev.target : undefined;
+  if (!prev && result.targets.length === 1 && c.index > 0 && /^choose target /i.test(c.sentences[c.index - 1] ?? "") && (m = /^(create a token that's a copy of) it((?:, except .+)?)$/i.exec(s))) {
+    const lu = parseSpellEffects(`Cr${m[1]!.slice(2)} target creature${m[2]!}.`, c.cardName);
+    if (lu.unknown.length === 0 && lu.targets.length === 1) {
+      result.effects.push(...lu.effects);
+      return true;
+    }
+  }
   // Ardyn, the Usurper : « exile up to one target creature card from a graveyard. If you exiled a card this way, create a token that's a copy
   // of that card, except it's a 5/5 black Demon. » : la copie seulement si la carte ciblée est bien partie en exil (`exiledOnly`).
   if ((m = /^if you exiled a card this way, create a token that's a copy of (?:it|that card)(?:, except (.+))?$/i.exec(s)) && exiled !== undefined && !(prev as { all?: boolean }).all) {

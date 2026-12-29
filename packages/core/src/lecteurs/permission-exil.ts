@@ -69,6 +69,8 @@ function dureeDe(text: string): Duree | null {
   if (/^for as long as you control ~$/i.test(t)) return { until: "control" };
   if (/^for as long as (?:~|this (?:saga|creature|artifact|enchantment)) remains on the battlefield$/i.test(t)) return { until: "battlefield" };
   if (/^until you exile another card with ~$/i.test(t)) return { until: "nextExile" };
+  // Summon: Brynhildr : « during any turn you put a lore counter on ~ ».
+  if (/^during any turn you put a lore counter on ~$/i.test(t)) return { until: "exiled", when: { kind: "self", state: "savoirCeTour" } };
   if ((m = /^during any turn (you attacked with .+)$/i.exec(t))) {
     const when = parseStaticCondition(`${m[1]!} this turn`);
     return when ? { until: "exiled", when } : null;
@@ -111,6 +113,11 @@ export function lirePermission(phrase: string): PermissionExil | null {
   else if (sujet !== "you") p.who = "event";
   if (/cast/i.test(m[2]!)) p.castOnly = true;
   let obj = m[3]!;
+  // Airbend (701.65a), Avatar Yangchen : « its owner may cast it for {2} rather than its mana cost ».
+  if ((m = /^(.*?) for ((?:\{[^}]+\})+) rather than (?:its|their) mana costs?$/i.exec(obj)) && p.castOnly) {
+    p.altCost = m[2]!;
+    obj = m[1]!;
+  }
   for (let encore = true; encore; ) {
     encore = false;
     if ((m = /^(.*?) without paying (?:its|their) mana costs?$/i.exec(obj)) && !p.free) {

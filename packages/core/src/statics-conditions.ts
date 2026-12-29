@@ -276,6 +276,11 @@ function lireCondition(text: string): StaticCondition | null {
   }
   // Octavia, Living Thesis : « you have eight or more instant and/or sorcery cards in your graveyard » (= « there are … »).
   if ((m = /^you have (\w+ or more (?:[a-z]+(?: and\/or [a-z]+)? )?cards in your graveyard)$/i.exec(t))) return parseStaticCondition(`there are ${m[1]!}`);
+  // Leaves from the Vine : « there's a creature or Lesson card in your graveyard » : l'un ou l'autre.
+  if ((m = /^there(?:'s| is) an? (\w+) or (\w+) card in your graveyard$/i.exec(t))) {
+    const conds = [m[1]!, m[2]!].map((x) => parseStaticCondition(`there is a ${x} card in your graveyard`));
+    if (conds.every((x): x is StaticCondition => !!x)) return { kind: "any", conds };
+  }
   // Seuil : « there are seven or more cards in your graveyard », « there is a land card in your graveyard », « there are no cards in your graveyard ».
   if ((m = /^there (?:are|is) (no|an?|\w+ or more|at least \w+) (.+? in your graveyards?)$/i.exec(t))) {
     const what = m[2]!.replace(/ in your graveyards?$/, "");
@@ -542,6 +547,11 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
     case "self": {
       const attached = (type: RegExp) => Object.values(g.cards).some((c) => c.zone === "battlefield" && c.attachedTo === source.instanceId && type.test(g.cardData[c.cardId]?.typeLine ?? ""));
       switch (cond.state) {
+        case "savoirCeTour": {
+          // Summon: Brynhildr : le joueur de la capacité a mis un marqueur de savoir sur ce permanent ce tour, même s'il est parti depuis.
+          const mis = g.players[source.controllerId]?.savoirMis;
+          return mis?.turn === g.turn.number && mis.ids.includes(source.instanceId);
+        }
         case "ringBearer":
           return isRingBearer(g, source);
         case "impendingPaid":

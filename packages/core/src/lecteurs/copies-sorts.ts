@@ -8,7 +8,7 @@
  * - capacités retardées « When you next cast / activate … this turn, copy … » : relues comme un déclencheur ordinaire (`delayedCopyTriggers`).
  * Effets produits : `copySpell`, `copyEventAbility`, `copyStackSpell`, `copyTriggered`, `copiePourCibles`, `delayedCopyTriggers`, `delayedCopyCast`, `adversaireAuHasard`.
  */
-import { amount, NUM, parsePermanentFilter, playerTarget, thresholdOf } from "../effects-filters.js";
+import { amount, parsePermanentFilter, playerTarget, thresholdOf } from "../effects-filters.js";
 import { capacitesLisibles, parseCopyExcept } from "../effects-helpers.js";
 import { parseSpellFilter, spellLabel } from "../effects-match.js";
 import { knownKeyword } from "../effects-support.js";
@@ -17,7 +17,7 @@ import { libelleSeuil } from "../effects-types-filtres.js";
 import { countOf } from "../effects-variable.js";
 import { parseSpellEffects } from "../effects.js";
 import { parseStaticCondition } from "../statics.js";
-import { keywordList } from "../text.js";
+import { keywordList, NUM } from "../text.js";
 import { parsePermanentAbilities } from "../triggers.js";
 import type { Lecture } from "./contexte.js";
 

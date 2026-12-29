@@ -5,13 +5,13 @@
  * Effets produits : `scry`, `exchangeWithEventSpell`, `exchangeControlSelf`, `winIfLibraryAtMost`, `spellsUncounterable`, `noMaxHandSize`, `hexproofFromColors`, `draw`, `shuffleHandGraveyard`, `shuffleHandDraw`, `wheelHand`, `counterEventTo`, `exileTop`, `castExiledWithFree`, `castExiledWith`, `returnChoose`, `pumpSelf`.
  */
 import { splitPropositions } from "../effects-clauses.js";
-import { amount, CARD_TYPES, NUM, parsePermanentFilter, permanentLabel, playerTarget } from "../effects-filters.js";
+import { amount, CARD_TYPES, parsePermanentFilter, permanentLabel, playerTarget } from "../effects-filters.js";
 import { COPY_COLORS } from "../effects-helpers.js";
 import type { Effect } from "../effects-types.js";
 import { lisibleAvantEffets } from "../effects-quantities.js";
 import { quantityOf } from "../effects-variable.js";
 import { parseSpellEffects } from "../effects.js";
-import { CANT_BE_BLOCKED } from "../text.js";
+import { CANT_BE_BLOCKED, NUM } from "../text.js";
 import type { Lecture } from "./contexte.js";
 
 /** Regard, mélange de main, « if you can't » : coût supplémentaire « sacrifice a … », regard (scry, look at the top), main mélangée dans la bibliothèque, « if you can't, … », lancer une carte exilée, retour au choix. */

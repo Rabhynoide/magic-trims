@@ -164,8 +164,8 @@ export function lirePileRemplacements(c: Lecture): boolean {
   if ((m = /^the next (?:(.+?) )?spell you cast this turn costs \{(\d+|X)\} less to cast(?:, where X is (.+?)(?: as this ability resolves)?)?$/i.exec(s))) {
     const filter = m[1] ? parseSpellClass(m[1]) : { colors: [], types: [], notTypes: [] };
     const x = m[2] !== "X" ? undefined : /^(?:this creature|~)'s power$/i.test(m[3] ?? "") ? ({ kind: "power", filter: { types: [], whose: "all", self: true }, total: true } satisfies CountSpec) : m[3] ? (parseXValue(m[3]) ?? parseCount(m[3])) : null;
-    if (filter && x !== null && !filter.legendary && !filter.subtypes && !filter.colorless && !filter.multicolored && !filter.faceDown) {
-      result.effects.push({ type: "costReductionTurn", reduction: { amount: m[2] === "X" ? 1 : parseInt(m[2]!, 10), colors: filter.colors, types: filter.types, notTypes: filter.notTypes, ...(x ? { x } : {}), next: true } });
+    if (filter && x !== null && !filter.legendary && !filter.colorless && !filter.multicolored && !filter.faceDown) {
+      result.effects.push({ type: "costReductionTurn", reduction: { amount: m[2] === "X" ? 1 : parseInt(m[2]!, 10), colors: filter.colors, types: [...filter.types, ...(filter.subtypes ?? []).map((t) => t.toLowerCase())], notTypes: filter.notTypes, ...(x ? { x } : {}), next: true } });
       return true;
     }
   }
@@ -177,6 +177,11 @@ export function lirePileRemplacements(c: Lecture): boolean {
       result.effects.push({ type: "costReductionTurn", reduction: { amount: 1, colors, types: [], notTypes: [], x } });
       return true;
     }
+  }
+  // Ballad of the Black Flag : « Historic spells you cast this turn cost {2} less to cast » (artefacts, légendaires, sagas : 700.6).
+  if ((m = /^historic spells you cast this turn cost \{(\d+)\} less to cast$/i.exec(s))) {
+    result.effects.push({ type: "costReductionTurn", reduction: { amount: parseInt(m[1]!, 10), colors: [], types: ["artifact", "legendary", "saga"], notTypes: [] } });
+    return true;
   }
   // The Pieces Are Coming Together : « Artifact spells you cast this turn cost {2} less to cast » : la réduction du statique, pour ce tour seulement.
   {

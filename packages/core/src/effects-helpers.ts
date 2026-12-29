@@ -132,6 +132,8 @@ export function parseToken(text: string): TokenSpec | null {
   // « … token with flying for each opponent » non plus : « Flying for each opponent » n'est pas un mot-clé.
   // « … with trample, where X is … » non plus : la définition de X se lit avec le nombre ou la taille des jetons.
   if (/\bfor each\b|\bwhere X is\b/i.test(plain)) return null;
+  // Fugitive of the Judoon : « … with ward {2} and a 4/4 white Alien Rhino creature token », Mascot Exhibition : un second jeton, pas un mot-clé.
+  if (/(?:^|, |\band )(?:an?|two|three|four|five|X) (?:tapped )?(?:\d+|X)\/(?:\d+|X) /i.test(plain)) return null;
   const keywords = plain ? plain.split(/, and |, | and /).map((k) => k.trim().replace(/^\w/, (c) => c.toUpperCase())) : [];
   return { power: (m[2] ?? "0").toUpperCase(), toughness: (m[3] ?? "0").toUpperCase(), colors, subtypes, keywords, ...(quoted.length > 0 ? { abilities: quoted } : {}), artifact: /artifact/.test(m[5]!), ...(m[6] ? { land: true } : {}), ...(/enchantment/.test(m[5]!) ? { enchantment: true } : {}), ...(m[1] ? { legendary: true } : {}), ...(name ? { name } : {}) };
 }

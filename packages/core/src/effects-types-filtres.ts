@@ -263,6 +263,10 @@ export interface PermanentFilter {
   alsoTypes?: string[];
   /** `notYou` : « you don't control » (coéquipiers compris) ; `opponent` : « an opponent controls » (pas un coéquipier, 102.3). */
   controller?: "you" | "notYou" | "opponent";
+  /** Triumph of Gerrard : « with the greatest power » : aucune créature de son contrôleur n'a plus de force. */
+  plusForte?: true;
+  /** The Apprentice's Folly : « that doesn't have the same name as a token you control ». */
+  nomSansJeton?: true;
   /** « your Ring-bearer » : le porteur de l'Anneau de son contrôleur (701.54e). */
   ringBearer?: true;
   /** Coveted Falcon : « permanent you own but don't control » (le propriétaire est le lanceur). */
