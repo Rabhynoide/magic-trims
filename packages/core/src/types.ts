@@ -500,6 +500,8 @@ export interface CardInstance {
   /** Psychic Paper : le dernier nom de carte de créature et le dernier type de créature choisis. */
   chosenNameType?: { name: string; type: string };
   /** Convocation (702.51) : les créatures qui ont convoqué ce sort, telles qu'elles étaient (Everything Comes to Dust : types de créature). */
+  /** Murktide Regent : les cartes exilées par la fouille (delve) pour lancer ce sort, tant qu'il est sur la pile. */
+  fouillees?: CardInstanceId[];
   convokedBy?: { typeLine: string; oracleText: string; /** Lethal Scheme : la créature elle-même (« each creature that convoked ~ connives »). */ id?: CardInstanceId }[];
   /** 502.3 (The Pandorica) : le contrôleur a choisi de ne pas dégager ce permanent à son étape de dégagement. */
   stayTapped?: boolean;

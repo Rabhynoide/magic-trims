@@ -148,6 +148,7 @@ export function graveyardPlayOption(g: GameState, card: CardInstance, playerId: 
     const c = g.cards[id]!;
     return hasCreatureType(g, c, ownKind[1]!) || new RegExp(`\\b${ownKind[1]!}\\b`).test(cardTypeLine(g, c));
   })) return { sourceId: card.instanceId, exileIfLeaves: false, self: true };
+  for (const s of staticsOfData(data, faceIndex)) if (s.kind === "lancableDuCimetiere" && (!s.si || staticConditionHolds(g, s.si, { ...card, controllerId: playerId }))) return { sourceId: card.instanceId, exileIfLeaves: false, self: true };
   const tantQue = conditionDepuisCimetiere(data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "");
   if (tantQue && staticConditionHolds(g, tantQue, { ...card, controllerId: playerId })) return { sourceId: card.instanceId, exileIfLeaves: false, self: true };
   const typeLine = data?.faces?.[faceIndex]?.typeLine ?? data?.typeLine ?? "";

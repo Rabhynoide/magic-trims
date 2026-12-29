@@ -1,3 +1,4 @@
+import { lireStatiquesArrivee } from "./lecteurs/arrivee-statique.js";
 import { rewriteLineForced } from "./effects-synonyms.js";
 import { counterKey } from "./counters.js";
 import { parseDamageModify, parseDamagePrevent } from "./damage-modify.js";
@@ -2348,7 +2349,7 @@ export function parseStatics(oracleText: string, cardName: string): StaticAbilit
     const pair = parseStaticPair(stripped);
     if (pair) { result.push(...pair); continue; }
     const s = parseStaticLine(stripped);
-    const tantQue = s ? null : (parseTantQue(stripped, (x) => parseStaticLine(x)) ?? parseStatiqueHote(stripped, (x) => parseStaticLine(x)));
+    const tantQue = s ? null : (parseTantQue(stripped, (x) => parseStaticLine(x)) ?? parseStatiqueHote(stripped, (x) => parseStaticLine(x)) ?? lireStatiquesArrivee(stripped, (x) => parseStaticLine(x)));
     if (tantQue) { result.push(...tantQue); continue; }
     if (s) result.push(s);
     // Liste de mots-clés où le toxique (702.164) est un élément : « Trample, toxic 1 » (Contaminant Grafter), « Menace, toxic 1 » (Vishgraz).

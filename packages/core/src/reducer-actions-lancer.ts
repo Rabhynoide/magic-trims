@@ -1013,6 +1013,8 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     cast.snowSpentCast = payment.snowSpent.join("");
     if (Object.keys(payment.origin).length > 0) cast.originSpentCast = payment.origin;
     else delete cast.originSpentCast;
+    if (delved.length > 0) cast.fouillees = delved.map((c) => c.instanceId);
+    else delete cast.fouillees;
     if (fromHand) cast.castFromHand = true;
     if (fromZone === "exile") cast.castFromExile = true;
     else delete cast.castFromExile;

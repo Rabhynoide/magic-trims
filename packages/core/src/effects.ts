@@ -11,6 +11,7 @@ import { lireNoms, relireNoms } from "./lecteurs/noms.js";
 import { lireCiblesEnNombre } from "./lecteurs/cibles-en-nombre.js";
 import { lireAttaque } from "./lecteurs/attaque.js";
 import { lireLancement } from "./lecteurs/lancement.js";
+import { relireArrivee } from "./lecteurs/arrivee.js";
 import { lireCombat, relireCombat } from "./lecteurs/blessures-de-combat.js";
 import { lireCouleurs, relireCouleurs } from "./lecteurs/couleurs.js";
 import { lireDefausse, relireDefausse } from "./lecteurs/defausse.js";
@@ -73,7 +74,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   // Paiements proposés à la résolution et leurs suites, sur plusieurs phrases (lecteurs/peut-payer.ts).
   if ((options.relecture ?? 0) >= 3) return lu;
   const relire = (texte: string) => parseSpellEffects(texte, cardName, { ...options, relecture: (options.relecture ?? 0) + 1 });
-  return relireEntier(oracleText, relire) ?? lireSelonCondition(oracleText, relire) ?? relireChapitre(oracleText, relire) ?? relireTirages(oracleText, cardName, relire) ?? relireNoms(oracleText, cardName, relire) ?? relireFacultatives(oracleText, cardName, relire) ?? relireDefausse(oracleText, cardName, relire) ?? relireCouleurs(oracleText, relire) ?? relireCombat(oracleText, relire) ?? lu;
+  return relireEntier(oracleText, relire) ?? lireSelonCondition(oracleText, relire) ?? relireChapitre(oracleText, relire) ?? relireTirages(oracleText, cardName, relire) ?? relireNoms(oracleText, cardName, relire) ?? relireFacultatives(oracleText, cardName, relire) ?? relireDefausse(oracleText, cardName, relire) ?? relireCouleurs(oracleText, relire) ?? relireCombat(oracleText, relire) ?? relireArrivee(oracleText, relire) ?? lu;
 }
 
 type OptionsLecture = { alternative?: boolean; /** Brique « dessus de la bibliothèque » en premier (voir `parseSpellEffects`) ; `false` : jamais, même en relecture. */ dessus?: boolean; relecture?: number };

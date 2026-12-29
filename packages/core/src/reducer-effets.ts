@@ -19,6 +19,8 @@ import { nommer, substituerNom } from "./spell-exec/noms.js";
 import { EFFECT_FAMILIES, opponentsOf, withLiensDeVie } from "./reducer-degats.js";
 import { cleActivation, noteAbilityResolution } from "./reducer-sorts.js";
 import type { TriggeredAbility } from "./triggers-lancer.js";
+import { lastKnownMatches } from "./trigger-pieces.js";
+import { statsConnues } from "./triggers-si.js";
 import { cardName, defendingPlayerOf, drawFirstCount, log, plural } from "./reducer-divers.js";
 import { moveCardTo } from "./reducer-zones.js";
 import { addRevealed, emit, shuffleLibrary } from "./reducer-instances.js";
@@ -136,6 +138,27 @@ export function zoneBatchOf(g: GameState): number {
   return g.damageEventSeq;
 }
 
+
+/** `Effect.ifObjet` : l'objet tel qu'il est ; parti, sa dernière information connue (608.2h). */
+function conditionObjet(c: EffectContext, si: NonNullable<Effect["ifObjet"]>): boolean {
+  const { g, source, caster } = c;
+  const verifier = (): boolean => {
+    const src = source.ability ? g.cards[source.ability.sourceId] : source;
+    const id = si.de === "hote" ? src?.attachedTo : (source.ability?.eventCardId ?? src?.instanceId);
+    const objet = id ? g.cards[id] : undefined;
+    if (!objet) return false;
+    if (si.force) {
+      const a = statsConnues(g, objet) ?? source.ability?.eventStats;
+      const b = statsConnues(g, src);
+      return !!a && !!b && (si.force === "plus" ? a.power > b.power : a.power < b.power);
+    }
+    if (!si.filtre) return true;
+    if (objet.zone === "battlefield") return matchesPermanent(g, objet, si.filtre, caster.id);
+    const lk = objet.lastKnown;
+    return !!lk && lastKnownMatches(g, { ...lk, cardId: objet.instanceId, dataId: objet.cardId, faceIndex: objet.faceIndex, isToken: !!objet.isToken }, si.filtre, caster.id);
+  };
+  return ((c.state.condNotes ??= {})[si.note] ??= verifier()) !== !!si.non;
+}
 
 /** Les conditions de l'effet `at` (« if … ») sont-elles remplies à ce moment de la résolution ? */
 function effetALieu(c: EffectContext, effects: Effect[], at: number): boolean {
@@ -290,6 +313,11 @@ function effetALieu(c: EffectContext, effects: Effect[], at: number): boolean {
     // Nissa, Resurgent Animist : « if this is the second time this ability has resolved this turn ».
     if (effect.ifNthResolution !== undefined && c.state.resolutionNumber !== effect.ifNthResolution) return false;
   }
+  if (effect.ifRangResolution) {
+    c.state.resolutionNumber ??= noteAbilityResolution(g, c.ability);
+    if (effect.ifRangResolution.rangs.includes(c.state.resolutionNumber) === !!effect.ifRangResolution.non) return false;
+  }
+  if (effect.ifObjet && !conditionObjet(c, effect.ifObjet)) return false;
   if (effect.ifPaid === false && c.state.optionalDone) return false;
   // Amped Raptor : le sort qui est devenu ce permanent a été lancé depuis la main (noté ce tour dans l'historique des sorts lancés).
   if (effect.ifCastFromHand && !(c.ability ? caster.castHistory?.turn === g.turn.number && caster.castHistory.spells.some((r) => r.cardId === c.ability!.sourceId && r.fromHand) : source.castFromHand)) return false;
