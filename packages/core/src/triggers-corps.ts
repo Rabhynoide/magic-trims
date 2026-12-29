@@ -136,6 +136,7 @@ export function parseTriggerBody(text: string): ReturnType<typeof lireCorps> {
   // Défausse (lecteurs/defausse.ts) : chaque « may » du texte est porté par un effet.
   const defausse = corpsDefausse(text);
   if (defausse) return { effects: defausse, optional: false };
+  if (lu && lu.effects.unknown.length === 0) return lu;
   // Début d'entretien (lecteurs/entretien.ts) : corps réécrit, ou ce que fait « that player ».
   return corpsEntretien(text, parseTriggerBody) ?? lu;
 }

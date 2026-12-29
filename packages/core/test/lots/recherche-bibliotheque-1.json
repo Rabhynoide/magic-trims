@@ -1,7 +1,7 @@
 {
  "lot": "recherche-bibliotheque-1",
  "titre": "Recherche dans la bibliothèque, lot 1 (#917)",
- "moteur": 316,
+ "moteur": 304,
  "cartes": [
   {
    "carte": {
@@ -4537,21 +4537,15 @@
         "targets": [],
         "effects": [
          {
-          "type": "mayPayCost",
-          "cost": {
-           "text": "sacrifier : enchantement",
-           "sacrifice": {
-            "filter": {
-             "types": [
-              "enchantment"
-             ],
-             "notTypes": [],
-             "controller": "you"
-            },
-            "count": 1,
-            "another": true
-           }
-          }
+          "type": "sacrifice",
+          "filter": {
+           "types": [
+            "enchantment"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          },
+          "another": true
          },
          {
           "type": "topSearch",
@@ -4579,25 +4573,22 @@
             ],
             "max": 1
            }
-          ],
-          "ifPaid": true
+          ]
          },
          {
           "type": "topTake",
           "hits": true,
           "max": "all",
-          "to": "battlefield",
-          "ifPaid": true
+          "to": "battlefield"
          },
          {
-          "type": "topShuffle",
-          "ifPaid": true
+          "type": "topShuffle"
          }
         ],
         "unknown": []
        },
        "ifUntapped": false,
-       "optional": false
+       "optional": true
       }
      ],
      "activated": [],

@@ -399,11 +399,11 @@ describe("Début d'entretien : divers", () => {
     let ours;
     [g, ours] = pose(g, creature("Ours", { power: "5", toughness: "5" }), "p2");
     g = entretienDe(g, "p1", { choix: oui, cible: () => [{ kind: "card", id: ours }] });
-    expect([stats(g, ours), hasKeyword(g, g.cards[ours]!, "flying")]).toEqual(["3/1", true]);
+    expect([stats(g, ours), hasKeyword(g, g.cards[ours]!, "Flying")]).toEqual(["3/1", true]);
     g = structuredClone(g);
     g.cards[ours]!.counters = {};
     g = act(g, "p1", { type: "adjustLife", playerId: "p1", delta: 1 } as GameAction);
-    expect([stats(g, ours), hasKeyword(g, g.cards[ours]!, "flying")]).toEqual(["5/5", false]);
+    expect([stats(g, ours), hasKeyword(g, g.cards[ours]!, "Flying")]).toEqual(["5/5", false]);
   });
   it("Obzedat : exilé à l'étape de fin, il revient au prochain entretien de son contrôleur avec la célérité", () => {
     let [g, id] = pose(partie(), vraie("Obzedat, Ghost Council"));
@@ -411,7 +411,7 @@ describe("Début d'entretien : divers", () => {
     g = resous(g);
     expect(g.cards[id]!.zone).toBe("exile");
     g = entretienDe(g, "p1", { cible: () => [{ kind: "player", id: "p2" }] });
-    expect([g.cards[id]!.zone, hasKeyword(g, g.cards[id]!, "haste")]).toEqual(["battlefield", true]);
+    expect([g.cards[id]!.zone, hasKeyword(g, g.cards[id]!, "Haste")]).toEqual(["battlefield", true]);
   });
   it("Rally the Ancestors : les créatures revenues sont exilées au prochain entretien de son contrôleur", () => {
     let [g, ours] = pose(partie(), creature("Ours", { manaValue: 0 }), "p1", "graveyard");

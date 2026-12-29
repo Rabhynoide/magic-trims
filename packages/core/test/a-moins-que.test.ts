@@ -4,6 +4,7 @@ import type { ManaType } from "../src/mana.js";
 import type { CardData, CardInstance, GameState, ReplacementOption } from "../src/types.js";
 import { applyAction, type GameAction } from "./preparation.js";
 import { fakeCard, newTestGame } from "./helpers.js";
+import { parsePermanentAbilities } from "../src/triggers.js";
 import lot1 from "./lots/a-moins-que-1.json" with { type: "json" };
 import lot2 from "./lots/a-moins-que-2.json" with { type: "json" };
 
@@ -328,7 +329,8 @@ describe("attaquer ou bloquer à moins de payer (508.1h, 509.1d)", () => {
   });
 });
 
-it("non géré plutôt que mal lu : une suite qui dépend du paiement reste signalée", () => {
+it("Mishra's War Machine : la suite qui dépend des blessures n'a lieu que si elles ont été infligées", () => {
   const c = fakeCard("Essai", { typeLine: "Creature — Bear", oracleText: "At the beginning of your upkeep, this creature deals 3 damage to you unless you discard a card. If it deals damage to you this way, tap it." });
-  expect(cardSupport(c).level).not.toBe("full");
+  expect(cardSupport(c).level).toBe("full");
+  expect(parsePermanentAbilities(c.oracleText!, c.name).triggers[0]!.effects.effects).toMatchObject([{ type: "mayPayCost" }, { type: "damage", ifPaid: false }, { type: "tapSelf", ifPaid: false, siBlesse: true }]);
 });
