@@ -12,6 +12,7 @@
 import { amount, parsePermanentFilter, permanentLabel } from "../effects-filters.js";
 import { knownKeyword } from "../effects-support.js";
 import type { Effect } from "../effects-types.js";
+import { countOf } from "../effects-variable.js";
 import { keywordList, NUM } from "../text.js";
 import { parsePermanentAbilities } from "../triggers.js";
 import type { Lecture } from "./contexte.js";
@@ -58,9 +59,10 @@ export function lireSuiteObjet(c: Lecture, phrase: string, avantPhrase: Effect[]
       effets.push({ type: "gainPrecedents", avant, exilSiPart: true });
       return true;
     }
-    if ((m = new RegExp(`^put ${NUM} ([^ ]+) counters? on (?:it|that (?:token|creature|permanent))$`, "i").exec(phrase))) {
-      const n = amount(m[1]!);
-      if (typeof n !== "number") return false;
+    if ((m = new RegExp(`^put ${NUM} ([^ ]+) counters? on (?:it|that (?:token|creature|permanent))(?: for each (.+))?$`, "i").exec(phrase))) {
+      // Alien Invasion : « Put a +1/+1 counter on it for each invasion counter on ~. » (compté à la résolution, 608.2h).
+      const n = m[3] ? (amount(m[1]!) === 1 ? countOf(m[3]) : null) : amount(m[1]!);
+      if (n === null || (!m[3] && typeof n !== "number")) return false;
       effets.push({ type: "gainPrecedents", avant, marqueurs: { kind: m[2]!.toLowerCase(), n } });
       return true;
     }

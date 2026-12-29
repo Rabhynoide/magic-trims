@@ -374,6 +374,7 @@ function lireCondition(text: string): StaticCondition | null {
     return { kind: "player", whose: /^you$/i.test(m[1]!) ? "you" : "opponent", stat: "playerCounter", counter: m[3]!.toLowerCase(), min: numberOf(m[2]!)! };
   }
   // Cindering Cutthroat, Hired Claw : « an opponent lost life this turn », « you lost life this turn ».
+  if ((m = /^(you|an opponent) lost (\d+|[a-z]+) or more life this turn$/i.exec(t)) && numberOf(m[2]!) !== undefined) return { kind: "player", whose: /^you$/i.test(m[1]!) ? "you" : "opponent", stat: "lifeLostThisTurn", min: numberOf(m[2]!)! };
   if ((m = /^(you|an opponent) lost life this turn$/i.exec(t))) return { kind: "player", whose: /^you$/i.test(m[1]!) ? "you" : "opponent", stat: "lifeLostThisTurn", min: 1 };
   if ((m = /^(you are|an opponent is) poisoned$/i.exec(t))) return { kind: "player", whose: /^you/i.test(m[1]!) ? "you" : "opponent", stat: "playerCounter", counter: "poison", min: 1 };
   // Points de vie et cartes : « you have 30 or more life », « an opponent has 10 or less life », « you have no cards in hand ».

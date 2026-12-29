@@ -185,7 +185,7 @@ export type EffectPart9 =
    * « It gains haste. », « The token created this way gains … », « If it would leave the battlefield, exile it instead … », « Put three +1/+1 counters on that token » :
    * ce que reçoivent les objets d'effets précédents encore sur le champ de bataille (`avant` : rangs comptés depuis celui-ci, 1 = le précédent). Sans `duration` : jusqu'à la fin du tour.
    */
-  | { type: "gainPrecedents"; avant: number[]; keywords?: string[]; textes?: string[]; exilSiPart?: true; marqueurs?: { kind: string; n: number }; duration?: Duration }
+  | { type: "gainPrecedents"; avant: number[]; keywords?: string[]; textes?: string[]; exilSiPart?: true; marqueurs?: { kind: string; /** Une quantité : Alien Invasion (« for each invasion counter on this enchantment »). */ n: Amount }; duration?: Duration }
   /**
    * Swift Warkite, Hellkite Courser, Emperor of Bones, Command Beacon : une carte de ces zones, choisie sans cibler à la résolution (608.2d), va sur le champ de bataille
    * ou en main. `commandant` : un commandant dont on est le propriétaire (903.3) ; `toutes` : toutes les cartes qui conviennent, sans choix.

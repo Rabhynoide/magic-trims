@@ -21,11 +21,12 @@ export function applySuitesDObjetEffect(c: EffectContext, effect: Effect): boole
     // Objets fixés à la résolution (611.2c).
     const duration: ContinuousEffect["duration"] = effect.duration === "untilYourNextTurn" ? { type: "untilTurnOf", playerId: caster.id } : { type: effect.duration === "forever" ? "forever" : "endOfTurn" };
     if (effect.keywords) addContinuousEffect(g, { layer: 6, duration, affected: ids, mod: { kind: "keywords", keywords: effect.keywords } });
+    const marqueurs = effect.marqueurs ? c.amountOf(effect.marqueurs.n) : 0;
     for (const id of ids) {
       for (const texte of effect.textes ?? []) grantAbilityText(g, g.cards[id]!, texte, duration);
       if (effect.exilSiPart) editCard(g, id).exileIfLeavesBattlefield = true;
       if (effect.marqueurs) {
-        const mis = addCounters(g, editCard(g, id), effect.marqueurs.kind, effect.marqueurs.n);
+        const mis = marqueurs > 0 ? addCounters(g, editCard(g, id), effect.marqueurs.kind, marqueurs) : 0;
         if (mis > 0) log(g, null, `${cardName(g, g.cards[id]!)} reçoit ${plural(mis, "marqueur")} ${effect.marqueurs.kind}.`);
       }
     }

@@ -87,6 +87,11 @@ export function tokenGrant(text: string): { keywords: string[]; abilities: strin
   return { keywords: words.map((k) => k.replace(/^\w/, (c) => c.toUpperCase())), abilities };
 }
 
+/** Ce qui peut suivre « with » dans la description d'un jeton : un mot-clé seul ou à nombre / coût (« training », « toxic 1 », « ward {2} »), une protection, ou un mot-clé que le moteur connaît ; jamais un bout de phrase. */
+function motCleDeJeton(k: string): boolean {
+  return /^(?:first strike|double strike|(?:protection|hexproof) from [a-z ]+|[a-z]+(?: (?:\d+|x|(?:\{[^}]+\})+))?)$/i.test(k) || knownKeyword(k.toLowerCase());
+}
+
 export function parseToken(text: string): TokenSpec | null {
   // « 1/1 white Soldier creature token », « 2/2 black Zombie creature tokens with deathtouch »,
   // « legendary 4/4 white Angel creature token », « 2/2 black Wizard Soldier creature token named Cadet ».
@@ -120,6 +125,11 @@ export function parseToken(text: string): TokenSpec | null {
   }
   // Murmuration : « … token with flying named Storm Crow » : le nom après les mots-clés.
   let withText = m[8] ?? "";
+  // Jared Carthalion : « … Kavu creature token with trample that's all colors » (105.2) : les cinq couleurs, pas un mot-clé.
+  if (/ that(?:'s| are) all colors$/i.test(withText)) {
+    withText = withText.replace(/ that(?:'s| are) all colors$/i, "");
+    colors.splice(0, colors.length, "W", "U", "B", "R", "G");
+  }
   let name = m[7];
   const lateName = !name ? / named ([A-Z][\w'-]*(?: (?:(?:of|the|and) )*[A-Z][\w'-]*)*)$/.exec(withText) : null;
   if (lateName && !withText.includes('"')) {
@@ -137,6 +147,8 @@ export function parseToken(text: string): TokenSpec | null {
   // Fugitive of the Judoon : « … with ward {2} and a 4/4 white Alien Rhino creature token », Mascot Exhibition : un second jeton, pas un mot-clé.
   if (/(?:^|, |\band )(?:an?|two|three|four|five|X) (?:tapped )?(?:\d+|X)\/(?:\d+|X) /i.test(plain)) return null;
   const keywords = plain ? plain.split(/, and |, | and /).map((k) => k.trim().replace(/^\w/, (c) => c.toUpperCase())) : [];
+  // Un reste de phrase (« vigilance that's attacking », « menace if … ») n'est pas un mot-clé : la phrase n'est pas lue, plutôt que lue de travers.
+  if (!keywords.every(motCleDeJeton)) return null;
   return { power: (m[2] ?? "0").toUpperCase(), toughness: (m[3] ?? "0").toUpperCase(), colors, subtypes, keywords, ...(quoted.length > 0 ? { abilities: quoted } : {}), artifact: /artifact/.test(m[5]!), ...(m[6] ? { land: true } : {}), ...(/enchantment/.test(m[5]!) ? { enchantment: true } : {}), ...(m[1] ? { legendary: true } : {}), ...(name ? { name } : {}) };
 }
 
