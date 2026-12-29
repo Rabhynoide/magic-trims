@@ -402,6 +402,10 @@ function matchesPermanentIn(g: GameState, card: CardInstance, filter: PermanentF
   if (filter.dealtDamageToYou && !(card.damagedPlayers?.turn === g.turn.number && card.damagedPlayers.players.includes(casterId))) return false;
   if (filter.equipped !== undefined && Object.values(g.cards).some((a) => a.attachedTo === card.instanceId && a.zone === "battlefield" && /\bEquipment\b/.test(cardTypeLine(g, a))) !== filter.equipped) return false;
   if (filter.enchanted !== undefined && Object.values(g.cards).some((a) => a.attachedTo === card.instanceId && a.zone === "battlefield" && /\bAura\b/.test(cardTypeLine(g, a))) !== filter.enchanted) return false;
+  if (filter.attacheAUn) {
+    const hote = card.attachedTo ? g.cards[card.attachedTo] : undefined;
+    if (hote?.zone !== "battlefield" || !matchesPermanent(g, hote, filter.attacheAUn, casterId)) return false;
+  }
   if (filter.enchantedByYou && !Object.values(g.cards).some((a) => a.attachedTo === card.instanceId && a.zone === "battlefield" && a.controllerId === casterId && /\bAura\b/.test(cardTypeLine(g, a)))) return false;
   if (filter.attackingYou) {
     const target = g.combat?.attackTargets?.[card.instanceId];
@@ -666,7 +670,7 @@ function sourceLegendaireAutre(g: GameState, viseeId: string, typeLine: string, 
 }
 
 /** Oath of Druids : « target player who controls more creatures than they do and is their opponent » ; `joueur` : celui dont c'est l'entretien. */
-function sermentTient(g: GameState, serment: NonNullable<TargetSpec["serment"]>, cible: PlayerId, joueur: PlayerId | undefined): boolean {
+function sermentTient(g: GameState, serment: NonNullable<TargetSpec["serment"]>, cible: PlayerId, joueur: PlayerId | undefined, ecart = 1): boolean {
   if (!joueur || cible === joueur || areTeammates(g, cible, joueur)) return false;
   const n = (id: PlayerId): number => {
     const p = g.players[id]!;
@@ -675,7 +679,7 @@ function sermentTient(g: GameState, serment: NonNullable<TargetSpec["serment"]>,
     if (serment === "moinsDeCreaturesAuCimetiere") return -p.zones.graveyard.filter((x) => matchesCardInHand(g, g.cards[x]!, { types: ["creature"], notTypes: [] }, id)).length;
     return p.zones.battlefield.filter((x) => matchesPermanent(g, g.cards[x]!, serment, id)).length;
   };
-  return n(cible) > n(joueur);
+  return n(cible) >= n(joueur) + ecart;
 }
 
 export function isLegalTarget(...args: Parameters<typeof isLegalTargetIn>): ReturnType<typeof isLegalTargetIn> {
@@ -685,7 +689,10 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
   if (target.kind === "player") {
     const p = g.players[target.id];
     if (!spec.player || !p || p.hasConceded) return false;
-    if (spec.serment && !sermentTient(g, spec.serment, p.id, sourceId ? g.cards[sourceId]?.ability?.eventPlayerId : undefined)) return false;
+    if (spec.serment && spec.sermentDeToi !== undefined) {
+      // Keeper of the Beasts : « as you activate this ability » : la comparaison ne se refait pas à la résolution.
+      if (!(sourceId && g.cards[sourceId]?.ability) && !sermentTient(g, spec.serment, p.id, casterId, spec.sermentDeToi)) return false;
+    } else if (spec.serment && !sermentTient(g, spec.serment, p.id, sourceId ? g.cards[sourceId]?.ability?.eventPlayerId : undefined)) return false;
     if (!spec.choice && playerHasShroud(g, p.id)) return false;
     // Protection contre tout (Teferi's Protection) : ni ses propres sorts ni ceux des autres ne le ciblent.
     const protSrc = sourceId ? g.cards[sourceId] : undefined;
@@ -707,6 +714,12 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
       const src = sourceId ? g.cards[sourceId] : undefined;
       const lui = src?.ability?.sourceId ?? sourceId;
       if (p.combatDamagedBy?.turn !== g.turn.number || !p.combatDamagedBy.sources.some((s) => s.id === lui)) return false;
+    }
+    if (spec.joueurSi === "aPerduDesPv" && !(p.lifeLost?.turn === g.turn.number && p.lifeLost.amount > 0)) return false;
+    if (spec.joueurSi === "blesseParSource") {
+      const src = sourceId ? g.cards[sourceId] : undefined;
+      const lui = src?.ability ? g.cards[src.ability.sourceId] : src;
+      if (!(lui?.damagedPlayers?.turn === g.turn.number && lui.damagedPlayers.players.includes(p.id))) return false;
     }
     return !spec.opponent || (p.id !== casterId && !areTeammates(g, p.id, casterId));
   }
@@ -771,6 +784,12 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
     if (spec.targetsYours && !(card.targets ?? []).some((t) => (t.kind === "player" && t.id === casterId) || (t.kind === "card" && g.cards[t.id]?.zone === "battlefield" && g.cards[t.id]!.controllerId === casterId && /\bCreature\b/.test(faceData(g, g.cards[t.id]!).typeLine)))) return false;
     if (spec.targetsYouPlayer && !(card.targets ?? []).some((t) => t.kind === "player" && t.id === casterId)) return false;
     if (spec.targetsYourPermanent && !(card.targets ?? []).some((t) => t.kind === "card" && g.cards[t.id]?.zone === "battlefield" && g.cards[t.id]!.controllerId === casterId)) return false;
+    if (spec.viseParmi) {
+      const vise = spec.viseParmi;
+      const src = sourceId ? g.cards[sourceId] : undefined;
+      const lui = src?.ability?.sourceId ?? sourceId;
+      if (!(card.targets ?? []).some((t) => t.kind === "card" && g.cards[t.id]?.zone === "battlefield" && (vise === "source" ? t.id === lui : matchesPermanent(g, g.cards[t.id]!, vise, casterId)))) return false;
+    }
     if (spec.onlyPermanentOrPlayer) {
       // 707.10d : plusieurs cibles, si toutes sont le même permanent ou joueur.
       const only = card.targets?.every((t) => t.kind === card.targets![0]!.kind && t.id === card.targets![0]!.id) ? card.targets[0] : undefined;

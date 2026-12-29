@@ -14,7 +14,7 @@ import { withDamageEvent } from "./reducer-effets.js";
 import { destroyLethal } from "./reducer-verification.js";
 import { checkStateBasedActions } from "./reducer-joueurs.js";
 import { isReplacedDamage, noteDamagedPlayer, routeDamage } from "./reducer-degats.js";
-import { addCounters, addPoison, avecPoseur } from "./reducer-marqueurs.js";
+import { addCounters, addPoison, avecPoseur, removeCounters } from "./reducer-marqueurs.js";
 import { lifeLocked, pairedPartner } from "./reducer-permanents.js";
 import { subtypesOf } from "./reducer-sorts.js";
 import { askReplacementChoice } from "./replacement.js";
@@ -513,7 +513,7 @@ function applyRoutedCombatHit(g: GameState, hit: { source: CardInstanceId; card?
     let target = editCard(g, hit.card);
     // Planeswalker : les blessures retirent des marqueurs de loyauté ; bataille : des marqueurs de défense.
     target = editCardOf(g, target);
-    if (target.hasLoyalty) target.counters["loyalty"] = Math.max(0, (target.counters["loyalty"] ?? 0) - hit.amount);
+    if (target.hasLoyalty) removeCounters(g, target, "loyalty", hit.amount);
     target = editCardOf(g, target);
     if (target.hasDefense) target.counters["défense"] = Math.max(0, (target.counters["défense"] ?? 0) - hit.amount);
     if (isCreature(g, target) || (!target.hasLoyalty && !target.hasDefense)) {

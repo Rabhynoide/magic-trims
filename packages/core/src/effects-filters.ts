@@ -226,7 +226,7 @@ function parsePermanentFilterCore(text: string): PermanentFilter | null {
     return { types: ["creature"], notTypes: [], ...(list[2] ? { controller: "you" as const } : {}), anySubtype: list[1]!.split(/,\s*(?:and )?|\s+and\s+/).map(singularSubtypeName) };
   }
   // Un type de créature (« Elemental you control », « Plant creatures you control », « Elves you control », « attacking Elf you control », « nontoken Elf »).
-  const sub = /^((?:(?:attacking or blocking|attacking|blocking|tapped|untapped|nontoken|token) )*)(Time Lords?|Eldrazi Spawn|[A-Z][a-z]+)( creatures?)?( you control| an opponent controls| your opponents control| you don't control)?$/.exec(text.trim());
+  const sub = /^((?:(?:attacking or blocking|attacking|blocking|tapped|untapped|nontoken|token) )*)(Time Lords?|Eldrazi Spawn|Eldrazi Scions?|Assembly-Workers?|[A-Z][a-z]+)( creatures?)?( you control| an opponent controls| your opponents control| you don't control)?$/.exec(text.trim());
   if (sub && !/^(Artifact|Battle|Creature|Enchantment|Land|Planeswalker|Permanent|Legendary|Basic|Plains|Island|Swamp|Mountain|Forest|Token|Nonland|Noncreature|Other|Attacking|Blocking|Tapped|Untapped|Vehicle|Enchanted|Equipped)s?$/.test(sub[2]!)) {
     const name = singularSubtypeName(sub[2]!);
     const kind = sub[3] ? undefined : NONCREATURE_SUBTYPES[name];
@@ -887,8 +887,25 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
       }
     }
   }
+  // Capacités activées : Devout Harpist, Miracle Worker, Savaen Elves, Crown of the Ages : « Aura attached to a creature you control ».
+  const surUn = /^(Aura|Equipment) attached to an? ((?:creature|land|artifact)(?: you control)?)$/i.exec(t);
+  if (surUn) {
+    const inner = parsePermanentFilter(cap1(surUn[1]!));
+    const hote = parsePermanentFilter(surUn[2]!);
+    if (inner && hote) return { ...inner, attacheAUn: hote };
+  }
+  // Gideon's Company, Jace's Projection : « Gideon planeswalker ».
+  const walker = /^([A-Z][a-z]+) planeswalkers?( you control)?$/.exec(t);
+  if (walker && !/^(?:Legendary|Another|Other|Target|Each|All)$/.test(walker[1]!)) return { types: ["planeswalker"], notTypes: [], subtype: walker[1]!, ...(walker[2] ? { controller: "you" as const } : {}) };
+  // Accursed Duneyard : « Shade, Skeleton, Specter, …, or Zombie ».
+  if (/^[A-Z][a-z]+(?:, [A-Z][a-z]+){2,}, or [A-Z][a-z]+$/.test(t)) return { types: ["creature"], notTypes: [], anySubtype: t.split(/, or |, /) };
+  // Merfolk Assassin : « creature with islandwalk ».
+  const traversee = /^(creatures?) with (plainswalk|islandwalk|swampwalk|mountainwalk|forestwalk)$/.exec(t);
+  if (traversee) return { types: ["creature"], notTypes: [], withKeyword: traversee[2]! };
   return null;
 }
+
+const cap1 = (mot: string): string => mot.charAt(0).toUpperCase() + mot.slice(1).toLowerCase();
 
 /** Hakim, Loreweaver ; Faunsbane Troll : « Auras attached to ~ », les objets attachés à la source (un décompte se lit autrement : `kind: "attached"`). */
 export function filtreAttacheASource(texte: string): PermanentFilter | null {
@@ -934,6 +951,7 @@ export function permanentLabel(f: PermanentFilter): string {
   if (f.notColors?.length) label += ` non-${f.notColors.map((c) => ({ W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" })[c] ?? c).join(", non-")}`;
   if (f.state) label += { attacking: " attaquant(e)", blocking: " bloqueur(se)", attackingOrBlocking: " attaquant(e) ou bloqueur(se)", tapped: " engagé(e)", untapped: " dégagé(e)", unblocked: " attaquant(e) non bloqué(e)", blocked: " bloqué(e)" }[f.state];
   if (f.face) label += libelleLien(f.face);
+  if (f.attacheAUn) label += ` attaché(e) à un(e) ${permanentLabel(f.attacheAUn)}`;
   if (f.damagedThisTurn) label += " blessé(e) ce tour";
   if (f.controllerCombatDamagedBy) label += ` d'un joueur blessé au combat par ${f.controllerCombatDamagedBy.min} ${f.controllerCombatDamagedBy.subtype} ou plus ce tour`;
   if (f.commander) label = `commandant${f.enteredThisTurn ? " arrivé ce tour" : ""}`;

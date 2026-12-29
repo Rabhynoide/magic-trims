@@ -1,7 +1,7 @@
 {
  "lot": "des-pieces-1",
  "titre": "Dés et pile ou face, lot 1",
- "moteur": 309,
+ "moteur": 320,
  "cartes": [
   {
    "carte": {
@@ -2686,13 +2686,13 @@
          {
           "label": "adversaire ou planeswalker",
           "player": true,
+          "opponent": true,
           "permanent": {
            "types": [
             "planeswalker"
            ],
            "notTypes": []
-          },
-          "opponent": true
+          }
          }
         ],
         "effects": [

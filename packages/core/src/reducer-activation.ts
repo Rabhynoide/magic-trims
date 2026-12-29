@@ -32,6 +32,7 @@ import { cleActivation, commanderColorCount, commanderColors, controlsCommander,
 import { assertSorceryTiming, currentTypeLine } from "./reducer-mana.js";
 import { addRevealed, announceReveal, emit, emitUnattached, newInstance, samePriorityUnit } from "./reducer-instances.js";
 import { V } from "./reducer-variables.js";
+import { ciblesDesAutres, filtreASacrifier } from "./activation-choix.js";
 import { askReplacementChoice } from "./replacement.js";
 import { payMana } from "./reducer-pile.js";
 import { addCounters, avecPoseur, copiable, removeCounters, setCounter } from "./reducer-marqueurs.js";
@@ -188,7 +189,7 @@ export function activateAbility(
     const chosen = ids.map((id) => getCard(g, id));
     // 118 / 602.2 : sauf « another » ou « other », la source peut être l'un des permanents sacrifiés (Bolas's Citadel, Phyrexian Ghoul).
     for (const c of chosen) {
-      if (c.zone !== "battlefield" || c.controllerId !== actor.id || (c.instanceId === card.instanceId && (cost.sacrificeOther || cost.sacrificeSelf || cost.exileSelf || cost.returnSelf)) || !matchesPermanent(g, c, cost.sacrifice, actor.id)) {
+      if (c.zone !== "battlefield" || c.controllerId !== actor.id || (c.instanceId === card.instanceId && (cost.sacrificeOther || cost.sacrificeSelf || cost.exileSelf || cost.returnSelf)) || !matchesPermanent(g, c, filtreASacrifier(g, card, cost, actor.id)!, actor.id)) {
         throw new ActionError(`Il faut sacrifier ${count > 1 ? `${count} permanents (${label})` : `un(e) ${label}`} que tu contrôles.`);
       }
     }
@@ -379,7 +380,7 @@ export function activateAbility(
   // « Exile up to three target cards from a single graveyard » : un nombre libre de cibles, comme pour un sort (601.2c).
   // Vronos : « For each opponent, … up to one target … » : un emplacement par adversaire.
   const specs = ability.effects.targets.some((t) => t.anyNumber || t.perOpponent || t.perPlayer) ? emplacementsCibles(g, ability.effects.targets, actor.id) : ability.effects.targets;
-  targets = rangerCibles(targets);
+  targets = ciblesDesAutres(g, specs, rangerCibles(targets), actor.id, card.instanceId, name);
   if (!(rangsValides(ability.effects.targets, specs.length, targets) ?? (targets.length >= requiredTargets(specs) && targets.length <= specs.length))) {
     throw new ActionError(`Choisis ${specs.map((t) => `une cible (${t.label})`).join(", puis ")}.`);
   }
@@ -484,6 +485,10 @@ export function activateAbility(
     const delta = cost.loyaltyX ? -xPaid : cost.loyalty;
     if (delta > 0 && !countersForbiddenOn(g, card)) {
       avecPoseur(actor.id, () => addCounters(g, card, "loyalty", delta), true);
+      card = editCard(g, cardId);
+    } else if (delta < 0) {
+      // Chandra, Fire Artisan : « whenever one or more loyalty counters are removed from ~ » (606.4).
+      removeCounters(g, card, "loyalty", -delta);
       card = editCard(g, cardId);
     } else setCounter(g, card, "loyalty", (card.counters["loyalty"] ?? 0) + delta);
     // Carth the Lion : un coût supplémentaire « [+1] » : des marqueurs de loyauté en plus (ils passent par les remplacements, 122.6).

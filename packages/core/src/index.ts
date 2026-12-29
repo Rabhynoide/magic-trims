@@ -25,6 +25,7 @@ export * from "./combat.js";
 export * from "./counters.js";
 export * from "./effects.js";
 export * from "./couts-ensembles.js";
+export { ciblesDeLActivateur, filtreASacrifier } from "./activation-choix.js";
 export * from "./triggers.js";
 export * from "./activated.js";
 export * from "./statics.js";
