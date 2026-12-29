@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Sagas : presque toutes les Sagas sont jouables, 111 cartes de plus gérées (27 344 au total). Correctif important : les Sagas à deux faces (Fable of the Mirror-Breaker…) reviennent bien retournées au lieu de rester en exil, et un marqueur savoir ajouté par un effet (prolifération) déclenche le chapitre (PR 1182).
+- Correctif : Wurmcoil Engine, Triplicate Titan, Mascot Exhibition et les cartes semblables créent tous leurs jetons, plus seulement le premier (PR 1182).
 - **Revoir une partie** : l'écran prend le style de la table (barre de lecture en bas, pile au-dessus du journal, journal qui se ferme, agrandissement d'un joueur) (PR 1181).
 - **Correctif** : à cinq joueurs, les champs de bataille n'apparaissaient plus en relecture ni en spectateur ; Échap sur l'écran de fin ne quitte plus le replay (PR 1181).
 - Effets « jusqu'à votre prochain tour » : les durées, les surcoûts, les noms de cartes interdits et les attaques imposées sont joués selon les règles ; 35 cartes Commander de plus sont entièrement gérées (Tax Collector, Conjurer's Ban, Nahiri, the Unforgiving, Kros, Hydro-Man…), 27 233 au total (PR 1180).
