@@ -11,7 +11,8 @@ import { emitAttache, emit, emitMilled, FINALITY, dealDamage, opponentsOf, askOr
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import { askReplacementChoice } from "../replacement.js";
 import { lifeLocked } from "../reducer-permanents.js";
-import { cardTypeLine, sharesCreatureType, hasCreatureType, hasSuspend, fouillable, sacrifiables, searchHijacker, typeLineHasCreatureType } from "../statics.js";
+import { nomsDeCarte } from "../statics-noms.js";
+import { stateOf, cardTypeLine, sharesCreatureType, hasCreatureType, hasSuspend, fouillable, sacrifiables, searchHijacker, typeLineHasCreatureType } from "../statics.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "../types.js";
 import { attachByEffect, enchanter, peutEnchanter } from "./modifications.js";
 import type { EffectContext } from "./context.js";
@@ -1328,9 +1329,22 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       const spec: TargetSpec = { label: graveyardLabel(effect.filter), graveyard: effect.filter };
       const victim = effect.player !== undefined ? (legal[effect.player] && targets[effect.player]?.kind === "player" ? g.players[targets[effect.player]!.id] : undefined) : undefined;
       if (effect.player !== undefined && !victim) break;
+      // Echoing Return, Moratorium Stone : la carte ciblée et toutes celles qui portent son nom (201.2), en même temps.
+      let memes: string[] | undefined;
+      if (effect.filter.memeNom) {
+        const cible = card(effect.filter.memeNom.cible);
+        if (!cible) break;
+        const noms = nomsDeCarte(g, cible);
+        memes = g.turnOrder.flatMap((p) => g.players[p]!.zones.graveyard).filter((id) => id === cible.instanceId || nomsDeCarte(g, g.cards[id]).some((n) => noms.includes(n)));
+        const enJeu = effect.permanentsAussi ? allMatching({ types: [], notTypes: [] }).filter((x) => !x.faceDown && noms.includes(stateOf(g, x).name ?? cardName(g, x))) : [];
+        for (const x of enJeu) {
+          log(g, null, `${cardName(g, x)} est exilé(e).`);
+          moveCardTo(g, x.instanceId, "exile", "top");
+        }
+      }
       const movers = (victim ? [victim] : effect.filter.whose === "you" ? [caster] : g.turnOrder.map((id) => g.players[id]!))
         .flatMap((p) => p.zones.graveyard.map((id) => g.cards[id]!))
-        .filter((c) => c.zone === "graveyard" && isLegalTarget(g, spec, { kind: "card", id: c.instanceId }, caster.id, source.instanceId))
+        .filter((c) => c.zone === "graveyard" && (memes ? memes.includes(c.instanceId) : isLegalTarget(g, spec, { kind: "card", id: c.instanceId }, caster.id, source.instanceId)))
         .filter((c) => !effect.typesChoisis || (source.chosenTypes ?? []).some((t) => typeLineHasCreatureType(g.cardData[c.cardId]?.faces?.[0]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? "", g.cardData[c.cardId]?.faces?.[0]?.oracleText ?? g.cardData[c.cardId]?.oracleText ?? "", t)))
         .filter((c) => !effect.manaValueX || (g.cardData[c.cardId]?.manaValue ?? 0) === (source.xValue ?? 0));
       for (const c of movers) {

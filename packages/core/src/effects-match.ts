@@ -12,6 +12,7 @@ import { objetsLies } from "./face-a-face.js";
 import { areTeammates } from "./modes.js";
 import { abilitiesOfCard } from "./triggers-acces.js";
 import { isRingBearer, staticsOfKind } from "./statics.js";
+import { memeNomQue, nomsDeCarte, nomsExilesPar } from "./statics-noms.js";
 import { type FiltreSource, lireInterditObjet, objetInterdit } from "./interdits-objet.js";
 import { cardTypeLine, goadersOf, grantedTo, installFilterHooks, isCreatureSubtype, isSuspended, isModified, graveyardsUntargetable, playerHasHexproof, playerHasShroud, stateOf, typesDeCreatureImprimes, typeLineHasCreatureType } from "./statics.js";
 import { OPPONENT_UNTARGETABLE } from "./text.js";
@@ -161,7 +162,7 @@ export function permanentMatches(facts: PermanentFacts, filter: PermanentFilter,
   if ((filter.owner === "notYou" || filter.owner === "opponent") && facts.ownerId === casterId) return false;
   if (filter.owner === "opponent" && facts.ownerAlly) return false;
   if (filter.state === "tapped" && !facts.tapped) return false;
-  if (filter.state === "untapped" && facts.tapped) return false;
+  if ((filter.state === "untapped" || filter.degage) && facts.tapped) return false;
   if (filter.state === "attacking" && !facts.attacking) return false;
   if (filter.state === "unblocked" && !facts.unblocked) return false;
   if (filter.state === "blocked" && !facts.blocked) return false;
@@ -222,6 +223,12 @@ function laCreature(g: GameState, source: CardInstance | undefined): string | un
   return hote && !/\bCreature\b/.test(faceData(g, source).typeLine) ? hote : source.instanceId;
 }
 
+/** Le nom actuel d'un permanent (couches comprises) ; celui d'une carte ailleurs ; aucun face cachée (708.2). */
+function nomActuel(g: GameState, card: CardInstance): string | undefined {
+  if (card.faceDown) return undefined;
+  return (card.zone === "battlefield" ? stateOf(g, card).name : undefined) ?? g.cardData[card.cardId]?.faces?.[card.faceIndex]?.name ?? g.cardData[card.cardId]?.name;
+}
+
 /** Le permanent auquel la source (ou celle de la capacité) est attachée, ou l'était en partant (608.2h). */
 function hoteDe(g: GameState, source: CardInstance | undefined): string | undefined {
   const p = source?.ability ? g.cards[source.ability.sourceId] : source;
@@ -256,6 +263,27 @@ export function resoudreTypes(g: GameState, filter: PermanentFilter, source: Car
     const { saufHote: _s, ...autres } = filter;
     const hote = hoteDe(g, source);
     filter = hote ? { ...autres, saufIds: [hote] } : autres;
+  }
+  if (filter.named === "~") {
+    const porteur = source?.ability ? g.cards[source.ability.sourceId] : source;
+    const nom = (porteur?.zone === "battlefield" ? stateOf(g, porteur).name : undefined) ?? source?.ability?.sourceName ?? nomsDeCarte(g, porteur)[0];
+    if (nom) filter = { ...filter, named: nom };
+  }
+  if (filter.sansNom === "~") {
+    const porteur = source?.ability ? g.cards[source.ability.sourceId] : source;
+    const sansNom = porteur?.zone === "battlefield" ? stateOf(g, porteur).name : undefined;
+    filter = { ...filter, sansNom: sansNom ?? source?.ability?.sourceName ?? nomsDeCarte(g, porteur)[0] ?? "~" };
+  }
+  if (filter.memeNom) {
+    const { memeNom, ...autres } = filter;
+    const t = memeNom.cible === "source" ? undefined : targets?.[memeNom.cible];
+    const id = memeNom.cible === "source" ? (source?.ability?.sourceId ?? source?.instanceId) : t?.kind === "card" ? t.id : undefined;
+    const modele = id ? g.cards[id] : undefined;
+    const nom = modele && nomActuel(g, modele);
+    const maitre = modele?.zone === "battlefield" ? modele.controllerId : (modele?.lastKnown?.controllerId ?? modele?.controllerId);
+    const casterId = source?.controllerId ?? "";
+    const autre = (c: CardInstance) => !!nom && nomActuel(g, c) === nom && (!memeNom.memeControleur || c.controllerId === maitre) && matchesPermanent(g, c, autres, casterId);
+    filter = { types: [], notTypes: [], ids: g.turnOrder.flatMap((p) => g.players[p]!.zones.battlefield).filter((x) => x === id || autre(g.cards[x]!)) };
   }
   if (filter.anyOf?.some((f) => f.chosenType || f.partage || f.face)) filter = { ...filter, anyOf: filter.anyOf.map((f) => resoudreTypes(g, f, source, targets)) };
   if (filter.typesResolus || (!filter.chosenType && !filter.partage)) return filter;
@@ -307,6 +335,8 @@ function matchesPermanentIn(g: GameState, card: CardInstance, filter: PermanentF
   // Le nom imprimé, sauf si un effet en donne un autre ; un permanent face cachée n'a pas de nom (708.2).
   const nom = (k: CardInstance, s: { name?: string }) => (k.faceDown ? undefined : (s.name ?? g.cardData[k.cardId]?.faces?.[k.faceIndex]?.name ?? g.cardData[k.cardId]?.name));
   if (filter.named && nom(card, st) !== filter.named) return false;
+  if (filter.sansNom && nom(card, st) === filter.sansNom) return false;
+  if (filter.nomPartage && !(nom(card, st) && g.turnOrder.some((p) => g.players[p]!.zones.battlefield.some((id) => id !== card.instanceId && nom(g.cards[id]!, stateOf(g, g.cards[id]!)) === nom(card, st))))) return false;
   const total = Object.values(card.counters).reduce((a, n) => a + Math.max(0, n), 0);
   if (filter.counters === "none" && total > 0) return false;
   if (filter.counters === "any" && total === 0) return false;
@@ -638,7 +668,7 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
   }
   if (card.zone === "graveyard" && !spec.choice && graveyardsUntargetable(g)) return false;
   if (card.zone === "battlefield") {
-    if (spec.permanent && (spec.permanent.chosenType || spec.permanent.partage || spec.permanent.face || spec.permanent.saufHote || spec.permanent.objets?.includes("hote") || spec.permanent.anyOf?.some((f) => f.face))) spec = { ...spec, permanent: resoudreTypes(g, spec.permanent, sourceId ? g.cards[sourceId] : undefined) };
+    if (spec.permanent && (spec.permanent.chosenType || spec.permanent.partage || spec.permanent.face || spec.permanent.saufHote || spec.permanent.sansNom === "~" || spec.permanent.named === "~" || spec.permanent.objets?.includes("hote") || spec.permanent.anyOf?.some((f) => f.face))) spec = { ...spec, permanent: resoudreTypes(g, spec.permanent, sourceId ? g.cards[sourceId] : undefined) };
     if (!spec.permanent || !matchesPermanent(g, card, spec.permanent.threshold ? withThresholdBounds(spec.permanent, thresholdValue(g, spec.permanent.threshold.amount, casterId, sourceId, xValue)) : spec.permanent, casterId)) return false;
     if (spec.crewedIt) {
       const src = sourceId ? g.cards[sourceId] : undefined;
@@ -712,6 +742,16 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
     if (spec.spell.pasLance && !card.spellCopy) return false;
     if (spec.spell.fromGraveyard && !card.castFromGraveyard) return false;
     if (spec.spell.pasDeLaMain && card.castFromHand) return false;
+    if (spec.spell.nomExile) {
+      const src = sourceId ? g.cards[sourceId] : undefined;
+      const nom = nomActuel(g, card);
+      if (!nom || !nomsExilesPar(g, src?.ability?.sourceId ?? sourceId ?? "").includes(nom)) return false;
+    }
+    if (spec.spell.nomChoisi || spec.spell.named) {
+      const src = sourceId ? g.cards[sourceId] : undefined;
+      const voulu = spec.spell.named ?? (src?.ability ? g.cards[src.ability.sourceId] : src)?.chosenType;
+      if (!memeNomQue(nomActuel(g, card), voulu)) return false;
+    }
     if (spec.singleTarget && (card.targets?.length ?? 0) !== 1) return false;
     if (spec.spell.colorless && colorsOf(g, card).length > 0) return false;
     if (spec.spell.multicolored && colorsOf(g, card).length < 2) return false;
@@ -768,6 +808,19 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
     if (f.whose === "event" && card.ownerId !== (sourceId ? g.cards[sourceId]?.ability?.eventPlayerId : undefined)) return false;
     // Wrexial, Deluxe Dragster : « target … card from that player's graveyard » : le cimetière du joueur de l'événement (le joueur blessé).
     if (spec.eventPlayer && card.ownerId !== (sourceId ? g.cards[sourceId]?.ability?.eventPlayerId : undefined)) return false;
+    if (f.saufTerrainDeBase && /\bBasic\b.*\bLand\b/.test(g.cardData[card.cardId]?.typeLine ?? "")) return false;
+    if (f.sansNom || f.nomEvenement) {
+      const src = sourceId ? g.cards[sourceId] : undefined;
+      const noms = nomsDeCarte(g, card);
+      if (f.sansNom && noms.includes(f.sansNom === "~" ? (src?.ability?.sourceName ?? "") : f.sansNom)) return false;
+      const evenement = src?.ability?.eventCardId ? g.cards[src.ability.eventCardId] : undefined;
+      if (f.nomEvenement && !(evenement && nomActuel(g, evenement) && noms.includes(nomActuel(g, evenement)!))) return false;
+    }
+    if (f.named) {
+      const src = sourceId ? g.cards[sourceId] : undefined;
+      const voulus = f.named !== "~" ? [f.named] : src?.ability ? [src.ability.sourceName] : nomsDeCarte(g, src);
+      if (!nomsDeCarte(g, card).some((n) => voulus.includes(n))) return false;
+    }
     // « another » : pas la carte dont vient la capacité.
     if (f.another && sourceId && g.cards[sourceId]?.ability?.sourceId === card.instanceId) return false;
     const data = g.cardData[card.cardId];

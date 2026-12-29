@@ -62,6 +62,16 @@ export interface GraveyardFilter {
   colors?: string[];
   /** Groundskeeper : « basic land card » (supertype Basic). */
   basic?: boolean;
+  /** Extirpate : « card other than a basic land card ». */
+  saufTerrainDeBase?: true;
+  /** Groffskithur : « card named ~ » (`~` : le nom de la source, 201.2). */
+  named?: string;
+  /** Staff of Eden : « card not named X ». */
+  sansNom?: string;
+  /** Harness the Storm : « card with the same name as that spell » (l'objet de l'événement). */
+  nomEvenement?: true;
+  /** Echoing Return : « target creature card and all other cards with the same name » : la carte ciblée (numéro) et celles qui portent son nom. */
+  memeNom?: { cible: number };
   /** Otrimi : « card with mutate », Niko : « with foretell », Spellpyre Phoenix : « with a cycling ability » (mot-clé imprimé, en minuscules ; « cycling » compte aussi les cyclages de type, 702.29e). */
   withKeyword?: string;
   /** Edgewall Inn : « card that has an Adventure » (715). */
@@ -97,6 +107,23 @@ export function graveyardLabel(f: GraveyardFilter): string {
 /** « another target creature card with mana value 3 or less from your graveyard » ; `null` si non compris. */
 export function parseGraveyardTarget(text: string): GraveyardFilter | null {
   let m: RegExpExecArray | null;
+  // Extirpate, Groffskithur : « target card other than a basic land card », « target card named X » (201.2).
+  if ((m = /^(.+? card) other than a basic land card( (?:from|in) .+)$/i.exec(text.trim()))) {
+    const inner = parseGraveyardTarget(`${m[1]!}${m[2]!}`);
+    return inner ? { ...inner, saufTerrainDeBase: true } : null;
+  }
+  if ((m = /^(.+? card) named (~|[A-Z][^"]*?)( (?:from|in) (?:a|your|an opponent's) graveyard)$/.exec(text.trim()))) {
+    const inner = parseGraveyardTarget(`${m[1]!}${m[3]!}`);
+    return inner && !inner.named ? { ...inner, named: m[2]! } : null;
+  }
+  if ((m = /^(.+? card) not named (~|[A-Z][^"]*?)( (?:from|in) (?:a|your|an opponent's) graveyard)$/.exec(text.trim()))) {
+    const inner = parseGraveyardTarget(`${m[1]!}${m[3]!}`);
+    return inner ? { ...inner, sansNom: m[2]! } : null;
+  }
+  if ((m = /^(.+? card) with the same name as that spell( (?:from|in) .+)$/i.exec(text.trim()))) {
+    const inner = parseGraveyardTarget(`${m[1]!}${m[2]!}`);
+    return inner ? { ...inner, nomEvenement: true } : null;
+  }
   // « target blue or red creature card » : l'une ou l'autre couleur.
   if ((m = /^((?:another )?target )((?:white|blue|black|red|green)(?:(?:, |,? or )(?:white|blue|black|red|green))+) (.+)$/i.exec(text.trim()))) {
     const inner = parseGraveyardTarget(`${m[1]!}${m[3]!}`);
@@ -272,6 +299,8 @@ export interface PermanentFilter {
   /** Coveted Falcon : « permanent you own but don't control » (le propriétaire est le lanceur). */
   owner?: "you" | "notYou" | /** « an opponent owns », « an opponent's graveyard » : pas un coéquipier (102.3). */ "opponent";
   /** `attackingOrBlocking` : « target attacking or blocking creature » (Eiganjo, Seat of the Empire). */
+  /** Templar Knight : « untapped attacking creatures » : dégagé, en plus de `state`. */
+  degage?: true;
   state?: "attacking" | "blocking" | "attackingOrBlocking" | "tapped" | "untapped" | "unblocked" | "blocked";
   /** « with total power and toughness 5 or less » (Cut Down). */
   maxTotalPT?: number;
@@ -362,6 +391,15 @@ export interface PermanentFilter {
   attackedThisTurn?: boolean;
   /** The Curse of Fenric : « creature named Fenric » (nom actuel, après les couches). */
   named?: string;
+  /** Winnow : « if another permanent with the same name is on the battlefield » : un autre permanent porte son nom (201.2). */
+  nomPartage?: true;
+  /** Clever Conjurer : « permanent not named ~ » (`~` : le nom de la source). */
+  sansNom?: string;
+  /**
+   * Maelstrom Pulse, Echoing Truth : « target X and all other Ys with the same name as that X » : la cible, et les permanents du filtre qui portent son nom
+   * (201.2, face cachée : aucun nom, 708.2) ; `memeControleur` : « that player controls ». Résolu en `ids` par `resoudreTypes`.
+   */
+  memeNom?: { cible: number | "source"; memeControleur?: true };
   /** Nelly Borca, Hot Pursuit : « suspected creatures », « goaded creature », « goaded and/or suspected creatures » (701.15, 701.60). */
   status?: "goaded" | "suspected" | "goadedOrSuspected";
   /** Winds of Rath : « creatures that aren't enchanted » (`false`) : aucune Aura attachée. */
@@ -455,6 +493,12 @@ export interface SpellFilter {
   fromGraveyard?: boolean;
   /** Wash Away : « target spell that wasn't cast from its owner's hand » (une copie n'a pas été lancée : elle convient). */
   pasDeLaMain?: true;
+  /** Declaration of Naught : « spell with the chosen name » (le nom choisi par la source, `chosenType`). */
+  nomChoisi?: true;
+  /** « spell named X ». */
+  named?: string;
+  /** Mindreaver : « spell with the same name as a card exiled with ~ » (607.2a). */
+  nomExile?: true;
 }
 
 /** Seuil variable d'un filtre : caractéristique, comparaison, quantité (`PermanentFilter.threshold`). */

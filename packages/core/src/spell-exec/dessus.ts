@@ -1,11 +1,12 @@
 import { objectInfo } from "../combat.js";
 import { noterRevelees } from "./revelees.js";
 import type { Effect } from "../effects.js";
-import type { BrancheCarte, ConditionDessus, FiltreCarte, RefNom } from "../effects-types-effets-9.js";
+import type { BrancheCarte, ConditionDessus, FiltreCarte, GroupeDeNoms, RefNom } from "../effects-types-effets-9.js";
 import type { BorneMv } from "../effects-types-quantites.js";
 import { addContinuousEffect, characteristics } from "../layers.js";
 import { creatureTypesInGame } from "../reducer-effets.js";
 import { auraTarget, matchesPermanent } from "../effects.js";
+import { nomsDeCarte } from "../statics-noms.js";
 import { nameOf } from "../triggers-conditions.js";
 import { attachByEffect } from "./modifications.js";
 import { protectedFromObject } from "../combat.js";
@@ -73,6 +74,11 @@ function brancheConvient(c: EffectContext, x: CardInstance, b: BrancheCarte): bo
     if ((b.noms && !b.noms.some(a)) || b.sansNom?.some(a)) return false;
     if (b.memeNom && !nomsDe(c, b.memeNom).some((n) => noms.includes(n))) return false;
   }
+  if (b.nomParmi || b.autreNomQue) {
+    const ici = d.name.split(" // ");
+    if (b.nomParmi && !nomsDuGroupe(c, b.nomParmi, x.instanceId).some((n) => ici.includes(n))) return false;
+    if (b.autreNomQue && nomsDuGroupe(c, b.autreNomQue).some((n) => ici.includes(n))) return false;
+  }
   if (b.peutEnchanter) {
     const hote = g.cards[(b.peutEnchanter === "self" ? (ability?.sourceId ?? source.instanceId) : ability?.eventCardId) ?? ""];
     if (!hote || !peutEnchanter(g, x, { kind: "card", id: hote.instanceId }, c.caster.id)) return false;
@@ -103,9 +109,27 @@ function brancheConvient(c: EffectContext, x: CardInstance, b: BrancheCarte): bo
   return true;
 }
 
+/** Les noms d'un groupe d'objets ; `sauf` : la carte comparée elle-même. */
+export function nomsDuGroupe(c: EffectContext, groupe: GroupeDeNoms, sauf?: CardInstanceId): string[] {
+  const { g, ability, source, caster } = c;
+  const noms = (id: CardInstanceId) => (g.cards[id]!.faceDown ? [] : (nameOf(g, g.cards[id]!) ?? "").split(" // ").filter(Boolean));
+  if (groupe === "cimetiere") return caster.zones.graveyard.filter((id) => id !== sauf).flatMap(noms);
+  const enJeu = g.turnOrder.flatMap((p) => g.players[p]!.zones.battlefield);
+  if (groupe === "attachesAuJoueur") {
+    const porteur = ability ? g.cards[ability.sourceId] : source;
+    const hote = porteur?.zone === "battlefield" ? porteur.attachedTo : porteur?.lastKnown?.attachedTo;
+    return hote ? enJeu.filter((id) => g.cards[id]!.attachedTo === hote && /\bCurse\b/.test(cardTypeLine(g, g.cards[id]!))).flatMap(noms) : [];
+  }
+  return enJeu.filter((id) => matchesPermanent(g, g.cards[id]!, groupe.permanents, caster.id)).flatMap(noms);
+}
+
 /** Les noms de l'objet désigné (« with the same name as that creature »). */
-function nomsDe(c: EffectContext, ref: RefNom): string[] {
+export function nomsDe(c: EffectContext, ref: RefNom): string[] {
   const { g, ability, source, targets, caster } = c;
+  if (ref === "dessus") {
+    const id = c.state.top?.prises.at(-1) ?? c.state.top?.hits.at(-1) ?? c.state.exiledThisWay.at(-1) ?? c.state.lastObjects?.at(-1);
+    return id ? nomsDeCarte(g, g.cards[id]) : [];
+  }
   if (typeof ref === "object" && "autre" in ref) {
     const soi = ability?.sourceId ?? source.instanceId;
     return caster.zones.battlefield.filter((id) => id !== soi && matchesPermanent(g, g.cards[id]!, ref.autre, caster.id)).flatMap((id) => (g.cards[id]!.faceDown ? [] : (nameOf(g, g.cards[id]!) ?? "").split(" // ")));
@@ -258,7 +282,7 @@ export function applyDessusEffect(c: EffectContext, effect: Effect): boolean {
           // 401.4 : dans l'ordre choisi par le joueur qui les a regardées (les siennes, ou celles d'un autre).
           ranger(c, reste, effect.to, !!effect.random, top.zone === "library" && !g.cards[reste[0]!]!.revealedTo.includes(pid) ? caster.id : pid);
         } else if (effect.to === "shuffle") shuffleLibrary(g, p);
-        else for (const id of reste) moveCardTo(g, id, effect.to, "top");
+        else for (const id of reste) moveCardTo(g, id, effect.to, "top", effect.to === "battlefield" && effect.tapped ? { tapped: true } : undefined);
         log(g, null, `${plural(reste.length, "carte")} de ${p.name} : ${VERS[effect.to]}.`);
         // Remises dans la bibliothèque : « the rest » ne les désigne plus.
         top.rangees.push(...reste);

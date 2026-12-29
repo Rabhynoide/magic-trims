@@ -1,5 +1,5 @@
 import { type GameView } from "@magic-trims/core";
-import { stateFromView, counterLabel, crewCost, crewPower, engageablesMaitriseEau, graveyardLabel, manaGenerique, permanentLabel, type ActivationCost, type ManaType, type AdditionalCost, type PermanentFilter, type TargetSpec } from "@magic-trims/core";
+import { libelleEnsemble, stateFromView, counterLabel, crewCost, crewPower, engageablesMaitriseEau, graveyardLabel, manaGenerique, permanentLabel, type ActivationCost, type ManaType, type AdditionalCost, type PermanentFilter, type TargetSpec } from "@magic-trims/core";
 import { creaturePT } from "../cards";
 import { session } from "../session";
 import { ui } from "../ui-store";
@@ -147,7 +147,7 @@ export function costLabel(cost: ActivationCost): string {
     cost.exileSelf ? (cost.fromGraveyard ? "l'exiler du cimetière" : "l'exiler") : "",
     cost.discardSelf ? "la défausser" : "",
     cost.revealSelf ? "la révéler de ta main" : "",
-    cost.sacrifice ? `${cost.sacrificeReturn ? "renvoyer en main" : cost.sacrificeExile ? "exiler" : "sacrifier"} ${cost.sacrificeAny ? "un ou plusieurs" : cost.sacrificeX ? "X ×" : (cost.sacrificeCount ?? 1) > 1 ? `${cost.sacrificeCount} ×` : "un(e)"} ${permanentLabel(cost.sacrifice).replace(/ que tu contrôles$/, "")}` : "",
+    cost.sacrifice ? `${cost.sacrificeReturn ? "renvoyer en main" : cost.sacrificeExile ? "exiler" : "sacrifier"} ${cost.sacrificeAny ? "un ou plusieurs" : cost.sacrificeX ? "X ×" : (cost.sacrificeCount ?? 1) > 1 ? `${cost.sacrificeCount} ×` : "un(e)"} ${permanentLabel(cost.sacrifice).replace(/ que tu contrôles$/, "")}${cost.sacrificeEnsemble ? ` (${libelleEnsemble(cost.sacrificeEnsemble)})` : ""}` : "",
     cost.exileToGraveyard ? "mettre une carte d'un adversaire en exil dans son cimetière" : "",
     cost.exileFromGraveyard ? `${cost.exileFromGraveyard.sousBibliotheque ? "mettre sous ta bibliothèque" : "exiler"} ${cost.exileFromGraveyard.countX ? "X" : cost.exileFromGraveyard.count} × ${graveyardLabel(cost.exileFromGraveyard.filter)}` : "",
     cost.crew !== undefined ? `engager des créatures de force totale ${cost.crew}` : "",

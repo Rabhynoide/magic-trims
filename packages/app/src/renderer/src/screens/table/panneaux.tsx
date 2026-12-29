@@ -4,7 +4,7 @@ import { modesMax, parseSpellEffects, stackTrigger, counterLabel, type GameView,
 import { Card } from "../../components/Card";
 import { Fenetre, Question, RANG, useVoirTable } from "./dock";
 import { ManaText } from "../../components/ManaText";
-import { cardName, abilityText, abilitySourceName } from "../../cards";
+import { cardName, abilityText, abilitySourceName, localizeLogMessage } from "../../cards";
 import { storage } from "../../storage";
 import { bilanDuChoix, choixInitiaux, sourcesChoisies } from "../../choix-mana";
 import { ui, useUi, type ManaPickOption } from "../../ui-store";
@@ -200,14 +200,21 @@ function replacementLabel(view: GameView, card: VisibleCardView, label: string):
   return label;
 }
 
+/** Au-delà de ce nombre d'options sans image, un champ de recherche apparaît. */
+const LISTE_LONGUE = 15;
+
 /** Règle 616.1 : plusieurs effets de remplacement s'appliquent au même événement : le joueur concerné choisit lequel passe en premier. */
 export function ReplacementChoicePanel(props: { view: GameView }) {
   const { view } = props;
   const pending = view.replacementChoice;
   const cle = pending ? `${pending.what}:${pending.options.map((o) => o.id).join(",")}` : "";
   const [picked, setPicked] = useState<string | null>(null);
+  const [filtre, setFiltre] = useState("");
   const voir = useVoirTable(cle);
-  useEffect(() => setPicked(null), [cle]);
+  useEffect(() => {
+    setPicked(null);
+    setFiltre("");
+  }, [cle]);
   if (!pending) return null;
   if (pending.playerId !== view.viewerId) {
     return (
@@ -220,7 +227,13 @@ export function ReplacementChoicePanel(props: { view: GameView }) {
   }
   // Les options qui désignent une carte s'affichent en image (langue du client) au centre ; les autres dans la colonne.
   const withCard = pending.options.filter((o) => o.card);
-  const plain = pending.options.filter((o) => !o.card);
+  // Une longue liste (« nomme une carte ») se filtre en tapant quelques lettres, en français ou en anglais.
+  const sansCarte = pending.options.filter((o) => !o.card);
+  const longue = sansCarte.length > LISTE_LONGUE;
+  const cherche = filtre.trim().toLowerCase();
+  const plain = sansCarte
+    .map((o) => ({ ...o, affiche: longue ? localizeLogMessage(view, o.label) : o.label }))
+    .filter((o) => !longue || !cherche || o.id === picked || `${o.affiche} ${o.label}`.toLowerCase().includes(cherche));
   const conseil = (id: string) => (id === pending.recommended ? " (conseillé)" : "");
   const choisie = pending.options.find((o) => o.id === picked);
   return (
@@ -264,9 +277,10 @@ export function ReplacementChoicePanel(props: { view: GameView }) {
             </>
           )}
         </p>
+        {longue && <input type="search" data-testid="filtre-choix" value={filtre} onChange={(e) => setFiltre(e.target.value)} placeholder="Chercher un nom" aria-label="Chercher un nom" autoFocus />}
         {plain.map((o) => (
           <button key={o.id} className="dock-option" role="radio" aria-checked={picked === o.id} onClick={() => setPicked(o.id)}>
-            {o.label}
+            {o.affiche}
             {conseil(o.id)}
           </button>
         ))}

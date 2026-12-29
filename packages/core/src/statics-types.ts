@@ -371,6 +371,12 @@ export type StaticAbility =
    */
   | {
       kind: "costReduction";
+      /** Disruptor Flute : « Spells with the chosen name » (`chosenType` de la source). */
+      nomChoisi?: true;
+      /** Locket of Yesterdays : autant de fois que de cartes du nom de ce sort dans ton cimetière. */
+      parNomAuCimetiere?: true;
+      /** Curse of Silence : « … enchanted player casts ». */
+      enchante?: true;
       /** The Ur-Dragon : vaut aussi depuis la zone de commandement ; « other » : jamais pour la source elle-même. */
       eminence?: true;
       amount: number;
@@ -445,7 +451,7 @@ export type StaticAbility =
   /** Sower of Discord : « As ~ enters, choose two players » (`chosenPlayers` de la source). */
   /** `opponents` : parmi les adversaires seulement ; `onSet` : Bow to My Command, « As you set this scheme in motion, choose an opponent ». */
   | { kind: "choosePlayers"; count: number; opponents?: boolean; onSet?: boolean }
-  | { kind: "chooseType"; what: "creature" | "card" | "color" | "option" | "name"; /** `option` : « choose Mirran or Phyrexian » (Mirrodin Besieged). */ options?: string[]; /** « enters with your choice of a reach counter or a vigilance counter » (Flycatcher Giraffid) : l'option choisie est le marqueur posé en arrivant. */ counterOption?: boolean }
+  | { kind: "chooseType"; what: "creature" | "card" | "color" | "option" | "name"; /** Les noms permis (« a nonland card name »). */ genre?: import("./statics-noms.js").GenreDeNom; /** Sorcerous Spyglass : « look at an opponent's hand, then choose … ». */ regarde?: true; /** `option` : « choose Mirran or Phyrexian » (Mirrodin Besieged). */ options?: string[]; /** « enters with your choice of a reach counter or a vigilance counter » (Flycatcher Giraffid) : l'option choisie est le marqueur posé en arrivant. */ counterOption?: boolean }
   /** Utopia Sprawl, Fertile Ground : le terrain enchanté produit un mana de plus (de la couleur choisie, ou au choix). */
   | { kind: "auraManaBonus"; color: "chosen" | "any" | "W" | "U" | "B" | "R" | "G"; /** Overgrowth : « an additional {G}{G} » (nombre de mana ajoutés, 1 par défaut). */ count?: number }
   /** Instill Energy : « Enchanted creature can attack as though it had haste » (elle n'a pas la célérité : ses capacités avec {T} restent soumises au mal d'invocation, règle 702.10). */
@@ -477,7 +483,9 @@ export type StaticAbility =
    * `keyword` : seulement ce genre de capacité ; `activator` : qui l'active (tous par défaut) ; `source` : le permanent (ou la carte du cimetière) qui la porte ;
    * `minOne` : « This effect can't reduce the mana in that cost to less than one mana » ; une capacité de mana n'est jamais touchée.
    */
-  | { kind: "abilityCostMod"; amount: number; more?: boolean; keyword?: "equip" | "boast" | "cycling" | "ninjutsu" | "powerUp" | "exhaust" | "loyalty"; activator?: "you" | "opponents"; source?: PermFilter; sourceZone?: "graveyard"; enchanted?: boolean; per?: CountSpec; minOne?: boolean; turn?: "yours"; when?: StaticCondition; /** « Equip abilities you activate that target this creature » (Dwarven Mauler), « … that target enchanted creature », « … that target a Merfolk you control » (Kopala) : une cible de la capacité doit correspondre. */ targeting?: { filter?: PermanentFilter; source?: boolean; enchanted?: boolean } }
+  /** Diligent Farmhand : « effects from spells named X count it as a card named X » (dans un cimetière). */
+  | { kind: "compteeCommeNommee"; named: string }
+  | { kind: "abilityCostMod"; amount: number; /** « of sources with the chosen name ». */ nomChoisi?: true; more?: boolean; keyword?: "equip" | "boast" | "cycling" | "ninjutsu" | "powerUp" | "exhaust" | "loyalty"; activator?: "you" | "opponents"; source?: PermFilter; sourceZone?: "graveyard"; enchanted?: boolean; per?: CountSpec; minOne?: boolean; turn?: "yours"; when?: StaticCondition; /** « Equip abilities you activate that target this creature » (Dwarven Mauler), « … that target enchanted creature », « … that target a Merfolk you control » (Kopala) : une cible de la capacité doit correspondre. */ targeting?: { filter?: PermanentFilter; source?: boolean; enchanted?: boolean } }
   /** Tezzeret : « The first activated ability of an artifact you activate each turn costs {2} less to activate. » */
   | { kind: "abilityCostReduction"; type: string; amount: number; /** Forensic Gadgeteer : « Activated abilities of artifacts you control cost {1} less to activate. This effect can't reduce the mana in that cost to less than one mana. » : chaque activation, jamais sous un mana. */ each?: boolean }
   /**
@@ -630,7 +638,7 @@ export type StaticAbility =
   /** Nevermore : « Spells with the chosen name can't be cast. » (`chosenType` de la source : le nom choisi en arrivant). */
   | { kind: "cantCastChosenName" }
   /** Phyrexian Revoker : « Activated abilities of sources with the chosen name can't be activated. » */
-  | { kind: "cantActivateChosenName" }
+  | { kind: "cantActivateChosenName"; /** Pithing Needle : « unless they're mana abilities ». */ saufMana?: true }
   /** Damping Engine : « A player who controls more permanents than each other player can't play lands or cast artifact, creature, or enchantment spells. That player may sacrifice a permanent of their choice for that player to ignore this effect until end of turn. » */
   | { kind: "cantWhileMostPermanents"; land: boolean; spells: string[]; sacrificeToIgnore: boolean }
   /** Ce que des joueurs ne peuvent pas faire (`interdictions.ts`, lu et jugé par `statics-interdits.ts`) : Rule of Law, Drannith Magistrate, Basandra, Damping Matrix… */
@@ -793,6 +801,8 @@ export type StaticAbility =
   | { kind: "imprintAbilities"; /** Necrotic Ooze, Trazyn, Skill Borrower : les capacités activées des cartes d'un cimetière ou du dessus de la bibliothèque. */ activees?: { zone: "cimetieres" | "tonCimetiere" | "dessus"; type?: string }; when?: StaticCondition; ptMv?: boolean; /** Nicol Bolas, Dragon-God : « ~ has all loyalty abilities of all other planeswalkers on the battlefield » (couche 6) au lieu de celles de la carte exilée. */ loyaltyOfOthers?: boolean }
   /** Psychic Paper : « As this Equipment becomes attached to a creature, choose a creature card name and a creature type. » */
   | { kind: "chooseNameTypeOnAttach" }
+  /** Runed Halo : « You have protection from the chosen card name » (702.16 : ni ciblé, ni blessé, ni enchanté par un objet de ce nom). */
+  | { kind: "protectionDuNom" }
   /** 502.3 : « You may choose not to untap ~ during your untap step » (The Pandorica, Rubinia Soulsinger). */
   | { kind: "mayStayTapped" }
   /** Oath of Teferi : « You may activate the loyalty abilities of planeswalkers you control twice each turn rather than only once » (606.3). */
@@ -947,6 +957,8 @@ export interface PermFilter {
   chosenType?: boolean;
   /** Caged Sun, Hall of Triumph : la couleur choisie en arrivant par la source (`chosenType` de la source). */
   chosenColor?: boolean;
+  /** Petrified Hamlet : « Lands with the chosen name » (`chosenType` de la source). */
+  nomChoisi?: true;
   /** L'une de ces couleurs. */
   colors?: string[];
   /** Elephant Grass : « Nonblack creatures » : aucune de ces couleurs. */
@@ -994,6 +1006,8 @@ export interface PermFilter {
   monarchControls?: boolean;
   /** « artifact and/or enchantment you control », « Squirrels, Bats, Lizards, and Rats » : au moins un de ces groupes (en plus des autres critères). */
   anyOf?: PermFilter[];
+  /** Strata Scythe : « land … with the same name as the exiled card » : une carte exilée par la source (607.2a). */
+  nomExile?: true;
   /** Timberpack Wolf : « creature you control named ~ » (`~` : le nom de la source, 201.2). */
   named?: string;
   /** Sword of the Squeak : « with base power or toughness 1 » (208.4b : couches 7a et 7b). */
@@ -1242,6 +1256,8 @@ export type ConditionEnPlus =
   | { kind: "soiValeurDeMana"; min?: number; max?: number }
   /** Bride's Gown : « an Equipment named X is attached to a creature you control ». */
   | { kind: "attacheA"; named: string }
+  /** Sift Through Sands : « you've cast a spell named A and a spell named B this turn ». */
+  | { kind: "lanceNomme"; noms: string[] }
   /** « an opponent was dealt noncombat damage this turn ». */
   | { kind: "blessuresHorsCombat" }
   /** Deepway Navigator : « you attacked with three or more Merfolk this turn ». */

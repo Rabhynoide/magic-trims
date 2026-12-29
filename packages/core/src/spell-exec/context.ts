@@ -19,6 +19,8 @@ import { descriptionFait } from "../reducer-instances.js";
 
 /** Les valeurs qui changent d'un effet à l'autre pendant la résolution d'un même sort ou d'une même capacité. */
 export interface EffectState {
+  /** « Choose a card name » : le nom choisi (ou pris à une carte) pendant cette résolution ; vide si aucun. */
+  nomChoisi?: string;
   /** Conditions vérifiées une seule fois pendant cette résolution (`Effect.condNote`). */
   condNotes?: Record<string, boolean>;
   dealt: number;

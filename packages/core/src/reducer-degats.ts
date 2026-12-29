@@ -1,3 +1,4 @@
+import { applyNomsEffect } from "./spell-exec/noms.js";
 import { applyRemplacementsEffect } from "./spell-exec/remplacements.js";
 import { applyPeutPayerEffect } from "./spell-exec/peut-payer.js";
 import { nombreMeule, plafonnerPerte, pvSousZero, statiquesActifs } from "./remplacements-actifs.js";
@@ -515,7 +516,7 @@ export function createLandTokens(g: GameState, owner: PlayerState, name: string,
 }
 
 
-export function createNamedTokens(g: GameState, owner: PlayerState, name: string, n: number, tapped: boolean, def?: { oracleText: string; snow?: boolean; legendary?: boolean; subtype?: string }): void {
+export function createNamedTokens(g: GameState, owner: PlayerState, name: string, n: number, tapped: boolean, def?: { oracleText: string; snow?: boolean; legendary?: boolean; subtype?: string; color?: string }): void {
   n = tokenCount(g, owner.id, n, { artifact: !!def || name !== "Shard", name });
   if (n <= 0) return;
   if (createReplacedTokens(g, owner, n, tapped, { creature: false, artifact: !!def || name !== "Shard", label: `${n > 1 ? `${n} jetons` : "un jeton"} ${name}` })) return;
@@ -562,7 +563,7 @@ export function createIncubators(g: GameState, owner: PlayerState, counters: num
 }
 
 /** Les données d'un jeton prédéfini (111.10), enregistrées une fois ; rend leur identifiant. */
-export function donneesJetonNomme(g: GameState, name: string, def?: { oracleText: string; snow?: boolean; legendary?: boolean; subtype?: string }): string {
+export function donneesJetonNomme(g: GameState, name: string, def?: { oracleText: string; snow?: boolean; legendary?: boolean; subtype?: string; color?: string }): string {
   const id = `token:${name}`;
   g.cardData[id] ??= {
     id,
@@ -572,7 +573,7 @@ export function donneesJetonNomme(g: GameState, name: string, def?: { oracleText
     manaValue: 0,
     typeLine: def ? `Token ${def.legendary ? "Legendary " : ""}${def.snow ? "Snow " : ""}Artifact${def.subtype ? ` — ${def.subtype}` : ""}` : `Token ${name === "Shard" ? "Enchantment" : "Artifact"}${NAMED_TOKEN_COLORS[name] ? "" : ` — ${name}`}`,
     oracleText: def?.oracleText ?? NAMED_TOKENS[name] ?? "",
-    colors: def ? [] : [...(NAMED_TOKEN_COLORS[name] ?? [])],
+    colors: def ? (def.color ? [def.color] : []) : [...(NAMED_TOKEN_COLORS[name] ?? [])],
     colorIdentity: [],
     keywords: [],
     commanderLegality: "legal",
@@ -583,7 +584,7 @@ export function donneesJetonNomme(g: GameState, name: string, def?: { oracleText
 }
 
 /** Les jetons prédéfinis eux-mêmes, une fois leur nombre fixé (doublements et remplacements déjà appliqués). */
-function spawnNamedTokens(g: GameState, owner: PlayerState, name: string, n: number, tapped: boolean, def?: { oracleText: string; snow?: boolean; legendary?: boolean; subtype?: string }): void {
+function spawnNamedTokens(g: GameState, owner: PlayerState, name: string, n: number, tapped: boolean, def?: { oracleText: string; snow?: boolean; legendary?: boolean; subtype?: string; color?: string }): void {
   const id = donneesJetonNomme(g, name, def);
   for (let i = 0; i < n; i++) {
     const instance = newInstance(g, id, owner.id, "battlefield");
@@ -672,7 +673,7 @@ export function createRoleTokens(g: GameState, owner: PlayerState, role: string,
 
 
 /** Les familles d'effets, essayées dans l'ordre ; chacune ignore les effets qui ne sont pas les siens. */
-export const EFFECT_FAMILIES: ((c: EffectContext, effect: Effect) => boolean)[] = [applyEffetsIsoles, applyDesEtPiecesEffect, applyChapitresEffect, applyTypesCreatureEffect, applyDevientCopieEffect, applyRetraitMarqueursEffect, applyEnPlusEffect, applySuitesDObjetEffect, applyVotesDesSallesEffect, applyChoixTableEffect, applyDessusEffect, applyFouilleEffect, applyRetraitEffect, applyBibliothequeEffect, applyLancerJouerEffect, applyCopiesEffect, applyJetonsCopiesEffect, applyJetonsMarqueursEffect, applyManaEffect, applyBlessuresVieEffect, applyModificationsEffect, applyTourCombatEffect, applyRemplacementsEffect, applyPeutPayerEffect];
+export const EFFECT_FAMILIES: ((c: EffectContext, effect: Effect) => boolean)[] = [applyEffetsIsoles, applyNomsEffect, applyDesEtPiecesEffect, applyChapitresEffect, applyTypesCreatureEffect, applyDevientCopieEffect, applyRetraitMarqueursEffect, applyEnPlusEffect, applySuitesDObjetEffect, applyVotesDesSallesEffect, applyChoixTableEffect, applyDessusEffect, applyFouilleEffect, applyRetraitEffect, applyBibliothequeEffect, applyLancerJouerEffect, applyCopiesEffect, applyJetonsCopiesEffect, applyJetonsMarqueursEffect, applyManaEffect, applyBlessuresVieEffect, applyModificationsEffect, applyTourCombatEffect, applyRemplacementsEffect, applyPeutPayerEffect];
 
 
 /** Undead Alchemist (614.1a) : le joueur meule `n` cartes à la place des blessures (701.17a), au moment de l'événement remplacé. */

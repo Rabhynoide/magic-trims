@@ -1,3 +1,4 @@
+import { ensembleConvient, libelleEnsemble } from "./couts-ensembles.js";
 import { annoncerDes } from "./reducer-divers.js";
 import { lancerDes } from "./des.js";
 import { poserHote } from "./hote-evenement.js";
@@ -178,6 +179,7 @@ export function activateAbility(
         throw new ActionError(`Il faut sacrifier ${count > 1 ? `${count} permanents (${label})` : `un(e) ${label}`} que tu contrôles.`);
       }
     }
+    if (cost.sacrificeEnsemble && !ensembleConvient(g, cost.sacrificeEnsemble, chosen, actor.id)) throw new ActionError(`Choisis ${count} permanents : ${libelleEnsemble(cost.sacrificeEnsemble)}.`);
     [sacrificed, ...alsoSacrificed] = chosen;
     // « Sacrifice an artifact with mana value X » : sans {X} dans le coût de mana, X est la valeur de mana de l'objet sacrifié (Scrap Welder) ;
     // avec {X} (Bosh, Iron Golem Avatar), l'objet doit avoir cette valeur (107.3).
@@ -258,6 +260,7 @@ export function activateAbility(
     if (cost.discardFilter && toDiscard.some((c) => !matchesCardInHand(g, c, cost.discardFilter!, actor.id))) {
       throw new ActionError(`Il faut défausser une carte ${permanentLabel(cost.discardFilter).replace(RE_SUFFIXE_QUE_TU_CONTROLES, "")}.`);
     }
+    if (cost.discardEnsemble && !ensembleConvient(g, cost.discardEnsemble, toDiscard, actor.id)) throw new ActionError(`Choisis ${plural(cost.discardCards, "carte")} ${libelleEnsemble(cost.discardEnsemble)}.`);
     // Grandeur : « Discard another card named ~ ».
     if (cost.discardSameName && toDiscard.some((c) => c.instanceId === card.instanceId || cardName(g, c) !== cardName(g, card))) throw new ActionError(`Il faut défausser une autre carte nommée ${cardName(g, card)}.`);
     // Lys Alana Scarblade : « Discard an Elf card ».

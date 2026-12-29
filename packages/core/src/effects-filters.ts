@@ -640,6 +640,14 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
   }
   // The Curse of Fenric : « creature named Fenric ».
   // Gary Clone : « creature you control named ~ » (le nom de la source, résolu à l'exécution).
+  // Food Fight, Clever Conjurer : « permanents named X you control », « permanent not named X » (201.2).
+  const placeDuNom = /^(.+?) ((?:not )?named) ([A-Z][\w' ,.-]*?|~) (you control|your opponents control|an opponent controls|on the battlefield)$/.exec(t);
+  if (placeDuNom) return parsePermanentFilter(`${placeDuNom[1]!}${placeDuNom[4] === "on the battlefield" ? "" : ` ${placeDuNom[4]!}`} ${placeDuNom[2]!} ${placeDuNom[3]!}`);
+  const pasNomme = /^(.+?) not named ([A-Z][\w' ,.-]*|~)$/.exec(t);
+  if (pasNomme) {
+    const inner = parsePermanentFilter(pasNomme[1]!);
+    return inner && !inner.named && !inner.sansNom ? { ...inner, sansNom: pasNomme[2]! } : null;
+  }
   const named = /^(.+?) named ([A-Z][\w' ,-]*|~)$/.exec(t);
   if (named) {
     const inner = parsePermanentFilter(named[1]!);
@@ -874,6 +882,7 @@ export function permanentLabel(f: PermanentFilter): string {
   if (f.notHistoric) label += " non historique";
   if (f.notSubtype) label += ` non-${f.notSubtype}`;
   if (f.named) label += ` nommé(e) ${f.named}`;
+  if (f.sansNom) label += f.sansNom === "~" ? " d'un autre nom" : ` autre que ${f.sansNom}`;
   if (f.plusForte) label += " à la plus grande force";
   if (f.nomSansJeton) label += " dont aucun de tes jetons ne porte le nom";
   if (f.notTypes.length > 0) label += ` ${f.notTypes.map((t) => (t === "basic" ? "non de base" : `non-${labels[t] ?? t}`)).join(", ")}`;

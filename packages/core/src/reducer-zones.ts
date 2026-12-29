@@ -13,12 +13,13 @@ import { addContinuousEffect, grantedAbilityTexts, forgetEffectsOn, nextTimestam
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
 import { colorsOf, COMBAT_KEYWORDS, creatureStats, forceHorsJeu, hasKeyword, isCreature, motsClesDeBlessures, objectInfo } from "./combat.js";
 import { type StaticAbility } from "./statics-types.js";
+import { type GenreDeNom, nomsProposes } from "./statics-noms.js";
 import { sansLaSource } from "./statics-decomptes.js";
 import { HIDDEN_ORDERED_ZONES, PUBLIC_ZONES, type CardData, type CardInstance, type CardInstanceId, type FaceDownAs, type GameState, type PlayerId, type PlayerState, type Zone } from "./types.js";
 import { ActionError } from "./reducer-types.js";
 import { askOrderByChoice, cardName, dayNightBound, log, noteDeath, plural, prepare, setDayNight, setMonarch, unprepare, zoneTo } from "./reducer-divers.js";
 import { noteFait } from "./statics-conditions-tour.js";
-import { announceReveal, descriptionFait, emit, emitEnters, emitUnattached, entryEffects, entryReplacement, newInstance, renameInstance, shuffleLibrary } from "./reducer-instances.js";
+import { addRevealed, announceReveal, descriptionFait, emit, emitEnters, emitUnattached, entryEffects, entryReplacement, newInstance, renameInstance, shuffleLibrary } from "./reducer-instances.js";
 import { currentTypeLine } from "./reducer-mana.js";
 import { entersUntapped, playerCounterCount, releasePhased, sacrificePermanent, tokenShielded } from "./reducer-permanents.js";
 import { V } from "./reducer-variables.js";
@@ -1234,7 +1235,7 @@ export function moveCardTo(
     // « As ~ enters, choose a creature type » : sans choix (posée à la main, copie), le type le plus courant.
     const entered = g.cards[id]!;
     const what = !entered.faceDown && !typeChoisiEnCout(g.cardData[entered.cardId], entered.faceIndex) && chooseTypeOf(g.cardData[entered.cardId], entered.faceIndex);
-    if (what && !entered.chosenType) entered.chosenType = what === "card" ? "creature" : what === "color" ? couleurParDefaut(g, entered, chooseOptionsOf(g.cardData[entered.cardId], entered.faceIndex)) : what === "option" ? (chooseOptionsOf(g.cardData[entered.cardId], entered.faceIndex)?.[0] ?? "") : what === "name" ? nomParDefaut(g, entered.controllerId) : mostCommonCreatureType(g, entered.controllerId);
+    if (what && !entered.chosenType) entered.chosenType = what === "card" ? "creature" : what === "color" ? couleurParDefaut(g, entered, chooseOptionsOf(g.cardData[entered.cardId], entered.faceIndex)) : what === "option" ? (chooseOptionsOf(g.cardData[entered.cardId], entered.faceIndex)?.[0] ?? "") : what === "name" ? nomALArrivee(g, entered) : mostCommonCreatureType(g, entered.controllerId);
     // Flycatcher Giraffid : « enters with your choice of a reach counter or a vigilance counter » : l'option choisie est le marqueur posé.
     if (what === "option" && entered.chosenType && staticsOfData(g.cardData[entered.cardId], entered.faceIndex).some((st) => st.kind === "chooseType" && st.counterOption)) {
       marqueursArrivee(g, entered, counterKey(entered.chosenType), 1);
@@ -1256,7 +1257,7 @@ export function moveCardTo(
       entered.chosenPlayers = picked;
       log(g, null, `${cardName(g, entered)} : joueurs choisis : ${picked.map((pid) => g.players[pid]!.name).join(", ")}.`);
     }
-    if (what) log(g, null, `${cardName(g, entered)} : ${what === "color" ? "couleur choisie" : "type choisi"} « ${what === "color" && isManaType(entered.chosenType) ? MANA_LABELS[entered.chosenType] : entered.chosenType} ».`);
+    if (what) log(g, null, `${cardName(g, entered)} : ${what === "color" ? "couleur choisie" : what === "name" ? "nom choisi" : "type choisi"} « ${what === "color" && isManaType(entered.chosenType) ? MANA_LABELS[entered.chosenType] : entered.chosenType} ».`);
     // Tibalt, Cosmic Impostor : « As ~ enters, you get an emblem with "…" » (614.1c) : l'emblème parle de cet objet (`exileLink`).
     if (!entered.faceDown) {
       for (const st of staticsOfData(g.cardData[entered.cardId], entered.faceIndex)) {
@@ -1360,6 +1361,28 @@ function couleurParDefaut(g: GameState, entered: CardInstance, permises: string[
   }
   const identite = libres.filter((c) => commanderColors(g, joueur).includes(c));
   return plusForte(identite, demande) ?? identite[0] ?? plusForte(libres, demande) ?? (libres.includes("G") ? "G" : libres[0]!);
+}
+
+/** « As ~ enters, choose a card name » (614.12) : choisi au moment de l'arrivée, parmi les noms des cartes de la partie. */
+function nomALArrivee(g: GameState, entered: CardInstance): string {
+  const st = staticsOfData(g.cardData[entered.cardId], entered.faceIndex).find((s) => s.kind === "chooseType" && s.what === "name");
+  const genre: GenreDeNom = (st?.kind === "chooseType" && st.genre) || "nonland";
+  const moi = entered.controllerId;
+  const adversaires = g.turnOrder.filter((p) => p !== moi && !g.players[p]!.hasConceded && !areTeammates(g, p, moi));
+  // Sorcerous Spyglass : la main d'un adversaire est regardée avant le choix, par ce joueur seul ; Alhammarret : les mains sont révélées à tous.
+  if (st?.kind === "chooseType" && st.regarde && adversaires.length > 0) {
+    const vu = adversaires.length === 1 ? adversaires[0]! : askReplacementChoice(moi, `${cardName(g, entered)} : la main de quel adversaire regarder ?`, adversaires.map((id) => ({ id, label: g.players[id]!.name })), adversaires[0]!);
+    for (const id of g.players[vu]!.zones.hand) addRevealed(g, g.cards[id]!, [moi]);
+    log(g, null, `${g.players[moi]!.name} regarde la main de ${g.players[vu]!.name} (${cardName(g, entered)}).`);
+  }
+  if (genre === "mains") {
+    for (const p of adversaires) for (const id of g.players[p]!.zones.hand) addRevealed(g, g.cards[id]!, g.turnOrder);
+    if (adversaires.length > 0) log(g, null, `${adversaires.map((p) => g.players[p]!.name).join(", ")} : main révélée (${cardName(g, entered)}).`);
+  }
+  const noms = nomsProposes(g, genre, moi);
+  if (noms.length === 0) return "";
+  const conseil = nomParDefaut(g, moi);
+  return askReplacementChoice(moi, `${cardName(g, entered)} : choisis un nom de carte`, noms.map((n) => ({ id: n, label: n })), noms.includes(conseil) ? conseil : noms[0]!);
 }
 
 /**

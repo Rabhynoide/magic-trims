@@ -3,6 +3,7 @@
  * commune, dessus de la bibliothèque, cartes exilées avec la source, blocages, faits du tour (marqueurs, dés, regard, surveillance).
  * Tout ce qui s'écrit avec une condition ou un décompte existant y est ramené ; les autres genres sont dans `ConditionEnPlus`.
  */
+import { nomDuSort } from "./statics-noms.js";
 import { areTeammates } from "./modes.js";
 import { blockedBy, blockersOf, creatureStats, isCreature } from "./combat.js";
 import type { CardInstance, GameState } from "./types.js";
@@ -196,6 +197,11 @@ export function conditionEnPlusHolds(g: GameState, cond: ConditionEnPlus, source
         const hote = c.attachedTo ? g.cards[c.attachedTo] : undefined;
         return !!hote && hote.zone === "battlefield" && hote.controllerId === moi && !c.faceDown && isCreature(g, hote) && matchesFilter(g, c, { types: [], subtype: "Equipment", named: cond.named, whose: "all" }, source);
       });
+    case "lanceNomme": {
+      const lances = g.players[moi]?.castHistory;
+      const noms = (lances?.turn === g.turn.number ? lances.spells : []).map((r) => nomDuSort(g, { id: r.cardId, typeLine: r.typeLine }));
+      return cond.noms.every((n) => noms.includes(n));
+    }
     case "blessuresHorsCombat":
       return g.turnOrder.some((id) => {
         const b = g.players[id]!.damageTakenThisTurn;

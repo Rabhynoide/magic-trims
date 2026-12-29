@@ -8,9 +8,10 @@ import { areTeammates } from "./modes.js";
 import { type Interdit, type SortInterdit, interditFr, lireInterdits } from "./interdictions.js";
 import { interditObjetKeyword } from "./interdits-objet.js";
 import { battlefield, emblems, staticsOf, staticsOfOrEmblem } from "./statics-acces.js";
-import { cardTypeLine } from "./statics-comptage.js";
+import { cardTypeLine, stateOf } from "./statics-comptage.js";
 import { parseStaticCondition, staticConditionHolds } from "./statics-conditions.js";
 import { grant, spellClassMatches } from "./statics-filtres.js";
+import { memeNomQue, nomsDeCarte } from "./statics-noms.js";
 import type { StaticAbility } from "./statics-types.js";
 import type { CardInstance, GameState, PlayerId } from "./types.js";
 
@@ -60,7 +61,7 @@ function parseInterditJoueur(ligne: string): StaticAbility | null {
   const quoi = qui && /^can't /i.test(l.replace(qui[0], "")) ? lireInterdits(l.replace(qui[0], "").slice("can't ".length)) : null;
   if (!qui || !quoi) return null;
   // Ce qui n'a de sens qu'à la résolution d'un effet (« that spell », « that creature »).
-  if (quoi.some((i) => i.quoi === "lancer" && (i.sort.memeMv || i.sort.nom === "cible" || i.sort.nom === "choisi"))) return null;
+  if (quoi.some((i) => i.quoi === "lancer" && (i.sort.memeMv || i.sort.nom === "cible"))) return null;
   return { kind: "interdit", qui: qui[1], quoi, ...(pendant ? { pendant } : {}), ...(when ? { when } : {}) };
 }
 
@@ -167,11 +168,18 @@ function sortVise(g: GameState, s: SortInterdit, sort: SortLance, playerId: Play
   if (s.saufMain && sort.zone === "hand") return false;
   if (s.couleurDuDernier && !(g.dernierSort?.turn === g.turn.number && g.dernierSort.colors.some((c) => sort.colors.includes(c)))) return false;
   if (s.noms && !s.noms.includes(sort.name ?? "")) return false;
+  if (s.nom === "choisi" && !s.noms && !memeNomQue(sort.name, carte?.chosenType)) return false;
+  if (s.nom === "permanent" && !nomDUnPermanent(g, sort.name)) return false;
   if (s.nom === "exilees") {
     const noms = Object.values(g.cards).filter((c) => c.zone === "exile" && !c.faceDown && !!carte && c.exiledWith === carte.instanceId).flatMap((c) => nomsDe(g, c));
     if (!sort.name || !noms.includes(sort.name)) return false;
   }
   return true;
+}
+
+/** Cornered Market : un permanent non-jeton porte-t-il ce nom ? */
+function nomDUnPermanent(g: GameState, nom: string | undefined): boolean {
+  return !!nom && battlefield(g).some((c) => !c.isToken && !c.faceDown && memeNomQue(stateOf(g, c).name ?? g.cardData[c.cardId]?.faces?.[c.faceIndex]?.name ?? g.cardData[c.cardId]?.name, nom));
 }
 
 /** Les noms d'une carte : chaque face (201.2a). */
@@ -205,7 +213,7 @@ export function activerInterdit(g: GameState, playerId: PlayerId, cap: { mana: b
 
 /** Ce joueur ne peut-il pas jouer de terrain depuis cette zone ? */
 export function terrainInterdit(g: GameState, playerId: PlayerId, zone?: string, /** Le terrain, s'il est connu : une interdiction par nom ne vise que lui. */ carte?: CardInstance): boolean {
-  return interditsSur(g, playerId, "terrain").some(({ interdit: i }) => i.quoi === "terrain" && (!i.deLaMain || zone === "hand") && (!i.noms || (!!carte && nomsDe(g, carte).some((n) => i.noms!.includes(n)))));
+  return interditsSur(g, playerId, "terrain").some(({ interdit: i, carte: source }) => i.quoi === "terrain" && (!i.deLaMain || zone === "hand") && (!i.nonBase || (!!carte && !/\bBasic\b/.test(cardTypeLine(g, carte)))) && (i.nom !== "permanent" || (!!carte && nomsDeCarte(g, carte).some((n) => nomDUnPermanent(g, n)))) && (i.nom !== "choisi" || !!i.noms || (!!carte && nomsDeCarte(g, carte).some((n) => memeNomQue(n, source?.chosenType)))) && (!i.noms || (!!carte && nomsDe(g, carte).some((n) => i.noms!.includes(n)))));
 }
 
 export const gainInterdit = (g: GameState, playerId: PlayerId): boolean => interditsSur(g, playerId, "gagnerPv").length > 0;

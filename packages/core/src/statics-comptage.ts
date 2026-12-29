@@ -8,6 +8,7 @@ import { battlefield, devotionBonus } from "./statics-acces.js";
 import { isSuspended } from "./statics-mots-cles.js";
 import { colorsAmongPermanents, goadersOf, partySize } from "./statics-divers.js";
 import { porteLeNom, valeurDecompte } from "./statics-decomptes.js";
+import { filtreParNom, nomsExilesPar } from "./statics-noms.js";
 import { CARD_TYPES, belowHalfStartingLife, thisTurn } from "./statics-conditions.js";
 
 /** La ligne de type actuelle : la carte, puis les effets des couches 3 à 4 (613.1d). */
@@ -123,6 +124,8 @@ export function matchesFilterState(g: GameState, card: CardInstance, st: CardSta
   if (filter.historic && !has("artifact") && !has("legendary") && !stateHasCreatureType(st, "Saga") && !st.subtypes.includes("Saga")) return false;
   if (filter.anyOf && !filter.anyOf.some((f) => matchesFilterState(g, card, st, f, source))) return false;
   if (filter.named && !porteLeNom(g, card, filter.named, source.instanceId, st.name)) return false;
+  if (filter.nomExile && (card.faceDown || !nomsExilesPar(g, source.instanceId).includes(st.name ?? g.cardData[card.cardId]?.faces?.[card.faceIndex]?.name ?? g.cardData[card.cardId]?.name ?? ""))) return false;
+  if (filter.nomChoisi && !(!card.faceDown && filtreParNom(filter, st.name ?? g.cardData[card.cardId]?.faces?.[card.faceIndex]?.name ?? g.cardData[card.cardId]?.name, g.cards[source.instanceId] ?? source))) return false;
   if (filter.basePTIs !== undefined) {
     const b = basePT(g, card);
     if (b.power !== filter.basePTIs && b.toughness !== filter.basePTIs) return false;

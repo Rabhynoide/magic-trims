@@ -21,7 +21,7 @@ export interface SortInterdit {
   memeMv?: true;
   mv?: number;
   /** « with the same name as the exiled card / as a card exiled with ~ » (607.2a), « … as that creature » (la dernière cible) ; `noms` : fixés à la résolution. */
-  nom?: "exilees" | "cible" | "choisi";
+  nom?: "exilees" | "cible" | "choisi" | /** Cornered Market : « … as a nontoken permanent ». */ "permanent";
   noms?: string[];
   /** « from graveyards », « from your hand » : seulement depuis ces zones ; `saufMain` : « from anywhere other than their hands ». */
   zones?: string[];
@@ -33,7 +33,7 @@ export interface SortInterdit {
 export type Interdit =
   /** `parTour` : « can't cast more than one … spell each turn » (les sorts lancés avant l'arrivée de la source comptent). */
   | { quoi: "lancer"; sort: SortInterdit; parTour?: number }
-  | { quoi: "terrain"; /** « can't play … from your hand » : un terrain joué d'une autre zone reste permis. */ deLaMain?: true; /** Conjurer's Ban : « lands with the chosen name » ; `noms` : fixés à la résolution. */ nom?: "choisi"; noms?: string[] }
+  | { quoi: "terrain"; /** « can't play … from your hand » : un terrain joué d'une autre zone reste permis. */ deLaMain?: true; /** Conjurer's Ban : « lands with the chosen name » ; `noms` : fixés à la résolution. */ nom?: "choisi" | "permanent"; /** « nonbasic lands ». */ nonBase?: true; noms?: string[] }
   /** `saufMana` : « that aren't mana abilities » ; `loyaute` : « planeswalkers' loyalty abilities » ; `cimetiere` : « of cards in graveyards ». */
   | { quoi: "activer"; saufMana?: true; loyaute?: true; cimetiere?: true }
   | { quoi: "gagnerPv" };
@@ -82,6 +82,9 @@ export function lireSortInterdit(texte: string): SortInterdit | null {
   } else if ((m = / with the same name as (the exiled card|a card exiled with ~|that (?:creature|card|permanent|spell))$/i.exec(t))) {
     out.nom = /exiled/i.test(m[1]!) ? "exilees" : "cible";
     t = t.slice(0, m.index);
+  } else if ((m = / with the same name as a nontoken permanent$/i.exec(t))) {
+    out.nom = "permanent";
+    t = t.slice(0, m.index);
   } else if ((m = / with (?:the chosen|that) name$/i.exec(t))) {
     out.nom = "choisi";
     t = t.slice(0, m.index);
@@ -107,6 +110,7 @@ export function lireInterdits(texte: string): Interdit[] | null {
     if (/^gain life$/i.test(morceau)) out.push({ quoi: "gagnerPv" });
     else if (/^play lands$/i.test(morceau)) out.push({ quoi: "terrain", ...(deLaMain ? { deLaMain: true as const } : {}) });
     else if (/^play lands with the chosen name$/i.test(morceau)) out.push({ quoi: "terrain", nom: "choisi" });
+    else if (/^play nonbasic lands with the same name as a nontoken permanent$/i.test(morceau)) out.push({ quoi: "terrain", nom: "permanent", nonBase: true });
     else if (/^activate abilities$/i.test(morceau)) out.push({ quoi: "activer" });
     else if (/^activate abilities that aren't mana abilities$/i.test(morceau)) out.push({ quoi: "activer", saufMana: true });
     else if (/^activate (?:planeswalkers' )?loyalty abilities(?: of planeswalkers)?$/i.test(morceau)) out.push({ quoi: "activer", loyaute: true });

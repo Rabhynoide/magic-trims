@@ -55,6 +55,8 @@ function joueurDe(mot: string, c: Lecture): Who | null {
 /** « that creature », « target nontoken creature », « ~ » : l'objet dont on prend le nom (201.2). */
 function refNom(mot: string, c: Lecture): RefNom | null {
   if (/^~$/.test(mot)) return "self";
+  // Infernal Tutor, Assembly Hall : « reveal a card in your hand. Search … with the same name as that card » (`revelerDeLaMain`).
+  if (/^that card$/i.test(mot) && c.result.effects.some((e) => e.type === "revelerDeLaMain")) return "dessus";
   let m: RegExpExecArray | null;
   if ((m = /^target (.+)$/i.exec(mot))) {
     const f = parsePermanentFilter(m[1]!);
@@ -85,6 +87,9 @@ function lireLots(texte: string, c: Lecture): (Pick<Fouille, "lots" | "nomsDiffe
   if ((m = /^(.+? cards)(?:,? (?:with|that (?:each )?have) different names)( .+)?$/i.exec(t))) {
     extra.nomsDifferents = true;
     t = `${m[1]!}${m[2] ?? ""}`;
+  } else if ((m = /^(.+? cards) with different names that each (have mana value .+)$/i.exec(t))) {
+    extra.nomsDifferents = true;
+    t = `${m[1]!} that ${m[2]!}`;
   } else if ((m = /^(.+? cards .+?) (?:with|that (?:each )?have) different names$/i.exec(t))) {
     extra.nomsDifferents = true;
     t = m[1]!;
@@ -113,9 +118,12 @@ function lireLots(texte: string, c: Lecture): (Pick<Fouille, "lots" | "nomsDiffe
     const n = /^(.*?\bcards?) with (?:the same|that) name(?: as (.+))?$/i.exec(reste);
     if (n) {
       const r = n[2] ? refNom(n[2], c) : null;
-      if (!r) return null;
-      nom = r;
-      reste = n[1]!;
+      // « … as a card in your graveyard » : lu par le filtre de la carte (`nomParmi`).
+      if (!r && !(n[2] && filtreCarte(reste, x))) return null;
+      if (r) {
+        nom = r;
+        reste = n[1]!;
+      }
     }
     // Une quantité comptée sur l'événement ne vaut que s'il y en a un (aucun effet avant elle).
     if (typeof max === "object" && /that many/i.test(k[0]) && c.result.effects.length > 0) return null;
