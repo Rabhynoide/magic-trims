@@ -1,7 +1,7 @@
 {
  "lot": "entretien-1",
  "titre": "Début d'entretien, lot 1",
- "moteur": 316,
+ "moteur": 322,
  "cartes": [
   {
    "carte": {
@@ -274,49 +274,18 @@
           "power": 1,
           "toughness": 1,
           "keywords": [],
-          "ifCond": {
-           "kind": "not",
-           "cond": {
-            "kind": "all",
-            "conds": [
-             {
-              "kind": "count",
-              "count": {
-               "kind": "permanents",
-               "filter": {
-                "types": [],
-                "whose": "you",
-                "colors": [
-                 "U"
-                ]
-               }
-              },
-              "min": 1
-             },
-             {
-              "kind": "count",
-              "count": {
-               "kind": "permanents",
-               "filter": {
-                "types": [],
-                "whose": "you",
-                "colors": [
-                 "B"
-                ]
-               }
-              },
-              "min": 1
-             }
-            ]
-           }
-          }
-         },
-         {
-          "type": "pumpTarget",
-          "target": 0,
-          "power": 5,
-          "toughness": 5,
-          "keywords": [],
+          "ifControls": {
+           "filter": {
+            "types": [],
+            "notTypes": [],
+            "colors": [
+             "U",
+             "B"
+            ],
+            "controller": "you"
+           },
+           "atLeast": 1
+          },
           "ifCond": {
            "kind": "all",
            "conds": [
@@ -349,33 +318,80 @@
              "min": 1
             }
            ]
-          }
+          },
+          "condNote": "sinon:you control a blue permanent and a black permanent",
+          "condNon": true
+         },
+         {
+          "type": "pumpTarget",
+          "target": 0,
+          "power": 5,
+          "toughness": 5,
+          "keywords": [],
+          "ifControls": {
+           "filter": {
+            "types": [],
+            "notTypes": [],
+            "colors": [
+             "U",
+             "B"
+            ],
+            "controller": "you"
+           },
+           "atLeast": 1
+          },
+          "ifCond": {
+           "kind": "all",
+           "conds": [
+            {
+             "kind": "count",
+             "count": {
+              "kind": "permanents",
+              "filter": {
+               "types": [],
+               "whose": "you",
+               "colors": [
+                "U"
+               ]
+              }
+             },
+             "min": 1
+            },
+            {
+             "kind": "count",
+             "count": {
+              "kind": "permanents",
+              "filter": {
+               "types": [],
+               "whose": "you",
+               "colors": [
+                "B"
+               ]
+              }
+             },
+             "min": 1
+            }
+           ]
+          },
+          "condNote": "sinon:you control a blue permanent and a black permanent"
          }
         ],
         "unknown": []
        },
        "ifUntapped": false,
        "optional": false,
-       "si": [
-        {
-         "de": "etat",
-         "cond": {
-          "kind": "count",
-          "count": {
-           "kind": "permanents",
-           "filter": {
-            "types": [],
-            "whose": "you",
-            "colors": [
-             "U",
-             "B"
-            ]
-           }
-          },
-          "min": 1
-         }
-        }
-       ]
+       "ifControls": {
+        "filter": {
+         "types": [],
+         "notTypes": [],
+         "colors": [
+          "U",
+          "B"
+         ],
+         "controller": "you"
+        },
+        "atLeast": 1
+       }
       }
      ],
      "activated": [],

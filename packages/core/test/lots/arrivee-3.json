@@ -1,7 +1,7 @@
 {
  "lot": "arrivee-3",
  "titre": "Capacités d'arrivée, lot 1 (partie 3)",
- "moteur": 320,
+ "moteur": 322,
  "cartes": [
   {
    "carte": {
@@ -1418,7 +1418,7 @@
           "type": "examinerMain",
           "target": 0,
           "nonTerrain": true,
-          "suite": "tantQue"
+          "devenir": "tantQue"
          }
         ],
         "unknown": []
@@ -3327,7 +3327,7 @@
          {
           "type": "examinerMain",
           "target": 0,
-          "suite": "defausse",
+          "devenir": "defausse",
           "pioche": true
          }
         ],
