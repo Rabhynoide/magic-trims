@@ -1,7 +1,7 @@
 {
  "lot": "declencheurs-3",
  "titre": "Déclencheurs, lot 3",
- "moteur": 307,
+ "moteur": 315,
  "cartes": [
   {
    "carte": {
@@ -7107,7 +7107,7 @@
             ],
             "notTypes": [],
             "controller": "you",
-            "subtype": "Allie"
+            "subtype": "Ally"
            }
           }
          }
@@ -10662,7 +10662,7 @@
             ],
             "notTypes": [],
             "controller": "you",
-            "subtype": "Allie"
+            "subtype": "Ally"
            }
           }
          }

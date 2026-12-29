@@ -1,7 +1,7 @@
 {
  "lot": "objets-resolution-2",
  "titre": "Quantités, lot 2 : valeurs d'un objet de l'effet (2)",
- "moteur": 217,
+ "moteur": 315,
  "cartes": [
   {
    "carte": {
@@ -2251,7 +2251,14 @@
           "target": 0,
           "amount": {
            "q": {
-            "sacrificed": "manaValue"
+            "objet": {
+             "ref": "moved",
+             "way": {
+              "from": "hand",
+              "discarded": true
+             },
+             "value": "manaValue"
+            }
            }
           }
          }
@@ -3708,7 +3715,14 @@
              },
              "count": {
               "q": {
-               "eventManaValue": true
+               "objet": {
+                "ref": "moved",
+                "way": {
+                 "from": "hand",
+                 "discarded": true
+                },
+                "value": "manaValue"
+               }
               }
              }
             }

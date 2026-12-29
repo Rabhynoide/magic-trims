@@ -1,7 +1,7 @@
 {
  "lot": "a-moins-que-2",
  "titre": "Effets « à moins que », lot 2",
- "moteur": 291,
+ "moteur": 315,
  "cartes": [
   {
    "carte": {
@@ -3446,21 +3446,18 @@
       {
        "type": "mayPayCost",
        "cost": {
-        "text": "défausser 1 carte (éphémère)",
+        "text": "défausser 1 carte (éphémère ou rituel)",
         "discard": {
          "count": 1,
-         "type": "instant"
-        }
-       },
-       "ou": [
-        {
-         "text": "défausser 1 carte (rituel)",
-         "discard": {
-          "count": 1,
-          "type": "sorcery"
+         "filter": {
+          "types": [
+           "instant",
+           "sorcery"
+          ],
+          "notTypes": []
          }
         }
-       ],
+       },
        "sauf": "un"
       },
       {
