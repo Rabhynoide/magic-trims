@@ -1,7 +1,7 @@
 {
  "lot": "tant-que-1",
  "titre": "Durées « for as long as … », lot 1",
- "moteur": 307,
+ "moteur": 317,
  "cartes": [
   {
    "carte": {
@@ -5547,6 +5547,7 @@
            ],
            "notTypes": []
           },
+          "distinct": true,
           "upTo": true
          },
          {
@@ -5557,6 +5558,7 @@
            ],
            "notTypes": []
           },
+          "distinct": true,
           "upTo": true
          }
         ],
@@ -6007,6 +6009,7 @@
            ],
            "notTypes": []
           },
+          "distinct": true,
           "upTo": true
          },
          {
@@ -6017,6 +6020,7 @@
            ],
            "notTypes": []
           },
+          "distinct": true,
           "upTo": true
          },
          {
@@ -6027,6 +6031,7 @@
            ],
            "notTypes": []
           },
+          "distinct": true,
           "upTo": true
          },
          {
@@ -6037,6 +6042,7 @@
            ],
            "notTypes": []
           },
+          "distinct": true,
           "upTo": true
          }
         ],
@@ -7934,15 +7940,13 @@
             "stat": "power",
             "cmp": "le",
             "amount": {
-             "q": {
-              "count": {
-               "kind": "permanents",
-               "filter": {
-                "types": [],
-                "whose": "you",
-                "subtype": "Island"
-               }
-              }
+             "perPermanent": {
+              "types": [
+               "land"
+              ],
+              "notTypes": [],
+              "controller": "you",
+              "subtype": "Island"
              }
             }
            }

@@ -16,7 +16,7 @@ import { inscrireLeDonneur, nommeLeDonneur } from "./donneur.js";
  */
 import { evaluateLayers, evaluateLayersUpTo6, finishLayers, type Layer, type LayerEffect, type LayerProgress } from "./layer-engine.js";
 import { interditPour } from "./interdits-objet.js";
-import { CANT_ATTACK_ONLY_PLAYER, CANT_ATTACK_PLAYER, CANT_ATTACK_SOURCE_CONTROLLER, CANT_ATTACK_SOURCE_CONTROLLER_ONLY, GOADED, GOADED_BY, oracleLines, RE_TEXTE_A_PALIERS, selfToTilde, stationText } from "./text.js";
+import { CANT_ATTACK_ONLY_PLAYER, CANT_ATTACK_PLAYER, CANT_ATTACK_SOURCE_CONTROLLER, CANT_ATTACK_SOURCE_CONTROLLER_ONLY, GOADED, GOADED_BY, oracleLines, PROTECTION_DE_SES_COULEURS, RE_TEXTE_A_PALIERS, selfToTilde, stationText } from "./text.js";
 import { countAtLeast, countValue, type CountSpec, isCreatureSubtype, matchesFilter, matchesFilterState, rawStaticsOf, seigneursDonnes, type PermFilter, staticConditionHolds, type StaticAbility, type StaticCondition, partagentUnType, typesDeCreatureDe } from "./statics.js";
 import type { StatiqueEnPlus } from "./statics-types.js";
 import type { CardData, CardInstance, CardInstanceId, ContinuousEffect, EffectDuration, GameState, PlayerId } from "./types.js";
@@ -184,13 +184,26 @@ function replaceTypeWord(text: string, from: string, to: string): string {
   return text.replace(new RegExp(`\\b${esc}(s?)\\b`, "g"), (_m, plural: string) => to + plural);
 }
 
+/** Mind Bend (612.1) : le mot lui-même, « nonblack », « swampwalk », le pluriel ; la casse suit celle du texte. Jamais dans un nom propre à trait d'union ni un symbole de mana. */
+export function remplacerMot(text: string, from: string, to: string): string {
+  return text.replace(new RegExp(`\\b(non)?${from}(s?|walk)\\b`, "gi"), (tout, non: string | undefined, fin: string) => {
+    const mot = tout.slice(non?.length ?? 0);
+    const nouveau = /^[A-Z]/.test(mot) ? to.charAt(0).toUpperCase() + to.slice(1) : to.toLowerCase();
+    // « Plains » a déjà son « s » ; « plainswalk ».
+    const suite = to === "Plains" && fin.toLowerCase() === "s" ? "" : from === "Plains" && fin === "" ? "" : fin;
+    return `${non ?? ""}${nouveau}${suite}`;
+  });
+}
+
+const EFFETS_DE_TEXTE: ReadonlySet<string> = new Set(["exchangeText", "replaceCreatureType", "remplaceMot"]);
+
 /**
  * Les effets de texte (couche 3, 613.1c) sur cet objet : échange de zones de texte (612.5) et remplacement d'un type de
  * créature (612.2), dans l'ordre des horodatages. Le moteur de couches les évalue seul : ils ne dépendent que des effets
  * stockés. Les capacités gagnées par un effet n'en font pas partie et ne sont pas touchées (612.3).
  */
 function textEffects(g: GameState, card: CardInstance, subtypes: string[]): TextState {
-  const mine = textChanged(g).has(card.instanceId) ? (g.continuousEffects ?? []).filter((e) => (e.mod.kind === "exchangeText" || e.mod.kind === "replaceCreatureType") && e.affected.includes(card.instanceId)) : [];
+  const mine = textChanged(g).has(card.instanceId) ? (g.continuousEffects ?? []).filter((e) => EFFETS_DE_TEXTE.has(e.mod.kind) && e.affected.includes(card.instanceId)) : [];
   // Station : seules les lignes « N+ » atteintes sont dans la zone de texte.
   const station = stationOf(g, card);
   if (mine.length === 0) return station ? { subtypes, textBox: station.lines } : { subtypes };
@@ -207,9 +220,9 @@ function textEffects(g: GameState, card: CardInstance, subtypes: string[]): Text
         const other = g.cards[mod.pair[0] === self ? mod.pair[1] : mod.pair[0]];
         return other ? { ...o, textBox: printedTextLines(g, other) } : o;
       }
-      if (mod.kind !== "replaceCreatureType") return o;
+      if (mod.kind !== "replaceCreatureType" && mod.kind !== "remplaceMot") return o;
       const lines = o.textBox ?? printedTextLines(g, card);
-      const next = lines.map((l) => replaceTypeWord(l, mod.from, mod.to));
+      const next = lines.map((l) => (mod.kind === "remplaceMot" ? remplacerMot(l, mod.from, mod.to) : replaceTypeWord(l, mod.from, mod.to)));
       const changed = next.some((l, i) => l !== lines[i]);
       const renamed = o.subtypes.map((t) => (t.toLowerCase() === mod.from.toLowerCase() ? mod.to : t));
       return { subtypes: [...new Set(renamed)], ...(changed || o.textBox ? { textBox: next } : {}) };
@@ -232,7 +245,7 @@ export function textChanged(g: GameState): ReadonlySet<string> {
   const known = textAffected.get(list);
   if (known && known.length === list.length) return known.ids;
   const ids = new Set<string>();
-  for (const e of list) if (e.mod.kind === "exchangeText" || e.mod.kind === "replaceCreatureType") for (const id of e.affected) ids.add(id);
+  for (const e of list) if (EFFETS_DE_TEXTE.has(e.mod.kind)) for (const id of e.affected) ids.add(id);
   textAffected.set(list, { length: list.length, ids });
   return ids;
 }
@@ -279,6 +292,9 @@ export function printedState(g: GameState, card: CardInstance): CardState {
   // Grist, the Hunger Tide : hors du champ de bataille, une créature 1/1 Insecte en plus de ses autres types (113.6, 205.1b).
   const off = card.zone !== "battlefield" ? face.offField : undefined;
   if (off) return { supertypes: [...parsed.supertypes], types: [...new Set([...parsed.types, "Creature"])], subtypes: [...new Set([...subtypes, ...off.subtypes])], colors: face.devoid ? [] : [...face.colors], keywords: [], abilities: [], noPrinted: false, changeling: face.changeling, power: toNumber(off.power), toughness: toNumber(off.toughness) };
+  // 105.3 : la couleur d'un sort changée sur la pile (« target spell or permanent becomes red ») ; les autres couches ne valent que sur le champ de bataille.
+  const teinte = card.zone === "stack" ? storedEffectsOn(g, card.instanceId).filter((e) => e.mod.kind === "setColors").at(-1) : undefined;
+  if (teinte?.mod.kind === "setColors") return { supertypes: parsed.supertypes, types: parsed.types, subtypes, colors: [...teinte.mod.colors], keywords: [], abilities: [], noPrinted: false, changeling: face.changeling, power: toNumber(face.power), toughness: toNumber(face.toughness) };
   return { supertypes: parsed.supertypes, types: parsed.types, subtypes: text.subtypes, ...(text.textBox ? { textBox: text.textBox } : {}), colors: face.devoid ? [] : [...face.colors], keywords: [], abilities: [], noPrinted: false, changeling: face.changeling, power: toNumber(face.power), toughness: toNumber(face.toughness) };
 }
 
@@ -293,7 +309,7 @@ function isLayerStatic(s: StaticAbility): boolean {
 }
 
 const BASIC_LAND_TYPES = ["Plains", "Island", "Swamp", "Mountain", "Forest"];
-const isLandSubtype = (t: string) => BASIC_LAND_TYPES.includes(t) || /^(Desert|Gate|Locus|Cave|Sphere|Town|Lair|Mine|Power-Plant|Tower|Urza's)$/.test(t);
+const isLandSubtype = (t: string) => BASIC_LAND_TYPES.includes(t) || /^(Desert|Gate|Locus|Cave|Planet|Sphere|Town|Lair|Mine|Power-Plant|Tower|Urza's)$/.test(t);
 
 /** 205.1a : un sous-type reste quand les types de carte sont remplacés seulement s'il correspond à l'un des nouveaux types. */
 const sousTypeDe = (t: string, types: string[]): boolean =>
@@ -312,11 +328,11 @@ const evaluating = new Set<string>();
 type Eff = LayerEffect<CardState> & { donne?: string[] };
 
 /** « is goaded » : le mot-clé devient « goaded by <contrôleur de la source> » (701.15). */
-const COULEURS_EN_TOUTES_LETTRES: Record<string, string> = { W: "white", U: "blue", B: "black", R: "red", G: "green" };
+export const COULEURS_EN_TOUTES_LETTRES: Record<string, string> = { W: "white", U: "blue", B: "black", R: "red", G: "green" };
 const sourceKeywords = (keywords: string[], src: CardInstance) => keywords.map((k) => (k === "protection from the chosen color" ? (src.chosenType && COULEURS_EN_TOUTES_LETTRES[src.chosenType] ? `protection from ${COULEURS_EN_TOUTES_LETTRES[src.chosenType]}` : "") : k === GOADED ? `${GOADED_BY}${src.controllerId}` : k === CANT_ATTACK_SOURCE_CONTROLLER ? `${CANT_ATTACK_PLAYER}${src.controllerId}` : k === CANT_ATTACK_SOURCE_CONTROLLER_ONLY ? `${CANT_ATTACK_ONLY_PLAYER}${src.controllerId}` : interditPour(k, src.controllerId))).filter(Boolean);
 const addKeywords = (keywords: string[]) => (o: CardState): CardState => {
   // « can't have or gain » (Archetypes) : un mot-clé interdit ne revient pas, quel que soit l'horodatage.
-  const add = lower(keywords).filter((k) => !o.forbid?.includes(k));
+  const add = lower(keywords).flatMap((k) => (k === PROTECTION_DE_SES_COULEURS ? o.colors.map((c) => `protection from ${COULEURS_EN_TOUTES_LETTRES[c]}`) : [k])).filter((k) => !o.forbid?.includes(k));
   // Un effet plus récent qui redonne un mot-clé perdu l'emporte (613.7).
   return { ...o, keywords: [...o.keywords, ...add], ...(o.lost ? { lost: o.lost.filter((k) => !add.includes(k)) } : {}) };
 };
@@ -491,8 +507,9 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
   const notStripped = (id: string) => (w: ReadonlyMap<string, CardState>) => !(w.get(id)?.noPrinted ?? false);
 
   /** « … in addition to its other colors and types » : types de carte (couche 4) et couleurs (couche 5) d'un effet statique. */
-  const enPlus = (s: StatiqueEnPlus, id: string, commun: Omit<Eff, "id" | "layer" | "apply">): void => {
-    const { addCardTypes, addColors, setColors } = s;
+  const enPlus = (s: StatiqueEnPlus, src: CardInstance, id: string, commun: Omit<Eff, "id" | "layer" | "apply">): void => {
+    const { addCardTypes, addColors } = s;
+    const setColors = s.couleurChoisie ? (src.chosenType ? [src.chosenType] : undefined) : s.setColors;
     if (addCardTypes?.length || s.legendary || s.tousTerrains || s.addSupertypes) {
       out.push({
         ...commun,
@@ -506,6 +523,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
         }),
       });
     }
+    if (s.retireSupertypes) out.push({ ...commun, id: `${id}:supertypesRetires`, layer: 4, apply: (o) => ({ ...o, supertypes: o.supertypes.filter((t) => !s.retireSupertypes!.includes(t)) }) });
     if (addColors) out.push({ ...commun, id: `${id}:couleursEnPlus`, layer: 5, apply: (o) => ({ ...o, colors: [...new Set([...o.colors, ...addColors])] }) });
     if (setColors) out.push({ ...commun, id: `${id}:couleurs`, layer: 5, apply: (o) => ({ ...o, colors: [...setColors] }) });
   };
@@ -572,7 +590,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
           const couleur = src.chosenType;
           out.push({ id: `${id}:couleurChoisie`, group, layer: 5, timestamp, exists, affects: (w) => (hostOk(w) ? hostIds : []), apply: (o) => ({ ...o, colors: [couleur] }) });
         }
-        enPlus(s, id, { group, timestamp, exists, affects: (w) => (hostOk(w) ? hostIds : []) });
+        enPlus(s, src, id, { group, timestamp, exists, affects: (w) => (hostOk(w) ? hostIds : []) });
         if (s.addTypes && s.addTypes.length > 0) {
           const add = s.addTypes;
           out.push({ id: `${id}:types`, group, layer: 4, timestamp, exists, affects: (w) => (hostOk(w) ? hostIds : []), apply: (o) => (s.remplaceTypesCreature ? { ...o, subtypes: [...o.subtypes.filter((x) => !isCreatureSubtype(x)), ...add], changeling: false, allCreatureTypes: false } : { ...o, subtypes: [...new Set([...o.subtypes, ...add])] }) });
@@ -639,7 +657,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
           const add = s.addTypes;
           out.push({ id: `${id}:types`, group, layer: 4, timestamp, exists, affects: applies, affectsOne: appliesOne, apply: (o) => ({ ...o, subtypes: [...new Set([...o.subtypes, ...add])] }) });
         }
-        enPlus(s, id, { group, timestamp, exists, affects: applies, affectsOne: appliesOne });
+        enPlus(s, src, id, { group, timestamp, exists, affects: applies, affectsOne: appliesOne });
         if (s.loseAll) out.push({ id: `${id}:loseAll`, group, layer: 6, timestamp, exists, affects: applies, affectsOne: appliesOne, apply: (o) => ({ ...o, noPrinted: true, keywords: [], abilities: [] }) });
         if (s.basePT) {
           const { power, toughness } = s.basePT;
@@ -764,7 +782,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
             const { types, subtypes, typesDeCreature } = s.setTypes;
             out.push({ id: `${id}:settypes`, layer: 4, timestamp, exists, affects: applies, apply: (o) => (typesDeCreature ? { ...o, subtypes: [...o.subtypes.filter((t) => !isCreatureSubtype(t)), ...subtypes], changeling: false, allCreatureTypes: false } : { ...o, types: [...types, ...o.types.filter((t) => t === "Instant" || t === "Sorcery")], subtypes: [...subtypes] }) });
           }
-          enPlus(s, id, { timestamp, exists, affects: applies });
+          enPlus(s, src, id, { timestamp, exists, affects: applies });
           if (s.addTypes && s.addTypes.length > 0) {
             const add = s.addTypes;
             out.push({ id: `${id}:types`, layer: 4, timestamp, exists, affects: applies, apply: (o) => ({ ...o, subtypes: [...new Set([...o.subtypes, ...add])] }) });

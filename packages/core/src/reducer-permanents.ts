@@ -529,9 +529,10 @@ export function erreurCibleParJoueur(g: GameState, specs: TargetSpec[], chosen: 
 }
 
 
-export function requiredTargets(specs: { upTo?: boolean; anyNumber?: boolean }[]): number {
+export function requiredTargets(specs: { upTo?: boolean; anyNumber?: boolean; auMoinsUne?: true }[]): number {
   let n = specs.length;
-  while (n > 0 && (specs[n - 1]!.upTo || specs[n - 1]!.anyNumber)) n--;
+  // Une spécification étalée dit `upTo` emplacement par emplacement ; « one or more target » en exige une (601.2c).
+  while (n > 0 && (specs[n - 1]!.upTo || (specs[n - 1]!.anyNumber && !(specs[n - 1]!.auMoinsUne)))) n--;
   return n;
 }
 

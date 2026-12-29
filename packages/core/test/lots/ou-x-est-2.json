@@ -1,7 +1,7 @@
 {
  "lot": "ou-x-est-2",
  "titre": "« where X is … », lot 1 (suite)",
- "moteur": 295,
+ "moteur": 317,
  "cartes": [
   {
    "carte": {
@@ -2236,15 +2236,13 @@
          {
           "type": "damageGroup",
           "amount": {
-           "q": {
-            "count": {
-             "kind": "permanents",
-             "filter": {
-              "types": [],
-              "whose": "you",
-              "subtype": "Mountain"
-             }
-            }
+           "perPermanent": {
+            "types": [
+             "land"
+            ],
+            "notTypes": [],
+            "controller": "you",
+            "subtype": "Mountain"
            }
           },
           "permanents": [

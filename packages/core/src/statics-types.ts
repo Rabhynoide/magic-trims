@@ -893,6 +893,10 @@ export interface StatiqueEnPlus {
   legendary?: true;
   /** Glittering Frost : « Enchanted land is snow » : supertypes ajoutés (couche 4). */
   addSupertypes?: string[];
+  /** Melting : « are no longer snow » : supertypes retirés (couche 4). */
+  retireSupertypes?: string[];
+  /** Shifting Sky : « are the chosen color » : la couleur choisie par la source (`chosenType`) remplace les leurs (couche 5). */
+  couleurChoisie?: true;
   /** Couleurs ajoutées (105.3), ou qui remplacent les siennes (couche 5). */
   addColors?: string[];
   setColors?: string[];

@@ -1,7 +1,7 @@
 {
  "lot": "declencheurs-3",
  "titre": "Déclencheurs, lot 3",
- "moteur": 315,
+ "moteur": 317,
  "cartes": [
   {
    "carte": {
@@ -7371,24 +7371,48 @@
           "permanent": {
            "types": [],
            "notTypes": []
-          }
+          },
+          "distinct": true
          },
          {
           "label": "permanent",
           "permanent": {
            "types": [],
            "notTypes": []
-          }
+          },
+          "distinct": true
          }
         ],
         "effects": [
          {
           "type": "tap",
-          "target": 0
+          "target": 0,
+          "ifControls": {
+           "filter": {
+            "types": [
+             "land"
+            ],
+            "notTypes": [],
+            "controller": "you",
+            "subtype": "Island"
+           },
+           "atLeast": 2
+          }
          },
          {
           "type": "tap",
-          "target": 1
+          "target": 1,
+          "ifControls": {
+           "filter": {
+            "types": [
+             "land"
+            ],
+            "notTypes": [],
+            "controller": "you",
+            "subtype": "Island"
+           },
+           "atLeast": 2
+          }
          }
         ],
         "unknown": []
@@ -7439,7 +7463,18 @@
          {
           "type": "damage",
           "target": 0,
-          "amount": 2
+          "amount": 2,
+          "ifControls": {
+           "filter": {
+            "types": [
+             "land"
+            ],
+            "notTypes": [],
+            "controller": "you",
+            "subtype": "Mountain"
+           },
+           "atLeast": 2
+          }
          }
         ],
         "unknown": []

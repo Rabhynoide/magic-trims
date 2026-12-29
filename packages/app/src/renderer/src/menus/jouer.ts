@@ -1,7 +1,7 @@
 import { de } from "../francais";
 import { type AltKeyword, type AltKeywordCost, type CardView, type GameView, type Target } from "@magic-trims/core";
 import { ALT_KEYWORD_FR, ALT_KEYWORDS, altKeywordCosts, altKeywordError, altKeywordFromGraveyard } from "@magic-trims/core";
-import { modesSelonCout, optionalCostOf, areTeammates, coutSupplementaireEnX, flashbackCompose, type AdditionalCost, printedAlternativeLine, CHOOSABLE_CARD_TYPES, CREATURE_TYPES, kickerEffects, formatMana, hasX, parseSpellEffects, auraTarget, evokeOptions, chooseTypeOf, chooseOptionsOf, entersUntappedChoice, entersTappedForRad, grantedAltCosts, spliceCost, libelleRaccord, aftermathFace, kickerInfo, parsePermanentFilterText, printedAdditionalCost, flashbackCost, grantedFlashbackCost, grantedRetrace, harmonizeCost, graveyardCounterCost, disturbCost, escapeGranted, escapeCost, keywordAltCost, warpCost, warpFromGraveyard, mutateTarget, casualtyPower, hasReadAhead, grantedSpellKeywords, morphInfo, flattenModes, giftEffects, modesAtCast, modesMax, mostCommonCreatureType, stateFromView, suggestPayment, sagaChapters, permanentLabel, libelleAltPart, altPartChoix, type AltPart, type GameAction, type ManaSource } from "@magic-trims/core";
+import { modesSelonCout, optionalCostOf, areTeammates, coutSupplementaireEnX, flashbackCompose, type AdditionalCost, printedAlternativeLine, CHOOSABLE_CARD_TYPES, CREATURE_TYPES, kickerEffects, formatMana, hasX, parseSpellEffects, auraTarget, evokeOptions, chooseTypeOf, chooseOptionsOf, entersUntappedChoice, entersTappedForRad, grantedAltCosts, spliceCost, libelleRaccord, aftermathFace, kickerInfo, parsePermanentFilterText, printedAdditionalCost, flashbackCost, grantedFlashbackCost, grantedRetrace, harmonizeCost, graveyardCounterCost, disturbCost, escapeGranted, escapeCost, keywordAltCost, warpCost, warpFromGraveyard, mutateTarget, casualtyPower, hasReadAhead, grantedSpellKeywords, morphInfo, flattenModes, giftEffects, modesAtCast, modesMax, mostCommonCreatureType, stateFromView, suggestPayment, sagaChapters, permanentLabel, libelleAltPart, altPartChoix, type AltPart, TERRAINS_DE_BASE_FR, type GameAction, type ManaSource } from "@magic-trims/core";
 import { cardData, cardManaOptions, cardName, manaPickOptions } from "../cards";
 import { storage } from "../storage";
 import { ui, type MenuItem } from "../ui-store";
@@ -225,7 +225,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
         if (!what) return undefined;
         if (what === "option") {
           const options = chooseOptionsOf(data, f.face ?? 0) ?? [];
-          return ui.askChoice("Choix à l'arrivée", options.map((o) => ({ value: o })), options[0]);
+          return ui.askChoice("Choix à l'arrivée", options.map((o) => ({ value: o, ...(TERRAINS_DE_BASE_FR[o] ? { label: TERRAINS_DE_BASE_FR[o] } : {}) })), options[0]);
         }
         if (what === "color") {
           // Terrains « Thriving » : « choose a color other than red » (seules les couleurs permises sont proposées).

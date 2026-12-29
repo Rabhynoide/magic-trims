@@ -86,3 +86,4 @@ export * from "./log-segments.js";
 export * from "./log-merge.js";
 export * from "./mots-cles-rappel.js";
 export { engageablesMaitriseEau, manaGenerique } from "./reducer-mots-cles-cout.js";
+export { TERRAINS_DE_BASE_FR } from "./text.js";

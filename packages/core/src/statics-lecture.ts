@@ -19,6 +19,7 @@ import { parseAltKeywordGrant } from "./statics-lecture-mots-cles-cout.js";
 import { parseStatiqueEnPlus } from "./statics-en-plus.js";
 import { parseLigneInterdit } from "./statics-interdits.js";
 import { lireRemplacement } from "./statics-remplacements.js";
+import { parseStatiqueCouleur, parseTraverseeParType } from "./statics-couleurs.js";
 import { lireStatiqueNom } from "./statics-noms.js";
 import { parseTantQue } from "./statics-tant-que.js";
 import { parseStatiqueHote } from "./statics-hote.js";
@@ -115,6 +116,8 @@ export function parseCastWhen(rest: string): StaticAbility | null {
  */
 export function parseStaticPair(line: string): StaticAbility[] | null {
   const l = line.replace(/\.$/, "").trim();
+  const traversees = parseTraverseeParType(l);
+  if (traversees) return traversees;
   let m: RegExpExecArray | null;
   // Thryx, Cunning Nightbonder : « Spells … you cast … cost {1} less to cast and can't be countered ».
   if ((m = /^(.*\bspells\b.*) (cost \{\d+\} less to cast) and (can't be countered)$/i.exec(l))) {
@@ -362,6 +365,8 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
   if (remplace) return remplace;
   const nom = lireStatiqueNom(line, (x) => parseStaticLine(x, opts));
   if (nom) return nom;
+  const couleur = parseStatiqueCouleur(line, (x) => parseStaticLine(x, opts));
+  if (couleur) return couleur;
   // Barbara Wright : « History Teacher — Sagas you control have read ahead. » : un mot de capacité (207.2c) sans effet de jeu, quel que soit le texte qui suit.
   const word = /^(?!Revolt\b|Metalcraft\b|Max speed\b)[A-Z][A-Za-z'!?,.]*(?: [A-Za-z'!?,.]+)* — (.+)$/.exec(line);
   return word ? parseStaticLineRaw(word[1]!, opts) : null;

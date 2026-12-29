@@ -3,7 +3,7 @@ import type { MoveRecord } from "./spell-exec/context.js";
 import { formeTiree, lancerPourArriver } from "./arrivee-des-pieces.js";
 import { executerRemplacement, statiquesActifs } from "./remplacements-actifs.js";
 import { editCard, editCardOf } from "./etat-copie.js";
-import { isClassText } from "./text.js";
+import { isClassText, TERRAINS_DE_BASE_FR } from "./text.js";
 import { areTeammates } from "./modes.js";
 import { matchesPermanent } from "./effects.js";
 import { thresholdValue, withThresholdBounds } from "./effects-match.js";
@@ -1192,6 +1192,8 @@ export function moveCardTo(
     delete card.baseControllerId;
     forgetEffectsOn(g, card.instanceId);
   }
+  // « Target spell becomes red » : l'effet suit le sort devenu permanent (400.7a), pas la carte qui part ailleurs.
+  if (from === "stack" && to !== "battlefield" && to !== "stack") forgetEffectsOn(g, card.instanceId);
   card.zone = to;
   // Out of Time, The Moment : les permanents hors phase « jusqu'à ce que ~ quitte le champ de bataille » reviennent.
   if (from === "battlefield" && to !== "battlefield") releasePhased(g, card);
@@ -1292,7 +1294,7 @@ export function moveCardTo(
       entered.chosenPlayers = picked;
       log(g, null, `${cardName(g, entered)} : joueurs choisis : ${picked.map((pid) => g.players[pid]!.name).join(", ")}.`);
     }
-    if (what) log(g, null, `${cardName(g, entered)} : ${what === "color" ? "couleur choisie" : what === "name" ? "nom choisi" : "type choisi"} « ${what === "color" && isManaType(entered.chosenType) ? MANA_LABELS[entered.chosenType] : entered.chosenType} ».`);
+    if (what) log(g, null, `${cardName(g, entered)} : ${what === "color" ? "couleur choisie" : what === "name" ? "nom choisi" : "type choisi"} « ${what === "color" && isManaType(entered.chosenType) ? MANA_LABELS[entered.chosenType] : (TERRAINS_DE_BASE_FR[entered.chosenType ?? ""] ?? entered.chosenType)} ».`);
     // Tibalt, Cosmic Impostor : « As ~ enters, you get an emblem with "…" » (614.1c) : l'emblème parle de cet objet (`exileLink`).
     if (!entered.faceDown) {
       for (const st of staticsOfData(g.cardData[entered.cardId], entered.faceIndex)) {

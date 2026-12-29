@@ -188,6 +188,12 @@ export function parsePermanentSubject(text: string): PermFilter | null {
     const th = parseInt(exactPT[3]!, 10);
     return base && !base.exactPT ? { ...base, exactPT: { power: p, toughness: th } } : null;
   }
+  // Chameleon Spirit, Lurebound Scarecrow : « permanents of the chosen color your opponents control » (« you control of the chosen color » : plus bas).
+  const deCouleur = /^(.+?) of the chosen color (you control|your opponents control|on the battlefield)$/i.exec(t);
+  if (deCouleur) {
+    const base = parsePermanentSubject(`${deCouleur[1]!} ${deCouleur[2]!}`);
+    return base && !base.chosenColor ? { ...base, chosenColor: true } : null;
+  }
   // Shared Triumph, Plague Engineer : « [all] creatures of the chosen type [your opponents control] ».
   const duType = /^(?:(?:all|each) )?(.+?)(?: (your opponents control|on the battlefield))? of the chosen (?:creature )?type(?: (your opponents control|on the battlefield))?$/i.exec(t);
   if (duType && !/\byou (?:control|own)$/i.test(duType[1]!)) {

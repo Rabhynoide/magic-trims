@@ -217,7 +217,7 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
           prises.push(pris);
         }
       };
-      const colors = effect.auChoix === "plusieurs" ? choisirCouleurs() : effect.auChoix ? [askReplacementChoice(caster.id, `${sourceName} : quelle couleur ?`, Object.keys(noms).map((k) => ({ id: k, label: noms[k]! })), "W")] : effect.colors;
+      const colors = effect.auChoix === "choisie" ? (source.chosenType ? [source.chosenType] : []) : effect.auChoix === "plusieurs" ? choisirCouleurs() : effect.auChoix ? [askReplacementChoice(caster.id, `${sourceName} : quelle couleur ?`, Object.keys(noms).map((k) => ({ id: k, label: noms[k]! })), "W")] : effect.colors;
       addContinuousEffect(g, { layer: 5, duration: { type: effect.duration === "forever" ? "forever" : "endOfTurn" }, affected: liste.map((c) => c.instanceId), mod: { kind: "setColors", colors } });
       log(g, null, `${liste.map((c) => cardName(g, c)).join(", ")} : ${colors.length === 5 ? "toutes les couleurs" : colors.length === 0 ? "incolore" : colors.map((k) => noms[k] ?? k).join(" et ")}${effect.duration === "forever" ? "" : " jusqu'à la fin du tour"}.`);
       break;

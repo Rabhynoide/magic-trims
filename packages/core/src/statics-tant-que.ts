@@ -177,7 +177,7 @@ function attributsDe(st: StaticAbility | null, nu: Soi): Soi[] | null {
 
 function enFormeEnPlus<T extends Soi | Attachee>(p: string, nu: T): T[] | null {
   const f = filterHooks.formeEnPlus?.(p, true);
-  if (!f || f.terrain || f.remplace || (f.perdTout && nu.kind !== "attached")) return null;
+  if (!f || f.terrain || f.auChoix || f.sansTypes || f.remplace || (f.perdTout && nu.kind !== "attached")) return null;
   if (f.base && ("compte" in f.base || typeof f.base.power !== "number" || typeof f.base.toughness !== "number")) return null;
   return [
     {

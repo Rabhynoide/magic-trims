@@ -1,7 +1,7 @@
 {
  "lot": "defausse-1",
  "titre": "Défausse, lot 1 (#57), cartes de A à L",
- "moteur": 315,
+ "moteur": 317,
  "cartes": [
   {
    "carte": {
@@ -6750,15 +6750,13 @@
        "type": "damage",
        "target": 1,
        "amount": {
-        "q": {
-         "count": {
-          "kind": "permanents",
-          "filter": {
-           "types": [],
-           "whose": "you",
-           "subtype": "Mountain"
-          }
-         }
+        "perPermanent": {
+         "types": [
+          "land"
+         ],
+         "notTypes": [],
+         "controller": "you",
+         "subtype": "Mountain"
         }
        }
       },

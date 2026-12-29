@@ -28,6 +28,7 @@ Sondage : une ligne seule passée à `cardSupport`. **Lus** : vol, initiative de
 | 702.87, 711 montée de niveau et paliers « LEVEL N1-N2 » | R | `keywordReminderLines`, `stationText` / `texteNiveaux` (zone de texte selon les marqueurs, comme la station), force et endurance de base en couche 7b (`layers.ts`) | |
 | 702.38 amplification, 702.104 tribut | R | `marqueursDArrivee`, questions posées dans `moveCardTo` (lancée ou non), `CardInstance.tributPaye` | un jeton copie ne pose pas la question |
 | 702.55 hantise (créature et sort) | R | effet `hanter`, `CardInstance.hante`, `texteDeHantise` (capacité lue depuis l'exil), événement `sortResolu` | |
+| 702.14 traversées, qualifiées comprises (« snow swampwalk », « legendary landwalk », « nonbasic landwalk ») | R | `LANDWALKS`, `traverseesQualifiees` (`combat.ts`) | | |
 | 702.148 pourfendre | R | `cleavedText`, `SpellEffects.cleave` (coût alternatif, comme la surcharge) | |
 | 702.59 recouvrement | R | `simpleKeywordTriggers` (capacité de cimetière : `mayPayCost`, `returnSelf`, sinon exil) | |
 | 702.60 ondulation | P | `castFree` depuis `libraryTop`, filtre `memeNom` | le reste va dessous au hasard, pas dans l'ordre voulu |

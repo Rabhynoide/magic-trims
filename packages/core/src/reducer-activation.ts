@@ -529,6 +529,8 @@ export function activateAbility(
   // se relit depuis les données de la source telle qu'elle était à l'activation, pas depuis la carte qu'elle est redevenue.
   const sourceDataId = card.cardId;
   const sourceFaceIndex = card.faceIndex;
+  // Avant les coûts : une source sacrifiée oublie son choix en changeant de zone (Floating Shield).
+  const chosenBySource = card.chosenType;
   const stackAbility = {
     sourceId: card.instanceId,
     sourceName,
@@ -717,7 +719,6 @@ export function activateAbility(
   // « If the discarded card was a land card » : les cartes défaussées pour le coût, telles qu'elles étaient en main (608.2h).
   if (resultatDuCout !== undefined || defaussesDuCout.length > 0) instance.ability = { ...instance.ability, reprise: { moves: defaussesDuCout, ...(resultatDuCout !== undefined ? { dieRoll: resultatDuCout } : {}) } };
   // Story Circle : la couleur ou le type choisi par la source reste connu si elle quitte le champ de bataille avant la résolution (113.7a).
-  const chosenBySource = g.cards[card.instanceId]?.chosenType;
   if (chosenBySource) instance.chosenType = chosenBySource;
   if (cost.sacrificeAny) instance.xValue = 1 + alsoSacrificed.length;
   if (hasX || cost.sacrifice?.manaValueX || coutEnX(cost) || cost.removeCounter?.all || cost.donneur?.marqueurs || cost.loyaltyX) instance.xValue = xPaid;

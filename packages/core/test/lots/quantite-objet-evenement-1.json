@@ -1,7 +1,7 @@
 {
  "lot": "quantite-objet-evenement-1",
  "titre": "Quantité d'un objet de l'événement, lot 1",
- "moteur": 242,
+ "moteur": 317,
  "cartes": [
   {
    "carte": {
@@ -548,15 +548,13 @@
        "type": "damage",
        "target": 0,
        "amount": {
-        "q": {
-         "count": {
-          "kind": "permanents",
-          "filter": {
-           "types": [],
-           "whose": "you",
-           "subtype": "Forest"
-          }
-         }
+        "perPermanent": {
+         "types": [
+          "land"
+         ],
+         "notTypes": [],
+         "controller": "you",
+         "subtype": "Forest"
         }
        }
       }

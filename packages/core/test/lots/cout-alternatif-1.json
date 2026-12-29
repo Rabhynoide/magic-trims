@@ -1,7 +1,7 @@
 {
  "lot": "cout-alternatif-1",
  "titre": "Coûts alternatifs conditionnels, lot 1",
- "moteur": 288,
+ "moteur": 317,
  "cartes": [
   {
    "carte": {
@@ -2523,6 +2523,7 @@
         ],
         "notTypes": []
        },
+       "distinct": true,
        "upTo": true
       },
       {
@@ -2533,6 +2534,7 @@
         ],
         "notTypes": []
        },
+       "distinct": true,
        "upTo": true
       }
      ],

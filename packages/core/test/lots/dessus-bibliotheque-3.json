@@ -1,7 +1,7 @@
 {
  "lot": "dessus-bibliotheque-3",
  "titre": "Dessus de la bibliothèque : regarder ou révéler, prendre, ranger le reste",
- "moteur": 230,
+ "moteur": 317,
  "cartes": [
   {
    "carte": {
@@ -7382,6 +7382,7 @@
            "notTypes": [],
            "controller": "you"
           },
+          "distinct": true,
           "upTo": true
          },
          {
@@ -7393,6 +7394,7 @@
            "notTypes": [],
            "controller": "you"
           },
+          "distinct": true,
           "upTo": true
          }
         ],

@@ -1,7 +1,7 @@
 {
  "lot": "najeela-1",
  "titre": "Najeela, the Blade-Blossom, lot 1 (#56, #58, #70, #71, #52, #87)",
- "moteur": 292,
+ "moteur": 317,
  "cartes": [
   {
    "carte": {
@@ -2135,7 +2135,18 @@
           "who": {
            "target": 0
           },
-          "count": 1
+          "count": 1,
+          "ifControls": {
+           "filter": {
+            "types": [
+             "land"
+            ],
+            "notTypes": [],
+            "controller": "you",
+            "subtype": "Swamp"
+           },
+           "atLeast": 2
+          }
          }
         ],
         "unknown": []
@@ -2183,7 +2194,18 @@
          {
           "type": "fromGraveyard",
           "target": 0,
-          "to": "libraryTop"
+          "to": "libraryTop",
+          "ifControls": {
+           "filter": {
+            "types": [
+             "land"
+            ],
+            "notTypes": [],
+            "controller": "you",
+            "subtype": "Forest"
+           },
+           "atLeast": 2
+          }
          }
         ],
         "unknown": []
@@ -3292,11 +3314,11 @@
         ],
         "notTypes": []
        },
+       "power": 0,
+       "toughness": 0,
        "keywords": [
         "can't attack"
        ],
-       "power": 0,
-       "toughness": 0,
        "ifKicked": true
       }
      ],

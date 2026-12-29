@@ -421,6 +421,10 @@ export interface PermanentFilter {
   withCounter?: string;
   /** « that aren't of the chosen type » (Raise the Palisade) : exclut / exige le type choisi à la résolution. */
   chosenType?: "is" | "isNot";
+  /** « of the chosen color » (Pentarch Paladin, Wash Out) : la couleur choisie par la source (`CardInstance.chosenType`), résolue en `colors` par `resoudreTypes` ; sinon rien ne convient. */
+  couleurChoisie?: true;
+  /** Radiance : la cible de ce rang et les autres objets qui partagent une couleur avec elle, résolus en `anyOf` par `resoudreTypes` ; sinon rien ne convient. Une cible incolore est seule (105.2c). */
+  couleurPartagee?: number;
   /**
    * « that shares a creature type with … » : l'objet de comparaison (la source, l'objet de l'événement, la créature sacrifiée, le permanent
    * enchanté ou équipé par la source, la cible de ce rang). `compris` : cet objet lui-même convient toujours (« enchanted creature and other creatures … »).

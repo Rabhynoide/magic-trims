@@ -1,7 +1,7 @@
 {
  "lot": "activation-1",
  "titre": "Activate only, lot 1",
- "moteur": 303,
+ "moteur": 317,
  "cartes": [
   {
    "carte": {
@@ -4364,14 +4364,16 @@
        "permanent": {
         "types": [],
         "notTypes": []
-       }
+       },
+       "distinct": true
       },
       {
        "label": "permanent",
        "permanent": {
         "types": [],
         "notTypes": []
-       }
+       },
+       "distinct": true
       }
      ],
      "effects": [

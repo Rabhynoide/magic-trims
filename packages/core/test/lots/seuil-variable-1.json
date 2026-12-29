@@ -1,7 +1,7 @@
 {
  "lot": "seuil-variable-1",
  "titre": "Filtres à seuil variable, lot 1",
- "moteur": 315,
+ "moteur": 317,
  "cartes": [
   {
    "carte": {
@@ -289,15 +289,13 @@
          "stat": "toughness",
          "cmp": "le",
          "amount": {
-          "q": {
-           "count": {
-            "kind": "permanents",
-            "filter": {
-             "types": [],
-             "whose": "you",
-             "subtype": "Island"
-            }
-           }
+          "perPermanent": {
+           "types": [
+            "land"
+           ],
+           "notTypes": [],
+           "controller": "you",
+           "subtype": "Island"
           }
          }
         }

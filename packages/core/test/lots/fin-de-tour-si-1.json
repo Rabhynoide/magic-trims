@@ -1,7 +1,7 @@
 {
  "lot": "fin-de-tour-si-1",
  "titre": "Au début de l'étape de fin, si …, lot 1",
- "moteur": 309,
+ "moteur": 317,
  "cartes": [
   {
    "carte": {
@@ -5633,19 +5633,15 @@
          {
           "type": "damageGroup",
           "amount": {
-           "q": {
-            "count": {
-             "kind": "half",
-             "of": {
-              "kind": "permanents",
-              "filter": {
-               "types": [],
-               "whose": "you",
-               "subtype": "Island"
-              }
-             }
-            }
-           }
+           "perPermanent": {
+            "types": [
+             "land"
+            ],
+            "notTypes": [],
+            "controller": "you",
+            "subtype": "Island"
+           },
+           "half": "down"
           },
           "permanents": [
            {

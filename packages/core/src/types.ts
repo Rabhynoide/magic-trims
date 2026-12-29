@@ -285,6 +285,8 @@ type EffectMod =
   | { kind: "exchangeText"; pair: [CardInstanceId, CardInstanceId]; /** 612.5 / 608.2h : la zone de texte que reçoit chacun (`texts[0]` pour `pair[0]`), telle qu'elle était chez l'autre à la résolution (effets de texte antérieurs compris). */ texts?: [string[], string[]] }
   /** Couche 3 : remplace toutes les occurrences d'un type de créature par un autre (New Blood, 612.2). */
   | { kind: "replaceCreatureType"; from: string; to: string }
+  /** Couche 3 : un mot de couleur (« black », « nonblack ») ou un type de terrain de base (« Swamp », « swampwalk ») remplacé par un autre dans son texte et sa ligne de type (Mind Bend, 612.1, 612.2). */
+  | { kind: "remplaceMot"; from: string; to: string }
   /** Couche 5 : n'a plus que ces couleurs (The Master, Transcendent : « It's a green Mutant… (It loses its other colors…) », 105.3, 613.1e). */
   | { kind: "setColors"; colors: string[] }
   /** Couche 5 : gagne ces couleurs en plus des siennes (Liliana, Death's Majesty : « That creature is a black Zombie in addition to its other colors and types », 105.3, 613.1e). */
