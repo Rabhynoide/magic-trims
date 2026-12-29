@@ -1,4 +1,4 @@
-// Éphémères et rituels, lot 1 : comportement en jeu des cas délicats (textes Oracle exacts : test/lots/ephemeres-rituels-1.json).
+// Éphémères et rituels, lot 1 : comportement en jeu des cas délicats (textes Oracle exacts : test/lots/ephemeres-rituels-*.json).
 import { describe, expect, it } from "vitest";
 import type { GameAction } from "./preparation.js";
 import { applyAction } from "./preparation.js";
@@ -6,10 +6,12 @@ import { creatureStats, hasKeyword } from "../src/combat.js";
 import { type Target } from "../src/effects.js";
 import type { CardData, GameState } from "../src/types.js";
 import { endTurn, fakeCard, keepTriggerOrder, newTestGame } from "./helpers.js";
-import lot from "./lots/ephemeres-rituels-1.json" with { type: "json" };
+import lot1 from "./lots/ephemeres-rituels-1.json" with { type: "json" };
+import lot2 from "./lots/ephemeres-rituels-2.json" with { type: "json" };
+import lot3 from "./lots/ephemeres-rituels-3.json" with { type: "json" };
 
 const vraie = (nom: string): CardData => {
-  const c = (lot as unknown as { cartes: { carte: CardData }[] }).cartes.find((x) => x.carte.name.split(" // ")[0] === nom);
+  const c = ([lot1, lot2, lot3] as unknown as { cartes: { carte: CardData }[] }[]).flatMap((l) => l.cartes).find((x) => x.carte.name.split(" // ")[0] === nom);
   if (!c) throw new Error(`Carte absente : ${nom}`);
   return c.carte;
 };
@@ -56,6 +58,12 @@ function resous(g: GameState, r: Reponses = {}): GameState {
       g = act(g, par, { type: "chooseCards", cardId: choix.instanceId, cardIds: r.cartes?.(k.options) ?? k.options.slice(0, k.min) });
       continue;
     }
+    const regard = pile.find((c) => c.scry && !c.scry.done);
+    if (regard) {
+      r.vues?.push("regard");
+      g = act(g, regard.controllerId, { type: "scry", cardId: regard.instanceId, top: g.players[regard.controllerId]!.zones.library.slice(0, regard.scry!.count), bottom: [] });
+      continue;
+    }
     const cibles = pile.find((c) => c.ability?.needsTargets);
     if (cibles) {
       g = act(g, cibles.controllerId, { type: "chooseTargets", cardId: cibles.instanceId, targets: r.cible ?? [] });
@@ -92,6 +100,9 @@ const nomDe = (g: GameState, id: string) => g.cardData[g.cards[id]!.cardId]!.nam
 const enJeu = (g: GameState, j: string, nom: RegExp) => g.players[j]!.zones.battlefield.filter((id) => nom.test(nomDe(g, id)));
 const zone = (g: GameState, id: string) => g.cards[id]!.zone;
 const artefact = (nom: string, plus: Partial<CardData> = {}) => fakeCard(nom, { typeLine: "Artifact", oracleText: "", ...plus });
+/** Le rang dans la bibliothèque de la carte posée par le test (un nouvel objet y a un nouvel identifiant, 400.7). */
+const rangPosee = (g: GameState, j: string) => g.players[j]!.zones.library.findIndex((id) => g.cards[id]!.cardId.startsWith("posee-"));
+const fond = (g: GameState, j: string) => g.players[j]!.zones.library.length - 1;
 /** Ces cartes deviennent le dessus de la bibliothèque, dans l'ordre. */
 function dessus(g: GameState, j: string, ...cartes: CardData[]): [GameState, string[]] {
   g = structuredClone(g);
@@ -200,8 +211,9 @@ describe("Éphémères et rituels, lot 1", () => {
       const joueurs: string[] = [];
       const h = lance(g, nom, surCarte(o), { choix: (_q, _o, j) => (joueurs.push(j), "top") });
       expect(joueurs[0]).toBe("p2");
-      expect(h.players.p2!.zones.library.indexOf(o)).toBe(rang);
-      expect(lance(g, nom, surCarte(o), { choix: () => "bottom" }).players.p2!.zones.library.at(-1)).toBe(o);
+      expect(rangPosee(h, "p2")).toBe(rang);
+      const k = lance(g, nom, surCarte(o), { choix: () => "bottom" });
+      expect(rangPosee(k, "p2")).toBe(fond(k, "p2"));
     }
   });
 
@@ -209,9 +221,9 @@ describe("Éphémères et rituels, lot 1", () => {
     let g = partie(2), o;
     [g, o] = pose(g, ours({ colors: ["R"] }), "p2");
     let h = lance(g, "Ether Well", surCarte(o), { choix: non });
-    expect(h.players.p2!.zones.library[0]).toBe(o);
+    expect(rangPosee(h, "p2")).toBe(0);
     h = lance(g, "Ether Well", surCarte(o), { choix: oui });
-    expect(h.players.p2!.zones.library.at(-1)).toBe(o);
+    expect(rangPosee(h, "p2")).toBe(fond(h, "p2"));
     // Pas en attaque : aucune question.
     const vues: string[] = [];
     h = lance(g, "Sweep Away", surCarte(o), { vues });
@@ -265,11 +277,10 @@ describe("Éphémères et rituels, lot 1", () => {
 
   it("la carte choisie dans la main va dans la bibliothèque, sans être défaussée (Painful Memories, Lost Hours)", () => {
     for (const [nom, rang] of [["Painful Memories", 0], ["Lost Hours", 2]] as const) {
-      const g = partie(2);
-      const h = lance(g, nom, [{ kind: "player", id: "p2" }], { cartes: (o) => o.slice(0, 1) });
-      const partie2 = g.players.p2!.zones.hand.filter((id) => !h.players.p2!.zones.hand.includes(id));
-      expect(partie2).toHaveLength(1);
-      expect(h.players.p2!.zones.library.indexOf(partie2[0]!)).toBe(rang);
+      const [g, c] = pose(partie(2), ours(), "p2", "hand");
+      const h = lance(g, nom, [{ kind: "player", id: "p2" }], { cartes: () => [c] });
+      expect(main(h, "p2")).toBe(main(g, "p2") - 1);
+      expect(rangPosee(h, "p2")).toBe(rang);
       expect(h.players.p2!.zones.graveyard).toHaveLength(0);
     }
   });
@@ -337,7 +348,8 @@ describe("Éphémères et rituels, lot 1", () => {
     [g] = dessus(g, "p1", creature("Géant", [], { manaValue: 9 }));
     [g] = dessus(g, "p2", foret());
     g = lance(g, "Whirlpool Whelm", surCarte(o), { choix: (q, opts) => oui(q, opts) });
-    expect(zone(g, o)).toBe("library");
+    expect(g.cards[o]).toBeUndefined();
+    expect(rangPosee(g, "p2")).toBeGreaterThanOrEqual(0);
   });
 
   it("608.2d : un Équipement choisi à la résolution (Vow to Erebor), et « loses indestructible » (Soul Sear)", () => {

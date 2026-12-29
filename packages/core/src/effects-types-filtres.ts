@@ -530,8 +530,6 @@ export interface SpellFilter {
   kicke?: true;
   /** Faerie Trickery : « non-Faerie spell ». */
   sansSousType?: string;
-  /** Intervene, Outwit, Hindering Light : « spell that targets a creature / a player / you or a permanent you control » : au moins une de ses cibles répond (115.9c). */
-  vise?: { joueur?: true; toi?: true; permanent?: PermanentFilter };
 }
 
 /** Seuil variable d'un filtre : caractéristique, comparaison, quantité (`PermanentFilter.threshold`). */

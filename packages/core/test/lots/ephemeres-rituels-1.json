@@ -1,0 +1,5993 @@
+{
+ "lot": "ephemeres-rituels-1",
+ "titre": "Éphémères et rituels, lot 1, partie 1",
+ "moteur": 322,
+ "cartes": [
+  {
+   "carte": {
+    "id": "783da808-6698-4e55-9fac-430a6effe2b1",
+    "oracleId": "ecf1e378-d6bc-4ee0-800e-eb8a955d781f",
+    "name": "Aether Gust",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Choose target spell or permanent that's red or green. Its owner puts it on their choice of the top or bottom of their library.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "m20",
+    "collectorNumber": "42",
+    "artist": "Tomasz Jedruszek",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "sort ou permanent rouge ou verte",
+       "permanent": {
+        "types": [],
+        "notTypes": [],
+        "colors": [
+         "R",
+         "G"
+        ]
+       },
+       "spell": {
+        "types": [],
+        "notTypes": [],
+        "colors": [
+         "R",
+         "G"
+        ]
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "groupToLibraryChoice",
+       "target": 0
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "5ee76006-5272-400d-b6b2-e1548bca9dbf",
+    "oracleId": "4c9a38f8-8fcb-45f9-8b70-e54298c7b485",
+    "name": "Ancient Animus",
+    "manaCost": "{1}{G}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Put a +1/+1 counter on target creature you control if it's legendary. Then it fights target creature an opponent controls. (Each deals damage equal to its power to the other.)",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Fight"
+    ],
+    "commanderLegality": "legal",
+    "set": "cmr",
+    "collectorNumber": "215",
+    "artist": "Titus Lunter",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature que tu contrôles",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       }
+      },
+      {
+       "label": "créature d'un adversaire",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "opponent"
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "counterTarget",
+       "target": 0,
+       "kind": "+1/+1",
+       "count": 1,
+       "ifTargetIs": {
+        "target": 0,
+        "etat": {
+         "permanent": {
+          "types": [],
+          "notTypes": [],
+          "legendary": true
+         }
+        }
+       }
+      },
+      {
+       "type": "fight",
+       "a": 0,
+       "b": 1
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "57551332-e2a4-4e6a-9bd8-e3a9baafcd17",
+    "oracleId": "ed9c488a-9d44-4d2d-bcf8-81352193b8c2",
+    "name": "Aspirant's Ascent",
+    "manaCost": "{U}",
+    "manaValue": 1,
+    "typeLine": "Instant",
+    "oracleText": "Until end of turn, target creature gets +1/+3 and gains flying and toxic 1. (Players dealt combat damage by that creature also get a poison counter.)",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "one",
+    "collectorNumber": "40",
+    "artist": "Eli Minaya",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "pumpTarget",
+       "target": 0,
+       "power": 1,
+       "toughness": 3,
+       "keywords": [
+        "flying",
+        "toxic 1"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "34774f01-5976-4ed1-b0f4-71dc7a679999",
+    "oracleId": "dcddeac9-8de7-4347-a956-522f4f2fc63b",
+    "name": "Blastfire Bolt",
+    "manaCost": "{5}{R}",
+    "manaValue": 6,
+    "typeLine": "Instant",
+    "oracleText": "Blastfire Bolt deals 5 damage to target creature. Destroy all Equipment attached to that creature.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "m15",
+    "collectorNumber": "130",
+    "artist": "Phill Simmer",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 5
+      },
+      {
+       "type": "attachesDe",
+       "target": 0,
+       "filtre": {
+        "types": [
+         "artifact"
+        ],
+        "notTypes": [],
+        "subtype": "Equipment"
+       },
+       "action": "destroy"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "bead678c-7b6a-4668-9919-623312e08a65",
+    "oracleId": "644a8946-4890-4c2b-978f-02eedc95b5ad",
+    "name": "Book Burning",
+    "manaCost": "{1}{R}",
+    "manaValue": 2,
+    "typeLine": "Sorcery",
+    "oracleText": "Any player may have Book Burning deal 6 damage to them. If no one does, target player mills six cards.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Mill"
+    ],
+    "commanderLegality": "legal",
+    "set": "jud",
+    "collectorNumber": "80",
+    "artist": "Dave Dorman",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "joueur",
+       "player": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "mayPayCost",
+       "who": "all",
+       "sauf": "quiconque",
+       "cost": {
+        "text": "subir 6 blessures",
+        "blessures": 6
+       }
+      },
+      {
+       "type": "mill",
+       "who": {
+        "target": 0
+       },
+       "count": 6,
+       "ifPaid": false
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "94fa0577-f02a-4d24-835b-fef8d849b37a",
+    "oracleId": "d12e374d-ed09-4d5e-bb7a-6c7d9ea80a1e",
+    "name": "Brimstone Volley",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "typeLine": "Instant",
+    "oracleText": "Brimstone Volley deals 3 damage to any target.\nMorbid — Brimstone Volley deals 5 damage instead if a creature died this turn.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Morbid"
+    ],
+    "commanderLegality": "legal",
+    "set": "2xm",
+    "collectorNumber": "120",
+    "artist": "Eytan Zana",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "n'importe quelle cible",
+       "player": true,
+       "permanent": {
+        "types": [
+         "creature",
+         "planeswalker",
+         "battle"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 3,
+       "ifCond": {
+        "kind": "creatureDied"
+       },
+       "condNote": "1:a creature died this turn",
+       "condNon": true
+      },
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 5,
+       "ifCond": {
+        "kind": "creatureDied"
+       },
+       "condNote": "1:a creature died this turn"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "18c59d60-2640-4576-9375-3ba38aa3ecb7",
+    "oracleId": "723669e0-4a04-45ec-8c76-b1a369aa6892",
+    "name": "Budding Insurgent",
+    "manaCost": "{2}{G}",
+    "manaValue": 3,
+    "typeLine": "Creature — Dryad Scout",
+    "oracleText": "Vigilance\nSacrifice this creature: Destroy target artifact or enchantment. If that permanent was a legendary enchantment, draw a card. Activate only as a sorcery.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Vigilance"
+    ],
+    "commanderLegality": "legal",
+    "set": "fra",
+    "collectorNumber": "99",
+    "artist": "Jeff Miracola",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "Sacrifice this creature: Destroy target artifact or enchantment. If that permanent was a legendary enchantment, draw a card. Activate only as a sorcery.",
+       "costText": "Sacrifice ~",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": true
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "artefact ou enchantement",
+          "permanent": {
+           "types": [
+            "artifact",
+            "enchantment"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "destroy",
+          "target": 0
+         },
+         {
+          "type": "draw",
+          "who": "you",
+          "count": 1,
+          "ifTargetIs": {
+           "target": 0,
+           "etat": {
+            "permanent": {
+             "types": [
+              "enchantment"
+             ],
+             "notTypes": [],
+             "legendary": true
+            },
+            "avant": true
+           }
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "a54a371e-fb82-41f1-892c-975f932b668e",
+    "oracleId": "ab48147c-0bd7-4875-8e11-0e26185453dd",
+    "name": "Cackling Flames",
+    "manaCost": "{3}{R}",
+    "manaValue": 4,
+    "typeLine": "Instant",
+    "oracleText": "Cackling Flames deals 3 damage to any target.\nHellbent — Cackling Flames deals 5 damage instead if you have no cards in hand.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Hellbent"
+    ],
+    "commanderLegality": "legal",
+    "set": "dis",
+    "collectorNumber": "59",
+    "artist": "Shishizaru",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "n'importe quelle cible",
+       "player": true,
+       "permanent": {
+        "types": [
+         "creature",
+         "planeswalker",
+         "battle"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 3,
+       "ifCond": {
+        "kind": "player",
+        "whose": "you",
+        "stat": "hand",
+        "max": 0
+       },
+       "condNote": "1:you have no cards in hand",
+       "condNon": true
+      },
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 5,
+       "ifCond": {
+        "kind": "player",
+        "whose": "you",
+        "stat": "hand",
+        "max": 0
+       },
+       "condNote": "1:you have no cards in hand"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "34a80873-86d7-44a9-894b-65e8f77dd2ea",
+    "oracleId": "07792d72-d5db-41b9-871c-e720e12ce659",
+    "name": "Cemetery Recruitment",
+    "manaCost": "{1}{B}",
+    "manaValue": 2,
+    "typeLine": "Sorcery",
+    "oracleText": "Return target creature card from your graveyard to your hand. If it's a Zombie card, draw a card.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "fdn",
+    "collectorNumber": "517",
+    "artist": "Kieran Yanner",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "carte de créature de ton cimetière",
+       "graveyard": {
+        "types": [
+         "creature"
+        ],
+        "whose": "you"
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "fromGraveyard",
+       "target": 0,
+       "to": "hand"
+      },
+      {
+       "type": "draw",
+       "who": "you",
+       "count": 1,
+       "ifTargetIs": {
+        "target": 0,
+        "etat": {
+         "graveyard": {
+          "types": [],
+          "subtype": "Zombie",
+          "whose": "any"
+         }
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "5d1c6c4b-62ab-4d44-a2d7-64b44d163606",
+    "oracleId": "408966d2-08c0-4531-a3b4-e666840ee95c",
+    "name": "Chandra, Flame's Fury",
+    "manaCost": "{4}{R}{R}",
+    "manaValue": 6,
+    "typeLine": "Legendary Planeswalker — Chandra",
+    "oracleText": "+1: Chandra deals 2 damage to any target.\n−2: Chandra deals 4 damage to target creature and 2 damage to that creature's controller.\n−8: Chandra deals 10 damage to target player and each creature that player controls.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "m20",
+    "collectorNumber": "294",
+    "artist": "Magali Villeneuve",
+    "duelLegality": "legal",
+    "loyalty": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "+1: Chandra deals 2 damage to any target.",
+       "costText": "+1",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "loyalty": 1
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "n'importe quelle cible",
+          "player": true,
+          "permanent": {
+           "types": [
+            "creature",
+            "planeswalker",
+            "battle"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "damage",
+          "target": 0,
+          "amount": 2
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "−2: Chandra deals 4 damage to target creature and 2 damage to that creature's controller.",
+       "costText": "−2",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "loyalty": -2
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "damage",
+          "target": 0,
+          "amount": 4
+         },
+         {
+          "type": "damageGroup",
+          "amount": 2,
+          "permanents": [],
+          "players": {
+           "controllerOf": 0
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "−8: Chandra deals 10 damage to target player and each creature that player controls.",
+       "costText": "−8",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "loyalty": -8
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "joueur",
+          "player": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "damage",
+          "target": 0,
+          "amount": 10
+         },
+         {
+          "type": "damageCreaturesOf",
+          "target": 0,
+          "amount": 10
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "54f96be9-60fc-4e2f-9172-4cc53c9a095a",
+    "oracleId": "9ef676f0-53c5-4efe-9341-e960d00dbc69",
+    "name": "Consuming Ashes",
+    "manaCost": "{2}{B}{B}",
+    "manaValue": 4,
+    "typeLine": "Instant",
+    "oracleText": "Exile target creature. If it had mana value 3 or less, surveil 2. (Look at the top two cards of your library, then put any number of them into your graveyard and the rest on top of your library in any order.)",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Surveil"
+    ],
+    "commanderLegality": "legal",
+    "set": "otj",
+    "collectorNumber": "83",
+    "artist": "Campbell White",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "exile",
+       "target": 0
+      },
+      {
+       "type": "scry",
+       "count": 2,
+       "surveil": true,
+       "after": true,
+       "ifTargetIs": {
+        "target": 0,
+        "etat": {
+         "permanent": {
+          "types": [],
+          "notTypes": [],
+          "maxManaValue": 3
+         },
+         "avant": true
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "e3209997-8cdc-40e9-9e95-92a0f33e7f8e",
+    "oracleId": "3a0ea41e-b4f5-4aa1-9f7a-158485313c64",
+    "name": "Dark Temper",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "typeLine": "Instant",
+    "oracleText": "Dark Temper deals 2 damage to target creature. If you control a black permanent, destroy the creature instead.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "con",
+    "collectorNumber": "61",
+    "artist": "Jaime Jones",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 2,
+       "ifCond": {
+        "kind": "count",
+        "count": {
+         "kind": "permanents",
+         "filter": {
+          "types": [],
+          "whose": "you",
+          "colors": [
+           "B"
+          ]
+         }
+        },
+        "min": 1
+       },
+       "condNote": "1:you control a black permanent",
+       "condNon": true
+      },
+      {
+       "type": "destroy",
+       "target": 0,
+       "ifCond": {
+        "kind": "count",
+        "count": {
+         "kind": "permanents",
+         "filter": {
+          "types": [],
+          "whose": "you",
+          "colors": [
+           "B"
+          ]
+         }
+        },
+        "min": 1
+       },
+       "condNote": "1:you control a black permanent"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "cc0835c7-58ca-4f16-984a-c590ce6a229a",
+    "oracleId": "f0bd4a29-ac13-4d4f-8479-e0e80f8d846f",
+    "name": "Deem Inferior",
+    "manaCost": "{3}{U}",
+    "manaValue": 4,
+    "typeLine": "Sorcery",
+    "oracleText": "This spell costs {1} less to cast for each card you've drawn this turn.\nThe owner of target nonland permanent puts it into their library second from the top or on the bottom.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mh3",
+    "collectorNumber": "57",
+    "artist": "Steven Russell Black",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "permanent non-terrain",
+       "permanent": {
+        "types": [],
+        "notTypes": [
+         "land"
+        ]
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "groupToLibraryChoice",
+       "target": 0,
+       "deuxieme": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "77fdbf32-b5f4-4346-846d-d8e0e53e6e53",
+    "oracleId": "2d80ee9c-55d4-4115-8a58-63e8460f9795",
+    "name": "Desculpting Blast",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Return target nonland permanent to its owner's hand. If it was attacking, create a 1/1 colorless Drone artifact creature token with flying and \"This token can block only creatures with flying.\"",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "eoe",
+    "collectorNumber": "54",
+    "artist": "Jeremy Wilson",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "permanent non-terrain",
+       "permanent": {
+        "types": [],
+        "notTypes": [
+         "land"
+        ]
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "bounce",
+       "target": 0
+      },
+      {
+       "type": "token",
+       "count": 1,
+       "token": {
+        "power": "1",
+        "toughness": "1",
+        "colors": [],
+        "subtypes": [
+         "Drone"
+        ],
+        "keywords": [
+         "Flying"
+        ],
+        "abilities": [
+         "This token can block only creatures with flying."
+        ],
+        "artifact": true
+       },
+       "tapped": false,
+       "ifTargetIs": {
+        "target": 0,
+        "etat": {
+         "permanent": {
+          "types": [],
+          "notTypes": [],
+          "state": "attacking"
+         },
+         "avant": true
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "46e101e5-2b20-48dd-aac4-15a3c32a7441",
+    "oracleId": "dae81b1b-28dd-4f7f-9bcb-65e72eaa37e2",
+    "name": "Desynchronize",
+    "manaCost": "{4}{U}",
+    "manaValue": 5,
+    "typeLine": "Instant",
+    "oracleText": "Target nonland permanent's owner puts it on their choice of the top or bottom of their library. Scry 2.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Scry"
+    ],
+    "commanderLegality": "legal",
+    "set": "bro",
+    "collectorNumber": "46",
+    "artist": "Rovina Cai",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "permanent non-terrain",
+       "permanent": {
+        "types": [],
+        "notTypes": [
+         "land"
+        ]
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "groupToLibraryChoice",
+       "target": 0
+      },
+      {
+       "type": "scry",
+       "count": 2,
+       "after": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "427c6350-af52-45f1-8024-5f31aa62a0d0",
+    "oracleId": "44d54814-2eeb-4df8-b8d3-789f0bcb307a",
+    "name": "Disarm",
+    "manaCost": "{U}",
+    "manaValue": 1,
+    "typeLine": "Instant",
+    "oracleText": "Unattach all Equipment from target creature.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mrd",
+    "collectorNumber": "32",
+    "artist": "Alex Horley-Orlandelli",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "attachesDe",
+       "target": 0,
+       "filtre": {
+        "types": [
+         "artifact"
+        ],
+        "notTypes": [],
+        "subtype": "Equipment"
+       },
+       "action": "detacher"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "e8c3836d-a08b-424c-aefe-e1585161edf7",
+    "oracleId": "2c438ecb-b127-4450-9395-2d1eea294f30",
+    "name": "Domineering Will",
+    "manaCost": "{3}{U}",
+    "manaValue": 4,
+    "typeLine": "Instant",
+    "oracleText": "Target player gains control of up to three target nonattacking creatures until end of turn. Untap those creatures. They block this turn if able.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "clb",
+    "collectorNumber": "719",
+    "artist": "Mike Sass",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "joueur",
+       "player": true
+      },
+      {
+       "label": "créature non attaquant(e)",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "state": "notAttacking"
+       },
+       "distinct": true,
+       "anyNumber": true,
+       "max": 3
+      }
+     ],
+     "effects": [
+      {
+       "type": "takeControl",
+       "target": 1,
+       "each": true,
+       "pour": {
+        "target": 0
+       },
+       "untap": true
+      },
+      {
+       "type": "pumpTarget",
+       "target": 1,
+       "power": 0,
+       "toughness": 0,
+       "keywords": [
+        "blocks each combat if able"
+       ],
+       "each": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d8593bf7-5248-4f4a-bf8b-9816d2f76c6b",
+    "oracleId": "0157faee-f307-43c0-b308-bbf36ce02e32",
+    "name": "Dr. Leonard \"Bones\" McCoy",
+    "manaCost": "{1}{G}{G}",
+    "manaValue": 3,
+    "typeLine": "Legendary Creature — Human Doctor",
+    "oracleText": "Flash\nWhen Dr. McCoy enters, choose one —\n• Return target non-Doctor permanent card from your graveyard to your hand.\n• Choose up to one other target creature. When it dies this turn, return that card to the battlefield under its owner's control with a +1/+1 counter on it at the beginning of the next end step.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Flash"
+    ],
+    "commanderLegality": "legal",
+    "set": "trk",
+    "collectorNumber": "197",
+    "artist": "Sam Kennedy",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When Dr. McCoy enters, choose one — • Return target non-Doctor permanent card from your graveyard to your hand. • Choose up to one other target creature. When it dies this turn, return that card to the battlefield under its owner's control with a +1/+1 counter on it at the beginning of the next end step.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [],
+        "unknown": [],
+        "modes": {
+         "min": 1,
+         "max": 1,
+         "list": [
+          {
+           "label": "Return target non-Doctor permanent card from your graveyard to your hand.",
+           "effects": [
+            {
+             "type": "fromGraveyard",
+             "target": 0,
+             "to": "hand"
+            }
+           ],
+           "targets": [
+            {
+             "label": "carte non-Doctor de permanent de ton cimetière",
+             "graveyard": {
+              "types": [
+               "artifact",
+               "creature",
+               "enchantment",
+               "land",
+               "planeswalker",
+               "battle"
+              ],
+              "whose": "you",
+              "notSubtypes": [
+               "Doctor"
+              ],
+              "permanent": "any"
+             }
+            }
+           ]
+          },
+          {
+           "label": "Choose up to one other target creature. When it dies this turn, return that card to the battlefield under its owner's control with a +1/+1 counter on it at the beginning of the next end step.",
+           "effects": [
+            {
+             "type": "delayedTrigger",
+             "text": "Whenever a creature dies, return that card to the battlefield under its owner's control with a +1/+1 counter on it at the beginning of the next end step.",
+             "once": true,
+             "target": 0
+            }
+           ],
+           "targets": [
+            {
+             "label": "créature",
+             "permanent": {
+              "types": [
+               "creature"
+              ],
+              "notTypes": []
+             },
+             "another": true,
+             "upTo": true
+            }
+           ]
+          }
+         ]
+        }
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "f8931132-391f-4f16-b480-0a245ab2ec21",
+    "oracleId": "89ec0f03-47d0-4657-8987-95e680404f24",
+    "name": "Dual-Sun Technique",
+    "manaCost": "{1}{W}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Target creature you control gains double strike until end of turn. If it has a +1/+1 counter on it, draw a card.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "eoe",
+    "collectorNumber": "13",
+    "artist": "Ioannis Fiore",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature que tu contrôles",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "pumpTarget",
+       "target": 0,
+       "power": 0,
+       "toughness": 0,
+       "keywords": [
+        "double strike"
+       ]
+      },
+      {
+       "type": "draw",
+       "who": "you",
+       "count": 1,
+       "ifTargetIs": {
+        "target": 0,
+        "etat": {
+         "permanent": {
+          "types": [],
+          "notTypes": [],
+          "withCounter": "+1/+1"
+         }
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "5030e6ac-211d-4145-8c87-998a8351a467",
+    "oracleId": "fbf2653e-9cc4-442f-bc73-6e2ba6e067cb",
+    "name": "Early Winter",
+    "manaCost": "{4}{B}",
+    "manaValue": 5,
+    "typeLine": "Instant",
+    "oracleText": "Choose one —\n• Exile target creature.\n• Target opponent exiles an enchantment they control.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "blb",
+    "collectorNumber": "93",
+    "artist": "Andrew Mar",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [],
+     "unknown": [],
+     "modes": {
+      "min": 1,
+      "max": 1,
+      "list": [
+       {
+        "label": "Exile target creature.",
+        "effects": [
+         {
+          "type": "exile",
+          "target": 0
+         }
+        ],
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ]
+       },
+       {
+        "label": "Target opponent exiles an enchantment they control.",
+        "effects": [
+         {
+          "type": "exilerLesSiens",
+          "who": {
+           "target": 0
+          },
+          "nombre": 1,
+          "filtre": {
+           "types": [
+            "enchantment"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "targets": [
+         {
+          "label": "adversaire",
+          "player": true,
+          "opponent": true
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "acf0cafc-ca14-4c1a-8237-565515a81dec",
+    "oracleId": "d93633d6-8433-43c8-9224-a25b411bfd96",
+    "name": "Ember Gale",
+    "manaCost": "{3}{R}",
+    "manaValue": 4,
+    "typeLine": "Sorcery",
+    "oracleText": "Creatures target player controls can't block this turn. Ember Gale deals 1 damage to each white and/or blue creature that player controls.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "shm",
+    "collectorNumber": "91",
+    "artist": "Steve Prescott",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "joueur",
+       "player": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "grantAll",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       },
+       "keywords": [
+        "can't block"
+       ],
+       "power": 0,
+       "toughness": 0,
+       "ofTarget": 0
+      },
+      {
+       "type": "damageCreaturesOf",
+       "target": 0,
+       "amount": 1,
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "colors": [
+         "W",
+         "U"
+        ]
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "e675d492-ffec-4234-9793-a16de3221f50",
+    "oracleId": "00749bad-dded-4fec-bf34-ff14cf561c26",
+    "name": "Errand-Rider of Gondor",
+    "manaCost": "{2}{W}",
+    "manaValue": 3,
+    "typeLine": "Creature — Human Soldier",
+    "oracleText": "When this creature enters, draw a card. Then if you don't control a legendary creature, put a card from your hand on the bottom of your library.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "hoc",
+    "collectorNumber": "165",
+    "artist": "YW Tang",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, draw a card. Then if you don't control a legendary creature, put a card from your hand on the bottom of your library.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "draw",
+          "who": "you",
+          "count": 1
+         },
+         {
+          "type": "mainDansBibliotheque",
+          "nombre": 1,
+          "ou": "bottom",
+          "ifCond": {
+           "kind": "not",
+           "cond": {
+            "kind": "count",
+            "count": {
+             "kind": "permanents",
+             "filter": {
+              "types": [
+               "creature"
+              ],
+              "whose": "you",
+              "legendary": true
+             }
+            },
+            "min": 1
+           }
+          },
+          "condNote": "1:you don't control a legendary creature"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "0a2cf195-01bf-4076-a0c6-ca5403d84f7d",
+    "oracleId": "a2b6faca-3321-45d2-a027-ff3a8ae61f10",
+    "name": "Ether Well",
+    "manaCost": "{3}{U}",
+    "manaValue": 4,
+    "typeLine": "Instant",
+    "oracleText": "Put target creature on top of its owner's library. If that creature is red, you may put it on the bottom of its owner's library instead.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mir",
+    "collectorNumber": "65",
+    "artist": "Charles Gillespie",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "permanentToLibrary",
+       "target": 0,
+       "position": "top",
+       "ifTargetIs": {
+        "target": 0,
+        "etat": {
+         "permanent": {
+          "types": [],
+          "notTypes": [],
+          "colors": [
+           "R"
+          ]
+         },
+         "avant": true
+        },
+        "not": true
+       }
+      },
+      {
+       "type": "peut",
+       "ifTargetIs": {
+        "target": 0,
+        "etat": {
+         "permanent": {
+          "types": [],
+          "notTypes": [],
+          "colors": [
+           "R"
+          ]
+         },
+         "avant": true
+        }
+       }
+      },
+      {
+       "type": "permanentToLibrary",
+       "target": 0,
+       "position": "bottom",
+       "ifPaid": true,
+       "ifTargetIs": {
+        "target": 0,
+        "etat": {
+         "permanent": {
+          "types": [],
+          "notTypes": [],
+          "colors": [
+           "R"
+          ]
+         },
+         "avant": true
+        }
+       }
+      },
+      {
+       "type": "permanentToLibrary",
+       "target": 0,
+       "position": "top",
+       "ifPaid": false,
+       "ifTargetIs": {
+        "target": 0,
+        "etat": {
+         "permanent": {
+          "types": [],
+          "notTypes": [],
+          "colors": [
+           "R"
+          ]
+         },
+         "avant": true
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "4d6ac32c-9555-4408-8b18-c3098802b7ad",
+    "oracleId": "bfa21cbc-8a04-4456-bf02-bae6b514d50a",
+    "name": "Exile into Darkness",
+    "manaCost": "{4}{B}",
+    "manaValue": 5,
+    "typeLine": "Sorcery",
+    "oracleText": "Target player sacrifices a creature of their choice with mana value 3 or less.\nAt the beginning of your upkeep, if you have more cards in hand than each opponent, you may return this card from your graveyard to your hand.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "sok",
+    "collectorNumber": "67",
+    "artist": "Pete Venters",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "joueur",
+       "player": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "sacrificeMany",
+       "who": {
+        "target": 0
+       },
+       "count": 1,
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "maxManaValue": 3,
+        "controller": "you"
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "71f13f67-e852-4a6a-8f32-b16195e53ec3",
+    "oracleId": "533767ca-7208-4c88-b160-375479b68285",
+    "name": "Fade from History",
+    "manaCost": "{2}{G}{G}",
+    "manaValue": 4,
+    "typeLine": "Sorcery",
+    "oracleText": "Each player who controls an artifact or enchantment creates a 2/2 green Bear creature token. Then destroy all artifacts and enchantments.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "bro",
+    "collectorNumber": "177",
+    "artist": "Alessandra Pisano",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "token",
+       "count": 1,
+       "token": {
+        "power": "2",
+        "toughness": "2",
+        "colors": [
+         "G"
+        ],
+        "subtypes": [
+         "Bear"
+        ],
+        "keywords": [],
+        "artifact": false
+       },
+       "tapped": false,
+       "who": {
+        "quiControle": {
+         "types": [
+          "artifact",
+          "enchantment"
+         ],
+         "notTypes": []
+        }
+       }
+      },
+      {
+       "type": "destroyAll",
+       "filter": {
+        "types": [
+         "artifact",
+         "enchantment"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "66ea1aeb-bd42-4960-b40f-e7c2fd1efb5c",
+    "oracleId": "ac0a110a-0721-4aa6-a891-95e3fcc847df",
+    "name": "Fated Conflagration",
+    "manaCost": "{1}{R}{R}{R}",
+    "manaValue": 4,
+    "typeLine": "Instant",
+    "oracleText": "Fated Conflagration deals 5 damage to target creature or planeswalker. If it's your turn, scry 2.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Scry"
+    ],
+    "commanderLegality": "legal",
+    "set": "bng",
+    "collectorNumber": "94",
+    "artist": "Adam Paquette",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature ou planeswalker",
+       "permanent": {
+        "types": [
+         "creature",
+         "planeswalker"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 5
+      },
+      {
+       "type": "scry",
+       "count": 2,
+       "after": true,
+       "ifCond": {
+        "kind": "self",
+        "state": "yourTurn"
+       },
+       "condNote": "1:it's your turn"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "8158b330-2868-4147-907e-4d86e44cfaad",
+    "oracleId": "28cfafdb-5014-44e3-9133-4554129c1aee",
+    "name": "Fated Retribution",
+    "manaCost": "{4}{W}{W}{W}",
+    "manaValue": 7,
+    "typeLine": "Instant",
+    "oracleText": "Destroy all creatures and planeswalkers. If it's your turn, scry 2.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Scry"
+    ],
+    "commanderLegality": "legal",
+    "set": "bng",
+    "collectorNumber": "11",
+    "artist": "Jonas De Ro",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "destroyAll",
+       "filter": {
+        "types": [
+         "creature",
+         "planeswalker"
+        ],
+        "notTypes": []
+       }
+      },
+      {
+       "type": "scry",
+       "count": 2,
+       "after": true,
+       "ifCond": {
+        "kind": "self",
+        "state": "yourTurn"
+       },
+       "condNote": "1:it's your turn"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "65075828-d685-4107-866e-75a53cbc6414",
+    "oracleId": "e2376660-20f2-4474-b6fd-d270e0e6a31e",
+    "name": "Filigree Fracture",
+    "manaCost": "{2}{G}",
+    "manaValue": 3,
+    "typeLine": "Instant",
+    "oracleText": "Destroy target artifact or enchantment. If that permanent was blue or black, draw a card.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "con",
+    "collectorNumber": "82",
+    "artist": "Howard Lyon",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "artefact ou enchantement",
+       "permanent": {
+        "types": [
+         "artifact",
+         "enchantment"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "destroy",
+       "target": 0
+      },
+      {
+       "type": "draw",
+       "who": "you",
+       "count": 1,
+       "ifTargetIs": {
+        "target": 0,
+        "etat": {
+         "ou": [
+          {
+           "permanent": {
+            "types": [],
+            "notTypes": [],
+            "colors": [
+             "U"
+            ]
+           }
+          },
+          {
+           "permanent": {
+            "types": [],
+            "notTypes": [],
+            "colors": [
+             "B"
+            ]
+           }
+          }
+         ],
+         "avant": true
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "e308e3e4-9c14-4359-b510-79a3108de14f",
+    "oracleId": "b5e51171-2e36-4b09-b43d-e5d437a19305",
+    "name": "Fire Prophecy",
+    "manaCost": "{1}{R}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Fire Prophecy deals 3 damage to target creature. You may put a card from your hand on the bottom of your library. If you do, draw a card.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "j25",
+    "collectorNumber": "547",
+    "artist": "Kieran Yanner",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 3
+      },
+      {
+       "type": "mainDansBibliotheque",
+       "nombre": 1,
+       "ou": "bottom",
+       "facultatif": true
+      },
+      {
+       "type": "draw",
+       "who": "you",
+       "count": 1,
+       "ifPaid": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "070d7766-a662-443c-93c5-811dbdac2480",
+    "oracleId": "3a747893-a514-4689-8486-ecccf654fecb",
+    "name": "Fry",
+    "manaCost": "{1}{R}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "This spell can't be countered.\nFry deals 5 damage to target creature or planeswalker that's white or blue.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "m20",
+    "collectorNumber": "140",
+    "artist": "Tomasz Jedruszek",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature ou planeswalker blanche ou bleue",
+       "permanent": {
+        "types": [
+         "creature",
+         "planeswalker"
+        ],
+        "notTypes": [],
+        "colors": [
+         "W",
+         "U"
+        ]
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 5
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "4722eb81-1aa1-4863-8dfb-d9d6035bd6c6",
+    "oracleId": "d9d76570-d951-4c09-aa0e-c204c3407aaf",
+    "name": "Gideon's Defeat",
+    "manaCost": "{W}",
+    "manaValue": 1,
+    "typeLine": "Instant",
+    "oracleText": "Exile target white creature that's attacking or blocking. If it was a Gideon planeswalker, you gain 5 life.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "hou",
+    "collectorNumber": "13",
+    "artist": "Kieran Yanner",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature blanche attaquant(e) ou bloqueur(se)",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "colors": [
+         "W"
+        ],
+        "state": "attackingOrBlocking"
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "exile",
+       "target": 0
+      },
+      {
+       "type": "life",
+       "who": "you",
+       "amount": 5,
+       "ifTargetIs": {
+        "target": 0,
+        "etat": {
+         "permanent": {
+          "types": [
+           "planeswalker"
+          ],
+          "notTypes": [],
+          "subtype": "Gideon"
+         },
+         "avant": true
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "6e1057de-5710-415c-9a51-1d8bd86021a3",
+    "oracleId": "858265c2-6415-4938-a6ec-734d53046100",
+    "name": "Glorious Gale",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Counter target creature spell. If it was a legendary spell, the Ring tempts you.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "ltr",
+    "collectorNumber": "51",
+    "artist": "Ekaterina Burmak",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "sort de créature",
+       "spell": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "counter",
+       "target": 0
+      },
+      {
+       "type": "ringTempts",
+       "ifTargetIs": {
+        "target": 0,
+        "etat": {
+         "spell": {
+          "types": [],
+          "notTypes": [],
+          "legendary": true
+         },
+         "avant": true
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "86b790e6-3c99-4a95-8327-eb90ed9380f2",
+    "oracleId": "6c18f853-684b-42f6-8bc6-e86596131ab1",
+    "name": "Guidance Failure",
+    "manaCost": "{3}{U}",
+    "manaValue": 4,
+    "typeLine": "Instant",
+    "oracleText": "This spell costs {1} less to cast if it targets an attacking creature.\nTarget creature or Spacecraft's owner puts it on their choice of the top or bottom of their library.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "trk",
+    "collectorNumber": "60",
+    "artist": "David Álvarez",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature ou artefact",
+       "permanent": {
+        "types": [
+         "creature",
+         "artifact"
+        ],
+        "notTypes": [],
+        "anyOf": [
+         {
+          "types": [
+           "creature"
+          ],
+          "notTypes": []
+         },
+         {
+          "types": [
+           "artifact"
+          ],
+          "notTypes": [],
+          "subtype": "Spacecraft"
+         }
+        ]
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "groupToLibraryChoice",
+       "target": 0
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "0ec44465-68d4-4dca-a313-7f2ab0ce2e63",
+    "oracleId": "573a3afb-3a2a-41b7-ac1a-9685b90bffa3",
+    "name": "Hexgold Slash",
+    "manaCost": "{R}",
+    "manaValue": 1,
+    "typeLine": "Instant",
+    "oracleText": "Hexgold Slash deals 2 damage to target creature. If that creature has toxic, Hexgold Slash deals 4 damage to that creature instead.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "one",
+    "collectorNumber": "137",
+    "artist": "Eli Minaya",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 2,
+       "ifTargetIs": {
+        "target": 0,
+        "etat": {
+         "permanent": {
+          "types": [],
+          "notTypes": [],
+          "withKeyword": "toxic"
+         },
+         "avant": true
+        },
+        "not": true
+       }
+      },
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 4,
+       "ifTargetIs": {
+        "target": 0,
+        "etat": {
+         "permanent": {
+          "types": [],
+          "notTypes": [],
+          "withKeyword": "toxic"
+         },
+         "avant": true
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "a19440e2-855f-4f60-a443-b99500394611",
+    "oracleId": "8bba7c7d-6110-4d7f-8b28-3c5b9d3448df",
+    "name": "Huatli's Spurring",
+    "manaCost": "{R}",
+    "manaValue": 1,
+    "typeLine": "Instant",
+    "oracleText": "Target creature gets +2/+0 until end of turn. If you control a Huatli planeswalker, that creature gets +4/+0 until end of turn instead.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "xln",
+    "collectorNumber": "287",
+    "artist": "Zack Stella",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "pumpTarget",
+       "target": 0,
+       "power": 2,
+       "toughness": 0,
+       "keywords": [],
+       "ifCond": {
+        "kind": "count",
+        "count": {
+         "kind": "permanents",
+         "filter": {
+          "types": [
+           "planeswalker"
+          ],
+          "whose": "you",
+          "subtype": "Huatli"
+         }
+        },
+        "min": 1
+       },
+       "condNote": "1:you control a Huatli planeswalker",
+       "condNon": true
+      },
+      {
+       "type": "pumpTarget",
+       "target": 0,
+       "power": 4,
+       "toughness": 0,
+       "keywords": [],
+       "ifCond": {
+        "kind": "count",
+        "count": {
+         "kind": "permanents",
+         "filter": {
+          "types": [
+           "planeswalker"
+          ],
+          "whose": "you",
+          "subtype": "Huatli"
+         }
+        },
+        "min": 1
+       },
+       "condNote": "1:you control a Huatli planeswalker"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "e1efad9a-2fcf-4045-8105-bf9f5e79d12c",
+    "oracleId": "8426bdb6-b002-4d27-9eaf-d7f8353aa7e8",
+    "name": "Inflame",
+    "manaCost": "{R}",
+    "manaValue": 1,
+    "typeLine": "Instant",
+    "oracleText": "Inflame deals 2 damage to each creature dealt damage this turn.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "dst",
+    "collectorNumber": "64",
+    "artist": "Hugh Jamieson",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "damageGroup",
+       "amount": 2,
+       "permanents": [
+        {
+         "types": [
+          "creature"
+         ],
+         "notTypes": [],
+         "damagedThisTurn": true
+        }
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "4b0e3894-5dfe-4d03-9996-eebf96c58168",
+    "oracleId": "380b386f-90c8-45c5-a611-1ed6803b52d2",
+    "name": "Intervene",
+    "manaCost": "{U}",
+    "manaValue": 1,
+    "typeLine": "Instant",
+    "oracleText": "Counter target spell that targets a creature.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "ulg",
+    "collectorNumber": "33",
+    "artist": "Heather Hudson",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "sort qui cible créature",
+       "spell": {
+        "types": [],
+        "notTypes": []
+       },
+       "viseParmi": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "counter",
+       "target": 0
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "a4be8e47-9006-4770-8d99-68a684064a43",
+    "oracleId": "bc7f39e1-97bf-4725-a84a-2a04121530c6",
+    "name": "Jailbreak Scheme",
+    "manaCost": "{U}",
+    "manaValue": 1,
+    "typeLine": "Sorcery",
+    "oracleText": "Spree (Choose one or more additional costs.)\n+ {3} — Put a +1/+1 counter on target creature. It can't be blocked this turn.\n+ {2} — Target artifact or creature's owner puts it on their choice of the top or bottom of their library.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Spree"
+    ],
+    "commanderLegality": "legal",
+    "set": "otj",
+    "collectorNumber": "53",
+    "artist": "Inkognit",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [],
+     "unknown": [],
+     "modes": {
+      "min": 1,
+      "max": 2,
+      "list": [
+       {
+        "label": "+ {3} — Put a +1/+1 counter on target creature. It can't be blocked this turn.",
+        "cost": "{3}",
+        "effects": [
+         {
+          "type": "counterTarget",
+          "target": 0,
+          "kind": "+1/+1",
+          "count": 1
+         },
+         {
+          "type": "pumpTarget",
+          "target": 0,
+          "power": 0,
+          "toughness": 0,
+          "keywords": [
+           "can't be blocked"
+          ]
+         }
+        ],
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ]
+       },
+       {
+        "label": "+ {2} — Target artifact or creature's owner puts it on their choice of the top or bottom of their library.",
+        "cost": "{2}",
+        "effects": [
+         {
+          "type": "groupToLibraryChoice",
+          "target": 0
+         }
+        ],
+        "targets": [
+         {
+          "label": "artefact ou créature",
+          "permanent": {
+           "types": [
+            "artifact",
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "bef5d58e-b490-4682-9a44-12cd61a94c0f",
+    "oracleId": "d76fc3aa-3962-4d64-a082-765e09bcdf25",
+    "name": "Kami's Flare",
+    "manaCost": "{1}{R}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Kami's Flare deals 3 damage to target creature or planeswalker. Kami's Flare also deals 2 damage to that permanent's controller if you control a modified creature. (Equipment, Auras you control, and counters are modifications.)",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "neo",
+    "collectorNumber": "150",
+    "artist": "Tia Masic",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature ou planeswalker",
+       "permanent": {
+        "types": [
+         "creature",
+         "planeswalker"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 3
+      },
+      {
+       "type": "damageGroup",
+       "amount": 2,
+       "permanents": [],
+       "players": {
+        "controllerOf": 0
+       },
+       "ifCond": {
+        "kind": "count",
+        "count": {
+         "kind": "permanents",
+         "filter": {
+          "types": [
+           "creature"
+          ],
+          "whose": "you",
+          "modified": true
+         }
+        },
+        "min": 1
+       },
+       "condNote": "1:you control a modified creature"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "3e1766e9-2fa7-4446-a255-7beea1467ece",
+    "oracleId": "50330e48-db74-4c5f-a0bc-f9a8607e8f31",
+    "name": "Lion Sash",
+    "manaCost": "{1}{W}",
+    "manaValue": 2,
+    "typeLine": "Artifact Creature — Equipment Cat",
+    "oracleText": "{W}: Exile target card from a graveyard. If it was a permanent card, put a +1/+1 counter on this permanent.\nEquipped creature gets +1/+1 for each +1/+1 counter on this Equipment.\nReconfigure {2} ({2}: Attach to target creature you control; or unattach from a creature. Reconfigure only as a sorcery. While attached, this isn't a creature.)",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Reconfigure"
+    ],
+    "commanderLegality": "legal",
+    "set": "neo",
+    "collectorNumber": "26",
+    "artist": "Yongjae Choi",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{W}: Exile target card from a graveyard. If it was a permanent card, put a +1/+1 counter on this permanent.",
+       "costText": "{W}",
+       "cost": {
+        "mana": "{W}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "carte d'un cimetière",
+          "graveyard": {
+           "types": [],
+           "whose": "any"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "exileGraveyardCard",
+          "target": 0
+         },
+         {
+          "type": "counterSelf",
+          "kind": "+1/+1",
+          "count": 1,
+          "ifTargetIs": {
+           "target": 0,
+           "etat": {
+            "graveyard": {
+             "types": [
+              "artifact",
+              "creature",
+              "enchantment",
+              "land",
+              "planeswalker",
+              "battle"
+             ],
+             "whose": "any",
+             "permanent": "any"
+            },
+            "avant": true
+           }
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "{2}: Attach this permanent to another target creature you control. Activate only as a sorcery.",
+       "costText": "{2}",
+       "cost": {
+        "mana": "{2}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "autre créature que vous contrôlez",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          },
+          "another": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "attach",
+          "target": 0
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "{2}: Unattach this permanent. Activate only if this permanent is attached to a creature and only as a sorcery.",
+       "costText": "{2}",
+       "cost": {
+        "mana": "{2}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "unattachSelf"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false,
+       "ifAttached": true
+      }
+     ],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 1,
+       "toughness": 1,
+       "perCount": {
+        "kind": "selfCounters",
+        "counter": "+1/+1"
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "6d9d7979-97af-4c85-86f5-1b3704f74e8b",
+    "oracleId": "cec95b9f-9d1e-4988-befe-d0c9e20e428d",
+    "name": "Lost in Space",
+    "manaCost": "{3}{U}",
+    "manaValue": 4,
+    "typeLine": "Instant",
+    "oracleText": "Target artifact or creature's owner puts it on their choice of the top or bottom of their library. Surveil 1. (Look at the top card of your library. You may put it into your graveyard.)",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Surveil"
+    ],
+    "commanderLegality": "legal",
+    "set": "eoe",
+    "collectorNumber": "62",
+    "artist": "Allen Panakal",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "artefact ou créature",
+       "permanent": {
+        "types": [
+         "artifact",
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "groupToLibraryChoice",
+       "target": 0
+      },
+      {
+       "type": "scry",
+       "count": 1,
+       "surveil": true,
+       "after": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "243e392b-48b0-4e90-ae22-9a696f45e878",
+    "oracleId": "c596b847-4e05-4279-8675-b4e39cb3dc91",
+    "name": "Manhole Missile",
+    "manaCost": "{1}{R}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Manhole Missile deals 3 damage to target creature. You may put a card from your hand on the bottom of your library. If you do, draw a card.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "tmt",
+    "collectorNumber": "94",
+    "artist": "Fajareka Setiawan",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 3
+      },
+      {
+       "type": "mainDansBibliotheque",
+       "nombre": 1,
+       "ou": "bottom",
+       "facultatif": true
+      },
+      {
+       "type": "draw",
+       "who": "you",
+       "count": 1,
+       "ifPaid": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "fbe04cb8-a8b9-4241-baae-b398a2509a3a",
+    "oracleId": "48390b8d-db41-48a5-9bac-316660ab7252",
+    "name": "Mystical Dispute",
+    "manaCost": "{2}{U}",
+    "manaValue": 3,
+    "typeLine": "Instant",
+    "oracleText": "This spell costs {2} less to cast if it targets a blue spell.\nCounter target spell unless its controller pays {3}.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "eld",
+    "collectorNumber": "58",
+    "artist": "Ekaterina Burmak",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "sort",
+       "spell": {
+        "types": [],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "counter",
+       "target": 0,
+       "unless": {
+        "payer": "targetController",
+        "mana": "{3}"
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "4a7e030c-98d1-452c-8020-cd92a3ef02c3",
+    "oracleId": "afe8fd01-f0c7-46a5-9e9c-e8b9599cd19a",
+    "name": "No One Left Behind",
+    "manaCost": "{4}{B}",
+    "manaValue": 5,
+    "typeLine": "Sorcery",
+    "oracleText": "This spell costs {3} less to cast if it targets a creature card with mana value 3 or less.\nReturn target creature card from your graveyard to the battlefield.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "bro",
+    "collectorNumber": "109",
+    "artist": "Chris Cold",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "carte de créature de ton cimetière",
+       "graveyard": {
+        "types": [
+         "creature"
+        ],
+        "whose": "you"
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "fromGraveyard",
+       "target": 0,
+       "to": "battlefield"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "faf65512-8228-48f4-ba7b-d861b66d28c9",
+    "oracleId": "517be4da-9aa0-4a83-a559-962df0450f2c",
+    "name": "Oblivion's Hunger",
+    "manaCost": "{1}{B}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Target creature you control gains indestructible until end of turn. Draw a card if that creature has a +1/+1 counter on it. (Damage and effects that say \"destroy\" don't destroy the creature.)",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "znr",
+    "collectorNumber": "119",
+    "artist": "Izzy",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature que tu contrôles",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "pumpTarget",
+       "target": 0,
+       "power": 0,
+       "toughness": 0,
+       "keywords": [
+        "indestructible"
+       ]
+      },
+      {
+       "type": "draw",
+       "who": "you",
+       "count": 1,
+       "ifTargetIs": {
+        "target": 0,
+        "etat": {
+         "permanent": {
+          "types": [],
+          "notTypes": [],
+          "withCounter": "+1/+1"
+         }
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "429f7cf0-579a-4003-b5cf-4baf5d420796",
+    "oracleId": "eac02e36-15c8-4b6d-b9b4-da549a722336",
+    "name": "Outwit",
+    "manaCost": "{U}",
+    "manaValue": 1,
+    "typeLine": "Instant",
+    "oracleText": "Counter target spell that targets a player.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "avr",
+    "collectorNumber": "70",
+    "artist": "Erica Yang",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "sort qui cible un joueur",
+       "spell": {
+        "types": [],
+        "notTypes": []
+       },
+       "viseJoueur": "tous"
+      }
+     ],
+     "effects": [
+      {
+       "type": "counter",
+       "target": 0
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "4e1dd413-6e5a-4e36-b1b0-eca39e132e38",
+    "oracleId": "8955996a-76c9-496a-9238-5fd89bcdaae4",
+    "name": "Perish the Thought",
+    "manaCost": "{2}{B}",
+    "manaValue": 3,
+    "typeLine": "Sorcery",
+    "oracleText": "Target opponent reveals their hand. You choose a card from it. That player shuffles that card into their library.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "roe",
+    "collectorNumber": "123",
+    "artist": "Austin Hsu",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "adversaire",
+       "player": true,
+       "opponent": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "revealHand",
+       "who": {
+        "target": 0
+       }
+      },
+      {
+       "type": "chooseDiscard",
+       "who": {
+        "target": 0
+       },
+       "types": [],
+       "vers": "melange"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "0409bacf-b728-473d-bf9b-41fdf364e783",
+    "oracleId": "4c11bda3-903f-4b7c-9e5e-f6c5c91977cf",
+    "name": "Porcelain Zealot",
+    "manaCost": "{3}{W}",
+    "manaValue": 4,
+    "typeLine": "Creature — Phyrexian Soldier",
+    "oracleText": "At the beginning of combat on your turn, target creature you control gets +1/+1 until end of turn. If that creature has toxic, instead it gets +2/+2 until end of turn.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "one",
+    "collectorNumber": "30",
+    "artist": "Krharts",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of combat on your turn, target creature you control gets +1/+1 until end of turn. If that creature has toxic, instead it gets +2/+2 until end of turn.",
+       "condition": {
+        "on": "step",
+        "step": "beginCombat",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature que tu contrôles",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "pumpTarget",
+          "target": 0,
+          "power": 1,
+          "toughness": 1,
+          "keywords": [],
+          "ifTargetIs": {
+           "target": 0,
+           "etat": {
+            "permanent": {
+             "types": [],
+             "notTypes": [],
+             "withKeyword": "toxic"
+            },
+            "avant": true
+           },
+           "not": true
+          }
+         },
+         {
+          "type": "pumpTarget",
+          "target": 0,
+          "power": 2,
+          "toughness": 2,
+          "keywords": [],
+          "ifTargetIs": {
+           "target": 0,
+           "etat": {
+            "permanent": {
+             "types": [],
+             "notTypes": [],
+             "withKeyword": "toxic"
+            },
+            "avant": true
+           }
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "ff0a769c-6602-4f6f-a388-f5aa15fb3c90",
+    "oracleId": "e45a1c99-a020-49ab-8971-35c6bcd096c8",
+    "name": "Pride of Conquerors",
+    "manaCost": "{1}{W}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Ascend (If you control ten or more permanents, you get the city's blessing for the rest of the game.)\nCreatures you control get +1/+1 until end of turn. If you have the city's blessing, those creatures get +2/+2 until end of turn instead.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Ascend"
+    ],
+    "commanderLegality": "legal",
+    "set": "rix",
+    "collectorNumber": "17",
+    "artist": "Tomasz Jedruszek",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "ascend"
+      },
+      {
+       "type": "grantAll",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       },
+       "keywords": [],
+       "power": 1,
+       "toughness": 1,
+       "ifCond": {
+        "kind": "designation",
+        "which": "citysBlessing"
+       },
+       "condNote": "2:you have the city's blessing",
+       "condNon": true
+      },
+      {
+       "type": "grantAll",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       },
+       "keywords": [],
+       "power": 2,
+       "toughness": 2,
+       "ifCond": {
+        "kind": "designation",
+        "which": "citysBlessing"
+       },
+       "condNote": "2:you have the city's blessing"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "9395fce4-11bf-4934-8323-5be4862c9779",
+    "oracleId": "9794f397-dd86-4cfe-a431-5f8d8c6b68ea",
+    "name": "Radiating Lightning",
+    "manaCost": "{3}{R}",
+    "manaValue": 4,
+    "typeLine": "Instant",
+    "oracleText": "Radiating Lightning deals 3 damage to target player and 1 damage to each creature that player controls.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "m19",
+    "collectorNumber": "313",
+    "artist": "Suzanne Helmigh",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "joueur",
+       "player": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 3
+      },
+      {
+       "type": "damageCreaturesOf",
+       "target": 0,
+       "amount": 1
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "838b25d2-7615-4375-a5e6-3d762c9072a5",
+    "oracleId": "efe24eed-e1e2-4807-ae61-2e5be529ae3c",
+    "name": "Raze to the Ground",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "typeLine": "Sorcery",
+    "oracleText": "This spell can't be countered.\nDestroy target artifact. If its mana value was 1 or less, draw a card.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "bro",
+    "collectorNumber": "149",
+    "artist": "Joshua Raphael",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "artefact",
+       "permanent": {
+        "types": [
+         "artifact"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "destroy",
+       "target": 0
+      },
+      {
+       "type": "draw",
+       "who": "you",
+       "count": 1,
+       "ifTargetIs": {
+        "target": 0,
+        "etat": {
+         "permanent": {
+          "types": [],
+          "notTypes": [],
+          "maxManaValue": 1
+         },
+         "avant": true
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "2c588954-c6eb-4aae-a2fa-0651ccf2d90a",
+    "oracleId": "2a18b3f0-8a78-46d8-b60f-3cd634062f1b",
+    "name": "Refute Destiny",
+    "manaCost": "{1}{W}",
+    "manaValue": 2,
+    "typeLine": "Sorcery",
+    "oracleText": "Exile target creature or planeswalker that's green or blue. Surveil 1. (Look at the top card of your library. You may put it into your graveyard.)",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Surveil"
+    ],
+    "commanderLegality": "legal",
+    "set": "fra",
+    "collectorNumber": "18",
+    "artist": "Billy Christian",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature ou planeswalker verte ou bleue",
+       "permanent": {
+        "types": [
+         "creature",
+         "planeswalker"
+        ],
+        "notTypes": [],
+        "colors": [
+         "G",
+         "U"
+        ]
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "exile",
+       "target": 0
+      },
+      {
+       "type": "scry",
+       "count": 1,
+       "surveil": true,
+       "after": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "78b82476-4320-4719-9785-af8d68503234",
+    "oracleId": "563e9574-3f60-4558-88cb-aaf97caa7515",
+    "name": "Resolute Strike",
+    "manaCost": "{W}",
+    "manaValue": 1,
+    "typeLine": "Instant",
+    "oracleText": "Target creature gets +2/+2 until end of turn. If it's a Warrior, you may attach an Equipment you control to it.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "znr",
+    "collectorNumber": "35",
+    "artist": "Zezhou Chen",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "pumpTarget",
+       "target": 0,
+       "power": 2,
+       "toughness": 2,
+       "keywords": []
+      },
+      {
+       "type": "peut",
+       "ifTargetIs": {
+        "target": 0,
+        "etat": {
+         "permanent": {
+          "types": [
+           "creature"
+          ],
+          "notTypes": [],
+          "subtype": "Warrior"
+         }
+        }
+       }
+      },
+      {
+       "type": "equiperCible",
+       "target": 0,
+       "ifPaid": true,
+       "ifTargetIs": {
+        "target": 0,
+        "etat": {
+         "permanent": {
+          "types": [
+           "creature"
+          ],
+          "notTypes": [],
+          "subtype": "Warrior"
+         }
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "52e99505-17dc-4051-99f6-e23559fc6c95",
+    "oracleId": "a3ee8565-f34c-4073-bc94-3fe9ec6bbe8a",
+    "name": "Return to the Sewers",
+    "manaCost": "{3}{U}",
+    "manaValue": 4,
+    "typeLine": "Instant",
+    "oracleText": "Target creature's owner puts it on their choice of the top or bottom of their library. You create a Mutagen token. (It's an artifact with \"{1}, {T}, Sacrifice this token: Put a +1/+1 counter on target creature. Activate only as a sorcery.\")",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "tmt",
+    "collectorNumber": "52",
+    "artist": "Miklós Ligeti",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "groupToLibraryChoice",
+       "target": 0
+      },
+      {
+       "type": "namedToken",
+       "name": "Mutagen",
+       "count": 1,
+       "tapped": false
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "005b9fec-66de-4079-88e0-c7de7e22d18e",
+    "oracleId": "f009ef70-d718-45cf-bb22-e560484bbfe5",
+    "name": "Rite of the Serpent",
+    "manaCost": "{4}{B}{B}",
+    "manaValue": 6,
+    "typeLine": "Sorcery",
+    "oracleText": "Destroy target creature. If that creature had a +1/+1 counter on it, create a 1/1 green Snake creature token.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "ktk",
+    "collectorNumber": "86",
+    "artist": "Seb McKinnon",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "destroy",
+       "target": 0
+      },
+      {
+       "type": "token",
+       "count": 1,
+       "token": {
+        "power": "1",
+        "toughness": "1",
+        "colors": [
+         "G"
+        ],
+        "subtypes": [
+         "Snake"
+        ],
+        "keywords": [],
+        "artifact": false
+       },
+       "tapped": false,
+       "ifTargetIs": {
+        "target": 0,
+        "etat": {
+         "permanent": {
+          "types": [],
+          "notTypes": [],
+          "withCounter": "+1/+1"
+         },
+         "avant": true
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "bd328139-0dc1-403b-ad79-b1cf3479ac33",
+    "oracleId": "5462cb38-7cd7-46e8-a273-35d0d1af45b4",
+    "name": "Run Afoul",
+    "manaCost": "{G}",
+    "manaValue": 1,
+    "typeLine": "Instant",
+    "oracleText": "Target opponent sacrifices a creature of their choice with flying.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "m21",
+    "collectorNumber": "201",
+    "artist": "Cristi Balanescu",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "adversaire",
+       "player": true,
+       "opponent": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "sacrificeMany",
+       "who": {
+        "target": 0
+       },
+       "count": 1,
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "withKeyword": "flying",
+        "controller": "you"
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "4a009ba2-c7b9-4cf6-bb90-9d6fd589e932",
+    "oracleId": "83856c3a-652e-4afc-9dc0-0072324ac36f",
+    "name": "Sanctuary Wall",
+    "manaCost": "{1}{W}",
+    "manaValue": 2,
+    "typeLine": "Artifact Creature — Wall",
+    "oracleText": "Defender\n{2}{W}, {T}: Tap target creature. You may put a stun counter on it. If you do, put a stun counter on this creature. (If a permanent with a stun counter would become untapped, remove one from it instead.)",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Defender"
+    ],
+    "commanderLegality": "legal",
+    "set": "mkm",
+    "collectorNumber": "32",
+    "artist": "Josu Solano",
+    "duelLegality": "legal",
+    "power": "0",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{2}{W}, {T}: Tap target creature. You may put a stun counter on it. If you do, put a stun counter on this creature.",
+       "costText": "{2}{W}, {T}",
+       "cost": {
+        "mana": "{2}{W}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "tap",
+          "target": 0
+         },
+         {
+          "type": "peut"
+         },
+         {
+          "type": "counterTarget",
+          "target": 0,
+          "kind": "stun",
+          "count": 1,
+          "ifPaid": true
+         },
+         {
+          "type": "counterSelf",
+          "kind": "stun",
+          "count": 1,
+          "ifPaid": true
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "6f3b8171-8bf0-40eb-8ea1-9519b9d9425d",
+    "oracleId": "4f9942ee-d3fd-4c01-93eb-870d642ebd83",
+    "name": "See Beyond",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Sorcery",
+    "oracleText": "Draw two cards, then shuffle a card from your hand into your library.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "pca",
+    "collectorNumber": "25",
+    "artist": "Andrew Robinson",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "draw",
+       "who": "you",
+       "count": 2
+      },
+      {
+       "type": "mainDansBibliotheque",
+       "nombre": 1,
+       "ou": "melange"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d326bff1-5370-4817-8370-6da87a061058",
+    "oracleId": "fbc7350c-d392-44bf-92f7-8dd4743a73b4",
+    "name": "Serum Snare",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Return target nonland permanent to its owner's hand. If that permanent had mana value 3 or less, proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Proliferate"
+    ],
+    "commanderLegality": "legal",
+    "set": "one",
+    "collectorNumber": "68",
+    "artist": "Lauren K. Cannon",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "permanent non-terrain",
+       "permanent": {
+        "types": [],
+        "notTypes": [
+         "land"
+        ]
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "bounce",
+       "target": 0
+      },
+      {
+       "type": "proliferate",
+       "ifTargetIs": {
+        "target": 0,
+        "etat": {
+         "permanent": {
+          "types": [],
+          "notTypes": [],
+          "maxManaValue": 3
+         },
+         "avant": true
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "180d6528-c524-4bb8-8a72-b3775cd2c177",
+    "oracleId": "2038138e-2e52-41e4-90fc-443fa054c5c0",
+    "name": "Shoot the Sheriff",
+    "manaCost": "{1}{B}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Destroy target non-outlaw creature. (Assassins, Mercenaries, Pirates, Rogues, and Warlocks are outlaws. Everyone else is fair game.)",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "otj",
+    "collectorNumber": "106",
+    "artist": "Fariba Khamseh",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "notSubtypes": [
+         "Assassin",
+         "Mercenary",
+         "Pirate",
+         "Rogue",
+         "Warlock"
+        ]
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "destroy",
+       "target": 0
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "5358b87a-1a29-426d-b165-40c97da2c14d",
+    "oracleId": "bcc6eece-75ea-494c-b33a-d4477d504e0b",
+    "name": "Sink into Stupor // Soporific Springs",
+    "manaCost": "{1}{U}{U}",
+    "manaValue": 3,
+    "typeLine": "Instant // Land",
+    "oracleText": "Return target spell or nonland permanent an opponent controls to its owner's hand.\n//\nAs this land enters, you may pay 3 life. If you don't, it enters tapped.\n{T}: Add {U}.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mh3",
+    "collectorNumber": "241",
+    "artist": "Peter Polach",
+    "duelLegality": "legal",
+    "faces": [
+     {
+      "name": "Sink into Stupor",
+      "manaCost": "{1}{U}{U}",
+      "typeLine": "Instant",
+      "oracleText": "Return target spell or nonland permanent an opponent controls to its owner's hand.",
+      "colors": [
+       "U"
+      ],
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/5/3/5358b87a-1a29-426d-b165-40c97da2c14d.jpg?1783911236",
+       "normal": "https://cards.scryfall.io/normal/front/5/3/5358b87a-1a29-426d-b165-40c97da2c14d.jpg?1783911236",
+       "large": "https://cards.scryfall.io/large/front/5/3/5358b87a-1a29-426d-b165-40c97da2c14d.jpg?1783911236",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/5/3/5358b87a-1a29-426d-b165-40c97da2c14d.jpg?1783911236"
+      }
+     },
+     {
+      "name": "Soporific Springs",
+      "manaCost": "",
+      "typeLine": "Land",
+      "oracleText": "As this land enters, you may pay 3 life. If you don't, it enters tapped.\n{T}: Add {U}.",
+      "colors": [],
+      "image": {
+       "small": "https://cards.scryfall.io/small/back/5/3/5358b87a-1a29-426d-b165-40c97da2c14d.jpg?1783911236",
+       "normal": "https://cards.scryfall.io/normal/back/5/3/5358b87a-1a29-426d-b165-40c97da2c14d.jpg?1783911236",
+       "large": "https://cards.scryfall.io/large/back/5/3/5358b87a-1a29-426d-b165-40c97da2c14d.jpg?1783911236",
+       "artCrop": "https://cards.scryfall.io/art_crop/back/5/3/5358b87a-1a29-426d-b165-40c97da2c14d.jpg?1783911236"
+      }
+     }
+    ]
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "sort ou permanent non-terrain d'un adversaire",
+       "permanent": {
+        "types": [],
+        "notTypes": [
+         "land"
+        ],
+        "controller": "opponent"
+       },
+       "spell": {
+        "types": [],
+        "notTypes": [],
+        "opponentControls": true
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "bounce",
+       "target": 0
+      }
+     ],
+     "unknown": []
+    },
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "entersTapped",
+       "unlessLife": 3
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "a50da179-751f-47a8-a547-8c4a291ed381",
+    "oracleId": "d8c582bc-47de-47ec-8bf9-b2c848e27ab8",
+    "name": "Sonar Strike",
+    "manaCost": "{1}{W}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Sonar Strike deals 4 damage to target attacking, blocking, or tapped creature. You gain 3 life if you control a Bat.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "blb",
+    "collectorNumber": "32",
+    "artist": "Julie Dillon",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "anyOf": [
+         {
+          "types": [],
+          "notTypes": [],
+          "state": "attackingOrBlocking"
+         },
+         {
+          "types": [],
+          "notTypes": [],
+          "state": "tapped"
+         }
+        ]
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 4
+      },
+      {
+       "type": "life",
+       "who": "you",
+       "amount": 3,
+       "ifCond": {
+        "kind": "count",
+        "count": {
+         "kind": "permanents",
+         "filter": {
+          "types": [],
+          "whose": "you",
+          "subtype": "Bat"
+         }
+        },
+        "min": 1
+       },
+       "condNote": "1:you control a Bat"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "945c52c8-a2c3-4f48-a5c3-2db92011e0cc",
+    "oracleId": "7ea8426a-3b66-4fd0-9863-2b68d379671f",
+    "name": "Soulbright Flamekin",
+    "manaCost": "{1}{R}",
+    "manaValue": 2,
+    "typeLine": "Creature — Elemental Shaman",
+    "oracleText": "{2}: Target creature gains trample until end of turn. If this is the third time this ability has resolved this turn, you may add {R}{R}{R}{R}{R}{R}{R}{R}.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "a25",
+    "collectorNumber": "151",
+    "artist": "Kev Walker",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{2}: Target creature gains trample until end of turn. If this is the third time this ability has resolved this turn, you may add {R}{R}{R}{R}{R}{R}{R}{R}.",
+       "costText": "{2}",
+       "cost": {
+        "mana": "{2}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "pumpTarget",
+          "target": 0,
+          "power": 0,
+          "toughness": 0,
+          "keywords": [
+           "trample"
+          ]
+         },
+         {
+          "type": "peut",
+          "ifNthResolution": 3
+         },
+         {
+          "type": "mana",
+          "mana": [
+           "R",
+           "R",
+           "R",
+           "R",
+           "R",
+           "R",
+           "R",
+           "R"
+          ],
+          "ifPaid": true,
+          "ifNthResolution": 3
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "0d60c590-fb9d-433a-8e5f-2b1aff4efd29",
+    "oracleId": "54bfd255-cce6-4c67-8a18-2bc01400f4b6",
+    "name": "Stand Together",
+    "manaCost": "{3}{G}{G}",
+    "manaValue": 5,
+    "typeLine": "Instant",
+    "oracleText": "Put two +1/+1 counters on target creature and two +1/+1 counters on another target creature.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "dst",
+    "collectorNumber": "84",
+    "artist": "Luca Zontini",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      },
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       },
+       "another": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "counterTarget",
+       "target": 0,
+       "kind": "+1/+1",
+       "count": 2
+      },
+      {
+       "type": "counterTarget",
+       "target": 1,
+       "kind": "+1/+1",
+       "count": 2
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "6f8626c4-306f-4e9d-8840-2bb73fe87e87",
+    "oracleId": "3adc3af3-5086-4d61-b38c-c1dddeaeebe6",
+    "name": "Stubborn Denial",
+    "manaCost": "{U}",
+    "manaValue": 1,
+    "typeLine": "Instant",
+    "oracleText": "Counter target noncreature spell unless its controller pays {1}.\nFerocious — If you control a creature with power 4 or greater, counter that spell instead.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Ferocious"
+    ],
+    "commanderLegality": "legal",
+    "set": "ktk",
+    "collectorNumber": "56",
+    "artist": "James Ryman",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "sort non-creature",
+       "spell": {
+        "types": [],
+        "notTypes": [
+         "creature"
+        ]
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "counter",
+       "target": 0,
+       "unless": {
+        "payer": "targetController",
+        "mana": "{1}"
+       },
+       "ifCond": {
+        "kind": "count",
+        "count": {
+         "kind": "permanents",
+         "filter": {
+          "types": [
+           "creature"
+          ],
+          "whose": "you",
+          "stat": {
+           "stat": "power",
+           "cmp": "ge",
+           "n": 4
+          }
+         }
+        },
+        "min": 1
+       },
+       "condNote": "1:you control a creature with power 4 or greater",
+       "condNon": true
+      },
+      {
+       "type": "counter",
+       "target": 0,
+       "ifCond": {
+        "kind": "count",
+        "count": {
+         "kind": "permanents",
+         "filter": {
+          "types": [
+           "creature"
+          ],
+          "whose": "you",
+          "stat": {
+           "stat": "power",
+           "cmp": "ge",
+           "n": 4
+          }
+         }
+        },
+        "min": 1
+       },
+       "condNote": "1:you control a creature with power 4 or greater"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "84628a1e-17d4-4037-9b53-6ac123746ed7",
+    "oracleId": "ae198ce9-097b-4204-b599-12bdb36f5195",
+    "name": "Summary Judgment",
+    "manaCost": "{1}{W}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Summary Judgment deals 3 damage to target tapped creature.\nAddendum — If you cast this spell during your main phase, it deals 5 damage instead.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Addendum"
+    ],
+    "commanderLegality": "legal",
+    "set": "rvr",
+    "collectorNumber": "27",
+    "artist": "Deruchenko Alexander",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature engagé(e)",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "state": "tapped"
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 3,
+       "ifMainPhase": false
+      },
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 5,
+       "ifMainPhase": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "cad50269-6e80-47ea-a027-fa274f904e86",
+    "oracleId": "c6901a89-ac7d-4797-a027-97bb1cf42e60",
+    "name": "Sweep Away",
+    "manaCost": "{2}{U}",
+    "manaValue": 3,
+    "typeLine": "Instant",
+    "oracleText": "Return target creature to its owner's hand. If that creature is attacking, you may put it on top of its owner's library instead.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "jmp",
+    "collectorNumber": "180",
+    "artist": "Winona Nelson",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "bounce",
+       "target": 0,
+       "ifTargetIs": {
+        "target": 0,
+        "etat": {
+         "permanent": {
+          "types": [],
+          "notTypes": [],
+          "state": "attacking"
+         },
+         "avant": true
+        },
+        "not": true
+       }
+      },
+      {
+       "type": "peut",
+       "ifTargetIs": {
+        "target": 0,
+        "etat": {
+         "permanent": {
+          "types": [],
+          "notTypes": [],
+          "state": "attacking"
+         },
+         "avant": true
+        }
+       }
+      },
+      {
+       "type": "permanentToLibrary",
+       "target": 0,
+       "position": "top",
+       "ifPaid": true,
+       "ifTargetIs": {
+        "target": 0,
+        "etat": {
+         "permanent": {
+          "types": [],
+          "notTypes": [],
+          "state": "attacking"
+         },
+         "avant": true
+        }
+       }
+      },
+      {
+       "type": "bounce",
+       "target": 0,
+       "ifPaid": false,
+       "ifTargetIs": {
+        "target": 0,
+        "etat": {
+         "permanent": {
+          "types": [],
+          "notTypes": [],
+          "state": "attacking"
+         },
+         "avant": true
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "2a717b98-cdac-416d-bf6c-f6b6638e65d1",
+    "oracleId": "1ed9e351-0000-4b75-8ecb-d15bd88df68a",
+    "name": "Tamiyo, Inquisitive Student // Tamiyo, Seasoned Scholar",
+    "manaCost": "{U}",
+    "manaValue": 1,
+    "typeLine": "Legendary Creature — Moonfolk Wizard // Legendary Planeswalker — Tamiyo",
+    "oracleText": "Flying\nWhenever Tamiyo attacks, investigate. (Create a Clue token. It's an artifact with \"{2}, Sacrifice this token: Draw a card.\")\nWhen you draw your third card in a turn, exile Tamiyo, then return her to the battlefield transformed under her owner's control.\n//\n+2: Until your next turn, whenever a creature attacks you or a planeswalker you control, it gets -1/-0 until end of turn.\n−3: Return target instant or sorcery card from your graveyard to your hand. If it's a green card, add one mana of any color.\n−7: Draw cards equal to half the number of cards in your library, rounded up. You get an emblem with \"You have no maximum hand size.\"",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "G",
+     "U"
+    ],
+    "keywords": [
+     "Flying",
+     "Investigate",
+     "Transform"
+    ],
+    "commanderLegality": "legal",
+    "set": "mh3",
+    "collectorNumber": "242",
+    "artist": "Magali Villeneuve",
+    "duelLegality": "restricted",
+    "faces": [
+     {
+      "name": "Tamiyo, Inquisitive Student",
+      "manaCost": "{U}",
+      "typeLine": "Legendary Creature — Moonfolk Wizard",
+      "oracleText": "Flying\nWhenever Tamiyo attacks, investigate. (Create a Clue token. It's an artifact with \"{2}, Sacrifice this token: Draw a card.\")\nWhen you draw your third card in a turn, exile Tamiyo, then return her to the battlefield transformed under her owner's control.",
+      "power": "0",
+      "toughness": "3",
+      "colors": [
+       "U"
+      ],
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/2/a/2a717b98-cdac-416d-bf6c-f6b6638e65d1.jpg?1791803860",
+       "normal": "https://cards.scryfall.io/normal/front/2/a/2a717b98-cdac-416d-bf6c-f6b6638e65d1.jpg?1791803860",
+       "large": "https://cards.scryfall.io/large/front/2/a/2a717b98-cdac-416d-bf6c-f6b6638e65d1.jpg?1791803860",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/2/a/2a717b98-cdac-416d-bf6c-f6b6638e65d1.jpg?1791803860"
+      }
+     },
+     {
+      "name": "Tamiyo, Seasoned Scholar",
+      "manaCost": "",
+      "typeLine": "Legendary Planeswalker — Tamiyo",
+      "oracleText": "+2: Until your next turn, whenever a creature attacks you or a planeswalker you control, it gets -1/-0 until end of turn.\n−3: Return target instant or sorcery card from your graveyard to your hand. If it's a green card, add one mana of any color.\n−7: Draw cards equal to half the number of cards in your library, rounded up. You get an emblem with \"You have no maximum hand size.\"",
+      "loyalty": "2",
+      "colors": [
+       "G",
+       "U"
+      ],
+      "image": {
+       "small": "https://cards.scryfall.io/small/back/2/a/2a717b98-cdac-416d-bf6c-f6b6638e65d1.jpg?1791803860",
+       "normal": "https://cards.scryfall.io/normal/back/2/a/2a717b98-cdac-416d-bf6c-f6b6638e65d1.jpg?1791803860",
+       "large": "https://cards.scryfall.io/large/back/2/a/2a717b98-cdac-416d-bf6c-f6b6638e65d1.jpg?1791803860",
+       "artCrop": "https://cards.scryfall.io/art_crop/back/2/a/2a717b98-cdac-416d-bf6c-f6b6638e65d1.jpg?1791803860"
+      }
+     }
+    ]
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever Tamiyo attacks, investigate.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "investigate",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "When you draw your third card in a turn, exile Tamiyo, then return her to the battlefield transformed under her owner's control.",
+       "condition": {
+        "on": "draw",
+        "whose": "you",
+        "nth": 3
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "blinkSelf",
+          "transformed": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    },
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "+2: Until your next turn, whenever a creature attacks you or a planeswalker you control, it gets -1/-0 until end of turn.",
+       "costText": "+2",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "loyalty": 2
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "emblem",
+          "text": "Whenever a creature attacks you or a planeswalker you control, it gets -1/-0 until end of turn.",
+          "duration": "untilYourNextTurn"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "−3: Return target instant or sorcery card from your graveyard to your hand. If it's a green card, add one mana of any color.",
+       "costText": "−3",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "loyalty": -3
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "carte de éphémère ou rituel de ton cimetière",
+          "graveyard": {
+           "types": [
+            "instant",
+            "sorcery"
+           ],
+           "whose": "you"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "fromGraveyard",
+          "target": 0,
+          "to": "hand"
+         },
+         {
+          "type": "manaAny",
+          "count": 1,
+          "ifTargetIs": {
+           "target": 0,
+           "etat": {
+            "graveyard": {
+             "types": [],
+             "whose": "any",
+             "colors": [
+              "G"
+             ]
+            }
+           }
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "−7: Draw cards equal to half the number of cards in your library, rounded up. You get an emblem with \"You have no maximum hand size.\"",
+       "costText": "−7",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "loyalty": -7
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "draw",
+          "who": "you",
+          "count": {
+           "q": {
+            "count": {
+             "kind": "half",
+             "of": {
+              "kind": "cards",
+              "zones": [
+               "library"
+              ],
+              "whose": "you",
+              "card": {}
+             },
+             "up": true
+            }
+           }
+          }
+         },
+         {
+          "type": "emblem",
+          "text": "You have no maximum hand size.",
+          "duration": "forever"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "7ebd7e38-b27c-4c6e-aaea-e8ee5ba5e5df",
+    "oracleId": "213b0814-f768-4408-9cb7-6f5960bcbb7a",
+    "name": "Terminal Criticism",
+    "manaCost": "{1}{B}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Destroy target creature or planeswalker that's blue or red. You gain 1 life.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "fra",
+    "collectorNumber": "68",
+    "artist": "Borja Pindado",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature ou planeswalker bleue ou rouge",
+       "permanent": {
+        "types": [
+         "creature",
+         "planeswalker"
+        ],
+        "notTypes": [],
+        "colors": [
+         "U",
+         "R"
+        ]
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "destroy",
+       "target": 0
+      },
+      {
+       "type": "life",
+       "who": "you",
+       "amount": 1
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "7eacfeec-a341-45bc-bf95-e3df0094505a",
+    "oracleId": "dd886509-7455-4c8f-976f-0f5fafcb97be",
+    "name": "Tezzeret's Simulacrum",
+    "manaCost": "{3}",
+    "manaValue": 3,
+    "typeLine": "Artifact Creature — Golem",
+    "oracleText": "{T}: Target opponent loses 1 life. If you control a Tezzeret planeswalker, that player loses 3 life instead.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "aer",
+    "collectorNumber": "193",
+    "artist": "Craig J Spearing",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{T}: Target opponent loses 1 life. If you control a Tezzeret planeswalker, that player loses 3 life instead.",
+       "costText": "{T}",
+       "cost": {
+        "mana": "",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "adversaire",
+          "player": true,
+          "opponent": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "life",
+          "who": {
+           "target": 0
+          },
+          "amount": -1,
+          "ifCond": {
+           "kind": "count",
+           "count": {
+            "kind": "permanents",
+            "filter": {
+             "types": [
+              "planeswalker"
+             ],
+             "whose": "you",
+             "subtype": "Tezzeret"
+            }
+           },
+           "min": 1
+          },
+          "condNote": "1:you control a Tezzeret planeswalker",
+          "condNon": true
+         },
+         {
+          "type": "life",
+          "who": {
+           "target": 0
+          },
+          "amount": -3,
+          "ifCond": {
+           "kind": "count",
+           "count": {
+            "kind": "permanents",
+            "filter": {
+             "types": [
+              "planeswalker"
+             ],
+             "whose": "you",
+             "subtype": "Tezzeret"
+            }
+           },
+           "min": 1
+          },
+          "condNote": "1:you control a Tezzeret planeswalker"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "74e907ed-76f7-476c-b128-bb6bfd892e06",
+    "oracleId": "f3b071a1-7501-4424-979a-780fa90eecb8",
+    "name": "Thermokarst",
+    "manaCost": "{1}{G}{G}",
+    "manaValue": 3,
+    "typeLine": "Sorcery",
+    "oracleText": "Destroy target land. If that land was a snow land, you gain 1 life.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "me2",
+    "collectorNumber": "183",
+    "artist": "Ken Meyer, Jr.",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "terrain",
+       "permanent": {
+        "types": [
+         "land"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "destroy",
+       "target": 0
+      },
+      {
+       "type": "life",
+       "who": "you",
+       "amount": 1,
+       "ifTargetIs": {
+        "target": 0,
+        "etat": {
+         "permanent": {
+          "types": [
+           "land"
+          ],
+          "notTypes": [],
+          "snow": true
+         },
+         "avant": true
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "9beaaa66-0dae-4631-895d-06570834ba7c",
+    "oracleId": "4b3bc59c-5439-4ec8-b25e-7493fa1cd3fd",
+    "name": "Tomb Hex",
+    "manaCost": "{2}{B}",
+    "manaValue": 3,
+    "typeLine": "Instant",
+    "oracleText": "Target creature gets -2/-2 until end of turn.\nLandfall — If you had a land enter the battlefield under your control this turn, that creature gets -4/-4 until end of turn instead.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Landfall"
+    ],
+    "commanderLegality": "legal",
+    "set": "wwk",
+    "collectorNumber": "69",
+    "artist": "Izzy",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "pumpTarget",
+       "target": 0,
+       "power": -2,
+       "toughness": -2,
+       "keywords": [],
+       "ifCond": {
+        "kind": "journal",
+        "fait": "arrive",
+        "min": 1,
+        "filtre": {
+         "types": [
+          "land"
+         ],
+         "notTypes": []
+        },
+        "qui": "you"
+       },
+       "condNote": "1:you had a land enter the battlefield under your control this turn",
+       "condNon": true
+      },
+      {
+       "type": "pumpTarget",
+       "target": 0,
+       "power": -4,
+       "toughness": -4,
+       "keywords": [],
+       "ifCond": {
+        "kind": "journal",
+        "fait": "arrive",
+        "min": 1,
+        "filtre": {
+         "types": [
+          "land"
+         ],
+         "notTypes": []
+        },
+        "qui": "you"
+       },
+       "condNote": "1:you had a land enter the battlefield under your control this turn"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "620376d0-dc0c-405f-8121-eb36d9b4f4c2",
+    "oracleId": "170ee399-d3cd-40ef-a340-193c0f0f6002",
+    "name": "Trickster's Stratagem",
+    "manaCost": "{3}{U}",
+    "manaValue": 4,
+    "typeLine": "Sorcery",
+    "oracleText": "The owner of target creature an opponent controls puts it into their library second from the top or on the bottom. Then up to one target creature you control connives. (Draw a card, then discard a card. If you discarded a nonland card, put a +1/+1 counter on that creature.)",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Connive"
+    ],
+    "commanderLegality": "legal",
+    "set": "msh",
+    "collectorNumber": "81",
+    "artist": "David Palumbo",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature d'un adversaire",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "opponent"
+       }
+      },
+      {
+       "label": "créature que tu contrôles",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       },
+       "upTo": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "groupToLibraryChoice",
+       "target": 0,
+       "deuxieme": true
+      },
+      {
+       "type": "connive",
+       "on": {
+        "target": 1
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "38c18541-e95e-4ae0-be18-3bfcafa24ca2",
+    "oracleId": "4339f621-8502-4433-a37a-654591ca1b43",
+    "name": "Turn to Slag",
+    "manaCost": "{3}{R}{R}",
+    "manaValue": 5,
+    "typeLine": "Sorcery",
+    "oracleText": "Turn to Slag deals 5 damage to target creature. Destroy all Equipment attached to that creature.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "m21",
+    "collectorNumber": "168",
+    "artist": "Zoltan Boros & Gabor Szikszai",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 5
+      },
+      {
+       "type": "attachesDe",
+       "target": 0,
+       "filtre": {
+        "types": [
+         "artifact"
+        ],
+        "notTypes": [],
+        "subtype": "Equipment"
+       },
+       "action": "destroy"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "76ebb2df-8891-434e-9cd0-f25b848cb754",
+    "oracleId": "98ebde8c-b47d-440b-93cb-a1407b807074",
+    "name": "Unlucky Drop",
+    "manaCost": "{3}{U}",
+    "manaValue": 4,
+    "typeLine": "Instant",
+    "oracleText": "Target artifact or creature's owner puts it on their choice of the top or bottom of their library.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "lci",
+    "collectorNumber": "82",
+    "artist": "Patrik Hell",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "artefact ou créature",
+       "permanent": {
+        "types": [
+         "artifact",
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "groupToLibraryChoice",
+       "target": 0
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "5254988b-3113-42f7-b751-517ffb3b40f0",
+    "oracleId": "1056b27c-125c-4daa-a0c8-533efc9ccc32",
+    "name": "Vanish from Sight",
+    "manaCost": "{3}{U}",
+    "manaValue": 4,
+    "typeLine": "Instant",
+    "oracleText": "Target nonland permanent's owner puts it on their choice of the top or bottom of their library. Surveil 1. (Look at the top card of your library. You may put it into your graveyard.)",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Surveil"
+    ],
+    "commanderLegality": "legal",
+    "set": "dsk",
+    "collectorNumber": "82",
+    "artist": "Billy Christian",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "permanent non-terrain",
+       "permanent": {
+        "types": [],
+        "notTypes": [
+         "land"
+        ]
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "groupToLibraryChoice",
+       "target": 0
+      },
+      {
+       "type": "scry",
+       "count": 1,
+       "surveil": true,
+       "after": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "69490262-afc2-4692-8fac-b771a972c8f8",
+    "oracleId": "10426070-2e6f-47a5-bc8d-16dcfb058b26",
+    "name": "Volcanic Spite",
+    "manaCost": "{1}{R}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Volcanic Spite deals 3 damage to target creature, planeswalker, or battle. You may put a card from your hand on the bottom of your library. If you do, draw a card.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mom",
+    "collectorNumber": "170",
+    "artist": "Kevin Sidharta",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature ou planeswalker ou bataille",
+       "permanent": {
+        "types": [
+         "creature",
+         "planeswalker",
+         "battle"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 3
+      },
+      {
+       "type": "mainDansBibliotheque",
+       "nombre": 1,
+       "ou": "bottom",
+       "facultatif": true
+      },
+      {
+       "type": "draw",
+       "who": "you",
+       "count": 1,
+       "ifPaid": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "6db14cb8-9ff8-41ee-a733-4f1130e73b29",
+    "oracleId": "1f27aa69-d17e-4f1f-9aba-cee205036f93",
+    "name": "When We Were Young",
+    "manaCost": "{3}{W}",
+    "manaValue": 4,
+    "typeLine": "Instant",
+    "oracleText": "Up to two target creatures each get +2/+2 until end of turn. If you control an artifact and an enchantment, those creatures also gain lifelink until end of turn.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "neo",
+    "collectorNumber": "43",
+    "artist": "Eric Deschamps",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       },
+       "upTo": true,
+       "distinct": true
+      },
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       },
+       "upTo": true,
+       "distinct": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "pumpTarget",
+       "target": 0,
+       "power": 2,
+       "toughness": 2,
+       "keywords": []
+      },
+      {
+       "type": "pumpTarget",
+       "target": 1,
+       "power": 2,
+       "toughness": 2,
+       "keywords": []
+      },
+      {
+       "type": "pumpTarget",
+       "target": 0,
+       "power": 0,
+       "toughness": 0,
+       "keywords": [
+        "lifelink"
+       ],
+       "each": true,
+       "ifCond": {
+        "kind": "all",
+        "conds": [
+         {
+          "kind": "count",
+          "count": {
+           "kind": "permanents",
+           "filter": {
+            "types": [
+             "artifact"
+            ],
+            "whose": "you"
+           }
+          },
+          "min": 1
+         },
+         {
+          "kind": "count",
+          "count": {
+           "kind": "permanents",
+           "filter": {
+            "types": [
+             "enchantment"
+            ],
+            "whose": "you"
+           }
+          },
+          "min": 1
+         }
+        ]
+       },
+       "condNote": "1:you control an artifact and an enchantment"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "02e9cd00-7ffd-44e1-aa0f-c94489ff4a0f",
+    "oracleId": "34237f39-1db3-4b3d-b87b-5fd1fbd5462a",
+    "name": "Wolf Strike",
+    "manaCost": "{2}{G}",
+    "manaValue": 3,
+    "typeLine": "Instant",
+    "oracleText": "Target creature you control gets +2/+0 until end of turn if it's night. Then it deals damage equal to its power to target creature you don't control.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "vow",
+    "collectorNumber": "228",
+    "artist": "Wisnu Tan",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature que tu contrôles",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       }
+      },
+      {
+       "label": "créature que tu ne contrôles pas",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "notYou"
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "pumpTarget",
+       "target": 0,
+       "power": 2,
+       "toughness": 0,
+       "keywords": [],
+       "ifCond": {
+        "kind": "self",
+        "state": "night"
+       },
+       "condNote": "0:it's night"
+      },
+      {
+       "type": "bite",
+       "a": 0,
+       "b": 1
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  }
+ ]
+}

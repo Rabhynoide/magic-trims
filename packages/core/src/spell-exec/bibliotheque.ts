@@ -1546,9 +1546,10 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
             const pick = rest.length === 1 ? rest[0]! : askReplacementChoice(pid, `${sourceName} : quelle carte poser ${position === "top" ? "au-dessus de la bibliothèque (la dernière posée sera la première pioche)" : "sous la bibliothèque (la dernière posée sera la plus basse)"} en premier ?`, rest.map((id) => ({ id, cardId: id, label: cardName(g, g.cards[id]!) })), rest[0]!);
             const c = g.cards[pick]!;
             const name = cardName(g, c);
+            const avant = g.players[pid]!.zones.library.length;
             moveCardTo(g, pick, "library", position);
-            // Lost Days : sous la carte du dessus (seule carte : elle est au-dessus).
-            if (effect.deuxieme && position === "top" && g.cards[pick]?.zone === "library") {
+            // Lost Days : sous la carte du dessus (seule carte : elle est au-dessus). La carte y a un nouvel identifiant (400.7) ; un jeton ou un commandant peut n'y être pas allé.
+            if (effect.deuxieme && position === "top" && g.players[pid]!.zones.library.length > avant) {
               const biblio = g.players[pid]!.zones.library;
               if (biblio.length > 1) g.players[pid]!.zones.library = [biblio[1]!, biblio[0]!, ...biblio.slice(2)];
             }

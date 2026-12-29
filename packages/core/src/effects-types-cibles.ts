@@ -56,6 +56,8 @@ export interface TargetSpec {
   targetsYourPermanent?: boolean;
   /** Diplomatic Escort, Hydromorph Guardian : « target spell that targets a creature you control » (l'une des cibles est un permanent de ce filtre) ; `source` : « that targets this creature » (Mistfolk). */
   viseParmi?: PermanentFilter | "source";
+  /** Outwit, Hindering Light : « target spell that targets a player / you or a permanent you control » : ou l'une des cibles est un joueur, ou toi (115.9c). */
+  viseJoueur?: "tous" | "toi";
   /** Rix Maadi Guildmage : « target player who lost life this turn » ; Wicked Akuba : « dealt damage by ~ this turn ». */
   joueurSi?: "aPerduDesPv" | "blesseParSource";
   /** Keeper of the Mind : « target opponent who has at least two more cards in hand than you do as you activate this ability » : `serment` comparé à toi, d'au moins cet écart, en activant seulement. */

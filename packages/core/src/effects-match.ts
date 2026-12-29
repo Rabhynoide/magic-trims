@@ -1,4 +1,5 @@
 import type { EtatDeCible } from "./effects-types-condition.js";
+import { parseGraveyardTarget } from "./effects-types-filtres.js";
 import { lireFormeEnPlus } from "./forme-en-plus.js";
 import { symbolesDepenses } from "./mana.js";
 import { RE_CHANGELIN } from "./motifs-phrases.js";
@@ -799,11 +800,12 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
     if (spec.targetsYours && !(card.targets ?? []).some((t) => (t.kind === "player" && t.id === casterId) || (t.kind === "card" && g.cards[t.id]?.zone === "battlefield" && g.cards[t.id]!.controllerId === casterId && /\bCreature\b/.test(faceData(g, g.cards[t.id]!).typeLine)))) return false;
     if (spec.targetsYouPlayer && !(card.targets ?? []).some((t) => t.kind === "player" && t.id === casterId)) return false;
     if (spec.targetsYourPermanent && !(card.targets ?? []).some((t) => t.kind === "card" && g.cards[t.id]?.zone === "battlefield" && g.cards[t.id]!.controllerId === casterId)) return false;
-    if (spec.viseParmi) {
+    if (spec.viseParmi || spec.viseJoueur) {
       const vise = spec.viseParmi;
       const src = sourceId ? g.cards[sourceId] : undefined;
       const lui = src?.ability?.sourceId ?? sourceId;
-      if (!(card.targets ?? []).some((t) => t.kind === "card" && g.cards[t.id]?.zone === "battlefield" && (vise === "source" ? t.id === lui : matchesPermanent(g, g.cards[t.id]!, vise, casterId)))) return false;
+      const joueurVise = (t: Target): boolean => t.kind === "player" && (spec.viseJoueur === "tous" || (spec.viseJoueur === "toi" && t.id === casterId));
+      if (!(card.targets ?? []).some((t) => joueurVise(t) || (vise && t.kind === "card" && g.cards[t.id]?.zone === "battlefield" && (vise === "source" ? t.id === lui : matchesPermanent(g, g.cards[t.id]!, vise, casterId))))) return false;
     }
     if (spec.onlyPermanentOrPlayer) {
       // 707.10d : plusieurs cibles, si toutes sont le même permanent ou joueur.
@@ -824,10 +826,6 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
     if (spec.spell.pasLance && !card.spellCopy) return false;
     if (spec.spell.sansSousType && typeLineHasCreatureType(faceData(g, card).typeLine, faceData(g, card).data?.oracleText ?? "", spec.spell.sansSousType)) return false;
     if (spec.spell.kicke && !card.kicked) return false;
-    if (spec.spell.vise) {
-      const { joueur, toi, permanent } = spec.spell.vise;
-      if (!card.targets?.some((v) => (v.kind === "player" ? !!joueur || (!!toi && v.id === casterId) : !!permanent && g.cards[v.id]?.zone === "battlefield" && matchesPermanent(g, g.cards[v.id]!, permanent, casterId)))) return false;
-    }
     if (spec.spell.fromGraveyard && !card.castFromGraveyard) return false;
     if (spec.spell.pasDeLaMain && card.castFromHand) return false;
     if (spec.spell.nomExile) {
@@ -1194,7 +1192,7 @@ export function resolveAmount(
   return a;
 }
 
-installFilterHooks({ lireCouts: (text) => lireCouts(text, undefined, -1), parseSpell: (text) => parseSpellEffects(text, "~"), parse: parsePermanentFilter, match: matchesPermanent, parseExcept: parseCopyExcept, parseExtraCost: parseAdditionalCost, formeEnPlus: lireFormeEnPlus, nonManaActivated: (g, card) => abilitiesOfCard(g, card).activated.some((a) => !a.mana && a.zone === "battlefield") });
+installFilterHooks({ decrireCible: descriptionDeCible, cibleRepond, lireCouts: (text) => lireCouts(text, undefined, -1), parseSpell: (text) => parseSpellEffects(text, "~"), parse: parsePermanentFilter, match: matchesPermanent, parseExcept: parseCopyExcept, parseExtraCost: parseAdditionalCost, formeEnPlus: lireFormeEnPlus, nonManaActivated: (g, card) => abilitiesOfCard(g, card).activated.some((a) => !a.mana && a.zone === "battlefield") });
 
 /** 107.1a : la moitié d'un nombre, arrondie comme le texte le dit (sans arrondi demandé : le nombre lui-même). */
 export function halve(n: number, half: "down" | "up" | undefined): number {
@@ -1206,4 +1204,22 @@ export function cibleRepond(g: GameState, etat: EtatDeCible, t: Target, casterId
   const la = t.kind === "card" ? g.cards[t.id] : undefined;
   if (!la) return false;
   return (etat.ou ?? [etat]).some((d) => (la.zone === "battlefield" ? !!d.permanent && matchesPermanent(g, la, d.permanent.manaValueX ? { ...d.permanent, manaValueX: undefined, [d.permanent.manaValueX === "max" ? "maxManaValue" : "minManaValue"]: g.cards[sourceId]?.xValue ?? 0 } : d.permanent, casterId) : isLegalTarget(g, { label: "", choice: true, ...d }, t, casterId, sourceId)));
+}
+
+/** Ce que « it targets a … » décrit, quand ce n'est pas un simple permanent : un sort, une carte de cimetière, ou un permanent dans un de deux états. */
+function descriptionDeCible(texte: string): EtatDeCible | null {
+  let m: RegExpExecArray | null;
+  if ((m = /^(?:(.+) )?spell$/i.exec(texte))) {
+    const spell = m[1] ? parseSpellFilter(m[1]) : { types: [], notTypes: [] };
+    return spell && { spell };
+  }
+  if (/ card(?: with .+)?$/i.test(texte)) {
+    const graveyard = parseGraveyardTarget(`target ${texte} from a graveyard`);
+    return graveyard && { graveyard };
+  }
+  if ((m = /^(attacking|blocking|tapped|untapped) or (attacking|blocking|tapped|untapped) (.+)$/i.exec(texte))) {
+    const ou = [m[1]!, m[2]!].map((etat) => parsePermanentFilter(`${etat} ${m![3]!}`));
+    return ou.every((f) => !!f) ? { ou: ou.map((permanent) => ({ permanent: permanent! })) } : null;
+  }
+  return null;
 }

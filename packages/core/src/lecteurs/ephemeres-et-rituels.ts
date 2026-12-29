@@ -566,8 +566,8 @@ function lireGeste(phrase: string, targets: TargetSpec[], effets: Effect[], lire
     const quoi = m[3] ?? m[4];
     const permanent = quoi && quoi !== "player" ? parsePermanentFilter(quoi) : undefined;
     if (!spell || permanent === null) return null;
-    const vise = { ...(/^a player$/i.test(m[2]!) ? { joueur: true as const } : {}), ...(/^you\b/i.test(m[2]!) ? { toi: true as const } : {}), ...(permanent ? { permanent } : {}) };
-    return { targets: [{ label: "sort qui vise", spell: { ...spell, vise } }], effects: [{ type: "counter", target: n }] };
+    const viseJoueur = /^a player$/i.test(m[2]!) ? "tous" as const : /^you\b/i.test(m[2]!) ? "toi" as const : undefined;
+    return { targets: [{ label: `sort qui cible ${[...(viseJoueur ? [viseJoueur === "toi" ? "toi" : "un joueur"] : []), ...(permanent ? [permanentLabel(permanent)] : [])].join(" ou ")}`, spell, ...(viseJoueur ? { viseJoueur } : {}), ...(permanent ? { viseParmi: permanent } : {}) }], effects: [{ type: "counter", target: n }] };
   }
   // Nullify, Hisoka's Defiance.
   if ((m = /^counter target ((?:\w+ or )?(?:Aura|Spirit)(?: or Arcane)?) spell$/i.exec(phrase))) {
