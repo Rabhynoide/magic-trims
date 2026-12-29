@@ -5,6 +5,9 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Fiabilité des mises à jour : les tests automatiques tournent en trois parties, une nouvelle version n’est plus bloquée par leur durée (PR 1189).
+- 117 cartes de plus gérées par le moteur, surtout celles qui visent « jusqu'à N cibles » : l'effet s'applique à chaque cible choisie, avec ses suites et ses conditions (27 753 cartes Commander gérées, PR 1188).
+- Correctifs : Hazardroot Herbalist donne bien le contact mortel à un jeton ; un marqueur de mot-clé posé après une perte de capacités donne son mot-clé (613.7c).
 - Les jetons Armée (zombies, gobelins, orques, slivoïdes), les jetons à plusieurs couleurs et de nombreux autres jetons affichent leur vraie image (PR 1186). Rendu Windows non vérifié.
 - Les donjons affichent l'image de la vraie carte (en anglais, il n'en existe pas en français) (PR 1186).
 - 79 cartes de plus gérées par le moteur, surtout des Équipements : les épées (Feast and Famine, Light and Shadow, Hearth and Home), Mask of Memory, Blazing Torch, Godsend, Worldslayer, Cloud et Wizard's Staff (déclenchements doublés), Mabel, Cloudsteel Kirin… (27 636 cartes Commander gérées, PR 1185).
