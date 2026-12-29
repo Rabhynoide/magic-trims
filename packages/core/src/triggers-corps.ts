@@ -1,5 +1,6 @@
 import { corpsPeutPayer } from "./lecteurs/peut-payer.js";
 import { corpsChapitres } from "./lecteurs/chapitres.js";
+import { corpsEquipement } from "./lecteurs/equipement.js";
 import { corpsDessus } from "./lecteurs/dessus.js";
 import { quantityOf } from "./effects-variable.js";
 import { type Amount } from "./effects-types-quantites.js";
@@ -124,6 +125,8 @@ export function parseTriggerBody(text: string): ReturnType<typeof lireCorps> {
   if (paye) return { effects: paye, optional: false };
   const relu = corpsDessus(text);
   if (relu) return { effects: relu, optional: false };
+  const equipement = corpsEquipement(text, parseTriggerBody);
+  if (equipement) return equipement;
   // Chapitres de Sagas et tournures voisines (lecteurs/chapitres.ts) : texte réécrit, ou choix portés par les effets.
   return corpsChapitres(text, parseTriggerBody) ?? lu;
 }

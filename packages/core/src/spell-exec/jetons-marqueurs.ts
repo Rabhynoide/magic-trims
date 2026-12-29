@@ -169,7 +169,9 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       break;
     }
     case "customArtifactToken": {
+      const avant = new Set(caster.zones.battlefield);
       createNamedTokens(g, caster, effect.name.replace(/~/g, sourceName.split(",")[0]!), Math.max(0, amountOf(effect.count)), !!effect.tapped, { oracleText: effect.text, ...(effect.snow ? { snow: true } : {}), ...(effect.legendary ? { legendary: true } : {}), ...(effect.subtype ? { subtype: effect.subtype } : {}), ...(effect.color ? { color: effect.color } : {}) });
+      state.jetonsNommes = caster.zones.battlefield.filter((id) => !avant.has(id));
       break;
     }
     case "distributeAmong": {

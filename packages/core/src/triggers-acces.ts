@@ -1,7 +1,7 @@
 import { lireRegleMana } from "./mana-regle.js";
 import { manaOptionsDetailed } from "./mana.js";
 import { resoudreTypes, type PermanentFilter, type SpellEffects } from "./effects.js";
-import { handGrantedAbilities, graveyardGrantedAbilities } from "./statics.js";
+import { doubleLesMorts, handGrantedAbilities, protegeLaPartie, graveyardGrantedAbilities } from "./statics.js";
 import { characteristicsBeforePT, layeredAbilityLines } from "./layers.js";
 import type { CardData, CardInstance, GameState, StackAbility } from "./types.js";
 import { parsePermanentAbilities } from "./triggers-permanents.js";
@@ -21,6 +21,8 @@ export function grantedTextsRead(texts: string[], line: string, cardName: string
     if (/ward/i.test(text) && !/^(?:When|Whenever|At) /i.test(text) && !/:/.test(text)) return true;
     // Glowcap Lantern : la carte du dessus vue par le contrôleur de la créature équipée (`looksAtTop`).
     if (/^you may look at the top card of your library any time\.?$/i.test(text)) return true;
+    // Cloudsteel Kirin, The Masamune : lues par `cantLoseGame` / `cantWinGame` et `dyingExtraTriggers` sur la créature qui les a reçues.
+    if (protegeLaPartie(text) || doubleLesMorts(text)) return true;
     // Imprisoned in the Moon : « "{T}: Add {C}" » (capacité de mana simple, lue par « engager pour du mana »).
     if (/^\{T\}: Add [^.]+\.?(?: Spend this mana only on costs that contain \{X\}\.)?$/.test(text.replace(/\. (Spend this mana only [^.]+)\.?$/, (tout, regle: string) => (lireRegleMana(regle) ? "." : tout))) && manaOptionsDetailed("", text.replace(/\.?$/, ".")).length > 0) return true;
     // Ichormoon Gauntlet : une capacité de loyauté donnée (« 0: Proliferate ») ne se lit que sur un planeswalker.

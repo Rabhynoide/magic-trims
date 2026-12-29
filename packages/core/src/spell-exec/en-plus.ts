@@ -33,6 +33,8 @@ export function applyEnPlusEffect(c: EffectContext, effect: Effect): boolean {
   const ajoute = (layer: ContinuousEffect["layer"], mod: ContinuousEffect["mod"]) => addContinuousEffect(g, { layer, duration, affected, mod });
   if (forme.remplace) ajoute(4, { kind: "setCardTypes", types: forme.types ?? [] });
   else if (forme.types || forme.legendary) ajoute(4, { kind: "addCardTypes", types: forme.types ?? [], ...(forme.legendary ? { supertypes: ["Legendary"] } : {}) });
+  if (forme.nom) ajoute(3, { kind: "nom", nom: forme.nom });
+  if (forme.sansSousTypes) ajoute(4, { kind: "removeSubtypes", subtypes: forme.sansSousTypes });
   if (forme.subtypes) ajoute(4, { kind: "addSubtypes", subtypes: forme.subtypes });
   if (forme.addColors) ajoute(5, { kind: "addColors", colors: forme.addColors });
   if (forme.setColors) ajoute(5, { kind: "setColors", colors: forme.setColors });
@@ -70,6 +72,6 @@ export function applyEnPlusEffect(c: EffectContext, effect: Effect): boolean {
     return true;
   }
   const quoi = [...(forme.legendary ? ["légendaire"] : []), ...(forme.types ?? []).map((t) => TYPES[t] ?? t), ...(forme.subtypes ?? []), ...(forme.addColors ?? forme.setColors ?? []).map((k) => COULEURS[k] ?? k), ...(forme.setColors?.length === 0 ? ["incolore"] : [])].join(" ");
-  log(g, null, `${list.map((x) => cardName(g, x)).join(", ")} ${list.length > 1 ? "deviennent" : "devient"} ${quoi}${stats} ${forme.remplace ? " et perd tous ses autres types et capacités" : " en plus de ses autres types"}${jusqua}.`);
+  log(g, null, `${list.map((x) => cardName(g, x)).join(", ")} ${list.length > 1 ? "deviennent" : "devient"} ${quoi}${stats} ${forme.remplace ? "et perd tous ses autres types" + (forme.perdTout ? " et capacités" : "") : "en plus de ses autres types"}${jusqua}.`);
   return true;
 }

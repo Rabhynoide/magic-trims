@@ -29,6 +29,7 @@ import { lireEffetsIsoles } from "./lecteurs/effets-isoles.js";
 import { lireRetardesObjet, lireRetardesSuite } from "./lecteurs/retardes-objet.js";
 import { reecrireOuXEst } from "./lecteurs/ou-x-est.js";
 import { lireSuiteObjet } from "./lecteurs/suites-d-objet.js";
+import { lireEquipement } from "./lecteurs/equipement.js";
 import { RE_ACTIVEE_D_UN_SORT, RE_BONUS_DE_COUT_ET_EFFET } from "./motifs-phrases.js";
 
 export { selfToTilde };
@@ -231,6 +232,7 @@ function lireTexte(oracleText: string, cardName: string, options: { alternative?
       return;
     }
     if (lireSuiteObjet(c, phrase, snap.effects, cardName)) return;
+    if (lireEquipement(c, phrase, (texte) => relireAvec(snap, texte))) return;
     if (lireFace(c) || lireEffetsIsoles(c) || lireChapitres(c) || lireTirages(c) || lireNoms(c)) return;
     // « sacrifice it at the beginning of the next end step », « … at end of combat » (capacité retardée sur un objet, 603.7).
     const retardee = lireRetardesObjet(phrase, snap.effects, cardName, snap.targets.length, sentences[snap.index + 1]);

@@ -26,6 +26,80 @@ interface Synonym {
 }
 
 export const LINE_SYNONYMS: Synonym[] = [
+  // --- Équipements ---
+  {
+    // 301.5a : « it » est la créature équipée (sacrifiée par son contrôleur seulement, 701.21a).
+    id: "sacrifier-la-creature-equipee",
+    example: "At the beginning of your end step, if equipped creature didn't deal combat damage to a creature this turn, sacrifice it.",
+    from: /^(At the beginning of your [a-z ]+, if equipped creature [^,]+, sacrifice )it\.?$/i,
+    to: "$1equipped creature.",
+    force: true,
+  },
+  {
+    id: "jusqua-la-fin-du-tour-devant",
+    example: "{2}: Until end of turn, equipped creature gets +X/+0, where X is the number of times this ability has resolved this turn.",
+    from: /^(\{[^:"]+: )Until end of turn, equipped creature gets (\+X\/\+[X0]), where X is ([^."]+)\.?$/i,
+    to: "$1Equipped creature gets $2 until end of turn, where X is $3.",
+    force: true,
+  },
+  {
+    id: "creatures-equipees-et-equipements",
+    example: "{B}, {T}, Sacrifice this artifact: Each equipped creature and Equipment you control gains deathtouch until end of turn.",
+    from: /^([^"]+: )Each equipped creature and Equipment you control gains ([a-z ]+) until end of turn\.?$/i,
+    to: "$1Each equipped creature you control gains $2 until end of turn. Equipment you control gain $2 until end of turn.",
+    force: true,
+  },
+  {
+    // 608.2c : « instead » remplace le bonus entier, une capacité statique par cas.
+    id: "bonus-de-l-hote-selon-son-type",
+    example: "Equipped creature gets +1/+1. If it's a Warrior, it gets +2/+1 instead.",
+    from: /^Equipped creature gets ([+-]\d+\/[+-]\d+)\. If it's (an? [A-Z][a-z]+), it gets ([+-]\d+\/[+-]\d+) instead\.?$/,
+    to: "Equipped creature gets $3 as long as it's $2. Otherwise, it gets $1.",
+    force: true,
+  },
+  {
+    id: "a-ton-tour-sinon",
+    example: "Equipped creature has deathtouch during your turn. Otherwise, it has reach.",
+    from: /^(Equipped|Enchanted) creature has ([a-z ]+) during your turn\. Otherwise, it has ([a-z ]+)\.?$/i,
+    to: "During your turn, $1 creature has $2.\nAs long as it's not your turn, $1 creature has $3.",
+    force: true,
+  },
+  {
+    id: "capacite-chacune-selon-ce-que-tu-controles",
+    example: "Equipped creature has lifelink if you control a Cleric, deathtouch if you control a Rogue, haste if you control a Warrior, and flying if you control a Wizard.",
+    from: /^Equipped creature has ([a-z ]+) if you control (an? [A-Z][a-z]+), ([a-z ]+) if you control (an? [A-Z][a-z]+), ([a-z ]+) if you control (an? [A-Z][a-z]+), and ([a-z ]+) if you control (an? [A-Z][a-z]+)\.?$/,
+    to: "Equipped creature has $1 as long as you control $2.\nEquipped creature has $3 as long as you control $4.\nEquipped creature has $5 as long as you control $6.\nEquipped creature has $7 as long as you control $8.",
+    force: true,
+  },
+  {
+    id: "bonus-et-defense-talismanique-degagee",
+    example: 'Equipped creature gets +0/+1 and has "This creature has hexproof as long as it\'s untapped."',
+    from: /^Equipped creature gets ([+-]\d+\/[+-]\d+) and has "(?:This creature|~) has ([a-z ]+) as long as it's (untapped|tapped)\."$/i,
+    to: "Equipped creature gets $1.\nEquipped creature has $2 as long as it's $3.",
+    force: true,
+  },
+  {
+    // « The creature » : celle de l'événement, qui n'est autre que l'hôte.
+    id: "la-creature-qui-attaque-gagne",
+    example: "Whenever equipped creature attacks, you may return a land you control to its owner's hand. If you do, the creature gets +2/+2 until end of turn.",
+    from: /^(Whenever equipped creature attacks, .+\bIf you do, )the creature (gets [+-]\d+\/[+-]\d+ until end of turn\.?)$/i,
+    to: "$1equipped creature $2",
+    force: true,
+  },
+  {
+    id: "ce-joueur-se-defausse-et-tu-degages",
+    example: "Whenever equipped creature deals combat damage to a player, that player discards a card and you untap all lands you control.",
+    from: /^(Whenever [^,]+, that player discards a card) and you untap (all [^,.]+ you control)\.?$/i,
+    to: "$1. Untap $2.",
+    force: true,
+  },
+  {
+    id: "gagne-des-points-et-tu-peux",
+    example: "Whenever equipped creature deals combat damage to a player, you gain 3 life and you may return up to one target creature card from your graveyard to your hand.",
+    from: /^(Whenever [^,]+, you gain \d+ life) and you may return up to one target ([^.]+)\.?$/i,
+    to: "$1. You may return up to one target $2.",
+    force: true,
+  },
   // Communal Brewing : « put an ingredient counter on this enchantment, then put an ingredient counter on it for each … » : « it » est la source, pas la cible d'avant.
   { id: "encore-un-marqueur-sur-elle", force: true, example: "When this enchantment enters, any number of target opponents each draw a card. Put an ingredient counter on this enchantment, then put an ingredient counter on it for each card drawn this way.", from: /^(.*\bput an? (\w+) counter on (this \w+|~), then put an? \2 counter on) it\b/i, to: "$1 $3" },
   {
@@ -229,6 +303,9 @@ export const LINE_SYNONYMS: Synonym[] = [
 ];
 
 export const SENTENCE_SYNONYMS: Synonym[] = [
+  // 111.10d : le jeton prédéfini Walker est une créature.
+  { id: "jeton-walker", example: "Create a Walker token.", from: /\bcreate (an?|\w+) (tapped )?Walker (tokens?)\b/gi, to: "create $1 $22/2 black Zombie creature $3 named Walker" },
+  { id: "pendant-leur-prochain-tour", example: "You control target opponent during their next turn.", from: /^you control target (opponent|player) during their next turn\.?$/i, to: "You control target $1 during that player's next turn." },
   // Elspeth Conquers Death : le genre du marqueur est choisi à la résolution (608.2d).
   { id: "un-marqueur-ou-un-autre", example: "Return target creature card from your graveyard to the battlefield. Put a +1/+1 counter or a loyalty counter on it.", from: /^put (an?) (\S+) counter or an? (\S+) counter on (.+)$/i, to: "Put your choice of $1 $2 or $3 counter on $4" },
   // « another » : une pioche de plus, après celle d'avant.

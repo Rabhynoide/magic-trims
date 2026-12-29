@@ -275,7 +275,7 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
           ? legal[effect.player] && player(effect.player)
             ? allMatching(effect.each).filter((c) => c.controllerId === player(effect.player!)!.id)
             : []
-          : allMatching(effect.each)
+          : allMatching(effect.each).filter((c) => !effect.deLEvenement || c.controllerId === ability?.eventPlayerId)
         : [];
       // « goad each creature that had a double strike counter put on it this way » (Spectacular Showdown, Agitator Ant).
       if (effect.thisWayCounter) each.push(...(state.counteredThisWay ?? []).filter((r) => effect.thisWayCounter === "*" || r.kind === effect.thisWayCounter).map((r) => g.cards[r.id]!).filter((c) => c && c.zone === "battlefield" && !each.includes(c)));

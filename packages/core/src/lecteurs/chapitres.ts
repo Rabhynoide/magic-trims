@@ -119,7 +119,7 @@ export function relireChapitre(texte: string, lire: (texte: string) => SpellEffe
 
 /** Les effets dont le « may » (ou « up to ») est demandé au joueur pendant la résolution. */
 export const porteUnMay = (e: Effect): boolean =>
-  ["mayPayCost", "castFree", "permissionExil", "extraLand", "castCopies", "playExiledThisTurn", "loyauteDouble", "prochainSortGratuit", "attacherArrive", "peutReveler", "peutExilerEnsemble", "putFromHand", "peut", "degatsSaufChoisie", "relancerDesGardes", "controlerSort", "mainGratuite"].includes(e.type) ||
+  ["mayPayCost", "castFree", "permissionExil", "extraLand", "castCopies", "playExiledThisTurn", "loyauteDouble", "prochainSortGratuit", "attacherArrive", "peutReveler", "peutExilerEnsemble", "putFromHand", "peut", "degatsSaufChoisie", "relancerDesGardes", "controlerSort", "mainGratuite", "auraDeLaMain", "exilerUneDuLot", "lancerDuCimetiereAdverse", "terrainsDeLaMain"].includes(e.type) ||
   (e.type === "liees" && !!e.siCreature) ||
   (e.type === "poserExilees" && !!e.peut) ||
   ((e.type === "copySpell" || e.type === "copyStackSpell") && !!e.newTargets) ||

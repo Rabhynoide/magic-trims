@@ -174,6 +174,8 @@ export type Quantity =
   | { excessDamage: true }
   /** Madcap Experiment : « the number of cards revealed this way » (`revealUntil`). */
   | { revealedCount: true }
+  /** Bronze Cudgels : « the number of times this ability has resolved this turn » (celle-ci comprise). */
+  | { resolutions: true }
   /** Spry and Mighty : « the difference between the chosen creatures' powers », fixée quand elles sont choisies (608.2h). */
   | { ecartForceChoisis: true }
   /** Consuming Tide : « each opponent who has more cards in hand than you ». */

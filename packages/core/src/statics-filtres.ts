@@ -173,6 +173,12 @@ export function parseSujetsCombat(text: string): PermFilter[] | null {
 export function parsePermanentSubject(text: string): PermFilter | null {
   let m: RegExpExecArray | null;
   let t = text.trim().replace(/^each (?=.+ (?:you control|your opponents control|an opponent controls)\b)/i, "").replace(/^(non[a-z]+), (?=non)/i, "$1 ");
+  // Combadge : « creatures you control with a Communicator attached to them ».
+  const porte = /^(.+) with an? ([A-Z][a-z]+) attached to (?:it|them)$/.exec(t);
+  if (porte) {
+    const base = parsePermanentSubject(porte[1]!);
+    return base && !base.porte ? { ...base, porte: porte[2]! } : null;
+  }
   // Thunderclap Wyvern : « creatures you control with flying », « creatures you control without flying or reach ».
   // Lovestruck Beast : « a 1/1 creature » (force et endurance exactes).
   const exactPT = /^(?:(an?|one) )?(\d+)\/(\d+) (.+)$/i.exec(t);

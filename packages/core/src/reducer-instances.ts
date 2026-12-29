@@ -3,7 +3,7 @@ import { V } from "./reducer-variables.js";
 import { nextRandom, shuffleInPlace } from "./rng.js";
 import { lifeSharers, areTeammates, teamOf, turnDriverId } from "./modes.js";
 import { type TriggerEvent, type TriggerCondition, sagaChapters } from "./triggers.js";
-import { fouillable, maxHandSizeOf, staticsOf, staticsOfData, isChangeling, typeLineHasCreatureType, rawStaticsOf } from "./statics.js";
+import { donnesParLesAttaches, doubleLesMorts, fouillable, maxHandSizeOf, staticsOf, staticsOfData, isChangeling, typeLineHasCreatureType, rawStaticsOf } from "./statics.js";
 import { CARD_TYPES, staticConditionHolds } from "./statics-conditions.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
 import { colorsOf, creatureStats, hasKeyword, isCreature } from "./combat.js";
@@ -612,7 +612,15 @@ export const MAX_TRIGGERS_PER_ACTION = 2000;
 /** Yarok, Twinflame Travelers : combien de fois de plus la capacité se déclenche. */
 export function extraTriggers(g: GameState, permanents: CardInstance[], source: CardInstance, dataId: string, faceIndex: number, event: TriggerEvent, events: readonly TriggerEvent[] = [event]): number {
   let extra = dyingExtraTriggers(g, permanents, source, event, events);
+  // Une créature qui meurt n'a plus d'Équipement : ceux de sa dernière information connue (603.10a).
+  const attachesA = (porteur: CardInstance, objet: CardInstance): boolean =>
+    porteur.zone === "battlefield" ? objet.attachedTo === porteur.instanceId : event.type !== "enters" && events.some((e) => e.type === "dies" && e.cardId === porteur.instanceId && !!e.attachedIds?.includes(objet.instanceId));
   for (const doubler of permanents) {
+    for (const st of source.ability ? [] : staticsOf(g, doubler)) {
+      if (st.kind !== "triggerDoubler") continue;
+      if (st.hote && attachesA(source, doubler)) extra++;
+      if (st.soiEtEquipements && (doubler.instanceId === source.instanceId || (source.attachedTo === doubler.instanceId && /\bEquipment\b/.test(currentTypeLine(g, source)))) && (!st.when || staticConditionHolds(g, st.when, doubler))) extra++;
+    }
     if (doubler.controllerId !== source.controllerId) continue;
     for (const st of staticsOf(g, doubler)) {
       if (st.kind !== "triggerDoubler" || (st.when && !staticConditionHolds(g, st.when, doubler))) continue;
@@ -668,11 +676,17 @@ function dyingExtraTriggers(g: GameState, permanents: CardInstance[], source: Ca
     (event.type === "leaves" && event.to === "graveyard" && !!event.creature) ||
     (event.type === "toGraveyard" && event.from === "battlefield" && events.some((e) => e.type === "dies" && e.cardId === event.cardId));
   if (!died) return 0;
+  if (source.zone === "command" && !source.ability && g.cardData[source.cardId]?.typeLine === "Emblem") {
+    return permanents.reduce((n, d) => n + (d.controllerId === source.ownerId ? donnesParLesAttaches(g, d, doubleLesMorts) : 0), 0);
+  }
   const isPermanent = source.zone === "battlefield" || events.some((e) => (e.type === "leaves" || e.type === "dies") && e.cardId === source.instanceId);
   if (!isPermanent || source.ability) return 0;
   const deadId = event.cardId;
   const batch = (events.find((e) => e.type === "leaves" && e.cardId === deadId) as Extract<TriggerEvent, { type: "leaves" }> | undefined)?.batch;
   let extra = 0;
+  // The Masamune : la créature qui l'a reçue double ses propres capacités et celles des emblèmes de son contrôleur ; morte, ses valeurs d'avant (603.10a).
+  if (source.zone === "battlefield") extra += donnesParLesAttaches(g, source, doubleLesMorts);
+  else for (const e of events) if (e.type === "leaves" && e.cardId === source.instanceId) extra += e.granted?.filter(doubleLesMorts).length ?? 0;
   for (const d of permanents) {
     if (d.controllerId !== source.controllerId) continue;
     for (const st of staticsOf(g, d)) if (st.kind === "triggerDoubler" && st.dying && (!st.when || staticConditionHolds(g, st.when, d))) extra++;

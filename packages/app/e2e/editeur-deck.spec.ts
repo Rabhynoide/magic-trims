@@ -55,9 +55,10 @@ test("créer un deck : commandant, recherche, quantités, réserve, catégories,
   await page.getByTestId("creer-deck").click();
   // Sans commandant, la recherche propose d'abord les commandants.
   await page.getByTestId("recherche-texte").fill("marwyn");
+  // Avant le clic : une fois le commandant choisi, la recherche repart d'elle-même, limitée à ses couleurs.
+  await expect.poll(async () => (await requetes()).at(-1)).toBe('name:"marwyn" is:commander legal:commander');
   await resultat(page, "Marwyn, the Nurturer").click();
   await expect(carteDeck(page, "Marwyn, the Nurturer")).toHaveAttribute("data-zone", "commander");
-  await expect.poll(async () => (await requetes()).at(-1)).toBe('name:"marwyn" is:commander legal:commander');
 
   // Puis les autres cartes, limitées à ses couleurs ; les cartes non gérées sont masquées, et on peut les montrer.
   await page.getByTestId("recherche-texte").fill("elves");

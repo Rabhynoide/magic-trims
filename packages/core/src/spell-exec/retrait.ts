@@ -1,3 +1,4 @@
+import { resoudreTypes } from "../effects-match.js";
 import { isMeldCard } from "../meld.js";
 import { V } from "../reducer-variables.js";
 import { TYPE_FR, withZoneBatch } from "../reducer-effets.js";
@@ -15,7 +16,7 @@ import { colorsOf, creatureStats, isCreature, sacrificedInfo, protectedFromObjec
 import { depuis, rangsDepuis, type Effect, KEYWORD_HELP, matchesPermanent, auraTarget, typeLineMatches } from "../effects.js";
 import { addCounters, shuffleLibrary, discardCard, releasePhased, confirmKey, askOrderByChoice, attackDefender, addDelayedAction, addRevealed, applySpellEffects, cardName, copiable, currentTypeLine, dealDamage, drawCards, emit, grantAbilityText, log, moveCardTo, names, phaseOut, plural, keepSeatKey, sacrificeKey, sacrificeOrder, sacrificePermanent, setMonarch, tapCard } from "../reducer.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
-import { foretellCostFor, hasSuspend, sharesCreatureType, attacheInterdite, opponentSacrificeBlocked, sacrifiables } from "../statics.js";
+import { hasCreatureType, foretellCostFor, hasSuspend, sharesCreatureType, attacheInterdite, opponentSacrificeBlocked, sacrifiables } from "../statics.js";
 import type { CardInstance, CardInstanceId, PlayerId, PlayerState } from "../types.js";
 import type { EffectContext } from "./context.js";
 import { mouvementsDe } from "../reducer-sorts.js";
@@ -648,10 +649,11 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       break;
     }
     case "returnEventCard": {
-      const id = state.sourceExilee ?? ability?.eventCardId ?? state.lastExiled?.id;
+      const id = state.sourceExilee ?? (effect.exilee ? undefined : ability?.eventCardId) ?? state.lastExiled?.id;
       const back = id ? g.cards[id] : undefined;
       // La carte doit être restée là où l'événement l'a mise (sinon c'est un nouvel objet, règle 400.7).
-      if (!back || back.zone !== (state.sourceExilee ? "exile" : ability?.eventCardId ? ability.eventZone : state.lastExiled?.zone) || back.ability) break;
+      if (!back || back.zone !== (state.sourceExilee ? "exile" : ability?.eventCardId && !effect.exilee ? ability.eventZone : state.lastExiled?.zone) || back.ability) break;
+      if (effect.siType && !hasCreatureType(g, back, effect.siType)) break;
       const controllerId = effect.owner ? back.ownerId : caster.id;
       // Harold and Bob : l'Aura revient attachée à un permanent qui convient (303.4g : sans hôte légal, elle reste au cimetière).
       let auraHost: CardInstance | undefined;
@@ -962,6 +964,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
     }
     case "sacrificeMany": {
       state.impossible = [];
+      if (effect.suivi) state.optionalDone = false;
       for (const { player: p, seat } of sacrificeOrder(g, effect.who, caster, eventPlayer, targets, legal, source)) {
         if (!sacrifiables(g, caster.id, p.id, p.zones.battlefield).some((id) => matchesPermanent(g, g.cards[id]!, effect.filter, p.id))) state.impossible.push(p.id);
         for (const id of source.choices?.[sacrificeKey(effects.indexOf(effect), seat)] ?? []) {
@@ -971,6 +974,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
           const infos = sacrificedInfo(g, c);
           if (!sacrificePermanent(g, c)) continue;
           state.sacrificedStats = infos;
+          if (effect.suivi) state.optionalDone = true;
           log(g, null, `${p.name} sacrifie ${name}.`);
         }
       }
@@ -1501,8 +1505,9 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       const picked = source.choices?.[effects.indexOf(effect)]?.[0];
       const chosenId = ability?.choice ?? picked;
       const chosen = chosenId ? g.cards[chosenId] : undefined;
+      const filtre = resoudreTypes(g, effect.filter, source);
       const valid = (c: CardInstance | undefined): c is CardInstance =>
-        !!c && c.zone === "battlefield" && c.controllerId === caster.id && matchesPermanent(g, c, effect.filter, caster.id) && !(effect.another && c.instanceId === ability?.sourceId);
+        !!c && c.zone === "battlefield" && c.controllerId === caster.id && matchesPermanent(g, c, filtre, caster.id) && !(effect.another && c.instanceId === ability?.sourceId);
       if (!valid(chosen)) {
         // Rust Elemental : « If you can't, tap ~ and you lose 4 life. »
         if (!caster.zones.battlefield.some((id) => valid(g.cards[id]))) state.impossible = [caster.id];

@@ -4,6 +4,7 @@ import type { CardInstance, CardInstanceId, GameState, PlayerId } from "./types.
 import type { StaticAbility } from "./statics-types.js";
 import { battlefield, commandObjectsOf, emblems, staticsOf, staticsOfKind, staticsOfData, staticsOfOrEmblem } from "./statics-acces.js";
 import { type SortLance, activerInterdit, gainInterdit, lancerInterdit, terrainInterdit } from "./statics-interdits.js";
+import { donneParUnAttache } from "./statics-zones-de-jeu.js";
 import { controls, grantedTo } from "./statics-mots-cles.js";
 import { objetInterdit } from "./interdits-objet.js";
 import { staticConditionHolds } from "./statics-conditions.js";
@@ -350,6 +351,12 @@ export function noLoseAtZeroLife(g: GameState, playerId: PlayerId): boolean {
 }
 
 
+/** The Masamune : la capacité donnée à la créature équipée (603.2d). */
+export const doubleLesMorts = (texte: string): boolean => /^if a creature dying causes a triggered ability of (?:this creature|~) or an emblem you own to trigger, that ability triggers an additional time\.?$/i.test(texte);
+
+/** Cloudsteel Kirin : la capacité donnée à la créature équipée. */
+export const protegeLaPartie = (texte: string): boolean => /^you can't lose the game and your opponents can't win the game\.?$/i.test(texte);
+
 /** 104.3b : ce joueur ne peut pas perdre la partie (Platinum Angel, Herald of Eternal Dawn, ou un effet du tour : Everybody Lives!). La concession reste toujours possible (104.3a). */
 export function cantLoseGame(g: GameState, playerId: PlayerId): boolean {
   const p = g.players[playerId];
@@ -357,7 +364,7 @@ export function cantLoseGame(g: GameState, playerId: PlayerId): boolean {
   if (p.cantLoseGameTurn === g.turn.number) return true;
   // Abyssal Persecutor : ses adversaires ne peuvent pas perdre.
   if (battlefield(g).some((c) => c.controllerId !== playerId && !areTeammates(g, c.controllerId, playerId) && staticsOfKind(g, c, "gameShield").some((s) => s.persecuteur))) return true;
-  return p.zones.battlefield.some((id) => staticsOfKind(g, g.cards[id]!, "gameShield").some((s) => s.lose));
+  return p.zones.battlefield.some((id) => staticsOfKind(g, g.cards[id]!, "gameShield").some((s) => s.lose)) || donneParUnAttache(g, playerId, protegeLaPartie);
 }
 
 
@@ -366,7 +373,7 @@ export function cantWinGame(g: GameState, playerId: PlayerId): boolean {
   if (g.players[playerId]?.cantWinGameTurn === g.turn.number) return true;
   if (g.players[playerId]?.zones.battlefield.some((id) => staticsOfKind(g, g.cards[id]!, "gameShield").some((s) => s.persecuteur))) return true;
   return g.turnOrder.some((id) => id !== playerId && !g.players[id]!.hasConceded && !areTeammates(g, id, playerId)
-    && g.players[id]!.zones.battlefield.some((cid) => staticsOfKind(g, g.cards[cid]!, "gameShield").some((s) => s.opponentsCantWin)));
+    && (g.players[id]!.zones.battlefield.some((cid) => staticsOfKind(g, g.cards[cid]!, "gameShield").some((s) => s.opponentsCantWin)) || donneParUnAttache(g, id, protegeLaPartie)));
 }
 
 

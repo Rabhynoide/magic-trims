@@ -248,7 +248,15 @@ function illegalAttachmentActions(g: GameState, actions: (() => void)[]): void {
           log(g, null, `${name} est attachée à un objet illégal et va au cimetière.`);
         });
       }
-    } else if (/\bEquipment\b/.test(typeLine) || /\bFortification\b/.test(typeLine)) {
+    } else if (isCreature(g, card) || !/\b(?:Equipment|Fortification)\b/.test(typeLine)) {
+      // 704.5p : une créature, ou un permanent qui n'est ni Aura, ni Équipement, ni Fortification (Dancing Sword), ne reste pas attaché.
+      actions.push(() => {
+        if (!unchanged()) return;
+        delete editCard(g, id).attachedTo;
+        emitUnattached(g, g.cards[id]!, hostId);
+        log(g, null, `${name} ne peut plus être attaché : il se détache.`);
+      });
+    } else {
       // Équipement : créature ; Fortification : terrain.
       const legalHost = /\bFortification\b/.test(typeLine) ? /\bLand\b/.test(currentTypeLine(g, host)) : isCreature(g, host);
       if (!legalHost || protectedFromObject(g, host, card) || attacheInterdite(g, host, card)) {

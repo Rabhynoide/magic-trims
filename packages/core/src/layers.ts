@@ -1,6 +1,7 @@
 import { RE_CHANGELIN } from "./motifs-phrases.js";
 import { areTeammates, isActivePlayer } from "./modes.js";
 import { editCardOf, liveCard } from "./etat-copie.js";
+import { inscrireLeDonneur, nommeLeDonneur } from "./donneur.js";
 /**
  * Couches (règle 613) : les caractéristiques d'un permanent sont calculées par le moteur de couches générique
  * (`layer-engine.ts`) à partir de ce que dit la carte (613.1), puis de tous les effets continus, couche par couche :
@@ -20,6 +21,8 @@ import { countAtLeast, countValue, type CountSpec, isCreatureSubtype, matchesFil
 import type { StatiqueEnPlus } from "./statics-types.js";
 import type { CardData, CardInstance, CardInstanceId, ContinuousEffect, EffectDuration, GameState, PlayerId } from "./types.js";
 import { RE_CREATURE_KINDRED } from "./motifs-types.js";
+
+const nomDe = (g: GameState, card: CardInstance): string => g.cardData[card.cardId]?.faces?.[card.faceIndex]?.name ?? g.cardData[card.cardId]?.name ?? "~";
 
 /** Attribue un nouvel horodatage (613.7). */
 export function nextTimestamp(g: GameState): number {
@@ -579,7 +582,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
         if (s.keywords.length > 0) out.push({ id: `${id}:kw`, group, layer: 6, timestamp, exists, affects: (w) => (hostOk(w) ? hostIds : []), donne: s.keywords, apply: addKeywords(sourceKeywords(s.keywords, src)) });
         if (s.lose && s.lose.length > 0) out.push({ id: `${id}:lose`, group, layer: 6, timestamp, exists, affects: (w) => (hostOk(w) ? hostIds : []), apply: loseKeywords(s.lose) });
         if (s.grantText) {
-          const texts = s.grantText;
+          const texts = s.grantText.map((t) => (nommeLeDonneur(t) ? inscrireLeDonneur(t, src.instanceId, nomDe(g, src)) : t));
           out.push({ id: `${id}:text`, group, layer: 6, timestamp, exists, affects: (w) => (hostOk(w) ? hostIds : []), donne: [], apply: (o) => ({ ...o, abilities: [...o.abilities, ...texts] }) });
         }
         // Psychic Paper : nom (couche 3, comme « becomes ») et type de créature (couche 4) choisis en dernier.
@@ -591,6 +594,10 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
         if (s.basePT) {
           const { power, toughness } = s.basePT;
           out.push({ id: `${id}:base`, group, layer: "7b", timestamp, exists, affects: (w) => (hostOk(w) ? hostIds : []), apply: (o) => ({ ...o, power, toughness }) });
+        }
+        if (s.basePTCompte) {
+          const compte = s.basePTCompte;
+          out.push({ id: `${id}:base`, group, layer: "7b", timestamp, exists, affects: (w) => (hostOk(w) ? hostIds : []), apply: (o) => { const n = count(compte, src); return { ...o, power: n, toughness: n }; } });
         }
         if (s.power !== 0 || s.toughness !== 0) {
           out.push({
@@ -901,6 +908,12 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
     } else if (e.mod.kind === "setCardTypes") {
       const types = e.mod.types;
       out.push({ id: e.id, layer: 4, timestamp: e.timestamp, affects: () => target, apply: (o) => ({ ...o, types: [...types], subtypes: types.includes("Creature") ? o.subtypes : o.subtypes.filter((t) => !isCreatureSubtype(t)) }) });
+    } else if (e.mod.kind === "removeSubtypes") {
+      const retires = e.mod.subtypes;
+      out.push({ id: e.id, layer: 4, timestamp: e.timestamp, affects: () => target, apply: (o) => ({ ...o, subtypes: o.subtypes.filter((t) => !retires.includes(t)) }) });
+    } else if (e.mod.kind === "nom") {
+      const { nom } = e.mod;
+      out.push({ id: e.id, layer: 3, timestamp: e.timestamp, affects: () => target, apply: (o) => ({ ...o, name: nom }) });
     } else if (e.mod.kind === "addCardTypes") {
       const { types, supertypes } = e.mod;
       out.push({ id: e.id, layer: 4, timestamp: e.timestamp, affects: () => target, apply: (o) => ({ ...o, types: [...new Set([...o.types, ...types])], ...(supertypes ? { supertypes: [...new Set([...o.supertypes, ...supertypes])] } : {}) }) });

@@ -180,7 +180,7 @@ function activatedValue(a: ActivatedAbility): { value: number; once: boolean } {
   v /= 1 + 0.3 * manaCost(c.mana);
   // La loyauté qu'on retire ne se dépense pas à chaque tour.
   if (c.loyalty !== undefined && c.loyalty < 0) v *= 0.4;
-  return { value: v, once: c.sacrificeSelf || !!c.exileSelf || !!a.exhaust || !!a.onlyOnce };
+  return { value: v, once: c.sacrificeSelf || !!c.exileSelf || !!c.donneur?.sacrifie || !!c.donneur?.exile || !!a.exhaust || !!a.onlyOnce };
 }
 
 /** Ce qu'un permanent rapportera par ses capacités, en « par tour de table » (`perRound`) et en une seule fois (`once`). */

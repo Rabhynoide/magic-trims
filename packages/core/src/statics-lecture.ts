@@ -1,7 +1,9 @@
+import { rewriteLineForced } from "./effects-synonyms.js";
 import { counterKey } from "./counters.js";
 import { parseDamageModify, parseDamagePrevent } from "./damage-modify.js";
 import { parseDamageRedirect } from "./damage-redirect.js";
 import { parseDrawReplace, parseLifeGainReplace } from "./life-draw-replace.js";
+import { marquerLeDonneur } from "./donneur.js";
 import { COND_EXTRA, blockMoreKeyword, capaciteNommantLEquipement, extraBlocksOf, ASSIGNS_TOUGHNESS, ASSIGNS_TOUGHNESS_IF_GREATER, CAN_ATTACK_DESPITE_DEFENDER, ALL_MUST_BLOCK, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, expandKeywordReminders, keywordList, NUMBER_WORDS, oracleLines, selfToTilde, stripAbilityWord } from "./text.js";
 import { CANT_ATTACK_YOU_ANY, type CountSpec, type PermFilter, type StaticAbility, type StaticCondition, filterHooks, parseCopyExceptHook, parseGraveyardReplace, parsePermanentFilter } from "./statics-types.js";
 import { parseStaticCondition } from "./statics-conditions.js";
@@ -1738,6 +1740,16 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     const signe = (v: string): number => (/X/i.test(v) ? (v.startsWith("-") ? -1 : 1) : 0);
     return count && !(count.kind === "valeurDe" && count.objet !== "exilee" && count.stat !== "manaValue") ? { kind: "selfPump", power: signe(m[1]!), toughness: signe(m[2]!), count } : null;
   }
+  // Koll, the Forgemaster : « Creature tokens you control that are enchanted or equipped get +1/+1 » : l'un ou l'autre, une seule fois.
+  if ((m = /^(.+? you control) that are enchanted or equipped (get|have) (.+)$/i.exec(l))) {
+    const st = parseStaticLine(`${m[1]!} ${m[2]!} ${m[3]!}`);
+    if (st?.kind === "anthem" && st.filters.length > 0) return { ...st, filters: st.filters.flatMap((f) => [{ ...f, enchanted: true as const }, { ...f, equipped: true as const }]) };
+  }
+  // Wizard's Staff, Cloud (603.2d) : les capacités de l'hôte, ou de la source et de ses Équipements.
+  if (/^if a triggered ability of equipped creature triggers, that ability triggers an additional time$/i.test(l)) return { kind: "triggerDoubler", hote: true };
+  if (/^(?:as long as ~ is equipped, )?if a triggered ability of ~ or an equipment attached to it triggers, that ability triggers an additional time$/i.test(l)) {
+    return { kind: "triggerDoubler", soiEtEquipements: true, ...(/^as long as/i.test(l) ? { when: { kind: "self" as const, state: "equipped" as const } } : {}) };
+  }
   // Hama Pashar, Ruin Seeker : « Room abilities of dungeons you own trigger an additional time. » (309.4c, 603.2d).
   if (/^room abilities of dungeons you own trigger an additional time$/i.test(l)) return { kind: "triggerDoubler", roomAbilities: true };
   // Roaming Throne : « If a triggered ability of another creature you control of the chosen type triggers, it triggers an additional time. » (603.2d).
@@ -2305,8 +2317,10 @@ export function parseStatics(oracleText: string, cardName: string): StaticAbilit
   const cached = cache.get(key);
   if (cached) return cached;
   const result: StaticAbility[] = [];
-  const sansNommees = oracleText.includes('"') ? oracleText.split("\n").map((l) => capaciteNommantLEquipement(l, cardName)?.[0] ?? l).join("\n") : oracleText;
-  for (const line of oracleLines(selfToTilde(expandKeywordReminders(sansNommees), cardName))) {
+  const sansNommees = oracleText.includes('"') ? oracleText.split("\n").map((l) => marquerLeDonneur(l, cardName)).map((l) => capaciteNommantLEquipement(l, cardName)?.[0] ?? l).join("\n") : oracleText;
+  // Une ligne que ses synonymes réécrivent d'office (Relic Axe : « If it's a Warrior, it gets +2/+1 instead ») : les capacités statiques de la forme réécrite, comme `parsePermanentAbilities`.
+  const lignes = oracleLines(selfToTilde(expandKeywordReminders(sansNommees), cardName)).flatMap((l) => rewriteLineForced(l) ?? [l]);
+  for (const line of lignes) {
     const stripped = stripAbilityWord(line);
     const pair = parseStaticPair(stripped);
     if (pair) { result.push(...pair); continue; }

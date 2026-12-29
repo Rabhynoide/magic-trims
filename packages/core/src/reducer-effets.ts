@@ -182,6 +182,8 @@ function effetALieu(c: EffectContext, effects: Effect[], at: number): boolean {
     if (has === !!d.not) return false;
   }
   if (effect.ifExces && V.excessDamage <= 0) return false;
+  if (effect.siBlesse && c.state.dealt <= 0) return false;
+  if (effect.saufDetacheDe && c.ability?.detacheDe?.includes(effect.saufDetacheDe)) return false;
   const cibleEst = (is: NonNullable<Effect["ifTargetIs"]>): boolean => {
     if (is.sansManaDepense) {
       const t = c.targets[is.target];
@@ -192,6 +194,7 @@ function effetALieu(c: EffectContext, effects: Effect[], at: number): boolean {
     if (is.controlee) return !!c.legal[is.target] && c.debut.controleurs[is.target] === caster.id;
     const back = card(is.target);
     if (is.nomPartage && !(back?.zone === "battlefield" && matchesPermanent(g, back, { types: [], notTypes: [], nomPartage: true }, caster.id))) return false;
+    if (is.filtre && !(back?.zone === "battlefield" && matchesPermanent(g, back, is.filtre, caster.id))) return false;
     if (is.tapped && !(back?.zone === "battlefield" && back.tapped)) return false;
     if (back && is.color && !colorsOf(g, back).includes(is.color)) return false;
     if (!back || (is.subtype && !hasCreatureType(g, back, is.subtype))) return false;
@@ -264,6 +267,7 @@ function effetALieu(c: EffectContext, effects: Effect[], at: number): boolean {
   if (effect.ifFlipsWon !== undefined && (c.state.flipLost || (c.state.flipsWon ?? 0) < effect.ifFlipsWon)) return false;
   if (effect.ifPaid === true && !c.state.optionalDone) return false;
   if (effect.ifSacrificedCommander && !c.state.sacrificedCommander) return false;
+  if (effect.type === "pumpAttached" && typeof effect.x?.amount === "object" && "q" in effect.x.amount && "resolutions" in effect.x.amount.q) c.state.resolutionNumber ??= noteAbilityResolution(g, c.ability);
   if (effect.ifFirstResolution !== undefined || effect.ifNthResolution !== undefined) {
     c.state.resolutionNumber ??= noteAbilityResolution(g, c.ability);
     if (effect.ifFirstResolution !== undefined && (c.state.resolutionNumber === 1) !== effect.ifFirstResolution) return false;

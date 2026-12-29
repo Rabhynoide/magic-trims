@@ -7,6 +7,7 @@
  * qui mêlent mots-clés et capacités données en texte.
  */
 import { isCreatureSubtype } from "./statics-couts.js";
+import { parseCount } from "./statics-filtres.js";
 import { predicats } from "./statics-tant-que.js";
 import type { StaticAbility } from "./statics-types.js";
 
@@ -143,6 +144,10 @@ export function parseStatiqueHote(ligne: string, lire: Lire): StaticAbility[] | 
   if (encore) l = l.slice(0, encore.index);
   const sujet = new RegExp(`^(?:enchanted|equipped) (?:creature|permanent|land|artifact|planeswalker|${TERRAINS_DE_BASE}) (?=(?:gets|has|is|loses|can|can't|attacks|blocks|must|assigns) )`, "i").exec(l);
   if (!sujet) return null;
+  // Aettir and Priwen : force et endurance de base recomptées sans cesse (613.4b).
+  const compte = /^has base power and toughness X\/X, where X is (.+)$/i.exec(l.slice(sujet[0].length));
+  const x = compte && parseCount(compte[1]!);
+  if (x) return [{ kind: "attached", keywords: [], power: 0, toughness: 0, basePTCompte: x }];
   // « …. It has defender and loses all other abilities » : une seconde phrase sur le même objet.
   const corps = l.slice(sujet[0].length).replace(/([^."])\. It (?=(?:has|loses|gets|is|can't) )/g, "$1 and ").replace(/^gains? /i, "has ");
   if (/\b(?:unless|as long as|if|during|except|until)\b/i.test(corps.replace(/"[^"]*"/g, ""))) return null;
