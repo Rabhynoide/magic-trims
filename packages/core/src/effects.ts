@@ -10,6 +10,7 @@
 import { lireNoms, relireNoms } from "./lecteurs/noms.js";
 import { lireCiblesEnNombre } from "./lecteurs/cibles-en-nombre.js";
 import { lireDefausse, relireDefausse } from "./lecteurs/defausse.js";
+import { lireEntretien } from "./lecteurs/entretien.js";
 import { lireFacultatives, relireFacultatives } from "./lecteurs/cibles-facultatives.js";
 import { parseStaticCondition } from "./statics.js";
 import { splitSentence } from "./effects-clauses.js";
@@ -254,7 +255,7 @@ function lireTexte(oracleText: string, cardName: string, options: { alternative?
       for (const p of sentences.slice(snap.index + 1, snap.index + 1 + suite.absorbees)) c.followUps.push(new RegExp(`^${p.trim().replace(/\.$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i"));
       return;
     }
-    if (lireCiblesEnNombre(c, true) || lireFacultatives(c, phrase, (texte) => relireAvec(snap, texte)) || lireDefausse(c, phrase, (texte) => relireAvec(snap, texte))) return;
+    if (lireCiblesEnNombre(c, true) || lireFacultatives(c, phrase, (texte) => relireAvec(snap, texte)) || lireDefausse(c, phrase, (texte) => relireAvec(snap, texte)) || lireEntretien(c, phrase, (texte) => relireAvec(snap, texte))) return;
     Object.assign(c, etat);
     result.effects.splice(0, result.effects.length, ...avant.effects);
     result.targets.splice(0, result.targets.length, ...avant.targets);

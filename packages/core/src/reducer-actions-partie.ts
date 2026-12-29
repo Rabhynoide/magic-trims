@@ -43,6 +43,16 @@ function openingHandActions(g: Parameters<Handler<"keepHand">>[0]): void {
         }
         continue;
       }
+      const entretien = staticsOfData(g.cardData[card.cardId], 0).find((st): st is Extract<StaticAbility, { kind: "openingHandUpkeep" }> => st.kind === "openingHandUpkeep");
+      if (entretien) {
+        const nom = cardName(g, card);
+        if (askReplacementChoice(pid, `Révéler ${nom} de ta main de départ ?`, [{ id: "yes", label: "Oui, la révéler" }, { id: "no", label: "Non" }], "yes") === "yes") {
+          log(g, pid, `${player.name} révèle ${nom} de sa main de départ.`);
+          // « the first upkeep » : celui du premier joueur ; « your first upkeep » : le tien.
+          (g.delayedTriggers ??= []).push({ text: `At the beginning of your upkeep, ${entretien.corps}.`, sourceId: id, controllerId: pid, cardId: id, step: "upkeep", playerId: entretien.tien ? pid : g.turn.activePlayerId });
+        }
+        continue;
+      }
       const begin = staticsOfData(g.cardData[card.cardId], 0).find((st): st is Extract<StaticAbility, { kind: "openingHandBattlefield" }> => st.kind === "openingHandBattlefield");
       if (!begin) continue;
       // Gemstone Caverns : seulement si le joueur n'est pas le premier joueur.
@@ -60,6 +70,11 @@ function openingHandActions(g: Parameters<Handler<"keepHand">>[0]): void {
         log(g, pid, `${player.name} exile une carte de sa main.`);
       }
     }
+  }
+  // 103.8, 503.1a : la partie commence à l'entretien du premier joueur ; ses capacités « at the beginning of … upkeep » se déclenchent une fois les mains gardées.
+  if (g.turn.number === 1 && g.turn.step === "upkeep") {
+    g.turn.upkeeps ??= 1;
+    for (const p of activePlayers(g)) emit(g, { type: "step", step: "upkeep", playerId: p.id });
   }
 }
 

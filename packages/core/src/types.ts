@@ -831,6 +831,9 @@ export interface CardInstance {
   xValue?: number;
   /** Berserk : numéro du tour où ce permanent a été déclaré attaquant (« if it attacked this turn », 508.1). */
   attackedTurn?: number;
+  /** Dernier tour où la créature a bloqué, et dernier où elle a été bloquée (Wiitigo). */
+  bloqueTour?: number;
+  bloqueeTour?: number;
   /** Port Razer : les joueurs que cette créature a attaqués ce tour (508.1b). */
   attackedPlayers?: { turn: number; ids: PlayerId[] };
   /** Dernier tour où des marqueurs ont été mis sur ce permanent (Danny Pink : « for the first time each turn »). */
@@ -1014,7 +1017,7 @@ export interface StackAbility {
 }
 
 /** Une étape ou phase entière qu'un effet peut faire sauter (500.11) ; l'étape de dégagement a son propre compteur (`skipUntapSteps`). */
-export type PhaseSautable = "upkeep" | "draw" | "combat";
+export type PhaseSautable = "upkeep" | "draw" | "combat" | /** Fatespinner : chaque phase principale. */ "main";
 
 /** `tour` absent : la prochaine, quel que soit le tour ; un numéro : la prochaine de ce tour (« this turn ») ; `prochain` : toutes celles du prochain tour du joueur. */
 export interface SautPhase {
@@ -1094,6 +1097,8 @@ export interface PlayerState {
   miracleOffer?: { cardId: CardInstanceId; turn: number };
   /** Le tour où ce joueur a reçu des blessures pour la dernière fois (soif de sang). */
   damagedTurn?: number;
+  /** Dernier tour où ce joueur a reçu des blessures de combat (Marchesa, Resolute Monarch). */
+  combatSubiTour?: number;
   /** Total des blessures reçues pendant ce tour (Spinerock Knoll : « an opponent was dealt 7 or more damage this turn »). */
   damageTakenThisTurn?: { turn: number; total: number; /** Dont les blessures de combat. */ combat?: number };
   /** Temple of Power : blessures non liées au combat infligées ce tour par les sources de chaque couleur que contrôlait ce joueur (« red sources you controlled dealt 4 or more noncombat damage this turn »). */
@@ -1541,6 +1546,10 @@ export interface GameState {
   designationCardIds?: Record<string, CardInstanceId>;
   /** Faits publics du tour en cours (« if a permanent you controlled left the battlefield this turn »), remis à zéro au premier fait du tour suivant. */
   journalTour?: { turn: number; faits: FaitDuTour[] };
+  /** Le tour qui vient de finir, tel que « … last turn » le regarde (`conditions-entretien.ts`). */
+  tourPasse?: { turn: number; faits: FaitDuTour[]; joueurs: Record<PlayerId, Pick<PlayerState, "lifeLost" | "damageTakenThisTurn">> };
+  /** Chaque joueur au début du tour, avant le dégagement : « at the beginning of this turn » (Mindstorm Crown, Power Surge). */
+  debutTour?: { turn: number; joueurs: Record<PlayerId, { main: number; terrainsDegages: number }> };
   /** Numéro du dernier tour où une créature est morte (Twinblade Assassins : « if a creature died this turn »). */
   creatureDiedTurn?: number;
   /** Les créatures mortes ce tour (« for each creature that died this turn », Bone Devourer) : contrôleur et sous-types au moment de mourir. */
@@ -1673,7 +1682,9 @@ export interface GameState {
     /** Phases de combat commencées ce tour (« if it's the first combat phase of the turn »). */
     combats?: number;
     /** Phases supplémentaires à venir, dans l'ordre (500.8) : la plus récemment créée en tête. */
-    extraPhases?: ("combat" | "main" | "beginning")[];
+    extraPhases?: ("combat" | "main" | "beginning" | "upkeep")[];
+    /** Obeka, Splitter of Seconds : phase de début supplémentaire qui n'a qu'une étape d'entretien (500.10). */
+    entretienSeul?: true;
     /** Bumi, Unleashed : « Only land creatures can attack during that combat phase » : types exigés, par position depuis la fin de `extraPhases` (stable quand de nouvelles phases s'ajoutent en tête). */
     extraCombatOnly?: Record<number, string[] | { ids: string[] }>;
     /** Types exigés des attaquants de la phase de combat en cours, ou les seules créatures qui peuvent attaquer (`ids`, Last Night Together) ; voir `extraCombatOnly`. */

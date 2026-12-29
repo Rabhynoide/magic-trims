@@ -1816,6 +1816,11 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   }
   if (/^as ~ enters, choose artifact, creature, enchantment, instant, or sorcery$/i.test(l)) return { kind: "chooseType", what: "card" };
   // Chancellor of the Annex : « You may reveal this card from your opening hand. If you do, when each opponent casts their first spell of the game, counter that spell unless that player pays {1}. »
+  if ((m = /^you may reveal (?:~|this card) from your opening hand\. if you do, (?:at the beginning of (the|your) first upkeep, (.+)|(.+) at the beginning of (your) first upkeep)$/i.exec(l))) {
+    const corps = m[2] ?? m[3]!;
+    const lu = filterHooks.parseSpell?.(`${corps.charAt(0).toUpperCase()}${corps.slice(1)}.`);
+    if (lu && lu.unknown.length === 0 && lu.effects.length > 0 && lu.targets.length === 0) return { kind: "openingHandUpkeep", corps, ...(/^your$/i.test(m[1] ?? m[4]!) ? { tien: true as const } : {}) };
+  }
   if ((m = /^you may reveal (?:~|this card) from your opening hand\. if you do, when each opponent casts their first spell of the game, counter that spell unless that player pays (\{[^}]+\}(?:\{[^}]+\})*)$/i.exec(l))) return { kind: "openingHandReveal", unlessMana: m[1]! };
   // Nevermore, Phyrexian Revoker : « As this enchantment enters, choose a nonland card name. »
   if (/^as ~ enters, choose a nonland card name$/i.test(l)) return { kind: "chooseType", what: "name" };

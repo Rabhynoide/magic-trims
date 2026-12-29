@@ -14,6 +14,7 @@ import { lireCouts } from "./a-moins-que.js";
 import { parseSpellEffects } from "../effects.js";
 import { parsePermanentFilter, permanentLabel } from "../effects-filters.js";
 import type { ResolutionCost } from "../effects-types-cibles.js";
+import { graveyardLabel } from "../effects-types.js";
 import type { Effect, SpellEffects, TargetSpec, Who } from "../effects-types.js";
 import { quantityOf } from "../effects-variable.js";
 import { NUMBER_WORDS } from "../text.js";
@@ -213,12 +214,16 @@ const JOUEURS: [RegExp, Who | undefined][] = [
   [/^defending player$/i, "defending"],
   // 101.4 : chacun à son tour, jusqu'au premier qui paie (`sauf: "quiconque"`).
   [/^any player$/i, "all"],
+  // Innocent Traveler ; Gravestorm : la cible du déclencheur, la première.
+  [/^any opponent$/i, "opponents"],
+  [/^target opponent$/i, { target: 0 }],
 ];
 
 /** Le coût en jeu dit au joueur ; `texte` (l'Oracle) si ce coût n'a pas de nom ici. */
 const enFrancais = (cout: ResolutionCost, texte: string): string =>
   cout.discard && !cout.discard.filter && !cout.discard.type && !cout.discard.subtype ? `défausser ${cout.discard.count === 1 ? "une carte" : `${cout.discard.count} cartes`}`
     : cout.discard?.count === 1 && cout.discard.filter && !cout.discard.type && !cout.discard.subtype ? `défausser une carte (${permanentLabel({ ...cout.discard.filter, controller: undefined }).replace(/^permanent /, "")})`
+    : /^exile /i.test(texte) && cout.exileFromGraveyard ? `exiler ${cout.exileFromGraveyard.count > 1 ? `${cout.exileFromGraveyard.count} ${graveyardLabel(cout.exileFromGraveyard.filter).replace(/^carte\b/, "cartes")}` : `une ${graveyardLabel(cout.exileFromGraveyard.filter)}`}`
     : cout.sacrifice?.count === 1 ? `sacrifier : ${permanentLabel({ ...cout.sacrifice.filter, controller: undefined })}`
     : texte;
 
@@ -270,11 +275,12 @@ function suites(texte: string): { siPaye?: string; sinon?: string; reflexe?: boo
   const t = texte.trim();
   const QUI = "(?:you|they|the player|that player|that opponent|a player|no one)";
   let m: RegExpExecArray | null;
+  // Avant « if … does » : personne n'a payé.
+  if ((m = /^if no one does, ([^]+)$/i.exec(t))) return { sinon: m[1]! };
   if ((m = new RegExp(`^(?:if ${QUI} (?:do|does|pays?)|(when) (?:you|they) do|(when) you pay this cost one or more times), ([^]+)$`, "i").exec(t))) {
     const non = new RegExp(`^([^]+?)\\. (?:Otherwise|If ${QUI} (?:don't|doesn't)), ([^]+)$`, "i").exec(m[3]!);
     return { siPaye: non ? non[1]! : m[3]!, ...(non ? { sinon: non[2]! } : {}), ...(m[1] || m[2] ? { reflexe: true } : {}) };
   }
-  if ((m = /^if no one does, ([^]+)$/i.exec(t))) return { sinon: m[1]! };
   m = new RegExp(`^if ${QUI} (?:don't|doesn't)(?: pay)?, ([^]+)$`, "i").exec(t);
   return m ? { sinon: m[1]! } : null;
 }
@@ -295,7 +301,7 @@ export function corpsPeutPayer(text: string): SpellEffects | null {
     for (const e of lu.effects) if (e.type === "mayPayCost") Object.assign(e, cond);
     return lu;
   }
-  const m = /^(?:([^"]+?)(?:\. |, then )(?:Then )?)?(you|that player|they|its controller|that creature's controller|defending player|any player|that attacking player) may (?:pay|(?=discard|sacrifice|have ~ deal)) ?([^."]+)\. ([^]+)$/i.exec(text);
+  const m = /^(?:([^"]+?)(?:\. |, then )(?:Then )?)?(you|that player|they|its controller|that creature's controller|defending player|any player|any opponent|target opponent|that attacking player) may (?:pay|(?=discard|sacrifice|exile|reveal|return another|have ~ deal)) ?([^."]+)\. ([^]+)$/i.exec(text);
   if (!m || /\bmay\b/i.test(m[1] ?? "")) return null;
   // Relentless Dead : la cible, choisie avant le paiement, fixe X (107.3) : « another target Zombie creature card with mana value X ».
   const cibleX = /^\{X\}$/i.test(m[3]!) && !m[1] ? /^(If you do, .*\btarget [^.]+?) with mana value X\b([^.]*)$/i.exec(m[4]!.replace(/\.$/, "")) : null;
@@ -307,16 +313,18 @@ export function corpsPeutPayer(text: string): SpellEffects | null {
     return lu;
   }
   const joueur = JOUEURS.find(([re]) => re.test(m[2]!));
-  const couts = /^(?:discard|sacrifice) /i.test(m[3]!) ? coutsEnObjets(m[3]!) : coutsProposes(m[3]!);
+  const couts = /^(?:discard|sacrifice|exile|reveal|return) /i.test(m[3]!) ? coutsEnObjets(m[3]!) : coutsProposes(m[3]!);
   const suite = suites(m[4]!);
   if (!joueur || !couts || !suite) return null;
   const who = joueur[1];
-  const avant = m[1] ? lire(m[1]) : { targets: [], effects: [], unknown: [] };
+  const cible = /^target opponent$/i.test(m[2]!);
+  if (cible && m[1]) return null;
+  const avant: SpellEffects = m[1] ? lire(m[1]) : { targets: cible ? [{ label: "adversaire", player: true, opponent: true }] : [], effects: [], unknown: [] };
   if (avant.unknown.length > 0 || avant.modes) return null;
   const fois = couts[0]!.fois ?? couts[0]!.energieAuChoix;
   // « that many » : le nombre de paiements ; écrit X pour les lecteurs (603.12 : la capacité réflexe le connaît).
   const nombre = (t: string) => (fois ? enX(t).replace(/\bthat many\b/gi, "X").replace(/\bchoose up to X\b/i, "choose any number") : t);
-  const out: SpellEffects = { targets: [...avant.targets], effects: [...avant.effects, { type: "mayPayCost", cost: couts[0]!, ...(couts.length > 1 ? { ou: couts.slice(1) } : {}), ...(who ? { who } : {}), ...(who === "all" ? { sauf: "quiconque" as const } : {}) }], unknown: [] };
+  const out: SpellEffects = { targets: [...avant.targets], effects: [...avant.effects, { type: "mayPayCost", cost: couts[0]!, ...(couts.length > 1 ? { ou: couts.slice(1) } : {}), ...(who ? { who } : {}), ...(who === "all" || who === "opponents" ? { sauf: "quiconque" as const } : {}) }], unknown: [] };
   const ajouter = (t: string, paye: boolean): boolean => {
     // La source d'abord : « put a counter on it » suit l'objet de l'événement, comme dans tout corps de déclencheur.
     const suiteLue = SUITES.reduce((texte, [re, par]) => texte.replace(re, par), nombre(t).replace(/\.$/, ""));

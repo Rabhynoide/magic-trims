@@ -1,7 +1,7 @@
 {
  "lot": "peut-payer-1",
  "titre": "« You may pay … », lot 1",
- "moteur": 315,
+ "moteur": 316,
  "cartes": [
   {
    "carte": {
@@ -5593,7 +5593,7 @@
           "to": {
            "you": true
           },
-          "ifPaid": true
+          "ifPaid": false
          }
         ],
         "unknown": []
@@ -6733,7 +6733,7 @@
          {
           "type": "mayPayCost",
           "cost": {
-           "text": "payer {1} et exile a card from your graveyard",
+           "text": "payer {1} et exiler une carte de ton cimetière",
            "exileFromGraveyard": {
             "filter": {
              "types": [],
@@ -7878,7 +7878,7 @@
          {
           "type": "mayPayCost",
           "cost": {
-           "text": "payer {4}{U}{U}{B}{B} et exile eight cards from your graveyard",
+           "text": "payer {4}{U}{U}{B}{B} et exiler 8 cartes de ton cimetière",
            "exileFromGraveyard": {
             "filter": {
              "types": [],

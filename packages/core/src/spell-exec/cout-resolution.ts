@@ -9,7 +9,7 @@ import { editCardOf } from "../etat-copie.js";
 import { sacrificedInfo } from "../combat.js";
 import { isLegalTarget, matchesCardInHand, matchesPermanent, permanentLabel } from "../effects.js";
 import { graveyardLabel, type Effect } from "../effects-types.js";
-import { addCounters, cardName, currentTypeLine, dealDamage, discardCards, emit, changeLife, discardCard, log, moveCardTo, payLife, plural, removeCounters, sacrificePermanent, spendEnergy, tapCard } from "../reducer.js";
+import { addCounters, addRevealed, announceReveal, cardName, currentTypeLine, dealDamage, discardCards, emit, changeLife, discardCard, log, moveCardTo, payLife, plural, removeCounters, sacrificePermanent, spendEnergy, tapCard } from "../reducer.js";
 import { choisirFletrie, choisirMaitriseEau, choisirPreuves, creaturesAFletrir, exilerPreuves, peutMaitriserEau, peutPayerMana, peutRassemblerPreuves } from "../reducer-mots-cles-cout.js";
 import { payMana } from "../reducer-pile.js";
 import { withZoneBatch } from "../reducer-effets.js";
@@ -184,6 +184,9 @@ function preparerCout(c: EffectContext, caster: PlayerState, brut: ResolutionCos
   const objetId = cost.sacrifierObjet === "source" ? sourceId : cost.sacrifierObjet === "hote" ? (host?.attachedTo ?? host?.lastKnown?.attachedTo) : cost.sacrifierObjet !== undefined ? c.card(cost.sacrifierObjet)?.instanceId : undefined;
   const objet = objetId ? g.cards[objetId] : undefined;
   const forces = cost.sacrifierForce ? sacrifiablesIci.filter((k) => isCreature(g, k) && matchesPermanent(g, k, cost.sacrifierForce!.filter, caster.id)) : [];
+  const dansLaMain = cost.exilerDeLaMain ?? cost.revelerDeLaMain;
+  const deLaMain = dansLaMain ? caster.zones.hand.map((id) => g.cards[id]!).filter((k) => !dansLaMain.filter || matchesCardInHand(g, k, dansLaMain.filter, caster.id)) : [];
+  const desCimetieres = cost.exilerDUnCimetiere ? g.turnOrder.flatMap((p) => g.players[p]!.zones.graveyard).map((id) => g.cards[id]!).filter((k) => !cost.exilerDUnCimetiere!.filter || matchesCardInHand(g, k, cost.exilerDUnCimetiere!.filter, k.ownerId)) : [];
   // 118.3 : un coût ne se paie que s'il peut l'être en entier (119.4 : assez de points de vie).
   const payable =
     (!cost.tapSelf || (onField(host) && !host.tapped)) &&
@@ -198,6 +201,8 @@ function preparerCout(c: EffectContext, caster: PlayerState, brut: ResolutionCos
     (!cost.removeCounterFrom || demarquables.length >= (cost.removeCounterFrom.count ?? 1)) &&
     (!cost.permanentsVers || deplacables.length >= cost.permanentsVers.count) &&
     (!cost.cimetiereVers || reprenables.length > 0) &&
+    (!dansLaMain || deLaMain.length > 0) &&
+    (!cost.exilerDUnCimetiere || desCimetieres.length > 0) &&
     (!cost.mainSurBibliotheque || caster.zones.hand.length > 0) &&
     (cost.sacrifierObjet === undefined || (onField(objet) && sacrifiablesIci.length > 0)) &&
     (!cost.sacrifierForce || forces.reduce((n, k) => n + Math.max(0, creatureStats(g, k).power), 0) >= cost.sacrifierForce.min) &&
@@ -246,6 +251,9 @@ function preparerCout(c: EffectContext, caster: PlayerState, brut: ResolutionCos
   const aDeplacer = cost.permanentsVers ? pick(deplacables, cost.permanentsVers.count, cost.permanentsVers.vers === "hand" ? "quel permanent renvoyer en main ?" : "quel permanent exiler ?") : [];
   const aReprendre = cost.cimetiereVers ? pick(reprenables, 1, cost.cimetiereVers.vers === "hand" ? "quelle carte de ton cimetière reprendre en main ?" : "quelle carte de ton cimetière mettre au-dessous de ta bibliothèque ?") : [];
   const aPoser = cost.mainSurBibliotheque ? pick(caster.zones.hand.map((id) => g.cards[id]!), 1, "quelle carte de ta main mettre sur ta bibliothèque ?") : [];
+  const aExilerMain = cost.exilerDeLaMain ? pick(deLaMain, 1, "quelle carte de ta main exiler ?") : [];
+  const aRevelerMain = cost.revelerDeLaMain ? pick(deLaMain, 1, "quelle carte de ta main révéler ?") : [];
+  const aExilerCimetiere = cost.exilerDUnCimetiere ? pick(desCimetieres, 1, "quelle carte d'un cimetière exiler ?") : [];
   if (cost.sacrifierForce) {
     // Autant de créatures que voulu, tant que leur force totale atteint le minimum (de la plus forte à la plus faible au conseil).
     const force = (k: CardInstance) => creatureStats(g, k).power;
@@ -283,7 +291,7 @@ function preparerCout(c: EffectContext, caster: PlayerState, brut: ResolutionCos
     state.nombrePaye = n;
   }
   if (cost.mana) payMana(g, caster, cost.mana, 0, 0, undefined, `payer « ${cost.text} »`);
-  const objects = [...aDemarquer.map((x) => x.k), ...toSacrifice, ...toTap, ...toExile, ...toDiscard, ...(aFletrir ? [aFletrir] : []), ...aVoir, ...aExilerPreuves, ...engages, ...aDeplacer, ...aReprendre].map((k) => cardName(g, k));
+  const objects = [...aDemarquer.map((x) => x.k), ...toSacrifice, ...toTap, ...toExile, ...toDiscard, ...(aFletrir ? [aFletrir] : []), ...aVoir, ...aExilerPreuves, ...engages, ...aDeplacer, ...aReprendre, ...aRevelerMain, ...aExilerMain, ...aExilerCimetiere].map((k) => cardName(g, k));
   if (cost.tapSelf && host) tapCard(g, editCardOf(g, host));
   for (const k of toTap) tapCard(g, editCardOf(g, k));
   if (cost.life) payLife(g, caster, cost.life);
@@ -306,6 +314,11 @@ function preparerCout(c: EffectContext, caster: PlayerState, brut: ResolutionCos
     if (ou === "exile" && g.cards[k.instanceId]?.zone === "exile") editCardOf(g, g.cards[k.instanceId]!).exiledWith = sourceId;
   }
   for (const k of aReprendre) moveCardTo(g, k.instanceId, cost.cimetiereVers!.vers === "hand" ? "hand" : "library", cost.cimetiereVers!.vers === "hand" ? "top" : "bottom");
+  for (const k of aRevelerMain) {
+    addRevealed(g, k, g.turnOrder);
+    announceReveal(g, caster.id, [k.instanceId]);
+  }
+  for (const k of [...aExilerMain, ...aExilerCimetiere]) moveCardTo(g, k.instanceId, "exile", "top");
   for (const k of aPoser) moveCardTo(g, k.instanceId, "library", "top");
   if (cost.exilerCimetiere) for (const id of [...caster.zones.graveyard]) moveCardTo(g, id, "exile", "top");
   if (cost.defausserMain) for (const id of [...caster.zones.hand]) discardCard(g, id, { cost: true });

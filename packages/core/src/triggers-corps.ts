@@ -1,6 +1,7 @@
 import { corpsPeutPayer } from "./lecteurs/peut-payer.js";
 import { corpsChapitres } from "./lecteurs/chapitres.js";
 import { corpsDefausse } from "./lecteurs/defausse.js";
+import { corpsEntretien } from "./lecteurs/entretien.js";
 import { corpsEquipement } from "./lecteurs/equipement.js";
 import { corpsDessus } from "./lecteurs/dessus.js";
 import { quantityOf } from "./effects-variable.js";
@@ -134,7 +135,9 @@ export function parseTriggerBody(text: string): ReturnType<typeof lireCorps> {
   if (chapitre) return chapitre;
   // Défausse (lecteurs/defausse.ts) : chaque « may » du texte est porté par un effet.
   const defausse = corpsDefausse(text);
-  return defausse ? { effects: defausse, optional: false } : lu;
+  if (defausse) return { effects: defausse, optional: false };
+  // Début d'entretien (lecteurs/entretien.ts) : corps réécrit, ou ce que fait « that player ».
+  return corpsEntretien(text, parseTriggerBody) ?? lu;
 }
 
 function lireCorps(text: string): { effects: SpellEffects; optional: boolean; payMana?: string; payMax?: Amount; payLife?: number; unless?: Unless } | null {

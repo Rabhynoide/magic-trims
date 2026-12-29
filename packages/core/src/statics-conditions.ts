@@ -1,6 +1,7 @@
 import { lireConditionNom } from "./statics-noms.js";
 import { conditionActivationHolds, parseConditionFait } from "./conditions-activation.js";
 import { conditionFinDeTourHolds, parseConditionFinDeTour } from "./conditions-fin-de-tour.js";
+import { conditionEntretienHolds, parseConditionEntretien } from "./conditions-entretien.js";
 import { areTeammates, teamOf, isActivePlayer } from "./modes.js";
 import { NUMBER_WORDS } from "./text.js";
 import { colorsOf, creatureStats, isCreature } from "./combat.js";
@@ -34,7 +35,7 @@ const pluralize = (np: string): string => /^(.+?)( with (?:power|toughness) \d+ 
  */
 export function parseStaticCondition(text: string): StaticCondition | null {
   const t = text.trim().replace(/\.$/, "").replace(/\s+/g, " ");
-  return lireCondition(text) ?? parseConditionEnPlus(t, parseStaticCondition) ?? parseConditionFait(t, parseStaticCondition) ?? parseConditionFinDeTour(t, parseStaticCondition) ?? lireConditionNom(t, parseStaticCondition);
+  return lireCondition(text) ?? parseConditionEnPlus(t, parseStaticCondition) ?? parseConditionFait(t, parseStaticCondition) ?? parseConditionFinDeTour(t, parseStaticCondition) ?? lireConditionNom(t, parseStaticCondition) ?? parseConditionEntretien(t, parseStaticCondition);
 }
 
 function lireCondition(text: string): StaticCondition | null {
@@ -433,6 +434,7 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
   if (cond.kind === "autreControle" || cond.kind === "blesseParLegendaire" || cond.kind === "typesPermanentsCimetiere" || cond.kind === "adversairesAttaques" || cond.kind === "aCroise" || cond.kind === "sousTypeEtCimetiere" || cond.kind === "soi" || cond.kind === "controleContinu") return conditionActivationHolds(g, cond, source);
   if (cond.kind === "sourceCeTour" || cond.kind === "aBlesse" || cond.kind === "sourceABlesse" || cond.kind === "excesAdverse" || cond.kind === "autrePerteDeVie" || cond.kind === "sortDepuis" || cond.kind === "jouee" || cond.kind === "cimetiereHorsJeu" || cond.kind === "joueurSans" || cond.kind === "terrainsTous" || cond.kind === "laPlusForte") return conditionFinDeTourHolds(g, cond, source);
   if (cond.kind === "lanceNomme" || cond.kind === "soiValeurDeMana" || cond.kind === "couleurCommune" || cond.kind === "dessus" || cond.kind === "typesExiles" || cond.kind === "avecMarqueurs" || cond.kind === "transforme" || cond.kind === "attacheA" || cond.kind === "blessuresHorsCombat" || cond.kind === "attaquantsDuTour" || cond.kind === "lance" || cond.kind === "forceParite" || cond.kind === "sansBlessureDeCombat" || cond.kind === "bloquee" || cond.kind === "faceA") return conditionEnPlusHolds(g, cond, source);
+  if (cond.kind === "tourPrecedent" || cond.kind === "sansBlessureDepuis" || cond.kind === "seulEnTete" || cond.kind === "preparee" || cond.kind === "laPlusEndurante" || cond.kind === "typesDeBase" || cond.kind === "typesEnTout" || cond.kind === "bibliothequeVide" || cond.kind === "nombreControle" || cond.kind === "mainVideAuDebut" || cond.kind === "combatDepuisEntretien" || cond.kind === "hoteAttache") return conditionEntretienHolds(g, cond, source);
   const within = (n: number) => (cond.kind === "self" || cond.kind === "selfSubtype" || cond.kind === "controlsPowerAboveBase" || cond.kind === "designation" || cond.kind === "controlsEachColor" || cond.kind === "creatureDied" || cond.kind === "coven" || cond.kind === "selfSuspended" || cond.kind === "castOther" || cond.kind === "targets" || cond.kind === "opponentControlsMore" || cond.kind === "opponentHasMore" || cond.kind === "opponentControlsNo" || cond.kind === "all" || cond.kind === "any" || cond.kind === "compare" || cond.kind === "premiersTours" || cond.kind === "attackedWith" ? true : (cond.min === undefined || n >= cond.min) && (cond.max === undefined || n <= cond.max));
   switch (cond.kind) {
     case "any":

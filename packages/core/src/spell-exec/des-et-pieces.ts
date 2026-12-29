@@ -105,7 +105,7 @@ export function applyDesEtPiecesEffect(c: EffectContext, effect: Effect): boolea
       log(g, null, `${caster.name} peut lancer ce tour les sorts de sa main sans payer leur coût de mana (${sourceName}).`);
       return true;
     case "peut":
-      state.optionalDone = ouiNon(caster.id, `${sourceName} : appliquer cet effet facultatif ?`, "Oui", "Non", true);
+      state.optionalDone = ouiNon((effect.who ? c.whoOf(effect.who)[0] : undefined)?.id ?? caster.id, `${sourceName} : ${effect.question ?? "appliquer cet effet facultatif ?"}`, "Oui", "Non", true);
       return true;
     case "baseEndurance": {
       const k = carteCible(effect.target);

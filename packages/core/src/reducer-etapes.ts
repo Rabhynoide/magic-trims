@@ -1,6 +1,7 @@
 import { statiquesActifs } from "./remplacements-actifs.js";
 import { avancerInterdictions } from "./statics-interdits.js";
 import { editCardOf, editCard, liveCard } from "./etat-copie.js";
+import { noteDebutDuTour, photoDuTour } from "./conditions-entretien.js";
 import { isActivePlayer, isArchenemy } from "./modes.js";
 import { emptyPool, type ManaOrigin, type ManaPool, type ManaType } from "./mana.js";
 import { sagaChapters } from "./triggers.js";
@@ -13,7 +14,7 @@ import { NOM_PHASE, etapeSauteeParStatique, sauteMaintenant, sautsAuDebutDuTour 
 import { activeNames, cardName, drawCards, log, names, setDayNight, skipsFirstDraw } from "./reducer-divers.js";
 import { activePlayers } from "./reducer-verification.js";
 import { askReplacementChoice } from "./replacement.js";
-import { PHASE_END_STEPS, followingStep } from "./reducer-tour.js";
+import { finDePhase, followingStep } from "./reducer-tour.js";
 import { phaseIn, phaseOut, sacrificePermanent, untap, untapHeld } from "./reducer-permanents.js";
 import { moveCardTo } from "./reducer-zones.js";
 import { addRevealed, announceReveal, emit } from "./reducer-instances.js";
@@ -88,7 +89,9 @@ export function startTurn(g: GameState, playerId: PlayerId, extra = false): void
       if ((g.continuousEffects?.length ?? 0) < before) log(g, null, `Les effets « jusqu'au prochain tour de ${g.players[id]!.name} » prennent fin : son tour aurait commencé (800.4m).`);
     }
   }
+  photoDuTour(g);
   g.turn.number += 1;
+  noteDebutDuTour(g);
   g.turn.activePlayerId = playerId;
   sautsAuDebutDuTour(g, activePlayers(g).map((p) => p.id));
   // Gideon Jura : « during target opponent's next turn » : ce tour-ci est le sien ; une obligation d'un tour passé prend fin.
@@ -102,6 +105,7 @@ export function startTurn(g: GameState, playerId: PlayerId, extra = false): void
   if (extra) g.turn.supplementaire = true;
   else delete g.turn.supplementaire;
   delete g.turn.extraPhases;
+  delete g.turn.entretienSeul;
   delete g.turn.extraCombatOnly;
   delete g.turn.attackOnly;
   delete g.turn.resumeStep;
@@ -140,9 +144,9 @@ export function startTurn(g: GameState, playerId: PlayerId, extra = false): void
 
 
 /** L'étape ou la phase n'a pas lieu (500.11) : le tour reprend à celle qui la suit. */
-function sauteEtape(g: GameState, quoi: PhaseSautable): void {
+function sauteEtape(g: GameState, quoi: PhaseSautable, principale?: TurnStep): void {
   log(g, null, `${names(activePlayers(g))} ${activePlayers(g).length > 1 ? "passent leur" : "passe son"} ${NOM_PHASE[quoi]}.`.replace("passe son phase", "passe sa phase"));
-  g.turn.step = quoi === "combat" ? "endCombat" : quoi;
+  g.turn.step = quoi === "main" ? principale! : quoi === "combat" ? "endCombat" : quoi;
   if (quoi === "combat") delete g.turn.attackOnly;
   enterStep(g, followingStep(g));
 }
@@ -162,9 +166,11 @@ function cacherPrevisions(g: GameState): void {
 export function enterStep(g: GameState, step: TurnStep): void {
   if (step !== "upkeep") cacherPrevisions(g);
   // Phases supplémentaires (500.8) : on consomme celle qui commence, ou le retour à la suite normale du tour.
-  if (PHASE_END_STEPS.includes(g.turn.step)) {
+  // Paradox Haze : une étape d'entretien de plus dans la même phase (500.9) passe avant la suite.
+  const memePhase = step === "upkeep" && g.turn.step === "upkeep" && (g.turn.extraUpkeeps ?? 0) > 0;
+  if (!memePhase && finDePhase(g)) {
     const queue = g.turn.extraPhases ?? [];
-    if (queue.length > 0 && step === (queue[0] === "combat" ? "beginCombat" : queue[0] === "beginning" ? "untap" : "main2")) {
+    if (queue.length > 0 && step === (queue[0] === "combat" ? "beginCombat" : queue[0] === "beginning" ? "untap" : queue[0] === "upkeep" ? "upkeep" : "main2")) {
       const fromEnd = queue.length - 1;
       const kind = queue.shift();
       if (queue.length === 0) delete g.turn.extraPhases;
@@ -174,16 +180,19 @@ export function enterStep(g: GameState, step: TurnStep): void {
         delete g.turn.extraCombatOnly[fromEnd];
         if (Object.keys(g.turn.extraCombatOnly).length === 0) delete g.turn.extraCombatOnly;
       }
+      if (kind === "upkeep") g.turn.entretienSeul = true;
+      else delete g.turn.entretienSeul;
       if (kind === "beginning") g.turn.extraBeginning = true;
       else delete g.turn.extraBeginning;
-      log(g, null, kind === "combat" ? "Phase de combat supplémentaire." : kind === "beginning" ? "Phase de début supplémentaire." : "Phase principale supplémentaire.");
+      log(g, null, kind === "combat" ? "Phase de combat supplémentaire." : kind === "upkeep" ? "Étape d'entretien supplémentaire." : kind === "beginning" ? "Phase de début supplémentaire." : "Phase principale supplémentaire.");
     } else if (queue.length === 0 && g.turn.resumeStep === step) {
       delete g.turn.resumeStep;
       delete g.turn.extraBeginning;
+      delete g.turn.entretienSeul;
     }
   }
   if (step === "upkeep") {
-    if (g.turn.step === "upkeep") {
+    if (memePhase) {
       g.turn.extraUpkeeps = Math.max(0, (g.turn.extraUpkeeps ?? 0) - 1);
       log(g, null, "Étape d'entretien supplémentaire.");
     }
@@ -193,6 +202,7 @@ export function enterStep(g: GameState, step: TurnStep): void {
   // 500.11 : une étape ou phase sautée n'a pas lieu ; on passe à la suivante (phases supplémentaires comprises).
   if (step === "draw" && sauteMaintenant(g, activePlayers(g).map((p) => p.id), "draw")) return sauteEtape(g, "draw");
   if (step === "beginCombat" && sauteMaintenant(g, activePlayers(g).map((p) => p.id), "combat")) return sauteEtape(g, "combat");
+  if ((step === "main1" || step === "main2") && sauteMaintenant(g, activePlayers(g).map((p) => p.id), "main")) return sauteEtape(g, "main", step);
   if (step === "beginCombat") g.turn.combats = (g.turn.combats ?? 0) + 1;
   if (step === "endCombat" || step === "main2") delete g.turn.attackOnly;
   g.turn.step = step;

@@ -227,7 +227,8 @@ export function flushTriggers(g: GameState): boolean {
       for (const id of g.turnOrder.flatMap((pid) => g.players[pid]!.zones.graveyard)) {
         const gy = g.cards[id]!;
         const text = g.cardData[gy.cardId]?.oracleText ?? "";
-        if (/from your graveyard to (?:the battlefield|your hand)|if this card is in your graveyard|is in your graveyard or on the battlefield|^recover\b/im.test(text)) sources.push({ card: gy, dataId: gy.cardId, faceIndex: 0, graveyard: true });
+        // Ugin's Binding, Kozilek's Return : « you may exile this card from your graveyard. If you do, … ».
+        if (/from your graveyard to (?:the battlefield|your hand)|\bexile (?:this card|~) from your graveyard|if this card is in your graveyard|is in your graveyard or on the battlefield|^recover\b/im.test(text)) sources.push({ card: gy, dataId: gy.cardId, faceIndex: 0, graveyard: true });
       }
       // Éminence (113.6b) : une capacité qui dit « if ~ is in the command zone » se déclenche aussi depuis cette zone.
       for (const id of g.turnOrder.flatMap((pid) => g.players[pid]!.zones.command)) {

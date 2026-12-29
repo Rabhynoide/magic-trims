@@ -294,6 +294,7 @@ export function emit(g: GameState, event: TriggerEvent): void {
   if (event.type === "playerDamaged" && event.amount > 0 && g.players[event.playerId]) {
     const hit = g.players[event.playerId]!;
     hit.damagedTurn = g.turn.number;
+    if (event.combat) hit.combatSubiTour = g.turn.number;
     const deja = hit.damageTakenThisTurn?.turn === g.turn.number ? hit.damageTakenThisTurn : undefined;
     hit.damageTakenThisTurn = { turn: g.turn.number, total: (deja?.total ?? 0) + event.amount, combat: (deja?.combat ?? 0) + (event.combat ? event.amount : 0) };
   }
@@ -352,6 +353,8 @@ function noteEvenement(g: GameState, event: TriggerEvent): void {
   if (event.type === "blockedBy") {
     const [bloqueur, attaquant] = [g.cards[event.blockerId], g.cards[event.cardId]];
     if (!bloqueur || !attaquant) return;
+    editCardOf(g, bloqueur).bloqueTour = g.turn.number;
+    editCardOf(g, attaquant).bloqueeTour = g.turn.number;
     const decrit = (c: CardInstance): FaitDuTour => ({ k: "bloque", p: c.controllerId, ...descriptionFait(g, c), id: c.instanceId });
     return noteFait(g, { ...decrit(bloqueur), face: decrit(attaquant), combat: g.turn.combats ?? 0 });
   }

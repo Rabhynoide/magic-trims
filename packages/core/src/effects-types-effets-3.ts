@@ -107,7 +107,7 @@ export type EffectPart3 =
   /** Lethal Vapors : « You skip your next turn » (614.10) : ce joueur ne joue pas son prochain tour. */
   | { type: "skipNextTurn"; who: Who; /** Eater of Days : « You skip your next two turns » (1 par défaut) ; Ral Zarek : « their next X turns ». */ tours?: Amount }
   /** Fatigue « Target player skips their next draw step », Blinding Angel (phase de combat), Moment of Silence « … this turn », False Peace « skips all combat phases of their next turn » (500.11, 614.10). */
-  | { type: "sautePhase"; who: Who; quoi: PhaseSautable; quand?: "ceTour" | "prochainTour" }
+  | { type: "sautePhase"; who: Who; quoi: PhaseSautable; quand?: "ceTour" | "prochainTour"; /** Fatespinner : « each instance … this turn ». */ toutes?: true }
   /** Conniver (701.50) : piocher, défausser ; si la carte défaussée n'est pas un terrain, marqueur +1/+1 sur la créature (Raffine's Silencer). */
   | { type: "connive"; /** Conniver N (701.50d) : « connives X, where X is … » (Raffine) ; rien du tout si N vaut 0 (701.50e). */ n?: Amount; on: "self" | "event" | { target: number; /** Change of Plans : « each of X target creatures you control connive » (701.50c). */ each?: boolean } | { all: PermanentFilter } | /** Lethal Scheme : « Each creature that convoked ~ connives » (701.50c, l'une après l'autre). */ "convokers" }
   /** Découvrir N (701.57) : exiler jusqu'à une carte non-terrain de valeur de mana N ou moins, la lancer gratuitement ou la prendre en main (Hit the Mother Lode). `who` : « that player discovers ». */

@@ -7,7 +7,7 @@
 import { staticConditionHolds, skipsDrawStep, staticsOfKind } from "./statics.js";
 import type { GameState, PhaseSautable, PlayerId } from "./types.js";
 
-export const NOM_PHASE: Record<PhaseSautable | "untap", string> = { untap: "étape de dégagement", upkeep: "étape d'entretien", draw: "étape de pioche", combat: "phase de combat" };
+export const NOM_PHASE: Record<PhaseSautable | "untap", string> = { untap: "étape de dégagement", upkeep: "étape d'entretien", draw: "étape de pioche", combat: "phase de combat", main: "phase principale" };
 
 /** Un statique fait-il sauter cette étape à ce joueur (Stasis, Eon Hub : tous les joueurs) ? */
 export function etapeSauteeParStatique(g: GameState, playerId: PlayerId, etape: "untap" | "upkeep"): boolean {
