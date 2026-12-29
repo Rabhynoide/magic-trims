@@ -970,6 +970,19 @@ test("revoir une partie contre des bots depuis l'historique (lecture, pas à pas
   await expect(position).toHaveAttribute("data-etape", "3", { timeout: 10_000 });
   await expect(page.getByTestId("replay-lecture")).toContainText("Lecture");
   await page.screenshot({ path: "e2e-captures/replay.png" });
+  // Le journal se ferme et se rouvre depuis la frise.
+  await expect(page.getByTestId("journal")).toBeVisible();
+  await page.getByTestId("fermer-journal").click();
+  await expect(page.getByTestId("journal")).toHaveCount(0);
+  await page.getByTestId("bouton-journal").click();
+  await expect(page.getByTestId("journal")).toBeVisible();
+  // Échap réduit d'abord le champ de bataille agrandi, sans quitter le replay.
+  const agrandir = page.getByTestId("agrandir").first();
+  await agrandir.click();
+  await expect(agrandir).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Escape");
+  await expect(agrandir).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByTestId("replay")).toBeVisible();
   await page.getByTestId("replay-quitter").click();
   await expect(page.getByTestId("replays-locaux")).toBeVisible();
 });

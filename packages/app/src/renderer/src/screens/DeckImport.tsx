@@ -57,15 +57,22 @@ export function DeckImport(props: { onClose: () => void; onSaved: (deck: SavedDe
 
   return (
     <Modal title="Importer un deck" onClose={props.onClose} wide>
-      <p className="hint">
-        <strong>Archidekt</strong> et <strong>deckstats.net</strong> : colle le lien du deck (il doit être public). Tu pourras le resynchroniser depuis « Modifier ».
-      </p>
-      <p className="hint">
-        <strong>Moxfield</strong> : dans ton deck, <strong>Export</strong> → <strong>Copy for Moxfield</strong>, puis colle la liste ici.
-      </p>
-      <p className="hint">
-        <strong>Autre liste</strong> : une carte par ligne, avec le commandant sous une ligne « Commander ».
-      </p>
+      <div className="import-aide">
+        <div>
+          <h3>Archidekt, deckstats.net</h3>
+          <p>Colle le lien du deck (il doit être public). Tu pourras le resynchroniser depuis « Modifier ».</p>
+        </div>
+        <div>
+          <h3>Moxfield</h3>
+          <p>
+            Dans ton deck, <strong>Export</strong> → <strong>Copy for Moxfield</strong>, puis colle la liste ici.
+          </p>
+        </div>
+        <div>
+          <h3>Autre liste</h3>
+          <p>Une carte par ligne, avec le commandant sous une ligne « Commander ».</p>
+        </div>
+      </div>
       <textarea
         className="deck-text"
         value={text}

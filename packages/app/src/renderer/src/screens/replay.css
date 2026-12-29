@@ -1,0 +1,180 @@
+/* Revoir une partie : la table refaite, avec la barre de lecture en bas et la pile au-dessus du journal. */
+.replay-bar {
+  container-type: inline-size;
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--encre);
+  color: var(--creme);
+}
+.replay-suivi {
+  flex: 1 1 260px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.replay-infos {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  white-space: nowrap;
+  font-size: 13px;
+  color: #93a4a7;
+}
+.replay-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font: 600 18px/1.1 Grenze, Georgia, serif;
+  color: var(--creme);
+}
+.replay-progress {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  accent-color: var(--or);
+}
+.replay-controls,
+.replay-fin {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+.replay-bar .replay-touche,
+.replay-fin button,
+.replay-fin select {
+  min-height: 46px;
+  border: 0;
+  border-radius: 7px;
+  background: #1a282d;
+  color: var(--creme);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.replay-touche {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 62px;
+  padding: 3px 8px;
+  line-height: 1.1;
+}
+.replay-bar kbd {
+  border: 0;
+  padding: 0;
+  color: var(--or);
+  font: 700 11px "Alegreya Sans", sans-serif;
+}
+.replay-fin button,
+.replay-fin select {
+  padding: 0 10px;
+}
+.replay-bar .replay-touche:not(:disabled):hover,
+.replay-fin button:hover,
+.replay-fin select:hover {
+  background: #2c4149;
+}
+.replay-bar .replay-lecture {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 128px;
+  padding: 0 10px 4px;
+  border: 0;
+  border-radius: 10px;
+  background: #f26b2c;
+  color: #1d0c03;
+  box-shadow: inset 0 -5px 0 #b5430f;
+  font: 700 22px/1.05 Grenze, Georgia, serif;
+}
+.replay-bar .replay-lecture kbd {
+  color: inherit;
+}
+.replay-bar button:disabled {
+  filter: saturate(0.2) brightness(0.6);
+}
+/* Barre étroite (petite fenêtre) : l'avancement passe sur sa ligne, les boutons se resserrent. */
+@container (max-width: 1040px) {
+  .replay-suivi {
+    flex-basis: 100%;
+  }
+  .replay-controls {
+    flex: 1;
+  }
+  .replay-controls > button {
+    flex: 1 1 0;
+  }
+  .replay-bar .replay-touche {
+    min-width: 0;
+    padding: 3px 2px;
+  }
+  .replay-bar .replay-lecture {
+    min-width: 92px;
+    flex-grow: 1.6;
+  }
+}
+@container (max-width: 720px) {
+  .replay-controls {
+    flex-basis: 100%;
+  }
+  .replay-fin {
+    margin-left: auto;
+  }
+  .replay-fin > * {
+    min-height: 34px;
+  }
+}
+.replay-warning {
+  flex: none;
+  margin: 0;
+  padding: 4px 12px;
+  border-radius: 8px;
+  background: #5a2420;
+}
+
+/* La pile, les cartes révélées et le plan au-dessus du journal, sans rien couvrir de la table. */
+.replay-pile {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 55%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.replay-pile .center-stack {
+  --stack-card-h: clamp(120px, 18vh, 230px);
+  flex: none;
+}
+.replay-pile .center-stack-box {
+  width: 100%;
+  max-width: 100%;
+  padding: 8px;
+}
+.replay-pile .center-stack-effect,
+.replay-pile .center-stack-caption {
+  max-width: 100%;
+}
+.replay-pile .reveal-panel {
+  --reveal-card-h: clamp(80px, 9.5vh, 112px);
+  flex: none;
+  max-width: 100%;
+  padding: 8px;
+}
+.replay-pile .reveal-cards .card {
+  --card-h: var(--reveal-card-h);
+  --card-w: calc(var(--reveal-card-h) * 63 / 88);
+}

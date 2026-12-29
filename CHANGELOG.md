@@ -5,6 +5,11 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- **Revoir une partie** : l'écran prend le style de la table (barre de lecture en bas, pile au-dessus du journal, journal qui se ferme, agrandissement d'un joueur) (PR 1181).
+- **Correctif** : à cinq joueurs, les champs de bataille n'apparaissaient plus en relecture ni en spectateur ; Échap sur l'écran de fin ne quitte plus le replay (PR 1181).
+- Effets « jusqu'à votre prochain tour » : les durées, les surcoûts, les noms de cartes interdits et les attaques imposées sont joués selon les règles ; 35 cartes Commander de plus sont entièrement gérées (Tax Collector, Conjurer's Ban, Nahiri, the Unforgiving, Kros, Hydro-Man…), 27 233 au total (PR 1180).
+- Correctif : un bonus ou un malus « jusqu'à votre prochain tour » ne s'arrête plus à la fin du tour, et on ne peut plus sauter l'attaque quand une créature doit attaquer un joueur précis (PR 1180).
+- Les petites fenêtres (signaler un bug, jets de dés, éditeur), l’import d’un deck et le détail de ses cartes prennent le style des nouveaux écrans. (PR 1179)
 - **Campagne : nouvel écran du choix du deck de départ** : un volet illustré par deck, avec son style de jeu, ses cartes clés et la liste complète avant de choisir (PR 1176).
 - Écran de fin de partie refait : bandeau Victoire ou Défaite, joueurs avec blessures et élimination, carte de la partie, pièces et Elo en Campagne, « Voir la table » puis « Voir le bilan », et « Quitter » (PR 1176)
 - **Éditeur de deck refait façon Arena** : la recherche est au centre, le deck reste visible à droite avec le commandant illustré, une courbe de mana cliquable et le bouton Enregistrer ; en Campagne, les cartes non possédées sont grisées. Non vérifié à l'écran Windows. (PR 1175)

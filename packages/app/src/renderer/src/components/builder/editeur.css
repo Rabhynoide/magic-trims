@@ -22,16 +22,12 @@
   outline-offset: 2px;
 }
 .ed h2,
-.ed h3,
-.ed .modal h2 {
+.ed h3 {
   margin: 22px 0 10px;
   color: #f3efe6;
   font: 600 25px/1.1 Grenze, Georgia, serif;
   text-transform: none;
   letter-spacing: 0;
-}
-.ed .modal h2 {
-  margin: 0;
 }
 .ed h3 span {
   color: #a9b8ba;
@@ -901,10 +897,7 @@
   resize: none;
 }
 
-/* ---- Fenêtres de l'éditeur ---- */
-.ed .modal {
-  background: #1a282d;
-}
+/* ---- Fenêtres de l'éditeur (cadre commun : components/fenetres.css) ---- */
 .builder-print {
   display: flex;
   flex-direction: column;

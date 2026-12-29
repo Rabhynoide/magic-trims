@@ -1,0 +1,239 @@
+/*
+ * Cadre commun des fenêtres (`Modal`) et jets de dés, dans le style des écrans « façon Arena ».
+ * Les fenêtres qui montrent le tableau des decks gardent leur typographie : la hauteur de ses lignes ne change jamais.
+ */
+.modal {
+  --bg: #0c1518;
+  --bg-elevated: #1a282d;
+  --bg-sunken: #0c1518;
+  --border: #45595f;
+  --text: #f3efe6;
+  --text-dim: #a9b8ba;
+  --accent: #f0c05a;
+  --accent-strong: #f7d188;
+  --radius: 10px;
+  overflow: hidden;
+  border: 0;
+  color: #f3efe6;
+  box-shadow: inset 0 0 0 1px #45595f, 0 24px 60px rgb(0 0 0 / 0.55);
+}
+.modal-backdrop {
+  background: rgb(5 10 12 / 0.68);
+}
+div.modal .modal-header {
+  gap: 12px;
+  padding: 8px 10px 8px 22px;
+  border: 0;
+  background: #0a1215;
+}
+div.modal .modal-header h2 {
+  margin: 0;
+  color: #f3efe6;
+  font: 600 27px/1.1 Grenze, Georgia, serif;
+  text-transform: none;
+  letter-spacing: 0;
+}
+div.modal .modal-header .icon-button {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 6px;
+  color: #c3cecf;
+  font-size: 28px;
+}
+div.modal .modal-header .icon-button:hover {
+  background: #2c4149;
+  color: #fff;
+}
+div.modal .modal-body {
+  min-height: 0;
+  padding: 16px 22px 20px;
+}
+.modal button:focus-visible,
+.modal input:focus-visible,
+.modal select:focus-visible,
+.modal textarea:focus-visible {
+  outline: 3px solid #f0c05a;
+  outline-offset: 2px;
+}
+
+/* ---- Contenu (hors tableau des decks) ---- */
+.modal:not(:has(.deck-table)) {
+  font: 16px/1.35 "Alegreya Sans", "Segoe UI", sans-serif;
+}
+.modal:not(:has(.deck-table)) .modal-body h3 {
+  margin: 18px 0 8px;
+  color: #f3efe6;
+  font: 600 22px/1.15 Grenze, Georgia, serif;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.modal:not(:has(.deck-table)) .hint {
+  font-size: 15.5px;
+}
+.modal:not(:has(.deck-table)) .modal-body button:not(.link, .deck-tab, .builder-print, .card) {
+  min-height: 42px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 6px;
+  background: rgb(9 16 19 / 0.6);
+  box-shadow: inset 0 0 0 1px #6d8085;
+  font-weight: 700;
+}
+.modal:not(:has(.deck-table)) .modal-body button:not(.link, .deck-tab, .builder-print, .card):hover:not(:disabled) {
+  background: #2c4149;
+}
+.modal:not(:has(.deck-table)) .modal-body button.primary:not(.link) {
+  padding: 0 22px 4px;
+  background: #f26b2c;
+  color: #1d0c03;
+  font: 700 21px/1 Grenze, Georgia, serif;
+  box-shadow: inset 0 -4px 0 #b5430f;
+}
+.modal:not(:has(.deck-table)) .modal-body button.primary:not(.link):hover:not(:disabled) {
+  background: #ff7d40;
+}
+.modal:not(:has(.deck-table)) .modal-body input:not([type="checkbox"], [type="radio"]),
+.modal:not(:has(.deck-table)) .modal-body select {
+  min-height: 42px;
+  padding: 0 12px;
+}
+.modal:not(:has(.deck-table)) .modal-body textarea {
+  padding: 10px 12px;
+}
+.modal input[type="checkbox"],
+.modal input[type="radio"] {
+  width: 18px;
+  height: 18px;
+  accent-color: #f26b2c;
+}
+.modal .issue {
+  border-radius: 6px;
+}
+
+/* ---- Import d'un deck ---- */
+.import-aide {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.import-aide > div {
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: #0c1518;
+}
+.modal:not(:has(.deck-table)) .import-aide h3 {
+  margin: 0 0 4px;
+  color: #f0c05a;
+  font-size: 19px;
+}
+.import-aide p {
+  margin: 0;
+  color: #c3cecf;
+  font-size: 15px;
+}
+.modal .import-result {
+  margin-top: 16px;
+  padding-top: 12px;
+}
+.modal .import-missing {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.modal .import-missing li {
+  padding: 7px 12px;
+  border-radius: 6px;
+}
+.modal .import-missing li:nth-child(odd) {
+  background: #0c1518;
+}
+
+/* ---- Détail des cartes d'un deck ---- */
+.modal:has(.deck-cards) {
+  width: min(1180px, 94vw);
+  height: 88vh;
+}
+.modal .deck-cards-views {
+  gap: 4px;
+  border-bottom: 1px solid #2c4149;
+}
+.modal .deck-cards-views .deck-tab {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-bottom: 4px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: #c3cecf;
+  font-size: 18px;
+  font-weight: 700;
+}
+.modal .deck-cards-views .deck-tab.active {
+  border-bottom-color: #f26b2c;
+  color: #f3efe6;
+}
+.modal:not(:has(.deck-table)) .deck-cards-bar {
+  font-size: 16px;
+}
+.modal .deck-cards-bar label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.modal:not(:has(.deck-table)) .deck-cards-section h3 {
+  margin-top: 16px;
+}
+
+/* ---- Fenêtres de l'éditeur et machinations ---- */
+.modal .builder-basics label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #0c1518;
+  font-size: 20px;
+}
+.modal .builder-print.current {
+  box-shadow: 0 0 0 2px #f0c05a;
+}
+.modal .scheme-list {
+  border-color: #45595f;
+  border-radius: 8px;
+  background: #0c1518;
+}
+
+/* ---- Jets de dés et pile ou face ---- */
+.die-roll {
+  --bg-elevated: #1a282d;
+  --text: #f3efe6;
+  --accent: #f0c05a;
+  font-family: Grenze, Georgia, serif;
+}
+.die-roll-total {
+  font-size: 22px;
+}
+
+/* Une case à cocher posée dans une rangée ne s'étire pas comme un champ. */
+.modal .row input[type="checkbox"] {
+  flex: none;
+  min-width: 0;
+}
+
+/* Signaler un bug : les boutons d'envoi restent visibles quand la fenêtre est petite. */
+.modal .bug-report-actions {
+  position: sticky;
+  bottom: -20px;
+  flex-wrap: wrap;
+  margin: 0 0 -20px;
+  padding: 10px 0 20px;
+  background: #1a282d;
+}
+@media (max-height: 760px) {
+  .modal .bug-report textarea {
+    height: 62px;
+  }
+}
