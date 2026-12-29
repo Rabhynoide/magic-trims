@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Les jetons « qui attaquent » (Brimaz, Parhelion II, Sigiled Sword of Valeron, Inquisitorial Rosette) arrivent bien en attaquant, avec leur vigilance (PR 1190).
+- Des phrases oubliées sont maintenant appliquées : célérité des diables de Burn Down the House et des rats de Song of Totentanz, destruction de White Sun's Twilight, transformation de Kuja, jetons de Rukh Egg, Transluminant et Giant Caterpillar créés à l'étape de fin, Dalek de Davros seulement si un adversaire a perdu 3 points de vie, bonus d'Anax, d'Ogre Chitterlord et d'Alien Invasion (PR 1190).
 - Fiabilité des mises à jour : les tests automatiques tournent en trois parties, une nouvelle version n’est plus bloquée par leur durée (PR 1189).
 - 117 cartes de plus gérées par le moteur, surtout celles qui visent « jusqu'à N cibles » : l'effet s'applique à chaque cible choisie, avec ses suites et ses conditions (27 753 cartes Commander gérées, PR 1188).
 - Correctifs : Hazardroot Herbalist donne bien le contact mortel à un jeton ; un marqueur de mot-clé posé après une perte de capacités donne son mot-clé (613.7c).
