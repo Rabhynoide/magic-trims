@@ -144,6 +144,8 @@ function lireCondition(c: Lecture, phrase: string, lire: (texte: string) => Lu |
   const remplace = /\binstead\b/i.test(m[5]!);
   const corps = m[5]!.replace(/^instead,? | instead$| instead(?= until )/i, "").trim();
   if (/\binstead\b/i.test(corps)) return false;
+  // Ether Well : « you may … instead » : refusé, la phrase d'avant a lieu (`ephemeres-et-rituels.ts`).
+  if (remplace && /^you may\b/i.test(corps)) return false;
   const rang = result.targets.length - 1;
   const derniere = result.targets[rang];
   if (m[4] && rang < 0) return false;

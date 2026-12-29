@@ -306,7 +306,7 @@ export interface PermanentFilter {
   /** `attackingOrBlocking` : « target attacking or blocking creature » (Eiganjo, Seat of the Empire). */
   /** Templar Knight : « untapped attacking creatures » : dégagé, en plus de `state`. */
   degage?: true;
-  state?: "attacking" | "blocking" | "attackingOrBlocking" | "tapped" | "untapped" | "unblocked" | "blocked";
+  state?: "attacking" | "blocking" | "attackingOrBlocking" | "tapped" | "untapped" | "unblocked" | "blocked" | /** Alarum, Ruthless Instincts : « nonattacking creature ». */ "notAttacking";
   /** « with total power and toughness 5 or less » (Cut Down). */
   maxTotalPT?: number;
   /** Un sous-type (« Enchant Forest »). */
@@ -383,6 +383,8 @@ export interface PermanentFilter {
   modified?: boolean;
   /** « that was dealt damage this turn » (Fatal Blow, Stingblade Assassin) : a reçu des blessures ce tour (`CardInstance.lastDamagedTurn`). */
   damagedThisTurn?: boolean;
+  /** Avenging Arrow, Restore the Peace : « that dealt damage this turn » : ce permanent a infligé des blessures ce tour, à n'importe quoi. */
+  aBlesseCeTour?: true;
   /** Admiral Beckett Brass : « controlled by a player who was dealt combat damage by three or more Pirates this turn » (`PlayerState.combatDamagedBy`). */
   controllerCombatDamagedBy?: { subtype: string; min: number };
   /** Joyful Stormsculptor : « each battle they protect » : une bataille dont le protecteur est un adversaire (310.8). */
@@ -520,6 +522,14 @@ export interface SpellFilter {
   named?: string;
   /** Mindreaver : « spell with the same name as a card exiled with ~ » (607.2a). */
   nomExile?: true;
+  /** Nullify, Hisoka's Defiance : « creature or Aura spell », « Spirit or Arcane spell » : au moins un de ces sous-types (ou un des `types`, s'il y en a). */
+  sousTypes?: string[];
+  /** Ertai's Trickery : « if it was kicked » : un coût de kick a été payé (702.33d). */
+  kicke?: true;
+  /** Faerie Trickery : « non-Faerie spell ». */
+  sansSousType?: string;
+  /** Intervene, Outwit, Hindering Light : « spell that targets a creature / a player / you or a permanent you control » : au moins une de ses cibles répond (115.9c). */
+  vise?: { joueur?: true; toi?: true; permanent?: PermanentFilter };
 }
 
 /** Seuil variable d'un filtre : caractéristique, comparaison, quantité (`PermanentFilter.threshold`). */

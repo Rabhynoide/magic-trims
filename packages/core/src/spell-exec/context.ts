@@ -4,7 +4,7 @@ import { playerCounterAmount } from "../counters.js";
 // Contexte partagé par les familles d'effets : tout ce que `applySpellEffects` calcule avant de parcourir les effets.
 import { blockedBy, blockersOf, creatureStats, hasKeyword, isCreature, objectInfo, type ObjectInfo } from "../combat.js";
 import { V } from "../reducer-variables.js";
-import { rangsDepuis, type Effect, type PermanentFilter, type SpellEffects, type Target, type ThisWay, type TokenSpec, type Who, matchesCardInHand, matchesPermanent, resolveAmount, resoudreTypes, typeLineMatches, withThresholdBounds } from "../effects.js";
+import { rangsDepuis, type Effect, type PermanentFilter, type SpellEffects, type Target, type ThisWay, type TokenSpec, type Who, cibleRepond, matchesCardInHand, matchesPermanent, resolveAmount, resoudreTypes, typeLineMatches, withThresholdBounds } from "../effects.js";
 import { type Duration } from "../effects-types.js";
 import { symbolesDepenses, isManaType } from "../mana.js";
 import { copiable, attackDefender, defendingPlayerOf, cardName, villainChoosers, currentTypeLine, emit, emitEnters, grantKeywords, log, moveCardTo, newInstance, opponentsOf, playersWithMoreLands, replaceDestruction, tokenCount, tokenReplacement, registerTokenData } from "../reducer.js";
@@ -209,6 +209,8 @@ export interface DebutCibles {
   stats: (ReturnType<typeof creatureStats> | undefined)[];
   /** Contrôleur (« its controller » après « destroy target creature ») et propriétaire. */
   controleurs: (PlayerId | undefined)[];
+  /** Ce que répondaient les cibles aux descriptions de l'effet (`EtatDeCible`), par description et numéro de cible. */
+  etats?: Record<string, boolean>;
   proprietaires: (PlayerId | undefined)[];
   /** « that creature wasn't dealt damage this turn » : le permanent visé a déjà reçu des blessures ce tour (absent : cible illégale ou qui n'est pas une carte). */
   blessees: (boolean | undefined)[];
@@ -569,6 +571,8 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
   // 608.2h : les valeurs des cibles au début de la résolution, gardées si elle est interrompue par un choix.
   const debut = source.pause && repris ? source.pause.debut : debutDesCibles(g, targets, legal);
   if (!debut.copiables && effects.some((e) => e.type === "copiesDeMoitie")) debut.copiables = targets.map((t, i) => (legal[i] && t.kind === "card" && g.cards[t.id]?.zone === "battlefield" ? copiable(g, g.cards[t.id]!) : undefined));
+  // « If it was attacking, … » : ce que les cibles sont maintenant, avant le premier effet (608.2h).
+  debut.etats ??= Object.fromEntries(effects.flatMap((e) => (e.ifTargetIs?.etat && legal[e.ifTargetIs.target] ? [[JSON.stringify(e.ifTargetIs.etat) + e.ifTargetIs.target, cibleRepond(g, e.ifTargetIs.etat, targets[e.ifTargetIs.target]!, caster.id, source.instanceId)]] : [])));
   const { infos: infosAtStart, valeurs: manaValueAtStart, lignes: typeLinesAtStart, stats: statsAtStart, controleurs: controllers } = debut;
   const controlledMatching = (filter: PermanentFilter) => caster.zones.battlefield.map((id) => g.cards[id]!).filter((c) => matchesPermanent(g, c, resoudreTypes(g, { ...filter, controller: "you" }, source, targets), caster.id)).map((c) => editCard(g, c.instanceId));
   // La source de la capacité (« ~ ») : modifiable d'emblée (copie à l'écriture), la résolution y écrit souvent (marqueurs, monstruosité…).
@@ -677,6 +681,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
     }
     if ("votants" in who) return [...(who.toi ? [caster] : []), ...votantsDe(who.votants)];
     if ("sansControle" in who) return apnap(opponentsOf(g, caster.id).filter((p) => !p.hasConceded && !p.zones.battlefield.some((id) => matchesPermanent(g, g.cards[id]!, who.sansControle, p.id))));
+    if ("quiControle" in who) return apnap(g.turnOrder.map((id) => g.players[id]!).filter((p) => !p.hasConceded && p.zones.battlefield.some((id) => matchesPermanent(g, g.cards[id]!, who.quiControle, p.id))));
     if ("sansVote" in who) return apnap(g.turnOrder.map((id) => g.players[id]!).filter((p) => !p.hasConceded && !(state.votes?.[p.id] ?? 0)));
     if ("villain" in who) return villainChoosers(g, source, who);
     if ("opponentsExcept" in who) {

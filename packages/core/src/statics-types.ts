@@ -1407,7 +1407,7 @@ export type StaticCondition =
   /** « you've cast another spell this turn », « another green spell » (Illusory Angel, Talara's Battalion) : un autre sort lancé ce tour par ce joueur (de cette couleur). */
   | { kind: "castOther"; color?: string }
   /** « if it targets a tapped creature » (Fate of the Sun-Cryst) : une des cibles choisies en lançant le sort correspond au filtre. */
-  | { kind: "targets"; filter: PermanentFilter }
+  | { kind: "targets"; filter?: PermanentFilter; /** Ce que `filter` ne dit pas : un sort, une carte de cimetière, un de plusieurs états. */ etat?: import("./effects-types-condition.js").EtatDeCible }
   /** Verge Rangers : « an opponent controls more lands than you » (un adversaire suffit). */
   | { kind: "opponentControlsMore"; filter: PermFilter; /** Isolated Watchtower : « at least two more lands than you » (écart minimal ; 1 par défaut). */ by?: number }
   /** Beza, the Bounding Spring : « an opponent has more life than you », « an opponent has more cards in hand than you » (un adversaire suffit). */

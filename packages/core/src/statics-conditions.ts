@@ -6,6 +6,9 @@ import { areTeammates, teamOf, isActivePlayer } from "./modes.js";
 import { NUMBER_WORDS } from "./text.js";
 import { colorsOf, creatureStats, isCreature } from "./combat.js";
 import { basePT } from "./layers.js";
+import type { EtatDeCible } from "./effects-types-condition.js";
+import { cibleRepond, parseSpellFilter } from "./effects-match.js";
+import { parseGraveyardTarget } from "./effects-types-filtres.js";
 import type { CardInstance, GameState, PlayerId } from "./types.js";
 import { type CountSpec, type StaticCondition, matchesPermanent, parsePermanentFilter } from "./statics-types.js";
 import { COLOR_WORDS, parseCount, parsePermanentSubject } from "./statics-filtres.js";
@@ -194,6 +197,9 @@ function lireCondition(text: string): StaticCondition | null {
   if ((m = /^it targets an? (.+)$/i.exec(t))) {
     const filter = parsePermanentFilter(m[1]!);
     if (filter) return { kind: "targets", filter };
+    // Uncharted Voyage, Mystical Dispute, Revoke Demise : « an attacking or tapped creature », « a blue spell », « a creature card with mana value 3 or less ».
+    const etat = descriptionDeCible(m[1]!);
+    if (etat) return { kind: "targets", etat };
   }
   if (/^you control a permanent of each color$/i.test(t)) return { kind: "controlsEachColor" };
   if (/^you(?:'re| are) the monarch$/i.test(t)) return { kind: "designation", which: "monarch" };
@@ -511,7 +517,8 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
       return history?.turn === g.turn.number && sansLeSortDeLaSource(history.spells, source).some((r) => !cond.color || r.colors.includes(cond.color));
     }
     case "targets":
-      return !!castTargets?.some((t) => t.kind === "card" && !!g.cards[t.id] && matchesPermanent(g, g.cards[t.id]!, cond.filter, source.controllerId));
+      if (cond.etat) return !!castTargets?.some((t) => cibleRepond(g, cond.etat!, t, source.controllerId, source.instanceId));
+      return !!castTargets?.some((t) => t.kind === "card" && !!g.cards[t.id] && !!cond.filter && matchesPermanent(g, g.cards[t.id]!, cond.filter, source.controllerId));
     case "selfCounters": {
       const held = cond.counter === "*" ? Object.values(source.counters).reduce((a, n) => a + (n ?? 0), 0) : (source.counters[cond.counter] ?? 0);
       if (cond.parity) return held % 2 === (cond.parity === "odd" ? 1 : 0);
@@ -628,4 +635,22 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
       }
     }
   }
+}
+
+/** Ce que « it targets a … » décrit, quand ce n'est pas un simple permanent : un sort, une carte de cimetière, ou un permanent dans un de deux états. */
+function descriptionDeCible(texte: string): EtatDeCible | null {
+  let m: RegExpExecArray | null;
+  if ((m = /^(?:(.+) )?spell$/i.exec(texte))) {
+    const spell = m[1] ? parseSpellFilter(m[1]) : { types: [], notTypes: [] };
+    return spell && { spell };
+  }
+  if (/ card(?: with .+)?$/i.test(texte)) {
+    const graveyard = parseGraveyardTarget(`target ${texte} from a graveyard`);
+    return graveyard && { graveyard };
+  }
+  if ((m = /^(attacking|blocking|tapped|untapped) or (attacking|blocking|tapped|untapped) (.+)$/i.exec(texte))) {
+    const ou = [m[1]!, m[2]!].map((etat) => parsePermanentFilter(`${etat} ${m![3]!}`));
+    return ou.every((f) => !!f) ? { ou: ou.map((permanent) => ({ permanent: permanent! })) } : null;
+  }
+  return null;
 }

@@ -1064,6 +1064,17 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
           log(g, null, `${name} est exilé(e) ${depuisCimetiere ? "du cimetière" : "de la main"} de ${g.players[c.ownerId]!.name} (${sourceName}).`);
           continue;
         }
+        if (effect.vers !== undefined) {
+          const proprio = g.players[c.ownerId]!;
+          moveCardTo(g, id, "library", "top");
+          if (effect.vers === "melange") shuffleLibrary(g, proprio);
+          else if (typeof effect.vers === "number") {
+            const [dessus, ...reste] = proprio.zones.library;
+            proprio.zones.library = [...reste.slice(0, effect.vers - 1), dessus!, ...reste.slice(effect.vers - 1)];
+          }
+          log(g, null, `${name} va ${effect.vers === "melange" ? "dans" : "sur"} la bibliothèque de ${proprio.name}${typeof effect.vers === "number" ? ` (${effect.vers}e carte depuis le dessus)` : ""}.`);
+          continue;
+        }
         discardCard(g, id);
         log(g, null, `${g.players[c.ownerId]!.name} défausse ${name}.`);
       }
@@ -1525,7 +1536,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         if (mine.length === 0) continue;
         const where = new Map<string, "top" | "bottom">();
         for (const id of mine) {
-          const choice = askReplacementChoice(pid, `${sourceName} : ${cardName(g, g.cards[id]!)} va sur le dessus ou sous la bibliothèque ?`, [{ id: "top", label: "Dessus de la bibliothèque" }, { id: "bottom", label: "Dessous de la bibliothèque" }], "bottom");
+          const choice = askReplacementChoice(pid, `${sourceName} : ${cardName(g, g.cards[id]!)} va ${effect.deuxieme ? "en deuxième depuis le dessus" : "sur le dessus"} ou sous la bibliothèque ?`, [{ id: "top", label: effect.deuxieme ? "Deuxième depuis le dessus" : "Dessus de la bibliothèque" }, { id: "bottom", label: "Dessous de la bibliothèque" }], "bottom");
           where.set(id, choice === "top" ? "top" : "bottom");
         }
         for (const position of ["top", "bottom"] as const) {
@@ -1536,7 +1547,12 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
             const c = g.cards[pick]!;
             const name = cardName(g, c);
             moveCardTo(g, pick, "library", position);
-            log(g, null, `${name} est mis${position === "top" ? " au-dessus" : " au-dessous"} de la bibliothèque de ${g.players[pid]!.name}.`);
+            // Lost Days : sous la carte du dessus (seule carte : elle est au-dessus).
+            if (effect.deuxieme && position === "top" && g.cards[pick]?.zone === "library") {
+              const biblio = g.players[pid]!.zones.library;
+              if (biblio.length > 1) g.players[pid]!.zones.library = [biblio[1]!, biblio[0]!, ...biblio.slice(2)];
+            }
+            log(g, null, `${name} est mis${position === "top" ? (effect.deuxieme ? " en deuxième position" : " au-dessus") : " au-dessous"} de la bibliothèque de ${g.players[pid]!.name}.`);
             rest = rest.filter((id) => id !== pick);
           }
         }

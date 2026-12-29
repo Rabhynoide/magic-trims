@@ -1,3 +1,4 @@
+import type { EtatDeCible } from "./effects-types-condition.js";
 import { lireFormeEnPlus } from "./forme-en-plus.js";
 import { symbolesDepenses } from "./mana.js";
 import { RE_CHANGELIN } from "./motifs-phrases.js";
@@ -24,6 +25,11 @@ import { RE_EPHEMERE_RITUEL, RE_CREATURE_KINDRED, RE_ARTEFACT_LEGENDAIRE_SAGA } 
 
 export function parseSpellFilter(text: string): SpellFilter | null {
   const filter: SpellFilter = { types: [], notTypes: [] };
+  // Hisoka's Defiance, Nullify, Faerie Trickery.
+  const sousTypes = /^(?:(creature|artifact|enchantment|instant|sorcery) or )?((?:Aura|Equipment|Vehicle|Spirit|Arcane|Lesson|Saga)(?: or (?:Aura|Equipment|Vehicle|Spirit|Arcane|Lesson|Saga))*)$/.exec(text);
+  if (sousTypes) return { ...filter, types: sousTypes[1] ? [sousTypes[1]] : [], sousTypes: sousTypes[2]!.split(" or ") };
+  const sans = /^non-([A-Z][a-z]+)$/.exec(text);
+  if (sans) return { ...filter, sansSousType: sans[1]! };
   const mots = text.toLowerCase().replace(/,? or /g, ",").split(/,\s*/).filter(Boolean);
   // Red Elemental Blast : « blue », « red or green » (des couleurs seules) ; Guttural Response : « blue instant », « red instant or sorcery » (la couleur vaut pour toute la liste).
   if (mots.length > 0 && mots.every((w) => COLORS[w])) return { ...filter, colors: mots.map((w) => COLORS[w]!) };
@@ -66,6 +72,8 @@ export function spellLabel(f: SpellFilter): string {
   let label = "sort";
   if (f.types.length === 0 && f.notTypes.length === 2 && f.notTypes.includes("instant") && f.notTypes.includes("sorcery")) return `sort de permanent${couleurs}`;
   if (f.types.length > 0) label += ` ${f.types.map((t) => labels[t]).join(" ou ")}`;
+  if (f.sousTypes) label += `${f.types.length > 0 ? " ou" : ""} ${f.sousTypes.join(" ou ")}`;
+  if (f.sansSousType) label += ` non-${f.sansSousType}`;
   if (f.notTypes.length > 0) label += ` non-${f.notTypes.map((t) => t).join(", non-")}`;
   return label + couleurs;
 }
@@ -165,6 +173,7 @@ export function permanentMatches(facts: PermanentFacts, filter: PermanentFilter,
   if (filter.state === "tapped" && !facts.tapped) return false;
   if ((filter.state === "untapped" || filter.degage) && facts.tapped) return false;
   if (filter.state === "attacking" && !facts.attacking) return false;
+  if (filter.state === "notAttacking" && facts.attacking) return false;
   if (filter.state === "unblocked" && !facts.unblocked) return false;
   if (filter.state === "blocked" && !facts.blocked) return false;
   if (filter.state === "blocking" && !facts.blocking) return false;
@@ -214,6 +223,11 @@ export function permanentMatches(facts: PermanentFacts, filter: PermanentFilter,
 }
 
 export function spellMatches(typeLine: string, filter: SpellFilter): boolean {
+  if (filter.sousTypes) {
+    // « Creature or Aura spell » : un des types ou un des sous-types.
+    if (filter.sousTypes.some((t) => new RegExp(`\\b${t}\\b`).test(typeLine))) return true;
+    if (filter.types.length === 0) return false;
+  }
   return hasTypes(typeLine, filter.types, filter.notTypes) && (!filter.legendary || /\bLegendary\b/.test(typeLine));
 }
 
@@ -382,6 +396,7 @@ function matchesPermanentIn(g: GameState, card: CardInstance, filter: PermanentF
   if (filter.nomSansJeton && g.players[casterId]!.zones.battlefield.some((id) => g.cards[id]!.isToken && nom(card, st) !== undefined && nom(g.cards[id]!, stateOf(g, g.cards[id]!)) === nom(card, st))) return false;
   if (filter.faceDown !== undefined && !!card.faceDown !== filter.faceDown) return false;
   if (filter.damagedThisTurn && card.lastDamagedTurn !== g.turn.number) return false;
+  if (filter.aBlesseCeTour && !(card.damageDealtTurn?.turn === g.turn.number && card.damageDealtTurn.moves === (card.moves ?? 0) && card.damageDealtTurn.amount > 0)) return false;
   if (filter.controllerCombatDamagedBy) {
     const hurt = g.players[card.controllerId]?.combatDamagedBy;
     const want = filter.controllerCombatDamagedBy;
@@ -788,6 +803,12 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
     }
     if (spec.spell.opponentControls && card.controllerId === casterId) return false;
     if (spec.spell.pasLance && !card.spellCopy) return false;
+    if (spec.spell.sansSousType && typeLineHasCreatureType(faceData(g, card).typeLine, faceData(g, card).data?.oracleText ?? "", spec.spell.sansSousType)) return false;
+    if (spec.spell.kicke && !card.kicked) return false;
+    if (spec.spell.vise) {
+      const { joueur, toi, permanent } = spec.spell.vise;
+      if (!card.targets?.some((v) => (v.kind === "player" ? !!joueur || (!!toi && v.id === casterId) : !!permanent && g.cards[v.id]?.zone === "battlefield" && matchesPermanent(g, g.cards[v.id]!, permanent, casterId)))) return false;
+    }
     if (spec.spell.fromGraveyard && !card.castFromGraveyard) return false;
     if (spec.spell.pasDeLaMain && card.castFromHand) return false;
     if (spec.spell.nomExile) {
@@ -1159,4 +1180,11 @@ installFilterHooks({ lireCouts: (text) => lireCouts(text, undefined, -1), parseS
 /** 107.1a : la moitié d'un nombre, arrondie comme le texte le dit (sans arrondi demandé : le nombre lui-même). */
 export function halve(n: number, half: "down" | "up" | undefined): number {
   return half === "down" ? Math.floor(n / 2) : half === "up" ? Math.ceil(n / 2) : n;
+}
+
+/** La cible répond-elle à cette description en ce moment ? (Déjà légale : les protections contre le ciblage ne comptent plus.) */
+export function cibleRepond(g: GameState, etat: EtatDeCible, t: Target, casterId: string, sourceId: string): boolean {
+  const la = t.kind === "card" ? g.cards[t.id] : undefined;
+  if (!la) return false;
+  return (etat.ou ?? [etat]).some((d) => (la.zone === "battlefield" ? !!d.permanent && matchesPermanent(g, la, d.permanent.manaValueX ? { ...d.permanent, manaValueX: undefined, [d.permanent.manaValueX === "max" ? "maxManaValue" : "minManaValue"]: g.cards[sourceId]?.xValue ?? 0 } : d.permanent, casterId) : isLegalTarget(g, { label: "", choice: true, ...d }, t, casterId, sourceId)));
 }
