@@ -129,16 +129,24 @@ function redire(corps: string, avant: Effect[]): Effect[] | null {
   return null;
 }
 
+const TYPES_DE_CARTE = new Set(["creature", "artifact", "enchantment", "planeswalker", "land"]);
+
 /** « If that land is a Mountain, … », « If that creature is black or red, … instead ». */
 function lireCondition(c: Lecture, phrase: string, lire: (texte: string) => Lu | null, avant: () => Effect[]): boolean {
   const { result } = c;
-  const m = new RegExp(`^(?:then )?if (that (?:creature|permanent|land)|it|enchanted creature)(?: is|'s) (?:(${LISTE})|an? (Plains|Island|Swamp|Mountain|Forest|Desert)), (.+)$`, "i").exec(phrase);
+  const m = new RegExp(`^(?:then )?if (that (?:creature|permanent|land)|it|enchanted creature)(?: is|'s) (?:(${LISTE})|an? (Plains|Island|Swamp|Mountain|Forest|Desert)|(an? [A-Z][a-z]+(?:(?:, [A-Z][a-z]+)*,? or [A-Z][a-z]+)?)), (.+)$`, "i").exec(phrase);
   if (!m) return false;
-  const remplace = /\binstead\b/i.test(m[4]!);
-  const corps = m[4]!.replace(/^instead,? | instead$| instead(?= until )/i, "").trim();
+  // Purifying Dragon, Turtle Van : « If that creature is a Zombie », « … is a Mutant, Ninja, or Turtle » : un type de créature de la dernière cible.
+  const sousTypes = m[4]?.replace(/^an? /i, "").split(/,? or |, /);
+  // Topple the Statue, Shields Up! : « If it's an artifact / a creature » : un type de carte. Un autre mot en minuscules (« a token ») n'est pas lu.
+  if (sousTypes?.some((s) => !/^[A-Z]/.test(s) && !TYPES_DE_CARTE.has(s))) return false;
+  const deType = (s: string): PermanentFilter => (TYPES_DE_CARTE.has(s) ? { types: [s as PermanentFilter["types"][number]], notTypes: [] } : { types: [], notTypes: [], subtype: s });
+  const remplace = /\binstead\b/i.test(m[5]!);
+  const corps = m[5]!.replace(/^instead,? | instead$| instead(?= until )/i, "").trim();
   if (/\binstead\b/i.test(corps)) return false;
   const rang = result.targets.length - 1;
   const derniere = result.targets[rang];
+  if (m[4] && rang < 0) return false;
   const surEvenement = !!m[3] || (rang < 0 && /^that/i.test(m[1]!));
   // « If that creature is red, … » : la dernière cible, si c'est un permanent seul.
   if (!surEvenement && (rang < 0 || !derniere!.permanent || derniere!.anyNumber || derniere!.perOpponent || /^enchanted/i.test(m[1]!))) return false;
@@ -147,7 +155,12 @@ function lireCondition(c: Lecture, phrase: string, lire: (texte: string) => Lu |
   const cond = (not: boolean): { ifEventEst?: Effect["ifEventEst"]; ifTargetIs?: Effect["ifTargetIs"] } =>
     surEvenement
       ? { ifEventEst: { ...(m[3] ? { sousType: m[3] } : { couleurs: couleursDe(m[2]!) }), ...(not ? { not: true as const } : {}) } }
-      : { ifTargetIs: { target: rang, filtre: { types: [], notTypes: [], colors: couleursDe(m[2]!) }, ...(not ? { not: true } : {}) } };
+      : { ifTargetIs: { target: rang, filtre: sousTypes ? (sousTypes.length === 1 ? deType(sousTypes[0]!) : { types: [], notTypes: [], anyOf: sousTypes.map(deType) }) : { types: [], notTypes: [], colors: couleursDe(m[2]!) }, ...(not ? { not: true } : {}) } };
+  // « double the number of +1/+1 counters on it » : sur la cible, dit en toutes lettres.
+  if (sousTypes && /^double the number of (\S+) counters on it$/i.test(corps) && !remplace) {
+    result.effects.push({ type: "doubleCounters", target: rang, single: true, kind: /of (\S+) counters/i.exec(corps)![1]!, ...cond(false) } as Effect);
+    return true;
+  }
   const precedents = avant();
   if (remplace && (precedents.length === 0 || precedents.some((e) => e.ifTargetIs || e.ifEventEst))) return false;
   const redits = remplace ? redire(corps, precedents) : null;

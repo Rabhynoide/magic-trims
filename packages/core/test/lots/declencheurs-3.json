@@ -1,7 +1,7 @@
 {
  "lot": "declencheurs-3",
  "titre": "Déclencheurs, lot 3",
- "moteur": 317,
+ "moteur": 318,
  "cartes": [
   {
    "carte": {
@@ -54,7 +54,8 @@
          {
           "type": "damage",
           "target": 0,
-          "amount": 4
+          "amount": 4,
+          "fromEvent": true
          }
         ],
         "unknown": []

@@ -29,7 +29,7 @@ function namesToTilde(oracleText: string, cardName: string): string {
   const shortOf = !cardName.includes(",") && !cardName.includes("//") ? /^([A-ZÀ-Þ][A-Za-zÀ-ÿ'-]{2,}(?: [A-Z][A-Za-zÀ-ÿ'-]+)?) of (?:the )?[A-Z]/.exec(cardName)?.[1] : undefined;
   // « Garruk Relentless » s'appelle « Garruk » dans son texte (planeswalkers à deux mots) : le premier mot, comme le nom court avant « of ».
   const front = cardName.split(" // ")[0]!;
-  const shortTwo = !front.includes(",") ? /^([A-ZÀ-Þ][a-zß-ÿ'-]{2,}) [A-ZÀ-Þ][a-zß-ÿ'-]+$/.exec(front)?.[1] : undefined;
+  const shortTwo = !front.includes(",") ? /^([A-ZÀ-Þ][a-zß-ÿ'-]{2,}) [A-ZÀ-Þ][a-zß-ÿ'-]+(?:-[A-Z][a-z]+)?$/.exec(front)?.[1] : undefined;
   // « Lieutenant Hikaru Sulu » s'appelle « Lieutenant Sulu » dans son texte : le titre et le nom de famille, sans le prénom.
   const titre = /^((?:Captain|Commander|Lieutenant|Ensign|Dr\.|Doctor|Admiral|Chief|Professor|Sergeant|Colonel|General|Agent) )(?:\S+ )+([A-ZÀ-Þ][A-Za-zÀ-ÿ'-]+)$/.exec(front.split(",")[0]!);
   const names = [cardName, ...cardName.split(" // "), cardName.split(",")[0]!, ...(shortThe ? [shortThe] : []), ...(titre ? [titre[1]! + titre[2]!] : [])].filter(Boolean);
@@ -46,7 +46,7 @@ function namesToTilde(oracleText: string, cardName: string): string {
   for (const n of names) text = text.replace(new RegExp(`${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![A-Za-z])`, "g"), "~");
   text = text.replace(/\u0000(\d+)\u0000/g, (_, i) => kept[+i]!);
   // Le nom court avant « of » (« Kiora » pour « Kiora of Fire and Ashes ») ne remplace que le nom propre : mot entier, suivi d'un verbe ou d'une ponctuation (pas « Plant Wall creature », « Heroic »).
-  if (shortOf) text = text.replace(new RegExp(`(?<!\\b(?:an?|another|other|each|target|all|the|this|non-?[a-z]*|nontoken) )\\b${shortOf}\\b(?= (?:enters|dies|attacks|blocks|deals|leaves|becomes|is|isn't|gets|has|can|can't|and|or|perpetually|then|remains|during)\\b|[,.:'])`, "g"), "~");
+  if (shortOf) text = text.replace(new RegExp(`(?<!\\b(?:an?|another|other|each|target|all|the|this|non-?[a-z]*|nontoken) )(?<![A-Za-zÀ-ÿ])${shortOf}\\b(?= (?:enters|dies|attacks|blocks|deals|leaves|becomes|is|isn't|gets|has|can|can't|and|or|perpetually|then|remains|during)\\b|[,.:'])`, "g"), "~");
   // Nom court à deux mots : seulement en sujet d'un verbe (« Garruk deals », « When Garruk has ») ; pas « Create Mechtitan, … », « Sacrifice two Eldrazi: ».
   if (shortTwo) text = text.replace(new RegExp(`(?<=^|[.:—] |\\b(?:When|Whenever|If|if|As|then|until|and) )\\b${shortTwo}\\b(?= (?:enters|entered|dies|attacks|blocks|deals|leaves|becomes|is|isn't|gets|gains|has|can|can't|perpetually)\\b)`, "gm"), "~");
   // Ryan Sinclair : « less than or equal to Ryan's power » : la force ou l'endurance de la carte, sous son nom court.
@@ -450,7 +450,7 @@ export function stripAbilityWord(line: string): string {
   // Converge (Prismatic Ending, Arcane Omens…) : mot de capacité devant n'importe quel effet (« Target … », « Return up to X … », « Gain control … »).
   const converge = /^\s*(?:Converge|Fathomless descent|Domain) — (?=\S)/.exec(line);
   if (converge) return line.slice(converge[0].length);
-  const m = /^\s*(?!Revolt — (?!When|Whenever|At)\b)(?![IVX]+(?:, [IVX]+)* — )(?!(?:At|If|When|Whenever)\b[^—]*,)(?!(?:Exhaust|Power-up|Boast|Forecast|Max [Ss]peed) — (?:\{|Sacrifice|Exile|Discard|Pay|Tap|Remove))(?:[A-Z][A-Za-zÀ-ſ0-9'.!-]*|~)(?:,? (?:[A-Za-zÀ-ſ'.!-]+|~))*(?: \d+)? — (?=(?:When|Whenever|At|If|As long as|Artifacts?|Creatures?|Other|Each|You may|Search your|Equipped creature|Enchanted creature|Whenever|The first time you flip)\b|~ |(?:\{[^}]+\}|Sacrifice|Exile|Discard|Pay|Tap|Remove)[^.:"—]{0,80}: )/.exec(line);
+  const m = /^\s*(?!Revolt — (?!When|Whenever|At)\b)(?![IVX]+(?:, [IVX]+)* — )(?!(?:At|If|When|Whenever)\b[^—]*,)(?!(?:Exhaust|Power-up|Boast|Forecast|Max [Ss]peed) — (?:\{|Sacrifice|Exile|Discard|Pay|Tap|Remove))(?:[A-Z][A-Za-zÀ-ſ0-9'.!-]*|~|\d[\d,]*(?= [A-Z]))(?:,? (?:[A-Za-zÀ-ſ'.!?-]+|~))*(?: \d+)? — (?=(?:When|Whenever|At|If|As long as|Artifacts?|Creatures?|Other|Each|You may|Search your|Equipped creature|Enchanted creature|Whenever|The first time you flip)\b|~ |(?:\{[^}]+\}|Sacrifice|Exile|Discard|Pay|Tap|Remove)[^.:"—]{0,80}: )/.exec(line);
   return m ? line.slice(m[0].length) : line;
 }
 

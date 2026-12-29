@@ -482,6 +482,7 @@ export function grantedFlashbackCost(g: GameState, card: CardInstance): string |
   const data = g.cardData[card.cardId];
   const face = data?.faces?.[0] ?? data;
   const cost = face?.manaCost ?? data?.manaCost ?? "";
+  if (card.flashbackGrant?.turn === g.turn.number && card.flashbackGrant.cout) return card.flashbackGrant.cout;
   if (!cost) return null;
   if (card.flashbackGrant?.turn === g.turn.number) return cost;
   const typeLine = face?.typeLine ?? "";

@@ -739,9 +739,9 @@ export function villainFacingPlayers(g: GameState, card: CardInstance, facing: V
   else if (facing === "all") players = g.turnOrder.map((id) => g.players[id]!).filter((p) => !p.hasConceded);
   else if (facing === "event") players = live(card.ability?.eventPlayerId ? g.players[card.ability.eventPlayerId] : undefined);
   else if (facing === "defending") {
-    const d = defendingPlayerOf(g, card.ability?.sourceId, controller.id);
+    const d = defendingPlayerOf(g, card, controller.id);
     players = live(d ? g.players[d] : undefined);
-  } else if (facing === "gift" || facing === "otherOpponents" || facing === "dealtThisWay" || facing === "impossibles" || facing === "adversairesImpossibles" || facing === "attackedBySource" || facing === "eventController" || facing === "mostLifeOpponent" || facing === "droite" || (typeof facing === "object" && ("choix" in facing || "enTete" in facing || "votants" in facing || "sansVote" in facing))) players = [];
+  } else if (facing === "gift" || facing === "otherOpponents" || facing === "dealtThisWay" || facing === "impossibles" || facing === "adversairesImpossibles" || facing === "attackedBySource" || facing === "eventController" || facing === "mostLifeOpponent" || facing === "droite" || (typeof facing === "object" && ("choix" in facing || "enTete" in facing || "votants" in facing || "sansVote" in facing || "sansControle" in facing))) players = [];
   else if (facing === "attacking") players = live(g.players[g.turn.activePlayerId]);
   else if (facing === "owner") players = live(g.players[(card.ability ? g.cards[card.ability.sourceId] : card)?.ownerId ?? card.ownerId]);
   else if (facing === "enchanted") {
@@ -995,7 +995,7 @@ export function sacrificeOrder(g: GameState, who: Who, caster: PlayerState, even
   }
   if (who === "event") return eventPlayer && !eventPlayer.hasConceded ? [{ player: eventPlayer, seat: 0 }] : [];
   if (who === "defending") {
-    const d = defendingPlayerOf(g, undefined, caster.id);
+    const d = defendingPlayerOf(g, card, caster.id);
     return d && g.players[d] && !g.players[d]!.hasConceded ? [{ player: g.players[d]!, seat: 0 }] : [];
   }
   if (who === "you") return [{ player: caster, seat: 0 }];

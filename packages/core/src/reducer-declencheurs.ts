@@ -1,3 +1,4 @@
+import { lotsDAssaut } from "./evenement-assaut.js";
 import { poserHote } from "./hote-evenement.js";
 import { colorsOf } from "./combat.js";
 import { V } from "./reducer-variables.js";
@@ -295,7 +296,9 @@ export function flushTriggers(g: GameState): boolean {
           // 603.4 / 603.10a : une source partie avec l'événement est lue telle qu'elle était sur le champ de bataille.
           const lookback = card.zone !== "battlefield" && (event.type === "dies" || event.type === "leaves" || event.type === "unattached") && card.lastKnown && (card.moves ?? 0) === card.lastKnown.moves + 1 ? card.lastKnown : undefined;
           if (trigger.ifState && !ifStateHolds(g, trigger.ifState, card.controllerId, card.instanceId, "cardId" in event ? event.cardId : undefined, lookback)) return;
-          if (trigger.si && !siTient(g, trigger.si, { sourceId: card.instanceId, controllerId: card.controllerId, event, ...("cardId" in event ? { eventCardId: event.cardId } : event.type === "unblocked" ? { eventCardId: event.cardIds[0] } : {}), ...("playerId" in event ? { eventPlayerId: event.playerId } : {}), ...(lookback ? { lastKnown: lookback } : {}) })) return;
+          // Breena : une capacité par joueur attaqué, sa condition est vérifiée pour chacun d'eux (voir « assaut » plus bas).
+          const parLot = trigger.condition.on === "evenement" && trigger.condition.quoi.ev === "assaut";
+          if (trigger.si && !parLot && !siTient(g, trigger.si, { sourceId: card.instanceId, controllerId: card.controllerId, event, ...("cardId" in event ? { eventCardId: event.cardId } : event.type === "unblocked" ? { eventCardId: event.cardIds[0] } : {}), ...("playerId" in event ? { eventPlayerId: event.playerId } : {}), ...(lookback ? { lastKnown: lookback } : {}) })) return;
           if (trigger.variante && pending.some((p) => p.source.instanceId === card.instanceId && p.event === event && p.trigger !== trigger && p.trigger.variante && p.trigger.text === trigger.text)) return;
           // Résurrection, persistance : marqueurs de la créature au moment où elle est morte (603.10a).
           if (trigger.ifHadCounters && ((event.type !== "dies" && event.type !== "leaves") || !Object.values(event.counters ?? {}).some((n) => n > 0))) return;
@@ -339,6 +342,15 @@ export function flushTriggers(g: GameState): boolean {
             for (const d of defenders) {
               const batch = Object.entries(event.attackers).filter(([, who]) => who === d).map(([id]) => id);
               for (let i = 0; i < copies; i++) pending.push({ source: card, dataId, faceIndex, index, controllerId: card.controllerId, event, trigger, batch: [...batch], delayedPlayerId: d });
+            }
+            return;
+          }
+          // Breena, Frenzied Gorespawn : une capacité par joueur attaqué (508.3e), avec ses attaquants.
+          if (trigger.condition.on === "evenement" && trigger.condition.quoi.ev === "assaut" && event.type === "attackDeclared") {
+            const copies = 1 + extraTriggers(g, permanents, card, dataId, faceIndex, event, events);
+            for (const lot of lotsDAssaut(g, trigger.condition.quoi, event, card)) {
+              if (trigger.si && !siTient(g, trigger.si, { sourceId: card.instanceId, controllerId: card.controllerId, event, eventPlayerId: lot.joueur ?? event.playerId })) continue;
+              for (let i = 0; i < copies; i++) pending.push({ source: card, dataId, faceIndex, index, controllerId: card.controllerId, event, trigger, batch: [...lot.ids], ...(lot.joueur ? { delayedPlayerId: lot.joueur } : {}), ...(grantedText ? { grantedText } : {}) });
             }
             return;
           }
@@ -613,6 +625,11 @@ export function flushTriggers(g: GameState): boolean {
       instance.ability.eventDataId = ev.dataId;
       instance.ability.eventFaceIndex = ev.faceIndex;
       if (ev.isToken) instance.ability.eventWasToken = true;
+    }
+    // Sabotage Strategist, Angelic Guardian : « those creatures », « they » d'une attaque : les attaquants déclarés (contre toi, pour « attack you »).
+    if (ev.type === "attackDeclared" && !p.batch && trigger.condition.on === "attack" && /\b(?:those creatures|they|their)\b/i.test(trigger.text)) {
+      const contreMoi = trigger.condition.defender === "you";
+      instance.ability.batch = Object.entries(ev.attackers).filter(([id, d]) => !contreMoi || (d === instance.controllerId && !(trigger.condition.on === "attack" && trigger.condition.playerOnly && g.combat?.attackTargets?.[id]))).map(([id]) => id).filter((id) => !trigger.condition.filter || (!!g.cards[id] && matchesPermanent(g, g.cards[id]!, trigger.condition.filter, instance.controllerId)));
     }
     if (p.batch) instance.ability.batch = [...p.batch];
     if (p.sortCopie) instance.ability.sortParti = structuredClone(p.sortCopie);

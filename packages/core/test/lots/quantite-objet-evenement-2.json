@@ -1,7 +1,7 @@
 {
  "lot": "evenement-quantite-2",
  "titre": "Quantité d'un objet de l'événement, lot 2 (#PR)",
- "moteur": 251,
+ "moteur": 318,
  "cartes": [
   {
    "carte": {
@@ -1114,7 +1114,8 @@
           "type": "damageGroup",
           "amount": "event",
           "permanents": [],
-          "players": "eventController"
+          "players": "eventController",
+          "fromEvent": true
          }
         ],
         "unknown": []

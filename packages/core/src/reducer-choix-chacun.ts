@@ -77,6 +77,11 @@ export function choixChacun(c: ContexteChoix, effect: Effect, index: number): bo
         const top = Math.max(...p.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!)).map(power));
         options = options.filter((id) => power(id) === top);
       }
+      if (effect.leastPower) {
+        const power = (id: string) => creatureStats(g, g.cards[id]!).power;
+        const bas = Math.min(...p.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!)).map(power));
+        options = options.filter((id) => power(id) === bas);
+      }
       // Flare of Malice : seuls les permanents de plus grande valeur de mana parmi ceux du filtre `greatestMv`.
       if (effect.greatestMv) {
         const mv = (id: string) => (g.cards[id]!.faceDown ? 0 : (g.cardData[g.cards[id]!.cardId]?.manaValue ?? 0));

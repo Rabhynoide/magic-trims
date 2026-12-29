@@ -204,6 +204,7 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
     combat.attackersDeclared = true;
     combat.attackTargets ??= {};
     if (attackers.length > 0) g.players[g.turn.activePlayerId]!.attackedTurn = g.turn.number;
+    const forceAvant = actor.attackedPlayersTurn?.turn === g.turn.number ? actor.attackedPlayersTurn.forceMax : undefined;
     if (attackers.length > 0) {
       const me = g.players[g.turn.activePlayerId]!;
       const before = me.attackedPlayersTurn?.turn === g.turn.number ? me.attackedPlayersTurn.ids : [];
@@ -211,7 +212,7 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
       const same = me.attackedPlayersTurn?.turn === g.turn.number ? me.attackedPlayersTurn : undefined;
       const token = same?.token || attackers.some((a) => g.cards[a.cardId]?.isToken);
       const commander = same?.commander || attackers.some((a) => g.cards[a.cardId]?.isCommander);
-      me.attackedPlayersTurn = { turn: g.turn.number, ids: [...new Set([...before, ...attackers.filter((a) => !a.permanent).map((a) => a.defender)])], creatures, ...(token ? { token } : {}), ...(commander ? { commander } : {}) };
+      me.attackedPlayersTurn = { turn: g.turn.number, ids: [...new Set([...before, ...attackers.filter((a) => !a.permanent).map((a) => a.defender)])], creatures, ...(token ? { token } : {}), ...(commander ? { commander } : {}), forceMax: Math.max(same?.forceMax ?? -Infinity, attackers.reduce((n, a) => n + creatureStats(g, g.cards[a.cardId]!).power, 0)) };
     }
     for (const { cardId } of attackers) {
       const c = g.cards[cardId]!;
@@ -251,7 +252,7 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
       log(g, actor.id, `${actor.name} n'attaque pas.`);
       return;
     }
-    emit(g, { type: "attackDeclared", playerId: actor.id, attackers: Object.fromEntries(attackers.map((a) => [a.cardId, a.defender])) });
+    emit(g, { type: "attackDeclared", playerId: actor.id, attackers: Object.fromEntries(attackers.map((a) => [a.cardId, a.defender])), ...(forceAvant !== undefined ? { forceAvant } : {}) });
     for (const defender of new Set(attackers.filter((a) => !a.permanent).map((a) => a.defender))) emit(g, { type: "playerAttacked", playerId: defender, attackerId: actor.id, cardIds: attackers.filter((a) => !a.permanent && a.defender === defender).map((a) => a.cardId) });
     const byDefender = new Map<string, string[]>();
     for (const { cardId, defender, permanent } of attackers) {

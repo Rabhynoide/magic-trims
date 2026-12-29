@@ -3,6 +3,7 @@ import { battlefield } from "./statics-acces.js";
 import { estABascule, estTransformable } from "./card-faces.js";
 import { V } from "./reducer-variables.js";
 import { executerRemplacement, sansCesPioches, statiquesActifs } from "./remplacements-actifs.js";
+import { joueurDefenseur } from "./defenseur.js";
 import { editCardOf } from "./etat-copie.js";
 import { areTeammates, teamOf } from "./modes.js";
 import { parseSpellEffects, parseToken, matchesPermanent, resolveAmount, type Amount, type TokenSpec } from "./effects.js";
@@ -662,10 +663,10 @@ export function zoneTo(zone: Zone): string {
  * « Defending player » d'une capacité : celui qu'attaque la source, sinon celui
  * d'un autre attaquant du joueur, sinon son seul adversaire. `undefined` hors combat.
  */
-export function defendingPlayerOf(g: GameState, sourceId: CardInstanceId | undefined, playerId: PlayerId): PlayerId | undefined {
+export function defendingPlayerOf(g: GameState, source: CardInstance | undefined, playerId: PlayerId): PlayerId | undefined {
+  const parLaSource = joueurDefenseur(g, source);
+  if (parLaSource) return parLaSource;
   if (!g.combat) return undefined;
-  const bySource = sourceId ? g.combat.attackers[sourceId] : undefined;
-  if (bySource) return bySource;
   const other = Object.entries(g.combat.attackers).find(([id]) => g.cards[id]?.controllerId === playerId)?.[1];
   if (other) return other;
   const opponents = opponentsOf(g, playerId);

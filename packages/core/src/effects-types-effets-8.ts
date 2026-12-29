@@ -25,6 +25,7 @@ import { type EffectPart16 } from "./effects-types-effets-16.js";
 import { type EffectPart17 } from "./effects-types-effets-17.js";
 import { type EffectPart18 } from "./effects-types-effets-18.js";
 import { type EffectPart19 } from "./effects-types-effets-19.js";
+import { type EffectPart21 } from "./effects-types-effets-21.js";
 import { type EffectPart20 } from "./effects-types-effets-20.js";
 
 export type EffectPart8 =
@@ -134,7 +135,7 @@ export type EffectPart8 =
   | { type: "handToBottomDraw"; plus: number }
   /** Rhys the Redeemed : « For each creature token you control, create a token that's a copy of that creature. » */
   | { type: "copyEach"; filter: PermanentFilter; /** « Those tokens gain haste » (durée : `duration`). */ haste?: boolean; /** Clone Legion : « each creature target player controls » : le n° de la cible joueur. */ of?: number }
-  | { type: "copyTarget"; target: number; /** Hazel, Krothuss : « If that token is a Squirrel, instead create two … » : un autre nombre si le modèle a l'un de ces sous-types. */ siSousType?: { sousTypes: string[]; nombre: number }; /** « That token gains haste until end of turn ». */ gainsHaste?: boolean; /** Elminster's Simulacrum : « for each opponent, … a copy of up to one target … » : toutes les cibles à partir de `target`. */ each?: boolean; except?: CopyExcept; /** Rite of Replication kické : « five of those tokens » ; « create X tokens that are copies of target … » : X. */ count?: Amount; /** Satya : « create a tapped and attacking token that's a copy of … » (508.4 : sans être déclaré attaquant). */ attacking?: boolean; /** Romana II : « create a tapped token that's a copy of … ». */ tapped?: boolean }
+  | { type: "copyTarget"; target: number; /** Echoing Assault : « tapped and attacking that player » (le joueur de l'événement, sans choix). */ contreLui?: true; /** Hazel, Krothuss : « If that token is a Squirrel, instead create two … » : un autre nombre si le modèle a l'un de ces sous-types. */ siSousType?: { sousTypes: string[]; nombre: number }; /** « That token gains haste until end of turn ». */ gainsHaste?: boolean; /** Elminster's Simulacrum : « for each opponent, … a copy of up to one target … » : toutes les cibles à partir de `target`. */ each?: boolean; except?: CopyExcept; /** Rite of Replication kické : « five of those tokens » ; « create X tokens that are copies of target … » : X. */ count?: Amount; /** Satya : « create a tapped and attacking token that's a copy of … » (508.4 : sans être déclaré attaquant). */ attacking?: boolean; /** Romana II : « create a tapped token that's a copy of … ». */ tapped?: boolean }
   /** Council of Reeds : « create a token that's a copy of ~ » (copie de la source, même si elle a quitté le champ de bataille : dernières informations connues, 608.2h). */
   | { type: "copySelf"; haste?: boolean; except?: CopyExcept; /** Escouade (702.157a) : « for each time its squad cost was paid ». */ count?: Amount }
   /** « It fights target creature » : chacune inflige à l'autre des blessures égales à sa force. */
@@ -435,4 +436,4 @@ export interface FiltreLancerGratuit {
 }
 
 
-export type EffectBase = EffectPart1 | EffectPart2 | EffectPart3 | EffectPart4 | EffectPart5 | EffectPart6 | EffectPart7 | EffectPart8 | EffectPart9 | EffectPart10 | EffectPart11 | EffectPart12 | EffectPart13 | EffectPart14 | EffectPart15 | EffectPart16 | EffectPart17 | EffectPart18 | EffectPart19 | EffectPart20;
+export type EffectBase = EffectPart1 | EffectPart2 | EffectPart3 | EffectPart4 | EffectPart5 | EffectPart6 | EffectPart7 | EffectPart8 | EffectPart9 | EffectPart10 | EffectPart11 | EffectPart12 | EffectPart13 | EffectPart14 | EffectPart15 | EffectPart16 | EffectPart17 | EffectPart18 | EffectPart19 | EffectPart20 | EffectPart21;

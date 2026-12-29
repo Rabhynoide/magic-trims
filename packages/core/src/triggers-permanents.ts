@@ -917,6 +917,11 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       if ((condition.on === "step" && condition.attachedController && /\bsacrifices (?:that creature|it)\b/i.test(body)) || (condition.on === "combatDamage" && condition.filter && !condition.subject && /\bsacrifice it\b/i.test(body))) {
         parsed.effects.effects = parsed.effects.effects.map((e) => (e.type === "sacrificeSelf" ? { type: "sacrificeEvent" as const, ...(e.ifPaid !== undefined ? { ifPaid: e.ifPaid } : {}), ...(condition.on === "step" ? { by: "event" as const } : {}) } : e));
       }
+      // Rage Forger, Extra Arms, Hawkeye's Bow : « a creature …, that creature / it deals 1 damage » : elle est la source des blessures, pas le permanent (119.7).
+      if (/^(?:an?|another|enchanted|equipped) (?!opponent\b|player\b|spell\b|ability\b|source\b)/i.test(m[2]!) && /^(?:you may (?:pay [^.]+\. If you do, )?(?:have )?)?(?:it|that creature|enchanted creature|equipped creature) deals? /i.test(body)) {
+        const [premier, ...suite] = parsed.effects.effects;
+        if (premier?.type === "damage" || (premier?.type === "damageGroup" && premier.permanents.length === 0)) parsed.effects.effects = [{ ...premier, fromEvent: true }, ...suite];
+      }
       // 702.100d : la créature « évolue » quand sa capacité d'évolution met des marqueurs +1/+1 sur elle (« Whenever this creature evolves »).
       // Watchful Radstag : « Whenever this creature evolves, create a token that's a copy of it » : « it » est la source.
       if (condition.on === "evolves") parsed.effects.effects = parsed.effects.effects.map((e) => (e.type === "copyEventCard" && !e.except && !e.haste ? { type: "copySelf" as const } : e));

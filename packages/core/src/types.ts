@@ -762,7 +762,7 @@ export interface CardInstance {
   jumpStartTurn?: number;
   /** Desdemona : « gains escape until end of turn » (tour du don, nombre d'autres cartes à exiler en plus de son coût de mana). */
   /** Snapcaster Mage : « gains flashback until end of turn. The flashback cost is equal to its mana cost » (702.34) : le tour où la rétrospective est donnée. */
-  flashbackGrant?: { turn: number };
+  flashbackGrant?: { turn: number; /** Sinon, son coût de mana. */ cout?: string };
   escapeGrant?: { turn: number; exile: number; /** Coût de mana donné par l'effet (The Grim Captain's Locker) ; sinon le coût de mana de la carte. */ mana?: string };
   rebound?: PlayerId;
   /** Lancé pour son coût d'évocation : sacrifié en arrivant. */
@@ -1148,7 +1148,7 @@ export interface PlayerState {
   /** Dernier tour où ce joueur a déclaré des attaquants (« if you attacked this turn », Raid). */
   attackedTurn?: number;
   /** Rose, Cutthroat Raider : les joueurs attaqués ce tour (« for each opponent you attacked »). */
-  attackedPlayersTurn?: { turn: number; ids: PlayerId[]; /** Windbrisk Heights : créatures déclarées attaquantes ce tour. */ creatures?: number; /** Neyali, Neriv : au moins un jeton, un commandant déclaré attaquant ce tour. */ token?: boolean; commander?: boolean };
+  attackedPlayersTurn?: { turn: number; ids: PlayerId[]; /** Windbrisk Heights : créatures déclarées attaquantes ce tour. */ creatures?: number; /** Neyali, Neriv : au moins un jeton, un commandant déclaré attaquant ce tour. */ token?: boolean; commander?: boolean; /** Desert Were-Worm : la plus grande force totale d'une déclaration de ce tour. */ forceMax?: number };
   /** Nombre de gains et de pertes de vie de ce joueur ce tour (« for the first time each turn » : Vanguard Seraph). */
   lifeEvents?: { turn: number; gains: number; losses: number };
   /** Mana dépensé ce tour pour lancer des sorts (dépenser N, 700.14). */
