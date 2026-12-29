@@ -35,7 +35,7 @@ export type EffectPart19 =
   /** Duskmantle Seer, Keen Duelist, Game Preserve : ces joueurs révèlent en même temps la carte du dessus. */
   | { type: "revelerChacun"; who: Who; puis: "perdPuisMain" | "echangePuisMain" | "creaturesEnJeu"; /** Keen Duelist : toi et ce joueur ciblé. */ avecToi?: true }
   /** Curse of the Pierced Heart : ce joueur, ou un planeswalker qu'il contrôle, au choix du contrôleur. */
-  | { type: "blesserJoueurOuPlaneswalker"; who: Who; montant: number }
+  | { type: "blesserJoueurOuPlaneswalker"; who: Who; montant: Amount }
   /** Triskaidekaphobia : « each player with exactly 13 life loses the game ». */
   | { type: "perdentAvecPv"; pv: number }
   /** Endless Horizons : une carte (à toi) exilée avec la source, en main ou sur le champ de bataille. */

@@ -496,6 +496,12 @@ export const actions_divers: { [T in "revealCards" | "nextStep" | "passTurn" | "
     if (!spec) throw new ActionError("Ce sort n'a pas de modes.");
     // Akroma's Will : « if you control a commander as you cast this spell » (noté en lançant le sort).
     const chosen = checkModes(spec, modes, card.ability ? controlsCommander(g, actor.id) : !!card.castWithCommander, card.xValue ?? 0, !!card.kicked);
+    // 603.3c : aucun mode choisi (« choose up to one ») : la capacité quitte la pile.
+    if (card.ability && spec.aucun && chosen.length === 0) {
+      moveCardTo(g, card.instanceId, "graveyard", "top");
+      log(g, actor.id, `${actor.name} ne choisit aucun mode pour ${cardName(g, card)}.`);
+      return;
+    }
     // 700.2b : un mode dont une cible obligatoire n'a aucun choix légal ne peut pas être choisi.
     if (card.ability && card.modes.atStack) {
       const possible = legalModes(g, card);

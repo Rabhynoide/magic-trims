@@ -9,7 +9,7 @@ import { matchesPermanent } from "./effects.js";
 import { thresholdValue, withThresholdBounds } from "./effects-match.js";
 import { sagaChapters } from "./triggers.js";
 import { manaSpentCondHolds } from "./statics-couts-alternatifs.js";
-import { type GraveyardReplace, cantEnterFrom, isModified, enterAsCopyOf, devourCount, marqueursDArrivee, sharesCreatureType, playsTopRevealed, countersForbiddenOn, entersTapped, entersTappedForRad, entersPrepared, entersTappedByOthers, extraEnterCounters, enterAsByOthers, entersInstead, entersWithCounters, kickConditionHolds, looksAtTop, staticsOf, staticsOfData, chooseTypeOf, choosePlayersOf, chooseOptionsOf, madnessCost, controls, mostCommonCreatureType, countValue, staticConditionHolds, typesDeCreature, typeChoisiEnCout } from "./statics.js";
+import { type GraveyardReplace, cantEnterFrom, isModified, enterAsCopyOf, devourCount, marqueursDArrivee, marqueursDonnesAuSort, sharesCreatureType, playsTopRevealed, countersForbiddenOn, entersTapped, entersTappedForRad, entersPrepared, entersTappedByOthers, extraEnterCounters, enterAsByOthers, entersInstead, entersWithCounters, kickConditionHolds, looksAtTop, staticsOf, staticsOfData, chooseTypeOf, choosePlayersOf, chooseOptionsOf, madnessCost, controls, mostCommonCreatureType, countValue, staticConditionHolds, typesDeCreature, typeChoisiEnCout } from "./statics.js";
 import { addContinuousEffect, grantedAbilityTexts, forgetEffectsOn, nextTimestamp } from "./layers.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
 import { colorsOf, COMBAT_KEYWORDS, creatureStats, forceHorsJeu, hasKeyword, isCreature, motsClesDeBlessures, objectInfo } from "./combat.js";
@@ -922,7 +922,7 @@ export function moveCardTo(
     if (!card.faceDown) formeTiree(g, card);
     // « This Vehicle enters with X +1/+1 counters on it » : X est la valeur payée en le lançant (0 sinon).
     if (!card.faceDown) {
-      for (const { counter: printed, count, des, per, condition, kickedWith, keywords, abilities, each, when, manaSpent, ouPasLance, ifCastAlt } of entersWithCounters(data, card.faceIndex)) {
+      for (const { counter: printed, count, des, per, condition, kickedWith, keywords, abilities, each, when, manaSpent, ouPasLance, ifCastAlt } of [...entersWithCounters(data, card.faceIndex), ...(from === "stack" ? marqueursDonnesAuSort(card) : [])]) {
         // Sunburst (702.44a) : +1/+1 s'il arrive en tant que créature, charge sinon.
         const counter = printed === "sunburst" ? (/\bCreature\b/.test(currentTypeLine(g, card)) ? "+1/+1" : "charge") : printed;
         if (when && !staticConditionHolds(g, when, card)) continue;
@@ -1162,7 +1162,7 @@ export function moveCardTo(
     delete card.bloqueTour;
     delete card.bloqueeTour;
   }
-  if (from === "stack" && to !== "stack") (delete card.exileOnResolveWith, delete card.exileOnResolveRetour);
+  if (from === "stack" && to !== "stack") (delete card.exileOnResolveWith, delete card.exileOnResolveRetour, delete card.exileOnResolvePuis);
   if ((from === "exile" || from === "graveyard") && to !== from) {
     delete card.castPermission;
     delete card.exiledWith;

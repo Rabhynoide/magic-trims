@@ -836,7 +836,9 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
     case "wheelHand": {
       for (const p of whoOf(effect.who)) {
         const n = p.zones.hand.length;
-        for (const id of [...p.zones.hand]) moveCardTo(g, id, "library", "bottom");
+        // Mindmoil : « in any order » : le joueur choisit (401.4) ; la première choisie est la plus haute.
+        const ordre = effect.who === "you" ? askOrderByChoice(g, p.id, [...p.zones.hand], `${sourceName} : ta main au-dessous de ta bibliothèque`) : [...p.zones.hand];
+        for (const id of ordre) moveCardTo(g, id, "library", "bottom");
         log(g, null, `${p.name} met ${plural(n, "carte")} de sa main au-dessous de sa bibliothèque.`);
         drawCards(g, p, n);
       }

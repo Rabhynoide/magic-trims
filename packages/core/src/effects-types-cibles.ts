@@ -34,6 +34,8 @@ export interface TargetSpec {
   graveyard?: GraveyardFilter;
   /** « target player other than ~'s owner » (Crown of Doom). */
   notOwner?: boolean;
+  /** The Lord of Pain : « another target player » : pas le joueur de l'événement (celui qui a lancé le sort). */
+  saufEvenement?: true;
   /** « target player who was dealt combat damage by ~ this turn » (Hope of Ghirapur). */
   blesseParSource?: true;
   /** « target creature that crewed it this turn » (Mindlink Mech) : parmi celles qui ont piloté la source ce tour. */

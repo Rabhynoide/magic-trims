@@ -12,6 +12,9 @@ import { whose } from "./triggers-lecture-conditions.js";
 import { statsConnues, type ContexteSi } from "./triggers-si.js";
 import { type TriggeredAbility, castExtrasMatch, castFilterMatches } from "./triggers-lancer.js";
 
+/** 506.1 : les étapes de la phase de combat. */
+const PHASE_DE_COMBAT = new Set(["beginCombat", "declareAttackers", "declareBlockers", "combatDamage", "endCombat"]);
+
 export function whoseMatches(g: GameState, w: Whose, controllerId: PlayerId, playerId: PlayerId): boolean {
   if (w === "any") return true;
   const mine = playerId === controllerId;
@@ -67,6 +70,7 @@ export function conditionMatches(
       if (c.on !== "enters") return false;
       if (c.fromGraveyard && event.fromZone !== "graveyard") return false;
       if (c.fromExile && event.fromZone !== "exile") return false;
+      if (c.pasDeLaMain && !event.fromZone) return false;
       if (c.pasDepuis && event.fromZone && c.pasDepuis.some((z) => z === event.fromZone)) return false;
       if (c.fromYourGraveyard && g.cards[event.cardId]?.ownerId !== source.controllerId) return false;
       if (c.ifCast && !event.cast) return false;
@@ -188,6 +192,8 @@ export function conditionMatches(
       }
       if (c.mainPhase && !(isActivePlayer(g, source.controllerId) && (g.turn.step === "main1" || g.turn.step === "main2"))) return false;
       if (c.casterTurn && !isActivePlayer(g, event.playerId)) return false;
+      if (c.tonTour && !isActivePlayer(g, source.controllerId)) return false;
+      if (c.enCombat && !PHASE_DE_COMBAT.has(g.turn.step)) return false;
       if (c.moinsQueForce && !(g.cards[source.instanceId] && spell.manaValue < creatureStats(g, g.cards[source.instanceId]!).power)) return false;
       if (c.forceSource) {
         const force = g.cards[source.instanceId] ? creatureStats(g, g.cards[source.instanceId]!).power : undefined;
@@ -212,7 +218,7 @@ export function conditionMatches(
       if (!castExtrasMatch(g, c, event.cardId, source.controllerId, source as CardInstance)) return false;
       if (c.opponentsTurn && isActivePlayer(g, event.playerId)) return false;
       // Erayo : le quatrième sort lancé ce tour, tous joueurs confondus.
-      if (c.rangDuTour !== undefined && g.turnOrder.reduce((n, id) => n + (g.players[id]!.castHistory?.turn === g.turn.number ? g.players[id]!.castHistory!.spells.length : 0), 0) !== c.rangDuTour) return false;
+      if (c.rangDuTour !== undefined && g.turnOrder.reduce((n, id) => n + (g.players[id]!.castHistory?.turn === g.turn.number ? g.players[id]!.castHistory!.spells.filter((s) => castFilterMatches(c, s)).length : 0), 0) !== c.rangDuTour) return false;
       if (c.nth !== undefined) {
         // Rang parmi les sorts du même genre lancés par ce joueur ce tour, jusqu'à celui-ci compris.
         const player = g.players[event.playerId];

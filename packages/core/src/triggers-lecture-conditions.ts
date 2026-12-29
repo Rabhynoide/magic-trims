@@ -39,6 +39,11 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     const base = parseTriggerCondition(`${m[1]} enters`);
     return base?.on === "enters" ? { ...base, pasDepuis: ["graveyard", ...(m[2] ? ["exile" as const] : [])] } : null;
   }
+  // The Lost and the Damned : « a land you control enters from anywhere other than your hand ».
+  if ((m = /^(.+?) enters(?: the battlefield)? from anywhere other than your hand$/i.exec(t))) {
+    const base = parseTriggerCondition(`${m[1]} enters`);
+    return base?.on === "enters" ? { ...base, pasDeLaMain: true } : null;
+  }
   if ((m = /^(.+?) enters(?: the battlefield)? from exile$/i.exec(t))) {
     const base = parseTriggerCondition(`${m[1]} enters`);
     return base?.on === "enters" ? { ...base, fromExile: true } : null;

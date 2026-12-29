@@ -3,7 +3,7 @@ import { type Amount } from "./effects-types-quantites.js";
 import { type ActivatedAbility } from "./activated.js";
 import { parsePermanentFilterText, type PermanentFilter, type SpellEffects } from "./effects.js";
 import { isCreatureSubtype, type StaticAbility, type StaticCondition } from "./statics.js";
-import { forceHorsJeu } from "./combat.js";
+import { enduranceHorsJeu, forceHorsJeu } from "./combat.js";
 import { matchesPermanent } from "./effects-match.js";
 import type { CardInstance, CardInstanceId, CastRecord, GameState, PlayerId } from "./types.js";
 import { memeNomQue, nomsDeCarte } from "./statics-noms.js";
@@ -64,6 +64,14 @@ export function parseCastFilter(text: string): CastFilter | null {
     else if ((m = / during each opponent's turn$/i.exec(t))) f.opponentsTurn = true;
     else if ((m = / during your main phase$/i.exec(t))) f.mainPhase = true;
     else if ((m = / during their turn$/i.exec(t))) f.casterTurn = true;
+    else if ((m = / during combat$/i.exec(t))) f.enCombat = true;
+    else if ((m = / during each of your turns$/i.exec(t))) f.tonTour = true;
+    // Quirion Dryad : « a spell that's white, blue, black, or red ».
+    else if ((m = / that's ((?:(?:white|blue|black|red|green),? or )+(?:white|blue|black|red|green))$/i.exec(t))) f.colors = m[1]!.toLowerCase().split(/,? or /).map((k) => COLOR_WORDS[k]!);
+    else if ((m = / that's exactly two colors$/i.exec(t))) f.nbCouleurs = 2;
+    else if ((m = / with (power|toughness|power or toughness or mana value) (\d+(?: or \d+)*)$/i.exec(t))) f.chiffre = { de: / /.test(m[1]!) ? ["power", "toughness", "manaValue"] : [m[1]!.toLowerCase() as "power"], parmi: m[2]!.split(/\D+/).map(Number) };
+    else if ((m = / with one or more (white|blue|black|red|green) mana symbols in its mana cost$/i.exec(t))) f.symbole = COLOR_WORDS[m[1]!.toLowerCase()]!;
+    else if ((m = / with \{H\} in its mana cost$/i.exec(t))) f.symbole = "P";
     else if ((m = / that's one or more colors$/i.exec(t))) f.minCouleurs = 1;
     // Mimics de Coucheciel (Riverfall Mimic) : « a spell that's both blue and red ».
     else if ((m = / that's both (white|blue|black|red|green) and (white|blue|black|red|green)$/i.exec(t))) f.toutesCouleurs = [COLOR_WORDS[m[1]!.toLowerCase()]!, COLOR_WORDS[m[2]!.toLowerCase()]!];
@@ -109,7 +117,7 @@ export function parseCastFilter(text: string): CastFilter | null {
     else if ((m = / from exile$/i.exec(t))) f.zone = "exile";
     // Don Andres, the Renegade : « a noncreature spell you don't own » (son propriétaire n'est pas le lanceur, 108.3).
     else if ((m = / (?:you|they) don't own$/i.exec(t))) f.notOwned = true;
-    else if ((m = / (?:with|that has) (cascade|convoke|flash|flying|delve|improvise|affinity for artifacts)$/i.exec(t))) f.keyword = m[1]!.toLowerCase();
+    else if ((m = / (?:with|that has) (cascade|convoke|flash|flying|delve|improvise|affinity for artifacts|infect|mutate|doctor's companion)$/i.exec(t))) f.keyword = m[1]!.toLowerCase();
     else if ((m = / that has an Adventure$/i.exec(t))) f.adventure = true;
     else if ((m = / with one or more targets$/i.exec(t))) f.targets = { any: true };
     else if ((m = / that targets (.+)$/i.exec(t)) && !/^(?:~|it)$/i.test(m[1]!)) {
@@ -126,7 +134,7 @@ export function parseCastFilter(text: string): CastFilter | null {
     else break;
     t = t.slice(0, m.index);
   }
-  if (f.nth !== undefined && !perTurn && !f.opponentsTurn && !f.casterTurn) return null;
+  if (f.nth !== undefined && !perTurn && !f.opponentsTurn && !f.casterTurn && !f.tonTour) return null;
   if (f.nth === undefined && (perTurn || f.opponentsTurn)) return null;
   const desc = /^(?:(.*) )?spell$/i.exec(t);
   if (!desc) return null;
@@ -140,6 +148,9 @@ export function parseCastFilter(text: string): CastFilter | null {
       // Tawnos, the Toymaker : « a Beast or Bird creature spell » ; The Everforger : « an artifact creature or Equipment spell ».
       const genres = /^((?:[A-Z][a-z]+(?:, or |, | or ))+[A-Z][a-z]+) creature$/.exec(words);
       if (genres) return { ...f, types: ["creature"], subtypes: genres[1]!.split(/, or |, | or /) };
+      // Brimaz : « a Phyrexian creature or artifact creature spell » : deux descriptions du même genre.
+      const deuxGenres = /^([A-Z][a-z]+ creature) or (artifact creature)$/.exec(words);
+      if (deuxGenres) return { ...f, anyOf: [parseCastFilter(`a ${deuxGenres[1]!} spell`)!, parseCastFilter(`a ${deuxGenres[2]!} spell`)!] };
       const artefact = /^artifact creature or ([A-Z][a-z]+)$/.exec(words);
       if (artefact) return { ...f, anyOf: [{ types: [], notTypes: [], tousTypes: ["artifact", "creature"] }, { types: [], notTypes: [], subtypes: [artefact[1]!] }] };
       const qualifie = /^((?:[a-z]+ or )?[a-z]+) (instant or sorcery)$/i.exec(words) ?? /^([A-Z][a-z]+ or [A-Z][a-z]+) (permanent)$/.exec(words);
@@ -177,7 +188,10 @@ export function parseCastFilter(text: string): CastFilter | null {
     // Hors-la-loi (700.12) : Assassin, Mercenary, Pirate, Rogue, Warlock.
     else if (w === "outlaw" && !f.subtypes) f.subtypes = [...OUTLAWS];
     else if (w.startsWith("non") && CARD_TYPE_WORDS.includes(w.slice(3))) f.notTypes.push(w.slice(3));
-    else if (CARD_TYPE_WORDS.includes(w) && f.types.length === 0) f.types.push(w);
+    else if (w === "modal" && !f.modal) f.modal = true;
+    else if (CARD_TYPE_WORDS.includes(w) && f.types.length === 0 && !f.tousTypes) f.types.push(w);
+    // Lux Artillery : « an artifact creature spell » : les deux types à la fois.
+    else if (w === "creature" && f.types.length === 1 && f.types[0] === "artifact") (f.tousTypes = ["artifact", "creature"]), (f.types = []);
     else if (/^[A-Z][a-z]+$/.test(word) && !f.subtypes) f.subtypes = [word];
     else return null;
   }
@@ -194,6 +208,12 @@ const OUTLAWS = ["Assassin", "Mercenary", "Pirate", "Rogue", "Warlock"];
 function parseCastTargets(text: string): CastFilter["targets"] | null {
   const t = text.trim();
   const playerWord = (p: string): Whose | null => (/^(?:a player|player)$/i.test(p) ? "any" : /^(?:an )?opponent$/i.test(p) ? "opponent" : /^you$/i.test(p) ? "you" : null);
+  // Tiller of Flesh : « one or more permanents » : au moins une cible de ce genre.
+  const plusieurs = /^one or more (other )?(permanent|creature|artifact|land|enchantment)s( you control| an opponent controls| your opponents control)?$/i.exec(t);
+  if (plusieurs) {
+    const lu = parseCastTargets(`a ${plusieurs[2]!}${(plusieurs[3] ?? "").replace(/your opponents control/i, "an opponent controls")}`);
+    return lu && plusieurs[1] ? { ...lu, autre: true } : lu;
+  }
   const both = /^(an opponent|a player|you) or (.+)$/i.exec(t);
   if (both) {
     const player = playerWord(both[1]!);
@@ -212,7 +232,7 @@ function parseCastTargets(text: string): CastFilter["targets"] | null {
 /** Ce qui se lit sur l'objet lancé lui-même (kicker, mot-clé, aventure, cibles), pour le filtre et chacune de ses variantes. */
 export function castExtrasMatch(g: GameState, f: CastFilter, spellId: CardInstanceId, controllerId: PlayerId, source?: CardInstance): boolean {
   if (f.anyOf && !f.anyOf.some((x) => castExtrasMatch(g, x, spellId, controllerId, source))) return false;
-  if (!f.kicked && !f.teamwork && !f.keyword && !f.adventure && !f.targets && !f.notOwned && !f.minPower && !f.commander && !f.memeNomCimetiere && !f.named && !f.nomChoisi && !f.nomExile) return true;
+  if (!f.kicked && !f.teamwork && !f.keyword && !f.adventure && !f.targets && !f.notOwned && !f.minPower && !f.commander && !f.memeNomCimetiere && !f.named && !f.nomChoisi && !f.nomExile && !f.chiffre && !f.symbole && !f.modal) return true;
   const spell = g.cards[spellId];
   const data = spell && g.cardData[spell.cardId];
   if (!spell || !data) return false;
@@ -236,6 +256,15 @@ export function castExtrasMatch(g: GameState, f: CastFilter, spellId: CardInstan
   }
   // Force du sort sur la pile (208.2a : « * » lu par sa capacité de définition).
   if (f.minPower !== undefined && forceHorsJeu(g, spell) < f.minPower) return false;
+  if (f.chiffre) {
+    const { de, parmi } = f.chiffre;
+    const creature = spell.faceDown || /\bCreature\b|\bVehicle\b|\bSpacecraft\b/.test(data.faces?.[spell.faceIndex]?.typeLine ?? data.typeLine);
+    const lu = de.map((k) => (k === "manaValue" ? valeurDuSort(g, controllerId, spell) : !creature ? undefined : k === "power" ? forceHorsJeu(g, spell) : enduranceHorsJeu(g, spell)));
+    if (!lu.some((n) => n !== undefined && parmi.includes(n))) return false;
+  }
+  // 107.4 : les symboles du coût imprimé de la face lancée (hybrides compris) ; un sort face cachée n'a pas de coût de mana (708.2a).
+  if (f.symbole && !(symbolesDuCout(g, spell, f.symbole) > 0)) return false;
+  if (f.modal && !(spell.modes?.chosen?.length || estModal(data.faces?.[spell.faceIndex]?.oracleText ?? data.oracleText))) return false;
   // Mot-clé imprimé, ou donné au sort (TARDIS : cascade, Rassilon : conspiration).
   if (f.keyword && !data.keywords.some((k) => k.toLowerCase() === f.keyword) && !(spell.spellGrants ?? []).some((k) => k.split(" ")[0]!.toLowerCase() === f.keyword)) return false;
   if (f.adventure && !data.faces?.some((face) => /\bAdventure\b/.test(face.typeLine))) return false;
@@ -246,7 +275,7 @@ export function castExtrasMatch(g: GameState, f: CastFilter, spellId: CardInstan
       const want = f.targets;
       const ok = targets.some((t) => {
         if (t.kind === "player") return !!want.player && whoseMatches(g, want.player, controllerId, t.id);
-        if (t.kind !== "card" || !want.filter) return false;
+        if (t.kind !== "card" || !want.filter || (want.autre && t.id === source?.instanceId)) return false;
         const target = g.cards[t.id];
         return !!target && target.zone === "battlefield" && matchesPermanent(g, target, want.filter, controllerId);
       });
@@ -254,6 +283,22 @@ export function castExtrasMatch(g: GameState, f: CastFilter, spellId: CardInstan
     }
   }
   return true;
+}
+
+
+const estModal = (texte: string): boolean => /\bchoose (?:one|two|three|four|five|up to \w+|one or more|one or both|any number|x)\b[^•]*•/is.test(texte);
+
+/** Le nombre de symboles du coût de mana du sort qui contiennent cette lettre (« P » : phyrexian, 107.4f). */
+export function symbolesDuCout(g: GameState, spell: CardInstance, lettre: string): number {
+  if (spell.faceDown) return 0;
+  const data = g.cardData[spell.cardId];
+  return [...(data?.faces?.[spell.faceIndex]?.manaCost ?? data?.manaCost ?? "").matchAll(/\{([^}]+)\}/g)].filter((m) => m[1]!.toUpperCase().split("/").includes(lettre)).length;
+}
+
+/** La valeur de mana d'un sort lancé ce tour (X compris), sinon celle de la carte. */
+function valeurDuSort(g: GameState, joueur: PlayerId, spell: CardInstance): number {
+  const record = [g.players[joueur], ...Object.values(g.players)].flatMap((p) => p?.castHistory?.spells ?? []).find((r) => r.cardId === spell.instanceId);
+  return record?.manaValue ?? (spell.faceDown ? 0 : (g.cardData[spell.cardId]?.manaValue ?? 0));
 }
 
 
@@ -272,6 +317,7 @@ export function castFilterMatches(f: CastFilter, spell: CastRecord): boolean {
   if (f.monocolored && spell.colors.length !== 1) return false;
   if (f.toutesCouleurs && !f.toutesCouleurs.every((x) => spell.colors.includes(x))) return false;
   if (f.minCouleurs && spell.colors.length < f.minCouleurs) return false;
+  if (f.nbCouleurs !== undefined && spell.colors.length !== f.nbCouleurs) return false;
   if (f.maxManaValue !== undefined && spell.manaValue > f.maxManaValue) return false;
   if (f.historic && !has("artifact") && !has("legendary") && !has("saga")) return false;
   if (f.colors && !f.colors.some((c) => spell.colors.includes(c))) return false;

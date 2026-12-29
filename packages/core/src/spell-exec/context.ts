@@ -118,6 +118,8 @@ export interface EffectState {
   sacrificedCommander?: boolean;
   /** Les cartes meulées par le dernier effet « mill ». */
   milledThisWay?: CardInstanceId[];
+  /** Spinerock Tyrant : « those spells gain wither » : les copies de sort faites par l'effet `copySpell` de cette résolution. */
+  copiesDuSort?: CardInstanceId[];
   /** Snort : les joueurs qui ont défaussé leur main (« who discarded their hand this way »). */
   mainsJetees?: PlayerId[];
   /** Les cartes défaussées par l'effet `discardChoose` (Narset of the Ancient Way : « When you discard a nonland card this way »). */
@@ -506,6 +508,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
           // Dovescape, Pure Reflection : le sort peut avoir été lancé par n'importe quel joueur.
           const record = ability?.eventCardId ? [caster, ...Object.values(g.players)].flatMap((p) => p.castHistory?.spells ?? []).find((r) => r.cardId === ability.eventCardId) : undefined;
           if (!record) return 0;
+          if (q.eventSpell === "kicks") return (ability?.eventCardId ? g.cards[ability.eventCardId] : undefined)?.kickCount ?? (g.cards[ability?.eventCardId ?? ""]?.kicked ? 1 : 0);
           if (q.eventSpell === "colorsSpent") return record.colorsSpent ?? 0;
           if (q.eventSpell === "manaSpent") return record.manaSpent ?? 0;
           // Ancient Cellarspawn : « the difference » entre la valeur de mana et le mana dépensé.
@@ -586,6 +589,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
     if (who === "opponents") return ordered(opponentsOf(g, caster.id));
     // Human Torch : « each other opponent » : sauf le joueur de l'événement.
     if (who === "otherOpponents") return ordered(opponentsOf(g, caster.id).filter((p) => p.id !== ability?.eventPlayerId));
+    if (who === "adversairesDeLui") return eventPlayer ? ordered(opponentsOf(g, eventPlayer.id)) : [];
     if (who === "all") return ordered(g.turnOrder.map((id) => g.players[id]!).filter((p) => !p.hasConceded));
     // Chandra, Roaring Flame : « each player dealt damage this way » : les joueurs blessés par l'effet précédent, dans l'ordre des blessures.
     if (who === "dealtThisWay") return (state.playersDealt ?? []).map((id) => g.players[id]!).filter((p) => !p.hasConceded);

@@ -237,6 +237,13 @@ export function entersWithCounters(data: CardData | undefined, faceIndex: number
 }
 
 
+/** Lux Artillery (« it gains sunburst »), Bloodlord of Vaasgoth (« it gains bloodthirst 3 ») : les mots-clés donnés au sort devenu ce permanent, lus comme s'ils étaient imprimés (400.7a). */
+export function marqueursDonnesAuSort(card: CardInstance): ReturnType<typeof entersWithCounters> {
+  const mots = (card.spellGrants ?? []).filter((k) => /^(?:Sunburst|Bloodthirst \d+)$/.test(k));
+  if (mots.length === 0) return [];
+  return mots.flatMap((oracleText) => entersWithCounters({ id: `donne:${oracleText}`, name: "~", typeLine: "Creature", oracleText, manaCost: "", manaValue: 0, colors: [], keywords: [] } as unknown as CardData, 0));
+}
+
 /** Dévorer (702.82a) : « Devour 1 » : le nombre de marqueurs +1/+1 par créature sacrifiée, 0 sans cette capacité. */
 export function devourCount(data: CardData | undefined, faceIndex: number): number {
   const m = /^Devour (\d+)(?:\s*\(|$)/m.exec(data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "");
