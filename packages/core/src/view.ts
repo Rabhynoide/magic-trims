@@ -1,5 +1,6 @@
 import { characteristics, withLayerScope } from "./layers.js";
 import { blocagesDelegues } from "./combat-choisi.js";
+import { motChoisi } from "./en-arrivant.js";
 import { cardEffects, type CardEffectInfo } from "./card-effects.js";
 import { keywordBadges, type KeywordBadge } from "./keyword-badges.js";
 
@@ -202,6 +203,11 @@ function buildView(g: GameState, viewerId: PlayerId): GameView {
       if (card.chosenPlayers?.length && (card.zone === "battlefield" || card.zone === "command")) {
         const who = card.chosenPlayers.map((id) => g.players[id]?.name ?? "?").join(", ");
         effects.push({ temporary: false, kind: "other", badge: who, label: `Joueur choisi : ${who}`, duration: card.zone === "command" ? "tant que cette machination est face visible" : "tant que ce permanent reste sur le champ de bataille" });
+      }
+      // Archangel of Strife : ce que chaque joueur a choisi pendant son arrivée.
+      if (card.choixDesJoueurs && card.zone === "battlefield") {
+        const choix = Object.entries(card.choixDesJoueurs).map(([id, mot]) => `${g.players[id]?.name ?? "?"} (${motChoisi(mot)})`).join(", ");
+        effects.push({ temporary: false, kind: "other", badge: "Choix", label: `Choix des joueurs : ${choix}`, duration: "tant que ce permanent reste sur le champ de bataille" });
       }
       if (effects.length > 0) view.effects = effects;
       // L'interface ne propose comme attaquants que les créatures qui le peuvent (information publique : mal d'invocation, défenseur…).

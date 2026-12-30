@@ -506,6 +506,13 @@ export function thresholdValue(g: GameState, amount: Amount, casterId: PlayerId,
   const q = amount.q;
   let v = 0;
   if ("eventAmount" in q) v = eventAmount;
+  else if ("objet" in q) {
+    // Grishnákh : la force actuelle de l'Armée amassée, ou celle qu'elle avait en quittant le champ de bataille (608.2h).
+    const reprise = q.objet.ref === "army" ? src?.ability?.reprise : undefined;
+    const armee = reprise?.amassed ? g.cards[reprise.amassed] : undefined;
+    const infos = reprise?.armee ?? (armee?.zone === "battlefield" ? objectInfo(g, armee) : undefined);
+    v = infos && (q.objet.value === "power" || q.objet.value === "toughness") ? infos[q.objet.value] : 0;
+  }
   else if ("kicks" in q) v = porteur?.kickCount ?? (porteur?.kicked ? 1 : 0);
   else if ("timesMutated" in q) v = porteur?.timesMutated ?? 0;
   else if ("opponentsCount" in q) v = g.turnOrder.filter((id) => id !== casterId && !g.players[id]!.hasConceded && !areTeammates(g, id, casterId)).length;

@@ -411,6 +411,8 @@ export interface CardInstance {
   activeeCeTour?: { turn: number; moves: number };
   /** Phyrexian Processor : les PV payés quand ce permanent est arrivé. */
   viePayeeEnArrivant?: number;
+  /** Archangel of Strife : ce que chaque joueur a choisi pendant son arrivée (« war », « peace » ; 607.2d : lié à ce permanent). */
+  choixDesJoueurs?: Record<PlayerId, string>;
   /** Kodama of the East Tree : le permanent dont la capacité vient de mettre cette carte sur le champ de bataille. */
   poseePar?: CardInstanceId;
   /** Trench Behemoth : doit attaquer pendant la prochaine phase de combat de son contrôleur (`pris` : celle où l'obligation vaut). */
@@ -1049,7 +1051,7 @@ export interface StackAbility {
   /** Capacité réflexe (603.12) : ses effets, créés par l'effet « When you do » d'une autre capacité. */
   reflexive?: SpellEffects;
   /** Capacité réflexe (603.12) : ce que la résolution qui l'a créée a fait (« cards discarded this way », « the result », « the amassed Army »). */
-  reprise?: { moves: MoveRecord[]; dieRoll?: number; amassed?: CardInstanceId };
+  reprise?: { moves: MoveRecord[]; dieRoll?: number; amassed?: CardInstanceId; /** L'Armée amassée telle qu'elle était en quittant le champ de bataille (608.2h). */ armee?: MoveRecord["info"] };
   /** Dream Eater : « When you do, you may return target… » : la capacité réflexe est facultative (oui ou non à la résolution, comme un déclencheur « you may »). */
   reflexiveOptional?: boolean;
   /** « Do this only once each turn » : cette capacité a déjà pris l'unique fois du tour (elle reprend après un choix fait à la résolution). */
@@ -1514,6 +1516,14 @@ export interface ReplacementOption {
 /** Restrictions d'un joueur (`playerBans`). */
 export type PlayerBan = "attack" | "creatureSpells" | "noncreatureSpells";
 
+/** Illusionist's Gambit : « Each of those creatures attacks that combat if able » (`turn.attaqueObligee`). */
+export interface AttaqueObligee {
+  ids: CardInstanceId[];
+  source: string;
+  /** Ce joueur et ses planeswalkers ne peuvent pas être attaqués par ces créatures. */
+  epargne?: PlayerId;
+}
+
 export interface GameState {
   /** Shadow of Doubt : le numéro du tour pendant lequel les joueurs ne peuvent pas chercher dans les bibliothèques. */
   noSearchTurn?: number;
@@ -1770,6 +1780,9 @@ export interface GameState {
     extraCombatOnly?: Record<number, string[] | { ids: string[] }>;
     /** Types exigés des attaquants de la phase de combat en cours, ou les seules créatures qui peuvent attaquer (`ids`, Last Night Together) ; voir `extraCombatOnly`. */
     attackOnly?: string[] | { ids: string[] };
+    /** Illusionist's Gambit : les créatures qui doivent attaquer pendant une phase de combat supplémentaire (même position que `extraCombatOnly`), puis pendant celle en cours. */
+    extraCombatObligees?: Record<number, AttaqueObligee>;
+    attaqueObligee?: AttaqueObligee;
     /** Sphinx of the Second Sun : une phase de début supplémentaire est en cours (ce n'est pas le début d'un tour). */
     extraBeginning?: boolean;
     /** Étape normale à reprendre quand les phases supplémentaires sont finies. */

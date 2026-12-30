@@ -1,0 +1,306 @@
+{
+ "lot": "precons-delicates-3",
+ "titre": "Cartes seules des préconstruits, lot délicat 3 (PR 1220)",
+ "moteur": 336,
+ "cartes": [
+  {
+   "carte": {
+    "id": "23b587f3-5eac-45a7-a048-dd73d2a2b74f",
+    "oracleId": "a051dee0-60c8-4f58-84cb-55460c097115",
+    "name": "Abandoned Sarcophagus",
+    "manaCost": "{3}",
+    "manaValue": 3,
+    "typeLine": "Artifact",
+    "oracleText": "You may cast spells that have a cycling ability from your graveyard.\nIf a card that has a cycling ability would be put into your graveyard from anywhere and it wasn't cycled, exile it instead.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "c20",
+    "collectorNumber": "236",
+    "artist": "Daarken",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "permissionDeJouer",
+       "zone": "cimetiere",
+       "sorts": [
+        {
+         "recyclage": true
+        }
+       ]
+      },
+      {
+       "kind": "graveyardReplace",
+       "rep": {
+        "cards": {
+         "owner": "you",
+         "nonRecyclee": true
+        },
+        "anywhere": true,
+        "to": "exile"
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "b15514f0-0dd8-4e49-a56e-ed829f4c9623",
+    "oracleId": "19e302f8-6ddb-4a43-98bc-ee71a456ac5a",
+    "name": "Archangel of Strife",
+    "manaCost": "{5}{W}{W}",
+    "manaValue": 7,
+    "typeLine": "Creature — Angel",
+    "oracleText": "Flying\nAs this creature enters, each player chooses war or peace.\nCreatures controlled by players who chose war get +3/+0.\nCreatures controlled by players who chose peace get +0/+3.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "cma",
+    "collectorNumber": "5",
+    "artist": "Greg Staples",
+    "duelLegality": "legal",
+    "power": "6",
+    "toughness": "6"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "enArrivant",
+       "action": {
+        "a": "chacunChoisit",
+        "parmi": [
+         "war",
+         "peace"
+        ]
+       }
+      },
+      {
+       "kind": "anthem",
+       "filters": [
+        {
+         "types": [
+          "creature"
+         ],
+         "whose": "all",
+         "joueurAChoisi": "war"
+        }
+       ],
+       "keywords": [],
+       "power": 3,
+       "toughness": 0
+      },
+      {
+       "kind": "anthem",
+       "filters": [
+        {
+         "types": [
+          "creature"
+         ],
+         "whose": "all",
+         "joueurAChoisi": "peace"
+        }
+       ],
+       "keywords": [],
+       "power": 0,
+       "toughness": 3
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "6385e769-f805-499d-9f47-494533362152",
+    "oracleId": "1f139012-fa71-4f5f-8c57-6847bff95678",
+    "name": "Grishnákh, Brash Instigator",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "typeLine": "Legendary Creature — Goblin Soldier",
+    "oracleText": "When Grishnákh enters, amass Orcs 2. When you do, until end of turn, gain control of target nonlegendary creature an opponent controls with power less than or equal to the amassed Army's power. Untap that creature. It gains haste until end of turn.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Amass"
+    ],
+    "commanderLegality": "legal",
+    "set": "ltr",
+    "collectorNumber": "134",
+    "artist": "Victor Harmatiuk",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When Grishnákh enters, amass Orcs 2. When you do, until end of turn, gain control of target nonlegendary creature an opponent controls with power less than or equal to the amassed Army's power. Untap that creature. It gains haste until end of turn.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "amass",
+          "subtype": "Orc",
+          "count": 2
+         },
+         {
+          "type": "reflexive",
+          "effects": {
+           "targets": [
+            {
+             "label": "créature non-légendaire d'un adversaire (force ≤ celle de l'Armée amassée)",
+             "permanent": {
+              "types": [
+               "creature"
+              ],
+              "notTypes": [
+               "legendary"
+              ],
+              "threshold": {
+               "stat": "power",
+               "cmp": "le",
+               "amount": {
+                "q": {
+                 "objet": {
+                  "ref": "army",
+                  "value": "power"
+                 }
+                }
+               }
+              },
+              "controller": "opponent"
+             }
+            }
+           ],
+           "effects": [
+            {
+             "type": "takeControl",
+             "target": 0,
+             "untap": true
+            },
+            {
+             "type": "pumpTarget",
+             "target": 0,
+             "power": 0,
+             "toughness": 0,
+             "keywords": [
+              "haste"
+             ]
+            }
+           ],
+           "unknown": []
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "a00cc6ab-e97c-4eba-bc7e-49d77690433b",
+    "oracleId": "333745d9-e930-439b-94d6-3aeea2877f69",
+    "name": "Illusionist's Gambit",
+    "manaCost": "{2}{U}{U}",
+    "manaValue": 4,
+    "typeLine": "Instant",
+    "oracleText": "Cast this spell only during the declare blockers step on an opponent's turn.\nRemove all attacking creatures from combat and untap them. After this phase, there is an additional combat phase. Each of those creatures attacks that combat if able. They can't attack you or planeswalkers you control that combat.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "c13",
+    "collectorNumber": "47",
+    "artist": "Zoltan Boros",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "removeFromCombat",
+       "groupe": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "state": "attacking"
+       },
+       "degage": true
+      },
+      {
+       "type": "extraPhases",
+       "phases": [
+        "combat"
+       ],
+       "during": "any",
+       "obligees": {
+        "epargne": true
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  }
+ ]
+}

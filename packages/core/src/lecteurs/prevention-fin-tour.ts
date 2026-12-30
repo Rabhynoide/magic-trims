@@ -31,6 +31,27 @@ export function lirePreventionFinTour(c: Lecture): boolean {
       return true;
     }
   }
+  // Illusionist's Gambit : « Remove all attacking creatures from combat and untap them. … Each of those creatures attacks that combat if able. They can't attack you or planeswalkers you control that combat. »
+  if ((m = /^remove all (attacking .+?) from combat( and untap them)?$/i.exec(s))) {
+    const groupe = parsePermanentFilter(m[1]!);
+    if (groupe) {
+      result.effects.push({ type: "removeFromCombat", groupe, ...(m[2] ? { degage: true as const } : {}) });
+      return true;
+    }
+  }
+  {
+    const last = result.effects.at(-1);
+    if (last?.type === "extraPhases" && last.phases.includes("combat") && result.effects.some((e) => e.type === "removeFromCombat" && e.groupe)) {
+      if (!last.obligees && /^each of those creatures attacks that combat if able$/i.test(s)) {
+        last.obligees = {};
+        return true;
+      }
+      if (last.obligees && /^they can't attack you or planeswalkers you control that combat$/i.test(s)) {
+        last.obligees.epargne = true;
+        return true;
+      }
+    }
+  }
   // Last Night Together : « Only the chosen creatures can attack during that combat phase. » (le groupe d'un « Choose two target creatures »).
   if (/^only the chosen creatures can attack during that combat phase$/i.test(s) && c.chosenGroup.length > 1 && c.chosenGroup.at(-1) === result.targets.length - 1) {
     const last = result.effects.at(-1);

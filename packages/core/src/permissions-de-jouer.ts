@@ -4,7 +4,7 @@
  */
 import { ligneHorsChamp } from "./layers.js";
 import { isActivePlayer } from "./modes.js";
-import { RE_ARTEFACT_LEGENDAIRE_SAGA, RE_EPHEMERE_RITUEL } from "./motifs-types.js";
+import { RE_ARTEFACT_LEGENDAIRE_SAGA, RE_EPHEMERE_RITUEL, RE_RECYCLAGE } from "./motifs-types.js";
 import { staticsOfData, staticsOfKind } from "./statics-acces.js";
 import { countValue } from "./statics-comptage.js";
 import { staticConditionHolds } from "./statics-conditions.js";
@@ -57,6 +57,7 @@ export function sortPermis(g: GameState, s: SortPermis, card: CardInstance, face
   if (s.mvMin !== undefined && mv < s.mvMin) return false;
   if (s.mvMax !== undefined && mv > s.mvMax) return false;
   if (s.mvMaxCompte && mv > countValue(g, s.mvMaxCompte, source)) return false;
+  if (s.recyclage && !RE_RECYCLAGE.test(oracle)) return false;
   return !s.motCle || !!data?.keywords.some((k) => k.toLowerCase() === s.motCle);
 }
 

@@ -17,6 +17,12 @@ import { askReplacementChoice } from "./replacement.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
 
 const FIN = "stop";
+const MOTS: Record<string, string> = { war: "guerre", peace: "paix" };
+/** Le mot choisi, en français s'il est connu (« war » → « guerre »). */
+export const motChoisi = (mot: string, majuscule = false): string => {
+  const fr = MOTS[mot] ?? mot;
+  return majuscule ? fr.charAt(0).toUpperCase() + fr.slice(1) : fr;
+};
 
 /**
  * « As ~ enters, … » (614.12) : fait avant que `card` ne change de zone. Rend ce qui ne vaut qu'une fois la carte arrivée (sa forme), à appeler alors.
@@ -174,6 +180,20 @@ export function enArrivant(g: GameState, card: CardInstance, action: ActionEnArr
       log(g, who, `${p.name} paie ${n} PV (${nom}).`);
       return (arrive) => {
         editCardOf(g, arrive).viePayeeEnArrivant = n;
+      };
+    }
+    case "chacunChoisit": {
+      // 101.4 : le joueur actif d'abord, puis dans l'ordre du tour ; chacun connaît les choix précédents.
+      const debut = Math.max(0, g.turnOrder.indexOf(g.turn.activePlayerId));
+      const joueurs = [...g.turnOrder.slice(debut), ...g.turnOrder.slice(0, debut)].filter((id) => !g.players[id]!.hasConceded);
+      const choix: Record<PlayerId, string> = {};
+      for (const id of joueurs) {
+        const deja = Object.entries(choix).map(([qui, mot]) => `${g.players[qui]!.name} : ${motChoisi(mot)}`).join(", ");
+        choix[id] = askReplacementChoice(id, `${nom} : ${motChoisi(action.parmi[0])} ou ${motChoisi(action.parmi[1])} ?${deja ? ` (${deja})` : ""}`, action.parmi.map((mot) => ({ id: mot, label: motChoisi(mot, true) })), action.parmi[0]);
+        log(g, id, `${g.players[id]!.name} choisit ${motChoisi(choix[id]!)} (${nom}).`);
+      }
+      return (arrive) => {
+        editCardOf(g, arrive).choixDesJoueurs = choix;
       };
     }
     case "faceCachee":

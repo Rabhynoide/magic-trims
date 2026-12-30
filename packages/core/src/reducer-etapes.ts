@@ -116,6 +116,8 @@ export function startTurn(g: GameState, playerId: PlayerId, extra = false): void
   delete g.turn.entretienSeul;
   delete g.turn.extraCombatOnly;
   delete g.turn.attackOnly;
+  delete g.turn.extraCombatObligees;
+  delete g.turn.attaqueObligee;
   delete g.turn.resumeStep;
   delete g.turn.cleanupAgain;
   g.turn.planarDieRolls = 0;
@@ -155,7 +157,10 @@ export function startTurn(g: GameState, playerId: PlayerId, extra = false): void
 function sauteEtape(g: GameState, quoi: PhaseSautable, principale?: TurnStep): void {
   log(g, null, `${names(activePlayers(g))} ${activePlayers(g).length > 1 ? "passent leur" : "passe son"} ${NOM_PHASE[quoi]}.`.replace("passe son phase", "passe sa phase"));
   g.turn.step = quoi === "main" ? principale! : quoi === "combat" ? "endCombat" : quoi;
-  if (quoi === "combat") delete g.turn.attackOnly;
+  if (quoi === "combat") {
+    delete g.turn.attackOnly;
+    delete g.turn.attaqueObligee;
+  }
   enterStep(g, followingStep(g));
 }
 
@@ -187,6 +192,12 @@ export function enterStep(g: GameState, step: TurnStep): void {
       if (g.turn.extraCombatOnly) {
         delete g.turn.extraCombatOnly[fromEnd];
         if (Object.keys(g.turn.extraCombatOnly).length === 0) delete g.turn.extraCombatOnly;
+      }
+      // Illusionist's Gambit : les créatures qui doivent attaquer pendant cette phase, et le joueur qu'elles ne peuvent pas attaquer.
+      if (g.turn.extraCombatObligees) {
+        if (kind === "combat" && g.turn.extraCombatObligees[fromEnd]) g.turn.attaqueObligee = g.turn.extraCombatObligees[fromEnd];
+        delete g.turn.extraCombatObligees[fromEnd];
+        if (Object.keys(g.turn.extraCombatObligees).length === 0) delete g.turn.extraCombatObligees;
       }
       // Moraug : « At the beginning of that combat, untap all creatures you control » (603.7).
       if (kind === "combat" && g.turn.combatsDegages?.[fromEnd]) {
@@ -227,7 +238,10 @@ export function enterStep(g: GameState, step: TurnStep): void {
       else editCardOf(g, c).prochainCombat = { pris: { turn: g.turn.number, combat } };
     }
   }
-  if (step === "endCombat" || step === "main2") delete g.turn.attackOnly;
+  if (step === "endCombat" || step === "main2") {
+    delete g.turn.attackOnly;
+    delete g.turn.attaqueObligee;
+  }
   g.turn.step = step;
   // Mise hors phase : les permanents du joueur actif reviennent avant son dégagement (règle 502.1).
   // Phasing (702.26a) : au même moment, les permanents en phase qui l'ont passent hors phase ; ceux qui reviennent n'y repartent pas.

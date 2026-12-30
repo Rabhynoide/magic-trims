@@ -8,7 +8,7 @@ import { KEYWORD_HELP } from "../effects-support.js";
 import { addContinuousEffect, nextTimestamp } from "../layers.js";
 import { meldResultData } from "../meld.js";
 import { arriveAttaquant } from "../reducer-combat.js";
-import { COMBAT_STEPS, WORD_OPTION, keepSeatKey, addCounters, applySpellEffects, copyTokenKind, copyTokenReplacement, tokenCount, removeAttacker, assignAbilityTargets, modalAtStack, targetName, cardName, changeLife, currentTypeLine, emit, emitEnters, gameLosers, leaveGame, log, logGameEnd, meldInto, moveCardTo, newInstance, opponentsOf, plural, setClassLevel, setMonarch } from "../reducer.js";
+import { COMBAT_STEPS, WORD_OPTION, keepSeatKey, addCounters, applySpellEffects, copyTokenKind, copyTokenReplacement, tokenCount, removeAttacker, assignAbilityTargets, modalAtStack, targetName, cardName, changeLife, currentTypeLine, emit, emitEnters, gameLosers, leaveGame, log, logGameEnd, meldInto, moveCardTo, newInstance, opponentsOf, plural, setClassLevel, setMonarch, untap } from "../reducer.js";
 import type { CardInstance } from "../types.js";
 import { repriseDe, type EffectContext } from "./context.js";
 import { noterProvoquees } from "./revelees.js";
@@ -114,6 +114,8 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
       // Position depuis la fin : elle ne bouge pas quand d'autres phases s'ajoutent en tête ou sont consommées (voir `extraCombatOnly`).
       const seules = effect.onlyTargetsFrom !== undefined ? { ids: rangsDepuis(targets, effect.onlyTargetsFrom).flatMap((i) => (card(i)?.zone === "battlefield" ? [card(i)!.instanceId] : [])) } : effect.onlyAttackers;
       if (seules) effect.phases.forEach((p, i) => { if (p === "combat") (g.turn.extraCombatOnly ??= {})[before + effect.phases.length - 1 - i] = seules; });
+      const obligees = effect.obligees && { ids: [...(state.retiresDuCombat ?? [])], source: sourceName, ...(effect.obligees.epargne ? { epargne: caster.id } : {}) };
+      if (obligees) effect.phases.forEach((p, i) => { if (p === "combat") (g.turn.extraCombatObligees ??= {})[before + effect.phases.length - 1 - i] = obligees; });
       if (effect.degage) effect.phases.forEach((p, i) => { if (p === "combat") ((g.turn.combatsDegages ??= {})[before + effect.phases.length - 1 - i] ??= []).push({ source: ability?.sourceId ?? source.instanceId, controllerId: caster.id }); });
       log(g, null, `Après cette phase : ${effect.phases.map((p) => (p === "combat" ? "une phase de combat supplémentaire" : p === "beginning" ? "une phase de début supplémentaire" : "une phase principale supplémentaire")).join(", puis ")}.`);
       break;
@@ -228,7 +230,18 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
     }
     case "removeFromCombat": {
       // 506.4 : la créature n'est plus attaquante ni bloqueuse ; un attaquant qu'elle bloquait reste bloqué.
-      const c = card(effect.target);
+      if (effect.groupe) {
+        const retires = g.combat ? allMatching(effect.groupe) : [];
+        for (const c of retires) {
+          removeAttacker(g.combat!, c.instanceId);
+          delete g.combat!.blockers[c.instanceId];
+        }
+        state.retiresDuCombat = retires.map((c) => c.instanceId);
+        if (retires.length > 0) log(g, null, `${retires.map((c) => cardName(g, c)).join(", ")} ${retires.length > 1 ? "sont retiré(e)s" : "est retiré(e)"} du combat.`);
+        if (effect.degage) for (const c of retires) if (g.cards[c.instanceId]!.tapped) untap(g, editCardOf(g, g.cards[c.instanceId]!));
+        break;
+      }
+      const c = card(effect.target!);
       if (!c || c.zone !== "battlefield" || !g.combat) break;
       removeAttacker(g.combat, c.instanceId);
       delete g.combat.blockers[c.instanceId];

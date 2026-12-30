@@ -19,7 +19,7 @@ import { RE_COUT_PUIS_COPIE, RE_ENGAGER_OU_RENDRE } from "./outils.js";
 
 const COPIE_DE_JETON = /^create [^"]*\btokens? that(?:'s| are) (?:a )?cop(?:y|ies) of [^"]*$/i;
 const SUITE_DU_JETON = /^(?:(?:it|they|(?:that|the|those) tokens?) gains? haste\b[^.]*|(?:sacrifice|exile) (?:it|them|(?:that|the|those) tokens?) at (?:the beginning of the next end step|end of combat))\.?$/i;
-const SUITE_DE_LA_CIBLE = /^(?:(?:it|that creature) (?:gains|gets|becomes|doesn't untap)\b|it's an? .+ in addition to its other )/i;
+const SUITE_DE_LA_CIBLE = /^(?:untap (?:it|that creature)\.?$|(?:it|that creature) (?:gains|gets|becomes|doesn't untap)\b|it's an? .+ in addition to its other )/i;
 
 /** Marqueurs, capacités réflexes et conditions sur la cible : « when you do / when they do », marqueurs au choix, déplacés ou doublés, « if it was a creature », « if X is N or more ». */
 export function lireCompteursReflexes(c: Lecture): boolean {

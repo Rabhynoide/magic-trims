@@ -46,7 +46,10 @@ function lireSortsPermis(texte: string): SortPermis[] | null {
   let suite: SortPermis = {};
   let m: RegExpExecArray | null;
   let motsCles: string[] | undefined;
-  if ((m = /^(.*?spells?) with (.+)$/i.exec(t))) {
+  if ((m = /^(.*?spells?) (?:with|that ha(?:ve|s)) a cycling ability$/i.exec(t))) {
+    t = m[1]!;
+    suite = { recyclage: true };
+  } else if ((m = /^(.*?spells?) with (.+)$/i.exec(t))) {
     t = m[1]!;
     const w = m[2]!;
     let v: RegExpExecArray | null;

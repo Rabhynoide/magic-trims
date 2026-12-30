@@ -1686,6 +1686,8 @@ export function forgetEffectsOn(g: GameState, cardId: string): void {
   for (const seules of [g.turn.attackOnly, ...Object.values(g.turn.extraCombatOnly ?? {})]) {
     if (seules && !Array.isArray(seules) && seules.ids.includes(cardId)) seules.ids = seules.ids.filter((id) => id !== cardId);
   }
+  // « Each of those creatures attacks that combat if able » : même chose, et elle peut de nouveau attaquer n'importe qui.
+  for (const o of [g.turn.attaqueObligee, ...Object.values(g.turn.extraCombatObligees ?? {})]) if (o?.ids.includes(cardId)) o.ids = o.ids.filter((id) => id !== cardId);
   if (!g.continuousEffects) return;
   g.continuousEffects = g.continuousEffects
     .filter((e) => e.sourceId !== cardId || (e.duration.type !== "source" && e.duration.type !== "sourceOnBattlefield" && e.duration.type !== "sourceControlled" && !(e.duration.type === "tantQue" && e.duration.conditions.some((c) => c === "control" || c === "battlefield" || c === "tapped" || c === "forceMax"))))

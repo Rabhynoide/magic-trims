@@ -6,6 +6,7 @@ import { symbolesDepenses } from "./mana.js";
  * historique du tour, sorts lancés, symboles de mana. Lecture (`parseDecompte`, `parseValeur`) puis valeur (`valeurDecompte`).
  */
 import { creatureStats } from "./combat.js";
+import { RE_RECYCLAGE } from "./motifs-types.js";
 import { stateTypeLine } from "./layers.js";
 import { areTeammates } from "./modes.js";
 import type { CardInstance, GameState, PlayerId, PlayerState } from "./types.js";
@@ -453,7 +454,7 @@ export function carteCorrespond(g: GameState, card: CardInstance, f: CardCount, 
     const comptee = card.zone === "graveyard" && !!wanted && src === wanted && staticsOfData(data, card.faceIndex).some((s) => s.kind === "compteeCommeNommee" && s.named === wanted);
     if (!wanted || (!comptee && data?.name !== wanted && data?.faces?.[0]?.name !== wanted)) return false;
   }
-  if (f.cycling && !/(?:^|\n)(?:Basic land|[A-Za-z]+)?cycling ?(?:\{|—)/i.test(data?.oracleText ?? "")) return false;
+  if (f.cycling && !RE_RECYCLAGE.test(data?.oracleText ?? "")) return false;
   return true;
 }
 
