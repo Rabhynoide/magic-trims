@@ -726,6 +726,8 @@ export function moveCardTo(
   }
   // Ses valeurs copiables au moment où il part (une copie reste une copie : Ratadrabik).
   const lastDataId = card.cardId;
+  /** Sa ligne de type au départ (« noncreature permanents are returned to hand », 603.10a). */
+  const typeAvant = from === "battlefield" && to === "hand" ? currentTypeLine(g, card) : "";
   // Les capacités déclenchées qu'il avait gagnées, vues avant que les effets ne le quittent (dernière information connue).
   const grantedTexts = from === "battlefield" ? grantedAbilityTexts(g, card) : [];
   // 608.2h / 113.7a : ses caractéristiques au moment où il part, pour les capacités dont il est la source et qui restent sur la pile.
@@ -1095,7 +1097,8 @@ export function moveCardTo(
         unbestow(g, other);
         continue;
       }
-      // Une aura sans hôte va au cimetière (règle 704.5m).
+      // Une aura sans hôte va au cimetière (règle 704.5m), sauf si la capacité en cours doit encore la déplacer (704.4).
+      if (g.auraTenue === other.instanceId) continue;
       if (other.zone === "battlefield" && /\bAura\b/.test(currentTypeLine(g, other))) {
         moveCardTo(g, other.instanceId, "graveyard", "top");
         log(g, null, `${cardName(g, other)} n'est plus attachée et va au cimetière.`);
@@ -1153,6 +1156,7 @@ export function moveCardTo(
     delete card.castFromGraveyard;
     delete card.imprinted;
     delete card.chosenPlayers;
+    delete card.uneFois;
     delete card.goadedBy;
     delete card.bondedTo;
     delete card.manifested;
@@ -1297,6 +1301,7 @@ export function moveCardTo(
     emit(g, dies);
   }
   // The War Doctor : « one or more other cards are put into exile from anywhere ».
+  if ((to === "hand" && from === "battlefield") || (to === "library" && from !== "library")) emit(g, { type: "mouvement", cardId: id, de: from, vers: to, controllerId: card.controllerId, typeLine: typeAvant, isToken: !!card.isToken });
   if (to === "exile" && from !== "exile") emit(g, { type: "putIntoExile", cardId: id, from, ownerId: card.ownerId });
   if (to === "battlefield" && from !== "battlefield") {
     // « As ~ enters, choose a creature type » : sans choix (posée à la main, copie), le type le plus courant.

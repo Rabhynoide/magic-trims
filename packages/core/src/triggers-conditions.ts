@@ -49,6 +49,7 @@ export function conditionMatches(
   const c = condition;
   // Conditions en pièces : le moment, puis l'objet de l'événement lu par son filtre.
   if (c.during && !duringHolds(g, c.during, source.controllerId)) return false;
+  if (event.type === "targeted" && event.enPile && c.on !== "evenement") return false;
   if (c.filter) return piecesMatch(g, c, event, source);
   if (c.on === "evenement") return evenementTient(g, c, event, source);
   // Curse of Vengeance : « enchanted player casts a spell » ; Aerial Extortionist : « another player casts … ».
@@ -58,6 +59,8 @@ export function conditionMatches(
   if ((c.on === "draw" || c.on === "lifeGain" || c.on === "lifeLoss") && (event.type === "draw" || event.type === "lifeGain" || event.type === "lifeLoss")) {
     if (c.theirTurn && !isActivePlayer(g, event.playerId)) return false;
     if (c.notTheirTurn && isActivePlayer(g, event.playerId)) return false;
+    if (c.nthMax !== undefined && (event.nth ?? 1) > c.nthMax) return false;
+    if (c.premiereDeLEtape && (event.type !== "draw" || event.drawStepNth !== 1)) return false;
     if (c.exceptFirstInDrawStep && event.type === "draw" && event.drawStepNth === 1) return false;
     if (c.controlsSameName) {
       const name = g.cardData[g.cards[source.instanceId]?.cardId ?? ""]?.name;

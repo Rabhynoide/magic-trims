@@ -31,7 +31,7 @@ import { emit, samePriorityUnit } from "./reducer-instances.js";
 import { offerIgnoreMostPermanents, checkChosenType, lifeLocked, erreurCibleParJoueur, payLifeCost, requiredTargets, sacrificeCost, spendEnergy, tapCard } from "./reducer-permanents.js";
 import { verifierCoutAlternatif, payerCoutAlternatif } from "./reducer-cout-alternatif.js";
 import { ALT_KEYWORD_FR, altKeywordCosts, altKeywordError, altKeywordFromGraveyard, isAltKeyword } from "./statics-cout-mot-cle.js";
-import { NOTE_AU_LANCEMENT } from "./effects-types-effets-29.js";
+import { NOTE_AU_LANCEMENT } from "./effects-types-effets-30.js";
 import type { AltPart } from "./effects-types-sorts.js";
 import { altPartChoix } from "./cout-alternatif-libelles.js";
 import { raccordPossible, spliceCost } from "./raccord.js";

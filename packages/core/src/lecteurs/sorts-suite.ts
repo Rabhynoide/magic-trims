@@ -8,7 +8,7 @@
 import { parsePermanentFilter, permanentLabel, playerTarget } from "../effects-filters.js";
 import { mapTargets, offsetTargets } from "../effects-match.js";
 import { type Effect, parseGraveyardTarget, type SpellEffects, type TargetSpec, type Who } from "../effects-types.js";
-import { RANG_CHOISI } from "../effects-types-effets-29.js";
+import { RANG_CHOISI } from "../effects-types-effets-30.js";
 import { quantityOf } from "../effects-variable.js";
 import { NUMBER_WORDS } from "../text.js";
 import { parsePermanentAbilities } from "../triggers.js";

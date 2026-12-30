@@ -1,52 +1,67 @@
-import type { GraveyardFilter } from "./effects-types-filtres.js";
-import type { Amount, Effect, PermanentFilter, Who } from "./effects-types.js";
+import type { Amount, Effect, PermanentFilter } from "./effects-types.js";
 
-/** Le premier rang de cible des objets choisis à la résolution (`choisirEnCible`) : aucun mot « target » n'arrive jusque-là. */
-export const RANG_CHOISI = 40;
+/** « ~ », « that creature » (l'objet de l'événement), « enchanted creature », une cible. */
+export type ObjetNomme = "soi" | "event" | "hote" | { target: number };
 
-/** Le début de `Effect.condNote` d'une condition vérifiée en lançant le sort (« as you cast this spell »). */
-export const NOTE_AU_LANCEMENT = "au lancement:";
-
-/** Éphémères et rituels, suite : lecture `lecteurs/sorts-suite.ts`, exécution `spell-exec/sorts-suite.ts`. */
+/** Déclencheurs aux événements rares et étapes du tour : lecture `lecteurs/evenements-rares.ts`, exécution `spell-exec/evenements-rares.ts`. */
 export type EffectPart29 =
-  /**
-   * Imperial Edict, Crush Underfoot, Blood for Bones : un objet choisi à la résolution, sans être visé (115.1, 608.2d) : les effets suivants le lisent au rang `target`,
-   * comme une cible. `qui` (le contrôleur du sort sinon) choisit parmi ce qu'il contrôle, ou parmi les cartes de son cimetière (`carte`).
-   */
-  | { type: "choisirEnCible"; target: number; qui?: Who; /** `joueur` : « choose an opponent » (Intellectual Offering). */ zone: "battlefield" | "graveyard" | "joueur"; filtre: PermanentFilter; carte?: GraveyardFilter }
-  /** Morality Shift, Harness Infinity : « exchange your graveyard and library » (701.12). */
-  | { type: "echangerZones"; zones: ["hand" | "graveyard", "graveyard" | "library"] }
-  /** Identity Crisis, Thought Distortion : toutes les cartes (de ce filtre) de ces zones, en exil. */
-  | { type: "viderZones"; who: Who; zones: ("hand" | "graveyard")[]; filtre?: PermanentFilter }
-  /** Final Act : « loses all counters » (122.1). */
-  | { type: "perdreMarqueurs"; who: Who }
-  /** Hurkyl's Recall : tout ce que ce joueur possède, qui que ce soit qui le contrôle. */
-  | { type: "rendreLesSiens"; target: number; filtre: PermanentFilter }
-  /** Curfew : chaque joueur choisit, dans l'ordre du tour, puis tout part en même temps (101.4). */
-  | { type: "chacunRend"; who: Who; filtre: PermanentFilter }
-  /** Leadership Vacuum. */
-  | { type: "commandantsAuBercail"; target: number }
-  /** Oketra's Last Mercy, Repay in Kind (119.5). */
-  | { type: "totalDeVie"; who: Who; vers: "depart" | "plusBas" }
-  /** « Fateseal N » (701.29) : la bibliothèque d'un adversaire au choix. */
-  | { type: "fateseal"; nombre: number }
-  /** Portent : « you may have that player shuffle ». */
-  | { type: "peutFaireMelanger"; target: number }
-  /** Tempt with Vengeance : chaque adversaire accepte ou refuse `accepte` (« you » y est cet adversaire), dans l'ordre du tour ; toi, `retour` pour chacun qui l'a fait. */
-  | { type: "offreTentante"; accepte: Effect[]; retour: Effect[]; question: string }
-  /** Pir's Whim, Virtus's Maneuver : pour chaque joueur, ami ou ennemi ; les amis d'abord, chacun dans l'ordre du tour (101.4). */
-  | { type: "amisEtEnnemis"; ami: Effect[]; ennemi: Effect[] }
-  /** Eureka, Hypergenesis : chacun son tour, une carte ou rien, jusqu'à un tour entier sans carte. */
-  | { type: "poserTourATour"; filtre: PermanentFilter }
-  /** Ghostly Flicker : les cibles partent ensemble, puis reviennent ensemble. */
-  | { type: "partirEtRevenir"; targets: number[]; sousTon?: true }
-  /** Souhaits (Living Wish) : une carte de l'extérieur de la partie ; en Commander personne n'en a (903.11) : l'effet ne fait rien. */
-  | { type: "horsPartie" }
-  /** Mana Short : « loses all unspent mana ». */
-  | { type: "viderReserve"; who: Who }
-  /** Breaking Wave : les engagés se dégagent et les dégagés s'engagent, en même temps. */
-  | { type: "inverserEngagement"; filtre: PermanentFilter }
-  /** Full Flowering : « populate X times ». */
-  | { type: "repeter"; nombre: Amount; effets: Effect[]; /** Oblation : fait par le propriétaire de cette cible (« you » y est lui). */ proprietaireDe?: number }
-  /** Incriminate, Cannibalize : deux cibles ; l'une est choisie à la résolution (par leur contrôleur, ou par toi), et prend le rang `target` ; l'autre, le rang suivant. */
-  | { type: "uneDesCibles"; target: number; parmi: number; nombre: number; par: "controleur" | "toi"; /** Cannibalize, Barrin's Spite : « that player sacrifices one of them ». */ sacrifiee?: true };
+  /** Ruhan of the Fomori, Raving Dead : « choose an opponent at random. ~ attacks that player this combat if able. » (508.1d) */
+  | { type: "attaquerAuHasard" }
+  /** Shape Stealer, Halfdane, Galion : « ~'s base power and toughness become equal to that creature's power and toughness until … » (couche 7b, valeurs fixées à la résolution). */
+  | { type: "forceComme"; qui: ObjetNomme; modele: ObjetNomme }
+  /** Serene Sleuth : « each creature you control is no longer goaded » (701.15). */
+  | { type: "plusProvoquees"; filtre: PermanentFilter }
+  /** Monsoon, Angel's Trumpet : engage les permanents dégagés de ce joueur qui répondent au filtre ; leur nombre est celui de « tapped this way ». */
+  | { type: "engagerCeuxDuJoueur"; filtre: PermanentFilter }
+  /** Manabond : « you may reveal your hand and put all land cards from it onto the battlefield. If you do, discard your hand. » */
+  | { type: "poserSesTerrains" }
+  /** The Endstone : « your life total becomes half your starting life total, rounded up » (119.5). */
+  | { type: "moitieDesPvDeDepart" }
+  /** Liliana's Scrounger, SOLDIER Military Program : « put a loyalty counter on a Liliana planeswalker you control », « on each of up to two Soldiers you control » : choisis à la résolution, sans cibler. */
+  | { type: "marquerAuChoix"; filtre: PermanentFilter; marqueur: string; nombre: Amount; jusqua?: number }
+  /** Sol'Kanar, Zuko : « exile ~, then return it to the battlefield under an opponent's control ». */
+  | { type: "revenirChezUnAdversaire" }
+  /** Omenpath Journey : « choose a card at random exiled with ~ and put it onto the battlefield tapped ». */
+  | { type: "exileeAuHasard" }
+  /** Bleeding Effect, Concerted Effort : chaque mot-clé que porte une de ces cartes (`cimetiere`) ou créatures est donné à tes créatures jusqu'à la fin du tour. */
+  | { type: "motsClesPartages"; motsCles: string[]; cimetiere?: true }
+  /** Akroma, Vision of Ixidor : +1/+1 par mot-clé de la liste que porte chaque autre créature que tu contrôles. */
+  | { type: "bonusParMotCle"; motsCles: string[] }
+  /** Kynaios and Tiro : « each player may put a land card from their hand onto the battlefield, then each opponent who didn't draws a card ». */
+  | { type: "terrainOuPioche" }
+  /** Gluntch : des joueurs différents choisis l'un après l'autre, chacun fait la suite qui lui revient. */
+  | { type: "joueursTourATour"; suites: { effets: Effect[] }[] }
+  /** Disciple of Deceit : « you may discard a nonland card. If you do, search your library for a card with the same mana value ». */
+  | { type: "defausserPourChercher" }
+  /** Oskar, Rubbish Reclaimer : « you may cast it from your graveyard » : lancée pendant la résolution, en payant ses coûts (608.2g). */
+  | { type: "lancerLaDefaussee" }
+  /** Conspiracy Theorist : « you may exile one of them from your graveyard. If you do, you may cast it this turn. » */
+  | { type: "exilerUneDefaussee" }
+  /** Toluz : « exile them from your graveyard » : les cartes du lot, liées à la source (607.2a). */
+  | { type: "exilerLesDefaussees" }
+  /** Atemsis : « you may reveal your hand. If cards with at least six different mana values are revealed this way, that player loses the game. » */
+  | { type: "revelerPourVaincre"; valeurs: number }
+  /** Elemental Resonance : « add mana equal to enchanted permanent's mana cost » (106.8). */
+  | { type: "manaDuCoutEnchante" }
+  /** Profaner of the Dead : « return to their owners' hands all creatures your opponents control with toughness less than the exploited creature's toughness ». */
+  | { type: "renvoyerMoinsEndurantes" }
+  /** Defiant Vanguard : « destroy it and all creatures it blocked this turn ». */
+  | { type: "detruireSoiEtBloquees" }
+  /** Auntie Ool : « draw a card if you control that creature. If you don't control it, its controller loses 1 life. » */
+  | { type: "selonControleur"; oui: Effect[]; non: Effect[] }
+  /** Steam Vines, Kudzu : « that player attaches ~ to a land of their choice » : le contrôleur du terrain engagé choisit (`facultatif` : « may »). */
+  | { type: "deplacerAura"; /** Ce qui se passe avant : l'Aura reste en jeu même si son hôte part, les actions d'état attendent la fin de la résolution (704.4). */ avant: Effect[]; facultatif?: true }
+  /** Crystalline Giant : une sorte de marqueur que la source n'a pas, prise au hasard dans la liste. */
+  | { type: "marqueurAuHasard"; parmi: string[] }
+  /** Bounty of the Luxa : « remove all flood counters from ~. If no counters were removed this way, … Otherwise, … ». */
+  | { type: "retirerPuis"; marqueur: string; aucun: Effect[]; sinon: Effect[] }
+  /** Sengir, the Dark Baron : « you gain life equal to that player's life total as the turn began ». */
+  | { type: "vieDuPerdant" }
+  /** Aggression, Insubordination : seulement si la créature enchantée n'a pas attaqué ce tour. */
+  | { type: "siHoteOisif"; effets: Effect[] }
+  /** Kratos : « ~ deals damage to that player equal to the number of creatures that player controls that didn't attack this turn ». */
+  | { type: "blesserSelonSesRestees" }
+  /** Stuffy Doll : « it deals that much damage to the chosen player ». */
+  | { type: "blesserLeJoueurChoisi" }
+  /** Discover : « discover again for the same value » (701.57). */
+  | { type: "redecouvrir" };

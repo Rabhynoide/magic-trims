@@ -427,6 +427,8 @@ function matchesPermanentIn(g: GameState, card: CardInstance, filter: PermanentF
   if (filter.enteredThisTurn && card.enteredTurn !== g.turn.number) return false;
   if (filter.enteredUnder && card.enteredUnder !== undefined && card.enteredUnder !== card.controllerId) return false;
   if (filter.attackedThisTurn && card.attackedTurn !== g.turn.number) return false;
+  if (filter.mue && (card.faceDown || !/^(?:mega)?morph\b/im.test(g.cardData[card.cardId]?.faces?.[card.faceIndex]?.oracleText ?? g.cardData[card.cardId]?.oracleText ?? ""))) return false;
+  if (filter.pasAttaqueCeTour && card.attackedTurn === g.turn.number) return false;
   if (filter.quietThisTurn && (card.enteredTurn === g.turn.number || card.attackedTurn === g.turn.number)) return false;
   if (filter.blesseAuCombat && !(card.damagedPlayers?.turn === g.turn.number && (filter.blesseAuCombat !== "joueur" ? card.damagedPlayers.combat.includes(filter.blesseAuCombat === "toi" ? casterId : filter.blesseAuCombat.joueur) : card.damagedPlayers.combat.length > 0))) return false;
   if (filter.renommee && !card.renowned) return false;
@@ -842,7 +844,7 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
     // Stifle, Disallow : une capacité activée ou déclenchée sur la pile.
     if (card.ability && spec.stackAbility?.sourceIncolore && colorsOf(g, g.cards[card.ability.sourceId] ?? card).length > 0) return false;
     if (card.ability && spec.stackAbility?.sourceLegendaire && !sourceLegendaireAutre(g, card.ability.sourceId, stackSourceTypeLine(g, card.ability), sourceId)) return false;
-    if (card.ability) return !!spec.stackAbility && (card.ability.activated ? !!spec.stackAbility.activated : !!spec.stackAbility.triggered) && !(spec.singleTarget && (card.targets?.length ?? 0) !== 1) && !(spec.stackAbility.loyalty && !card.ability.loyalty) && !(spec.stackAbility.youControl && card.controllerId !== casterId) && (!spec.stackAbility.sourceTypes || spec.stackAbility.sourceTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(stackSourceTypeLine(g, card.ability!))));
+    if (card.ability) return !!spec.stackAbility && (card.ability.activated ? !!spec.stackAbility.activated : !!spec.stackAbility.triggered) && !(spec.singleTarget && (card.targets?.length ?? 0) !== 1) && !(spec.stackAbility.loyalty && !card.ability.loyalty) && !(spec.stackAbility.youControl && card.controllerId !== casterId) && !(spec.stackAbility.pasLaTienne && card.controllerId === casterId) && (!spec.stackAbility.sourceTypes || spec.stackAbility.sourceTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(stackSourceTypeLine(g, card.ability!))));
     if (!spec.spell) return false;
     if (spec.spell.youControl && card.controllerId !== casterId) return false;
     if (spec.spell.avecX) {

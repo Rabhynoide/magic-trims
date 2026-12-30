@@ -12,7 +12,7 @@
 import { parsePermanentFilter, permanentLabel, playerTarget } from "../effects-filters.js";
 import { offsetTargets, parseSpellFilter } from "../effects-match.js";
 import { type Effect, parseGraveyardTarget, type PermanentFilter, type SpellEffects, type TargetSpec, type Who } from "../effects-types.js";
-import { NOTE_AU_LANCEMENT } from "../effects-types-effets-29.js";
+import { NOTE_AU_LANCEMENT } from "../effects-types-effets-30.js";
 import { parseStaticCondition } from "../statics.js";
 import { NUMBER_WORDS, selfToTilde, stripAbilityWord } from "../text.js";
 import { splitSentencesOutsideQuotes } from "./outils.js";

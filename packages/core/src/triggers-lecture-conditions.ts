@@ -691,11 +691,15 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   }
   // Sphinx of the Second Sun : « At the beginning of each of your postcombat main phases » (chaque phase principale après un combat).
   if ((m = /^the beginning of (?:each of )?(your|each player's|each opponent's) postcombat main phases?$/i.exec(t))) return { on: "step", step: "main2", whose: whose(m[1]!)! };
+  if (/^the beginning of each postcombat main phase$/i.test(t)) return { on: "step", step: "main2", whose: "any" };
+  if (/^the beginning of each of enchanted player's postcombat main phases$/i.test(t)) return { on: "step", step: "main2", whose: "any", enchanted: true };
   // Reluctant Role Model : « At the beginning of your second main phase » (la seconde phase principale = la phase principale d'après combat, 505.1).
   if ((m = /^the beginning of (your|each player's|each opponent's) (?:second|postcombat) main phase$/i.exec(t))) return { on: "step", step: "main2", whose: whose(m[1]!)! };
   if ((m = /^the beginning of (your|each|each player's|each opponent's) (?:first|precombat) main phase$/i.exec(t))) {
     return { on: "step", step: "main1", whose: whose(m[1]!)! };
   }
+  // Kitt Kanto : « that player » est le joueur actif.
+  if (/^the beginning of combat on each player's turn$/i.test(t)) return { on: "step", step: "beginCombat", whose: "any" };
   if (/^the beginning of combat on your turn$/i.test(t)) return { on: "step", step: "beginCombat", whose: "you" };
   // Champions of Minas Tirith : « At the beginning of combat on each opponent's turn » (« that opponent » : le joueur actif).
   if (/^the beginning of combat on each opponent's turn$/i.test(t)) return { on: "step", step: "beginCombat", whose: "opponent" };

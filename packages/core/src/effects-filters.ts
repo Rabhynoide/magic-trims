@@ -745,6 +745,18 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
     const inner = parsePermanentFilter(quiet[1]!);
     return inner && !inner.quietThisTurn ? { ...inner, quietThisTurn: true } : null;
   }
+  // Kratos, Angel's Trumpet : « that didn't attack this turn ».
+  const calme = /^(.+?) that didn't attack this turn$/i.exec(t);
+  if (calme) {
+    const inner = parsePermanentFilter(calme[1]!);
+    return inner && !inner.pasAttaqueCeTour ? { ...inner, pasAttaqueCeTour: true } : null;
+  }
+  // Master of the Veil, Weaver of Lies : « creature with a morph ability » (702.37).
+  const mue = /^(.+?) with (?:a morph ability|morph abilities)( .+)?$/i.exec(t);
+  if (mue) {
+    const inner = parsePermanentFilter(`${mue[1]!}${mue[2] ?? ""}`);
+    return inner && !inner.mue ? { ...inner, mue: true } : null;
+  }
   // Waves of Aggression, Own the Day : « creatures that attacked this turn » (déclarées attaquantes ce tour, 508.1).
   const attacked = /^(.+?) that attacked this turn$/i.exec(t);
   if (attacked) {
