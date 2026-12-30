@@ -107,6 +107,7 @@ export function CenterStack(props: { view: GameView }) {
         <div className="center-stack-title">
           Pile ({view.stack.length})
           {view.priority && <> · priorité : {view.players[view.priority.playerId]!.name}</>}
+          {view.priority?.playerId === view.viewerId && view.stack.length > 0 && <> · à toi : passe pour résoudre la pile</>}
           <button className="center-stack-toggle" data-testid="pile-masquer" title="Masquer la pile pour voir derrière" onClick={() => setMasquee(true)}>
             Masquer
           </button>
