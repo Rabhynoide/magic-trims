@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Force of Will et les coûts « payer des PV et exiler une carte » : le menu demande enfin la carte à exiler ; rappel de passer pour résoudre sa pile (PR 1219).
+- Sept cartes de préconstruits gérées (Shelob, Ethereal Forager, Ion Storm, Path of the Pyromancer, Saheeli the Gifted, Tegwyll's Scouring, Varchild) et Jester's Scepter : 30 121 cartes Commander (PR 1218).
 - **Six préconstruits de plus entièrement automatiques** : Arm for Battle (Master Warcraft), Draconic Rage (Berserker's Frenzy), Open Hostility (Brutal Hordechief), Desert Bloom (Dune Chanter), Counterpunch (Chorus of the Conclave) et Grave Danger (Havengul Lich). Quand une carte te laisse choisir les blocages d'un adversaire, tu cliques directement sur ses créatures. 7 cartes gérées de plus, moteur 334 (PR 1215).
 - **Correctif** : 20 cartes qui attendent l'arrivée d'un Désert, d'un Sanctuaire, d'une Porte, d'un Cartouche, d'une Grotte ou d'un Véhicule (Hazezon, les Épreuves d'Amonkhet, les Temples…) se déclenchent enfin quand il n'est pas une créature ; un coût demandé pour bloquer n'est plus jamais imposé (PR 1215).
 - Cartes qui manquaient seules à un préconstruit : 16 cartes de plus entièrement gérées (30 090 → 30 106), dont Grothama, Bell Borca, Nacatl War-Pride, Sliver Gravemother, Throne of Eldraine, Durnan et Explosion of Riches. (PR 1214)
