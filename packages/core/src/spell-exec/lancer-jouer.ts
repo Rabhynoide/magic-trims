@@ -6,7 +6,7 @@ import { spellEffectsOf } from "../effects-match.js";
 import { askReplacementChoice } from "../replacement.js";
 import { counterLabel } from "../counters.js";
 import { ATTACKS_THAT_PLAYER } from "../text.js";
-import { legalTargets, attackDefender, addRevealed, currentTypeLine, applySpellEffects, copyTokenKind, copyTokenReplacement, tokenCount, shuffleLibrary, eachSearchKey, sacrificeOrder, removeCounters, cardName, emit, emitEnters, faceTypeLine, grantAbilityText, grantKeywords, log, moveCardTo, names, newInstance, opponentsOf, plural, prepare, unprepare } from "../reducer.js";
+import { legalTargets, defendingPlayerOf, addRevealed, currentTypeLine, applySpellEffects, copyTokenKind, copyTokenReplacement, tokenCount, shuffleLibrary, eachSearchKey, sacrificeOrder, removeCounters, cardName, emit, emitEnters, faceTypeLine, grantAbilityText, grantKeywords, log, moveCardTo, names, newInstance, opponentsOf, plural, prepare, unprepare } from "../reducer.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import { isSuspended, landPlaysAllowed, madnessCost, miracleCostFor, suspendInfo } from "../statics.js";
 import type { CardInstance, CardInstanceId, CastRecord, GameState } from "../types.js";
@@ -702,7 +702,7 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       }
       const chosenId = askReplacementChoice(caster.id, `${sourceName} : choisis une carte de ta main (mise à part face cachée)`, hand.map((id) => ({ id, label: cardName(g, g.cards[id]!) })), hand[0]!, true);
       const n = Object.values(g.cards).filter((x) => x.zone === "battlefield" && matchesPermanent(g, x, effect.count, caster.id)).length;
-      const defender = g.players[attackDefender(g, ability?.sourceId ?? source.instanceId, caster.id, sourceName) ?? ""] ?? opponentsOf(g, caster.id)[0];
+      const defender = g.players[defendingPlayerOf(g, self ?? source, caster.id) ?? ""] ?? opponentsOf(g, caster.id)[0];
       if (!defender) {
         fallback();
         break;

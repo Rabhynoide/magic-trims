@@ -10,7 +10,7 @@ import { nomsDeCarte } from "../statics-noms.js";
 import { nameOf } from "../triggers-conditions.js";
 import { attachByEffect } from "./modifications.js";
 import { protectedFromObject } from "../combat.js";
-import { addCounters, addRevealed, announceReveal, opponentsOf, askOrderByChoice, attackDefender, cardName, faceTypeLine, log, moveCardTo, plural, shuffleLibrary } from "../reducer.js";
+import { addCounters, addRevealed, announceReveal, opponentsOf, askOrderByChoice, arriverAttaquante, cardName, faceTypeLine, log, moveCardTo, plural, shuffleLibrary } from "../reducer.js";
 import { askReplacementChoice } from "../replacement.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import { cardTypeLine, mostCommonCreatureType, sharesCreatureType, typeLineHasCreatureType, attacheInterdite } from "../statics.js";
@@ -392,11 +392,8 @@ export function applyDessusEffect(c: EffectContext, effect: Effect): boolean {
       if (effect.to === "exile" && x.zone === "exile" && ability) x.exiledWith = ability.sourceId;
       if (effect.to !== "battlefield" || x.zone !== "battlefield") continue;
       noteObject(x.instanceId);
-      // 508.4 : arrive attaquante sans avoir été déclarée ; son contrôleur choisit le joueur attaqué.
-      if (effect.attacking && g.combat) {
-        const defenseur = attackDefender(g, ability?.sourceId, x.controllerId, cardName(g, x));
-        if (defenseur) g.combat.attackers[x.instanceId] = defenseur;
-      }
+      // 508.4 : arrive attaquante sans avoir été déclarée ; son contrôleur choisit ce qu'elle attaque.
+      if (effect.attacking) arriverAttaquante(g, x, ability?.sourceId);
       if (effect.counter) addCounters(g, x, effect.counter, effect.counterCount ?? 1);
       if (hote) attachByEffect(g, x, hote.kind === "card" ? { kind: "card", card: g.cards[hote.id]! } : { kind: "player", id: hote.id });
     }

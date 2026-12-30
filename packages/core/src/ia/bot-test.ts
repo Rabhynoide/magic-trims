@@ -14,7 +14,7 @@ import { abilitiesOfCard } from "../triggers.js";
 import { isCreature } from "../combat.js";
 import { activeTurnControl } from "../clock.js";
 import type { GameState, PlayerId } from "../types.js";
-import { testBotExtras } from "./coups.js";
+import { testBotExtras, testBotSources, testBotVariantes } from "./coups.js";
 
 /** Coups supplémentaires par joueur et par tour (borne aussi les boucles de capacités qui se dégèlent elles-mêmes). */
 const EXTRAS_PAR_TOUR = 8;
@@ -110,19 +110,21 @@ export function chooseTestAction(g: GameState, botId: PlayerId): GameAction | nu
   budget.set(g.id, b);
   if (b.used >= EXTRAS_PAR_TOUR) return base;
   const extra = withLayerScope(g, () => {
-    const { spells, abilities } = testBotExtras(g, botId);
+    const sources = testBotSources(g, botId);
     // Les sorts d'abord (plus rares), les capacités ensuite ; un choix au hasard dans chaque liste.
     // D'abord une carte (ou capacité) au hasard, puis l'une de ses variantes : sinon les cartes qui ont beaucoup de variantes
     // (X, cibles, modes) éclipsent celles qui n'en ont qu'une (Approach of the Second Sun, Unwind… restaient presque jamais lancées, #507).
-    const pick = (liste: GameAction[]) => {
-      const list = liste.filter((x) => !coupNuisible(g, botId, x, hasard(g, botId, 9)));
-      const source = (a: GameAction) => (a as { cardId?: string }).cardId ?? "";
-      const cartes = [...new Set(list.map(source))];
-      const carte = cartes[Math.floor(hasard(g, botId, 7) * cartes.length)];
-      const variantes = list.filter((a) => source(a) === carte);
-      return variantes[Math.floor(hasard(g, botId, 2) * variantes.length)];
+    // Seules les variantes de la carte tirée sont essayées ; sans coup légal, on tire la carte suivante (#1169).
+    const pick = (quoi: "spells" | "abilities"): GameAction | undefined => {
+      const restantes = [...sources[quoi]];
+      for (let essai = 0; restantes.length > 0; essai++) {
+        const [carte] = restantes.splice(Math.floor(hasard(g, botId, 100 + essai) * restantes.length), 1);
+        const variantes = testBotVariantes(g, botId, carte!, quoi).filter((x) => !coupNuisible(g, botId, x, hasard(g, botId, 9)));
+        if (variantes.length > 0) return variantes[Math.floor(hasard(g, botId, 2) * variantes.length)];
+      }
+      return undefined;
     };
-    const choisi = hasard(g, botId, 3) < 0.6 ? (pick(spells) ?? pick(abilities)) : (pick(abilities) ?? pick(spells));
+    const choisi = hasard(g, botId, 3) < 0.6 ? (pick("spells") ?? pick("abilities")) : (pick("abilities") ?? pick("spells"));
     return choisi && tryAction(g, { actorId: botId, action: choisi }).ok ? choisi : null;
   });
   if (!extra) return base;
