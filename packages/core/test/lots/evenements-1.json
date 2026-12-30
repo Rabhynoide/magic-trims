@@ -1,7 +1,7 @@
 {
  "lot": "evenements-1",
  "titre": "Déclencheurs aux événements rares, lot 1",
- "moteur": 325,
+ "moteur": 327,
  "cartes": [
   {
    "carte": {
@@ -3539,7 +3539,6 @@
           "type": "joueursTourATour",
           "suites": [
            {
-            "label": "put two +1/+1 counters on a creature they control",
             "effets": [
              {
               "type": "counterChoose",
@@ -3556,7 +3555,6 @@
             ]
            },
            {
-            "label": "draw a card",
             "effets": [
              {
               "type": "draw",
@@ -3566,7 +3564,6 @@
             ]
            },
            {
-            "label": "create two Treasure tokens",
             "effets": [
              {
               "type": "namedToken",
@@ -5126,6 +5123,12 @@
            ],
            "effects": [
             {
+             "type": "goad",
+             "targets": [
+              0
+             ]
+            },
+            {
              "type": "pumpTarget",
              "target": 0,
              "power": 2,
@@ -5138,19 +5141,6 @@
            "unknown": []
           },
           "afterCost": true
-         },
-         {
-          "type": "goad",
-          "targets": [],
-          "each": {
-           "types": [
-            "creature"
-           ],
-           "notTypes": [],
-           "objets": [
-            "event"
-           ]
-          }
          }
         ],
         "unknown": []
@@ -5290,10 +5280,12 @@
         "targets": [],
         "effects": [
          {
-          "type": "destroyEvent"
-         },
-         {
           "type": "deplacerAura",
+          "avant": [
+           {
+            "type": "destroyEvent"
+           }
+          ],
           "facultatif": true
          }
         ],
@@ -9414,16 +9406,18 @@
         "targets": [],
         "effects": [
          {
-          "type": "destroyEvent"
-         },
-         {
-          "type": "damageGroup",
-          "amount": 1,
-          "permanents": [],
-          "players": "eventController"
-         },
-         {
-          "type": "deplacerAura"
+          "type": "deplacerAura",
+          "avant": [
+           {
+            "type": "destroyEvent"
+           },
+           {
+            "type": "damageGroup",
+            "amount": 1,
+            "permanents": [],
+            "players": "eventController"
+           }
+          ]
          }
         ],
         "unknown": []
