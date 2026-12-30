@@ -1,5 +1,4 @@
 import type { GraveyardReplace } from "./statics.js";
-import { amount } from "./effects-filters.js";
 import { type GraveyardFilter, type PermanentFilter } from "./effects-types-filtres.js";
 import { type Amount, type Who } from "./effects-types-quantites.js";
 import { type Effect, type Unless } from "./effects-types-condition.js";

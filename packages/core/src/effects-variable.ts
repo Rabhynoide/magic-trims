@@ -2,7 +2,7 @@ import { NUM } from "./text.js";
 /** Lecture des quantités variables : « égal à », « pour chaque », X. */
 import { CARD_TYPES, amount, neg, parsePermanentFilter, permanentLabel, playerTarget, setThresholdQuantityParser } from "./effects-filters.js";
 import { counterKind, damageTarget, parseDamageGroup, parseToken, NAMED_TOKEN_RE } from "./effects-helpers.js";
-import type { Amount, Effect, TargetSpec, ThisWay, Who } from "./effects-types.js";
+import type { Amount, Effect, TargetSpec, ThisWay } from "./effects-types.js";
 import type { CountSpec } from "./statics-types.js";
 import { parseCount, parseXValue } from "./statics.js";
 import { parseChezJoueur, parseNombre } from "./statics-decomptes.js";

@@ -2,10 +2,9 @@
 import { describe, expect, it } from "vitest";
 import type { GameAction } from "./preparation.js";
 import { applyAction } from "./preparation.js";
-import { creatureStats, hasKeyword } from "../src/combat.js";
+import { creatureStats } from "../src/combat.js";
 import type { Target } from "../src/effects.js";
 import type { CardData, CardInstance, GameState } from "../src/types.js";
-import { parseSpellEffects } from "../src/effects.js";
 import { fakeCard, keepTriggerOrder, newTestGame } from "./helpers.js";
 import lot from "./lots/defausse-1.json" with { type: "json" };
 import suite from "./lots/defausse-1-suite.json" with { type: "json" };
@@ -89,7 +88,6 @@ const partie = (): GameState => main(newTestGame(2, 7));
 const mainDe = (g: GameState, j = "p1") => g.players[j]!.zones.hand.length;
 const jetonsDe = (g: GameState, j: string, nom: RegExp) => g.players[j]!.zones.battlefield.filter((id) => nom.test(g.cardData[g.cards[id]!.cardId]!.name)).length;
 const vers = (id: string) => () => visee(id);
-const source = (g: GameState, nom: string) => Object.values(g.cards).find((c) => c.zone === "battlefield" && g.cardData[c.cardId]?.name === nom)!;
 
 const pvDe = (g: GameState, j: string) => g.players[j]!.life;
 /** La main du joueur devient exactement ces cartes (le reste repart sous la bibliothèque). */

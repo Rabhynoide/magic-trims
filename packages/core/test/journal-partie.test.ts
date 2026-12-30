@@ -48,26 +48,8 @@ function resolveAll(g: GameState, max = 100): GameState {
   for (let i = 0; i < max && g.priority && g.stack.length > 0; i++) g = act(g, g.priority.playerId, { type: "passPriority" });
   return g;
 }
-/** Passe la priorité jusqu'à ce que la pile ne contienne plus que des capacités (le sort lui-même est résolu). */
-function resolveSpell(g: GameState, spellId: string): GameState {
-  for (let i = 0; i < 20 && g.cards[spellId]!.zone === "stack"; i++) g = act(g, g.priority!.playerId, { type: "passPriority" });
-  return g;
-}
-/** Résout la pile en choisissant, quand une recherche le demande, le maximum de cartes proposées. */
-function resolveWithChoices(g: GameState, max = 100): GameState {
-  for (let i = 0; i < max && g.stack.length > 0; i++) {
-    const asking = Object.values(g.cards).find((c) => c.cardChoice);
-    if (asking) {
-      const choice = asking.cardChoice!;
-      g = act(g, "p1", { type: "chooseCards", cardId: asking.instanceId, cardIds: choice.options.slice(0, choice.max) });
-    } else g = act(g, g.priority!.playerId, { type: "passPriority" });
-  }
-  return g;
-}
 const toMain = (g: GameState) => act(g, "p1", { type: "nextStep", to: "main1" });
 const abilitiesOnStack = (g: GameState) => g.stack.filter((id) => g.cards[id]!.ability);
-
-
 
 // Défauts de journal relevés sur une partie réelle (Zedruu / Captain America / T'Challa, 2026-12-02).
 const wrongTurn = fakeCard("Wrong Turn", {

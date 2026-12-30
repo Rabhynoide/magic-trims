@@ -2,7 +2,7 @@ import { counterLabel } from "./counters.js";
 import { matchesCardInHand, matchesPermanent, type Effect } from "./effects.js";
 import { chosenSourceMatches, resolveChosenSource } from "./statics.js";
 import { isCreature } from "./combat.js";
-import { TYPE_FR, damageSourceCandidates, distributeKey } from "./reducer-effets.js";
+import { damageSourceCandidates, distributeKey } from "./reducer-effets.js";
 import { currentTypeLine } from "./reducer-mana.js";
 import { cardName, drawFirstCount } from "./reducer-divers.js";
 import { type ContexteChoix } from "./reducer-choix-cartes.js";

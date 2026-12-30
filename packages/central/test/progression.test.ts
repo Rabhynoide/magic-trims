@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { CentralClient, cleNomCarte, indexerBoosters, type DonneesBoosters, type PreconPourRecherche, type ResolvedDeck } from "@magic-trims/core";
 import { startCentralServer, type CentralServer } from "../src/server.js";
-import { ProgressionStore, calculerGain, estTerrainDeBase, type DonneesProgression } from "../src/progression.js";
+import { calculerGain, estTerrainDeBase, type DonneesProgression } from "../src/progression.js";
 import { CentralStore } from "../src/store.js";
 import { nodeSql } from "../src/server.js";
 import { PRECONS_DE_DEPART, PRIX, DOUBLON } from "../src/progression-reglages.js";

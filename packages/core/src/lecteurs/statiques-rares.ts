@@ -4,7 +4,6 @@
  */
 import { parseStaticCondition } from "../statics-conditions.js";
 import type { StaticAbility } from "../statics-types.js";
-import { NUMBER_WORDS } from "../text.js";
 
 type Lire = (ligne: string) => StaticAbility | null;
 const COULEUR: Record<string, "W" | "U" | "B" | "R" | "G"> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };

@@ -120,7 +120,7 @@ function cibleDe(texte: string, lire: Lire): TargetSpec | null {
 const complet = (lu: SpellEffects): boolean => lu.unknown.length === 0 && !lu.modes && lu.effects.length > 0;
 
 /** Une phrase sans pronom, lue par les lecteurs du corps des déclencheurs (« When ~ enters, … ») : ni événement ni source. */
-export function parDeclencheur(phrase: string): Repris | null {
+function parDeclencheur(phrase: string): Repris | null {
   if (enDeclencheur || /~|"|\b(?:he|she|him|her|his|hers|it|its|that|those|they|them|their|this|another|other)\b/i.test(phrase.replace(/\btheir (?:choice|hand|library|graveyard|owners?'?s?)\b|\bits (?:owner|controller)'s\b/gi, "")) || /^(?:if|when|whenever|at|then|otherwise)\b/i.test(phrase)) return null;
   enDeclencheur = true;
   try {

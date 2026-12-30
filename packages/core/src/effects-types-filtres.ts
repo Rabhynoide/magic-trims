@@ -237,7 +237,7 @@ function parseGraveyardKinds(text: string): GraveyardFilter | null {
 }
 
 
-export function parseGraveyardTargetBase(text: string): GraveyardFilter | null {
+function parseGraveyardTargetBase(text: string): GraveyardFilter | null {
   // Soulshift : « target Spirit card with mana value 3 or less from your graveyard ».
   // Admiral Brass, Unsinkable : « target Pirate creature card from your graveyard » (sous-type et type de carte à la fois).
   const sub = /^(another )?target ([A-Z][a-z]+(?: or [A-Z][a-z]+)*)( creature| artifact| permanent)? card(?: with mana value (\d+) or less)? from (your|a) graveyard$/.exec(text.trim());

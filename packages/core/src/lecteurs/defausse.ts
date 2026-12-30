@@ -33,7 +33,7 @@ const nombre = (mot: string): Amount | null => {
 };
 
 /** « nonland », « creature or battle », « multicolored », « Trap », « land card with … » : le filtre d'une carte en main ; `undefined` : toute carte ; `null` : non compris. */
-export function filtreDeCarte(texte: string): PermanentFilter | undefined | null {
+function filtreDeCarte(texte: string): PermanentFilter | undefined | null {
   const t = texte.trim().replace(/,(?= non)/g, "");
   if (t === "") return undefined;
   if (/^(?:multicolored|monocolored)$/i.test(t)) return { types: [], notTypes: [], [t.toLowerCase()]: true };
@@ -136,7 +136,7 @@ const REECRITURES: Reecriture[] = [
 const RE_PAIEMENT = /^(?:[^"]*?(?:\. |, then ))?(?:you|that player|they|any player|that attacking player) may (?:discard|sacrifice|pay)\b/i;
 
 /** Le texte réécrit par les règles ci-dessus. */
-export const reecrireDefausse = (texte: string): string => REECRITURES.reduce((x, [re, par]) => x.replace(re, par as string), texte);
+const reecrireDefausse = (texte: string): string => REECRITURES.reduce((x, [re, par]) => x.replace(re, par as string), texte);
 
 export function relireDefausse(texte: string, cardName: string, lire: Lire): SpellEffects | null {
   if (/•/.test(texte)) return null;
@@ -492,4 +492,3 @@ export function lireDefausse(c: Lecture, phrase: string, lire: (texte: string) =
   }
   return false;
 }
-

@@ -262,10 +262,10 @@ export function counterActorReplacements(g: GameState, actor: PlayerId | undefin
 
 
 /** Le genre des jetons qu'un effet va créer, pour les remplacements qui en dépendent (Worldwalker Helm : « one or more artifact tokens »). */
-export type TokenKind = { artifact: boolean; creature?: boolean; name?: string };
+type TokenKind = { artifact: boolean; creature?: boolean; name?: string };
 
 /** Un jeton ajouté par un remplacement « those tokens plus an additional … » (614.1a), et combien. */
-export type ExtraTokens = { token: string; named?: boolean; n: number };
+type ExtraTokens = { token: string; named?: boolean; n: number };
 
 /**
  * Parallel Lives, Anointed Procession, Doubling Season : le nombre de jetons réellement créés par ce joueur (chaque doublement s'applique une fois, 614.5).
@@ -680,7 +680,7 @@ function ascendCheck(g: GameState): void {
  * la bénédiction s'obtient dès le dixième permanent, même en pleine résolution (Ocelot Pride : le jeton Chat créé compte
  * avant « Then if you have the city's blessing »).
  */
-export function ascendCheckFor(g: GameState, p: PlayerState): void {
+function ascendCheckFor(g: GameState, p: PlayerState): void {
   if (p.hasConceded) return;
   storiedCheckFor(g, p);
   if (p.citysBlessing || p.zones.battlefield.length < 10) return;

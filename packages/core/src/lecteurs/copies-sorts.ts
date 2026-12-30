@@ -117,7 +117,7 @@ export function lireCopiesSorts(c: Lecture): boolean {
   if ((m = /^when you next (cast|activate) (an? .+?) this turn, ((?:for each other opponent, .+, )?copy .+)$/i.exec(s)) && lireRetardee(c, m, newTargets)) return true;
 
   // --- Une copie pour d'autres cibles (707.10d, 707.10e) ---
-  const eff = lirePourCibles(c, s, suite, consommer);
+  const eff = lirePourCibles(s, suite, consommer);
   if (eff) {
     result.effects.push(eff);
     return true;
@@ -232,7 +232,7 @@ function lireAuHasard(c: Lecture): boolean {
 }
 
 /** Une copie par objet que le sort (ou la capacité) de l'événement pourrait cibler, ou une seule vers un objet choisi. */
-function lirePourCibles(c: Lecture, s: string, suite: (n: number) => string, consommer: (texte: string) => void): Effect | null {
+function lirePourCibles(s: string, suite: (n: number) => string, consommer: (texte: string) => void): Effect | null {
   let m: RegExpExecArray | null;
   // Zada : « copy that spell for each other creature you control that the spell could target. Each copy targets a different one of those creatures. »
   if ((m = /^(that player copies|copy) (?:that|the) (?:spell|ability) for each other (.+?) (?:that )?(?:that|the) (?:spell|ability) could target$/i.exec(s)) && /^each copy targets a different one of those [a-z]+$/i.test(suite(1))) {

@@ -9,7 +9,7 @@ import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, 
 import { attachmentsOf, emit } from "./reducer-instances.js";
 import { currentTypeLine } from "./reducer-mana.js";
 import { ASSIGNS_NO_DAMAGE, ASSIGNS_TOUGHNESS, ASSIGNS_TOUGHNESS_IF_GREATER } from "./text.js";
-import { cantGainLife, lifeLossMultiplier, mayAssignAsUnblocked, modifyDamage, staticsOf, type DamageSource, isChangeling, grantedTo } from "./statics.js";
+import { cantGainLife, lifeLossMultiplier, mayAssignAsUnblocked, modifyDamage, type DamageSource, isChangeling, grantedTo } from "./statics.js";
 import { cardName, log, names, plural, setMonarch } from "./reducer-divers.js";
 import { withDamageEvent } from "./reducer-effets.js";
 import { destroyLethal } from "./reducer-verification.js";
@@ -167,7 +167,7 @@ export function onBattlefield(g: GameState, id: CardInstanceId): boolean {
 
 
 /** Blessures de combat qu'une créature assigne (510.1a) : sa force, ou son endurance si un effet le dit (Baldin, Bark of Doran). Jamais négatif. */
-export function combatDamagePower(g: GameState, card: CardInstance): number {
+function combatDamagePower(g: GameState, card: CardInstance): number {
   const st = creatureStats(g, card);
   const kws = grantedTo(g, card).keywords;
   if (kws.includes(ASSIGNS_NO_DAMAGE)) return 0;
@@ -418,7 +418,6 @@ function runDamagePass(g: GameState, pass: "first" | "regular"): void {
   const attackers = Object.keys(combat.attackers).filter((id) => onBattlefield(g, id));
   const blockersOf = (attackerId: CardInstanceId) => blockersOfAttacker(g, attackerId);
   const strikes = (id: CardInstanceId) => strikesInPass(g, id, pass);
-  const kw = (id: CardInstanceId, k: Parameters<typeof hasKeyword>[2]) => hasKeyword(g, g.cards[id]!, k);
   {
     type Hit = { source: CardInstanceId; card?: CardInstanceId; player?: PlayerId; amount: number };
     const hits: Hit[] = [];
@@ -426,7 +425,6 @@ function runDamagePass(g: GameState, pass: "first" | "regular"): void {
       if (!strikes(a)) continue;
       const power = combatDamagePower(g, g.cards[a]!);
       if (power <= 0) continue;
-      const trample = kw(a, "Trample");
       const defender = combat.attackers[a]!;
       // Attaque d'un planeswalker ou d'une bataille : les blessures vont à ce permanent (rien s'il a quitté le champ de bataille).
       const targetId = combat.attackTargets?.[a];

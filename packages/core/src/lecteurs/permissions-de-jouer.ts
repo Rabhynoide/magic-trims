@@ -41,7 +41,7 @@ function classes(texte: string): SortPermis[] | null {
 }
 
 /** « an Aura or Equipment spell », « Angel spells and Human spells », « spells with flash or flying », « a spell with mana value less than or equal to … ». */
-export function lireSortsPermis(texte: string): SortPermis[] | null {
+function lireSortsPermis(texte: string): SortPermis[] | null {
   let t = texte.trim().replace(/^an? /i, "");
   let suite: SortPermis = {};
   let m: RegExpExecArray | null;

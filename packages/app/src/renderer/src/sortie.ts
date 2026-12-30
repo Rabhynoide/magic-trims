@@ -1,5 +1,5 @@
 /** Questions posées avant de quitter ou d'abandonner : ce qui se passe vraiment, selon la table. */
-export interface SituationSortie {
+interface SituationSortie {
   /** Table du serveur du groupe (sinon : partie contre des bots sur ce PC). */
   enLigne: boolean;
   campagne: boolean;

@@ -14,7 +14,7 @@ import { inscrireLeDonneur, nommeLeDonneur } from "./donneur.js";
  * permanent, 613.7a), des effets stockés par les sorts et capacités résolus (`GameState.continuousEffects`), des
  * marqueurs de mot-clé et des champs d'état `animated`, `crewed`, `ptBoost`, `ptSwitches`.
  */
-import { evaluateLayers, evaluateLayersUpTo6, finishLayers, type Layer, type LayerEffect, type LayerProgress } from "./layer-engine.js";
+import { evaluateLayers, evaluateLayersUpTo6, finishLayers, type LayerEffect, type LayerProgress } from "./layer-engine.js";
 import { interditPour } from "./interdits-objet.js";
 import { CANT_ATTACK_ONLY_PLAYER, CANT_ATTACK_PLAYER, CANT_ATTACK_SOURCE_CONTROLLER, CANT_ATTACK_SOURCE_CONTROLLER_ONLY, GOADED, GOADED_BY, oracleLines, PROTECTION_DE_SES_COULEURS, RE_TEXTE_A_PALIERS, selfToTilde, stationText } from "./text.js";
 import { countAtLeast, countValue, type CountSpec, isCreatureSubtype, matchesFilter, matchesFilterState, rawStaticsOf, seigneursDonnes, type PermFilter, staticConditionHolds, type StaticAbility, type StaticCondition, partagentUnType, typesDeCreatureDe } from "./statics.js";
@@ -1461,7 +1461,6 @@ export function grantedAbilityTexts(g: GameState, card: CardInstance): string[] 
   return card.zone === "battlefield" ? layeredAbilityLines(evaluateCard(g, card)) : [];
 }
 
-export type { Layer };
 
 // ---------------------------------------------------------------------------------------------------------------
 // Effets continus stockés et couche 2 : changement de contrôle (613.1b)

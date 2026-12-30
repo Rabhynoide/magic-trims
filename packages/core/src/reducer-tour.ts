@@ -1,7 +1,7 @@
 import { ATTACKS_A_PLAYER, ATTACKS_EACH_COMBAT, ATTACKS_THAT_PLAYER } from "./text.js";
 import { areTeammates, isActivePlayer } from "./modes.js";
 import { grantedTo, goadersOf, attackTaxPerCreature, extraTurnSkippedBy, maxOneCreature, maxAttackersOnPlayer, combatDuties, staticConditionHolds, staticsOfKind } from "./statics.js";
-import { canAttack, canAttackFree, cantAttackPlayer } from "./combat.js";
+import { canAttackFree, cantAttackPlayer } from "./combat.js";
 import { STEP_PHRASES, TURN_STEPS, stepIndex, type TurnStep } from "./turn.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PendingAdvance, type PlayerState } from "./types.js";
 import { pendingBlockers, permanentDefender, pruneDamagePending, secondDamageStepNext } from "./reducer-combat.js";

@@ -20,7 +20,7 @@ export const CANT_CREW = "can't crew vehicles";
 /** The Black Gate : « can't be blocked by creatures that player controls » (le joueur choisi suit le préfixe). */
 export const CANT_BE_BLOCKED_BY_PLAYER_PREFIX = "can't be blocked by creatures of player:";
 
-export type RestrictionCombat =
+type RestrictionCombat =
   /** Ne peut pas être bloquée par ces créatures (`except` : seulement par elles). */
   | { kind: "bloqueePar"; match: BlockerMatch; except: boolean }
   /** Ne peut pas bloquer ces créatures. */

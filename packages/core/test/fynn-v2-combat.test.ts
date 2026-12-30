@@ -54,14 +54,6 @@ function inHand(g: GameState, playerId: string, card: CardData, n = 0): [GameSta
   return [g, id];
 }
 
-/** Remplace les cartes du dessus de la bibliothèque par celles voulues. */
-function library(g: GameState, playerId: string, cards: CardData[]): [GameState, string[]] {
-  g = structuredClone(g);
-  const ids = g.players[playerId]!.zones.library.slice(0, cards.length);
-  ids.forEach((id, i) => (g.cardData[g.cards[id]!.cardId] = { ...cards[i]!, id: g.cards[id]!.cardId }));
-  return [g, ids];
-}
-
 function mana(g: GameState, playerId: string, pool: string): GameState {
   for (const m of pool.match(/[WUBRGC]/g) ?? []) g = act(g, playerId, { type: "adjustMana", mana: m as "B", delta: 1 });
   return g;

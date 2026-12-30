@@ -31,7 +31,7 @@ export async function readDeckText(name: string, text: string): Promise<{ deck: 
   return { deck, warnings };
 }
 
-export function DiffList(props: { diff: DeckDiff }) {
+function DiffList(props: { diff: DeckDiff }) {
   const { diff } = props;
   if (isDiffEmpty(diff)) return <div className="issue issue-ok">Mêmes cartes que le deck actuel.</div>;
   return (

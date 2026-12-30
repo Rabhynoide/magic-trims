@@ -14,7 +14,7 @@ import { addContinuousEffect, nextTimestamp } from "../layers.js";
 import { counterLabel } from "../counters.js";
 import { colorsOf, creatureStats, isCreature, sacrificedInfo, protectedFromObject } from "../combat.js";
 import { depuis, rangsDepuis, type Effect, KEYWORD_HELP, matchesPermanent, auraTarget, typeLineMatches } from "../effects.js";
-import { addCounters, shuffleLibrary, discardCard, releasePhased, confirmKey, askOrderByChoice, arriverAttaquante, addDelayedAction, addRevealed, applySpellEffects, cardName, copiable, currentTypeLine, dealDamage, drawCards, emit, grantAbilityText, log, moveCardTo, names, phaseOut, plural, keepSeatKey, sacrificeKey, sacrificeOrder, sacrificePermanent, setMonarch, tapCard } from "../reducer.js";
+import { addCounters, shuffleLibrary, discardCard, releasePhased, confirmKey, askOrderByChoice, arriverAttaquante, addDelayedAction, addRevealed, applySpellEffects, cardName, copiable, currentTypeLine, dealDamage, drawCards, emit, grantAbilityText, log, moveCardTo, phaseOut, plural, keepSeatKey, sacrificeKey, sacrificeOrder, sacrificePermanent, setMonarch, tapCard } from "../reducer.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import { hasCreatureType, foretellCostFor, hasSuspend, sharesCreatureType, attacheInterdite, opponentSacrificeBlocked, sacrifiables } from "../statics.js";
 import type { CardInstance, CardInstanceId, PlayerId, PlayerState } from "../types.js";

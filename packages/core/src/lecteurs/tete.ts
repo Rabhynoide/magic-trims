@@ -7,7 +7,7 @@
 import { parseActivatedLine } from "../activated.js";
 import { flashbackCompose, kickerInfo } from "../statics.js";
 import type { CardData } from "../types.js";
-import { amount, escapeRe, HARMLESS, parseDigPicks, parsePermanentFilter, playerTarget } from "../effects-filters.js";
+import { amount, escapeRe, HARMLESS, parsePermanentFilter, playerTarget } from "../effects-filters.js";
 import { parseToken } from "../effects-helpers.js";
 import { parsePumpSentence } from "../effects-pump.js";
 import type { Effect, TargetSpec, VillainFacing } from "../effects-types.js";
@@ -445,8 +445,5 @@ export function lireTete(c: Lecture): boolean {
     followUps.splice(followUp, 1);
     return true;
   }
-  let m: RegExpExecArray | null;
-  let dig: RegExpExecArray | null;
-  let picked: ReturnType<typeof parseDigPicks>;
   return false;
 }

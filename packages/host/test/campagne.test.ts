@@ -39,7 +39,7 @@ function campagne(count: number, extra: Partial<OptionsCampagne> = {}, options: 
   return { host, conns, declares, campaign };
 }
 
-function lancer(host: GameHost, conns: Conn[]) {
+function lancer(conns: Conn[]) {
   conns.forEach((c, i) => {
     c.send({ type: "setDeck", deck: fakeDeck(NOMS[i]!) });
     c.send({ type: "setReady", ready: true });
@@ -69,7 +69,7 @@ describe("parties Campagne", () => {
 
   it("deux joueurs : abandon en jeu = 0, celui qui reste gagne, une seule déclaration", () => {
     const { host, conns, declares } = campagne(2);
-    lancer(host, conns);
+    lancer(conns);
     conns[1]!.send({ type: "action", action: { type: "concede" } });
     expect(declares).toHaveLength(1);
     expect(declares[0]!.joueurs.map((j) => [j.account, j.issue])).toEqual([["m0", "victoire"], ["m1", "abandon"]]);
@@ -107,7 +107,7 @@ describe("parties Campagne", () => {
         return r.joueurs.map((j) => ({ account: j.account, pieces: 100 }));
       },
     });
-    lancer(host, conns);
+    lancer(conns);
     conns[1]!.send({ type: "action", action: { type: "concede" } });
     expect(host.campaignPending).toBe(true);
     expect(conns[0]!.gains()).toHaveLength(0);
@@ -124,7 +124,7 @@ describe("parties Campagne", () => {
 
   it("partie arrêtée par vote : l'absent abandonne, le dernier humain en jeu gagne", () => {
     const { host, conns, declares } = campagne(2, {}, { disconnectVote: { graceMs: 30_000, retryMs: 300_000, onEnd: () => {} } });
-    lancer(host, conns);
+    lancer(conns);
     host.disconnect("c1");
     vi.advanceTimersByTime(30_000);
     conns[0]!.send({ type: "vote", choice: "terminer" });
@@ -134,7 +134,7 @@ describe("parties Campagne", () => {
 
   it("vote à trois : un absent, deux joueurs encore en jeu = défaite pour eux (pas de vainqueur)", () => {
     const { host, conns, declares } = campagne(3, {}, { disconnectVote: { graceMs: 30_000, retryMs: 300_000, onEnd: () => {} } });
-    lancer(host, conns);
+    lancer(conns);
     host.disconnect("c2");
     vi.advanceTimersByTime(30_000);
     conns[0]!.send({ type: "vote", choice: "terminer" });
@@ -148,7 +148,7 @@ describe("parties Campagne", () => {
     const host = new GameHost({ hostKey: "k", hostAccount: "m0", seed: 5, botDelayMs: null });
     const conns = ["Alice", "Bruno"].map((name, i) => new Conn(host, `c${i}`, { account: `m${i}`, name }));
     conns.forEach((c, i) => c.send({ type: "hello", protocol: PROTOCOL_VERSION, name: NOMS[i]! }));
-    lancer(host, conns);
+    lancer(conns);
     conns[1]!.send({ type: "action", action: { type: "concede" } });
     expect(declarer).not.toHaveBeenCalled();
     expect(conns[0]!.gains()).toHaveLength(0);

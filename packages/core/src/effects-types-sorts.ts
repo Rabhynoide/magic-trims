@@ -1,5 +1,4 @@
 import type { StaticCondition } from "./statics.js";
-import { amount } from "./effects-filters.js";
 import { type PermanentFilter } from "./effects-types-filtres.js";
 import { type Amount } from "./effects-types-quantites.js";
 import { type TargetSpec } from "./effects-types-cibles.js";

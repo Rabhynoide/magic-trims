@@ -4,7 +4,7 @@ import { countValue, sacrifiables } from "./statics.js";
 import { type CardInstanceId, type GameState, type PlayerId } from "./types.js";
 import { BOTTOM_ORDER_LABEL, WORD_OPTION, actingPermanent, apnapRank, askOrder, conniveKey, inChosenOrder, orderKey, pileOpponentKey, pilePickKey, pileSplitKey } from "./reducer-effets.js";
 import { currentTypeLine } from "./reducer-mana.js";
-import { cardName, drawCards, drawFirstCount, log, names } from "./reducer-divers.js";
+import { cardName, drawCards, drawFirstCount, log } from "./reducer-divers.js";
 import { addRevealed, announceReveal } from "./reducer-instances.js";
 import { discardCards, moveCardTo } from "./reducer-zones.js";
 import { changeLife, opponentsOf } from "./reducer-degats.js";

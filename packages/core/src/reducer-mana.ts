@@ -149,7 +149,7 @@ export function findManaSource(
 }
 
 /** Le reste du paiement en cours : la réserve utilisable et le coût, pour préférer une source qui le finit seule. */
-export interface ManaFinish {
+interface ManaFinish {
   pool: ManaPool;
   cost: CostSymbol[];
   x: number;

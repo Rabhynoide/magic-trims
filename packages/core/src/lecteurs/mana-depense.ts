@@ -38,7 +38,7 @@ export function conditionManaDepense(t: string): ManaSpentCond | null {
 }
 
 /** « a Treasure », « an artifact source », « creatures », « a Desert » : la sorte de source d'un mana (`ManaOrigin`). */
-export const SORTE_SOURCE = "(?:a |an )?(treasure|artifact(?: source)?|creature|desert|cave)s?";
+const SORTE_SOURCE = "(?:a |an )?(treasure|artifact(?: source)?|creature|desert|cave)s?";
 export function origineDe(mot: string): ManaOrigin {
   return mot.toLowerCase().startsWith("artifact") ? "artifact" : (mot.toLowerCase() as ManaOrigin);
 }

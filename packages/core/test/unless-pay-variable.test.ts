@@ -11,11 +11,6 @@ function act(g: GameState, actorId: string, action: GameAction): GameState {
   if (!r.ok) throw new Error(r.error);
   return r.state;
 }
-function refuse(g: GameState, actorId: string, action: GameAction): string {
-  const r = applyAction(g, { actorId, action });
-  if (r.ok) throw new Error("L'action aurait dû être refusée");
-  return r.error;
-}
 
 function inHand(g: GameState, playerId: string, card: CardData, n = 0): [GameState, string] {
   g = structuredClone(g);
@@ -45,9 +40,6 @@ function resolveAll(g: GameState, max = 100): GameState {
 const toMain = (g: GameState) => act(g, "p1", { type: "nextStep", to: "main1" });
 const creature = (name: string, extra: Partial<CardData> = {}) =>
   fakeCard(name, { typeLine: "Creature — Bear", power: "2", toughness: "2", manaCost: "{1}{G}", ...extra });
-const legend = (name: string) => creature(name, { typeLine: "Legendary Creature — Human" });
-
-
 
 const text = (name: string, typeLine: string, oracleText: string, extra: Partial<CardData> = {}) => fakeCard(name, { typeLine, oracleText, manaCost: "", ...extra });
 

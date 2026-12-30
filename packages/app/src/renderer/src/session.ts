@@ -22,20 +22,20 @@ import { localizer } from "./localization";
 import { signals } from "./signals";
 import { storage } from "./storage";
 
-export interface ChatLine {
+interface ChatLine {
   fromId?: string;
   fromName: string;
   text: string;
   at: number;
 }
 
-export interface Toast {
+interface Toast {
   id: number;
   text: string;
   kind: "error" | "info";
 }
 
-export interface SessionState {
+interface SessionState {
   screen: "home" | "lobby" | "game";
   connecting: boolean;
   /** Écran de chargement des traductions du serveur au lancement d'une partie (`total` 0 : encore inconnu). */

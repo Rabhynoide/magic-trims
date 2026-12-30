@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cardSupport } from "../src/effects.js";
 import { proliferateCount } from "../src/statics.js";
-import type { CardData, GameState } from "../src/types.js";
+import type { CardData } from "../src/types.js";
 import { fakeCard, newTestGame } from "./helpers.js";
 import { act, creature, inHand, mana, pending, put, refuse, resolveAll, toMain } from "./argentum-helpers.js";
 import deck from "./tidus-delicates-oracle.json" with { type: "json" };

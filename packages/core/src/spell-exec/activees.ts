@@ -1,6 +1,6 @@
 import { creatureStats, isCreature } from "../combat.js";
 import type { Effect } from "../effects-types.js";
-import { matchesCardInHand, matchesPermanent } from "../effects-match.js";
+import { matchesCardInHand } from "../effects-match.js";
 import { editCard } from "../etat-copie.js";
 import { addContinuousEffect } from "../layers.js";
 import { addCounters, addRevealed, announceReveal, applySpellEffects, cardName, changeLife, currentTypeLine, drawCards, log, moveCardTo, opponentsOf } from "../reducer.js";

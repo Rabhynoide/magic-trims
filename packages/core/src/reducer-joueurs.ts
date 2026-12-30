@@ -8,7 +8,7 @@ import { activePlayers } from "./reducer-verification.js";
 import { cardName, log, logGameEnd, names, setMonarch, takeInitiative } from "./reducer-divers.js";
 import { emit, nextActivePlayer } from "./reducer-instances.js";
 import { moveCardTo } from "./reducer-zones.js";
-import { payMana, resolveTop, syncControl } from "./reducer-pile.js";
+import { resolveTop, syncControl } from "./reducer-pile.js";
 import { removeAttacker } from "./reducer-combat.js";
 import { startTurn } from "./reducer-etapes.js";
 import { PROLIFERATE_PLAYER, resolveAbility } from "./reducer-cibles.js";

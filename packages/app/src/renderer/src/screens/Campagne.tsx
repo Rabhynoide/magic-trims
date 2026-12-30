@@ -23,7 +23,7 @@ import type { Espace, Page } from "../espaces";
 import type { Demande } from "../campagne/operations";
 
 /** Ce que la coquille de l'accueil donne à l'espace Campagne. */
-export interface PropsCampagne {
+interface PropsCampagne {
   community: Community;
   tables: TablesEnLigne;
   page: Page;

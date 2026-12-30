@@ -52,7 +52,7 @@ const REECRITURES: [RegExp, string | ((...m: string[]) => string)][] = [
 ];
 
 /** Le texte entier réécrit, ou `null` si aucune règle ne s'applique. */
-export function reecrireChapitre(texte: string): string | null {
+function reecrireChapitre(texte: string): string | null {
   let t = texte.trim();
   for (const [de, vers] of REECRITURES) t = typeof vers === "string" ? t.replace(de, vers) : t.replace(de, vers as (s: string, ...a: string[]) => string);
   return t === texte.trim() ? null : t;

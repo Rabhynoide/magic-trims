@@ -2,11 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { GameAction } from "./preparation.js";
 import { cardSupport } from "../src/effects.js";
 import { parseWard } from "../src/triggers.js";
-import { protectedFromObject } from "../src/combat.js";
 import { applyAction } from "./preparation.js";
 import type { CardData, GameState } from "../src/types.js";
-import { fakeCard, newTestGame, endTurn, keepTriggerOrder } from "./helpers.js";
-import { abilityIndex } from "./delina-helpers.js";
+import { fakeCard, newTestGame, keepTriggerOrder } from "./helpers.js";
 import deck from "./sephiroth-fabled-2-oracle.json" with { type: "json" };
 
 function act(g: GameState, actorId: string, action: GameAction): GameState {
@@ -65,7 +63,6 @@ function mana(g: GameState, playerId: string, pool: string): GameState {
 }
 
 const debut = () => act(newTestGame(2), "p1", { type: "nextStep", to: "main1" });
-const ours = (nom = "Ours", extra: Partial<CardData> = {}) => fakeCard(nom, { typeLine: "Creature — Bear", manaCost: "{1}{G}", manaValue: 2, power: "2", toughness: "2", ...extra });
 
 const LISTE = deck as OracleCard[];
 

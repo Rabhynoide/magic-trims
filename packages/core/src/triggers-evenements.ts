@@ -752,7 +752,7 @@ export function noterCartesVues(g: GameState, events: TriggerEvent[]): void {
 }
 
 /** « for the first time each turn » : la sorte de cartes suivie dans le tour. */
-export const genreCarte = (f: PermanentFilter | undefined): string => (!f ? "toute" : f.types[0] ? f.types[0] : f.notTypes[0] ? `non-${f.notTypes[0]}` : "autre");
+const genreCarte = (f: PermanentFilter | undefined): string => (!f ? "toute" : f.types[0] ? f.types[0] : f.notTypes[0] ? `non-${f.notTypes[0]}` : "autre");
 
 // ---------------------------------------------------------------------------------------------
 // Regroupement et référents

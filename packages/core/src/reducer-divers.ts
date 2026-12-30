@@ -21,7 +21,7 @@ import { KEYWORD_HELP } from "./effects-support.js";
 import { copiable, addCounters, copyDataWith } from "./reducer-marqueurs.js";
 import { giveEmblem, millTop, moveCardTo, removeFromZone } from "./reducer-zones.js";
 import { donneesJetonNomme, changeLife, opponentsOf, replaceWhoMatches } from "./reducer-degats.js";
-import { applySpellEffects, TYPE_FR } from "./reducer-effets.js";
+import { TYPE_FR } from "./reducer-effets.js";
 import { gameLosers, leaveGame } from "./reducer-joueurs.js";
 import { ActionError } from "./reducer-types.js";
 import { currentTypeLine } from "./reducer-mana.js";
@@ -68,7 +68,7 @@ export function atBottomRoom(player: PlayerState): boolean {
  * Ce que le joueur choisit en s'aventurant (701.49) : le donjon où entrer (s'il n'est dans aucun, ou s'il est sur la
  * dernière salle : le donjon est alors terminé d'abord), sinon la salle suivante.
  */
-export function ventureOptions(g: GameState, player: PlayerState, undercity?: boolean): string[] {
+export function ventureOptions(player: PlayerState, undercity?: boolean): string[] {
   if (!player.dungeon || atBottomRoom(player)) return undercity ? ["Undercity"] : VENTURE_DUNGEONS;
   return dungeonRooms(player.dungeon.name).find((r) => r.name === player.dungeon!.room)?.leadsTo ?? [];
 }
@@ -89,7 +89,7 @@ export function completeDungeon(g: GameState, player: PlayerState): void {
 /** S'aventurer (701.49) : entrer dans un donjon ou avancer d'une salle ; la capacité de la salle se déclenche. */
 export function ventureInto(g: GameState, player: PlayerState, chosen: string | undefined, undercity?: boolean): void {
   if (player.dungeon && atBottomRoom(player)) completeDungeon(g, player);
-  const options = ventureOptions(g, player, undercity);
+  const options = ventureOptions(player, undercity);
   const pick = chosen && options.includes(chosen) ? chosen : options[0];
   if (!pick) return;
   if (!player.dungeon) {
@@ -693,7 +693,7 @@ export function defendingPlayerOf(g: GameState, source: CardInstance | undefined
 
 
 /** Ce qu'une créature peut attaquer : `id` est le joueur ou le permanent, `joueur` celui qui le défend (508.1b). */
-export interface Attaquable { id: string; joueur: PlayerId; label: string }
+interface Attaquable { id: string; joueur: PlayerId; label: string }
 
 /** Les adversaires de `playerId`, les planeswalkers qu'ils contrôlent et les batailles qu'ils protègent (508.1b, 508.4). */
 export function attaquables(g: GameState, playerId: PlayerId): Attaquable[] {
@@ -747,7 +747,7 @@ export function arriverAttaquante(g: GameState, entree: CardInstance, sourceId?:
 
 
 /** Les jetons qu'un joueur va créer, avant les remplacements de `tokenReplacement`. */
-export interface TokenOriginal {
+interface TokenOriginal {
   /** Ce sont des jetons de créature (Divine Visitation ne remplace que ceux-là). */
   creature: boolean;
   /** Ce sont des jetons d'artefact (Draconic Visitor). */

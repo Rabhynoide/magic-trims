@@ -59,7 +59,7 @@ export const DUREES_INTERDICTION: [RegExp, DureeInterdiction][] = [
 ];
 
 /** « noncreature spells », « spells with mana value 3 or less », « blue creature spells », « spells from your hand » : les sorts, ou `null`. */
-export function lireSortInterdit(texte: string): SortInterdit | null {
+function lireSortInterdit(texte: string): SortInterdit | null {
   let t = texte.trim();
   const out: SortInterdit = { classes: [] };
   let m: RegExpExecArray | null;

@@ -1,7 +1,6 @@
 import type { ManaRemplace } from "./mana-engage.js";
 import type { PlayerBan } from "./types.js";
 import type { ManaTapEffect } from "./mana.js";
-import { amount } from "./effects-filters.js";
 import { type Amount, type BorneMv, type Who } from "./effects-types-quantites.js";
 import { type PermanentFilter } from "./effects-types-filtres.js";
 import { type CopyExcept, type TokenSpec } from "./effects-types-sorts.js";
@@ -407,7 +406,7 @@ export interface PermissionExil {
  * Brique « lancer une copie d'une carte » (707.12, 608.2g) : « Copy that card. You may cast the copy without paying its mana cost. » Les copies sont
  * créées dans la zone de la carte (l'exil), puis proposées une à une pendant la résolution ; une copie non lancée cesse d'exister (704.5e).
  */
-export interface CastCopies {
+interface CastCopies {
   type: "castCopies";
   /** Les cartes copiées : exilées par l'effet précédent, exilées avec la source (Arcane Bombardment). */
   from: "thisWay" | "exiledWith" | /** Reversal of Fortune : « copy an instant or sorcery card in it » (la main que ce joueur vient de révéler). */ { mainDe: number };

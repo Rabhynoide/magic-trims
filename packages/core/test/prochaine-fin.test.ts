@@ -23,10 +23,6 @@ function act(g: GameState, actorId: string, action: object): GameState {
   if (!r.ok) throw new Error(r.error);
   return r.state;
 }
-const refus = (g: GameState, actorId: string, action: object): string => {
-  const r = essai(g, actorId, action);
-  return r.ok ? "accepté" : r.error;
-};
 function vraie(name: string): CardData {
   const c = lot.cartes.map((x) => (x as unknown as { carte: CardData }).carte).find((x) => x.name === name);
   if (!c) throw new Error(`Carte absente : ${name}`);
@@ -34,7 +30,6 @@ function vraie(name: string): CardData {
 }
 const ours = (name = "Ours", extra: Partial<CardData> = {}) => fakeCard(name, { typeLine: "Creature — Bear", manaCost: "{1}{G}", manaValue: 2, colors: ["G"], power: "2", toughness: "2", ...extra });
 const carte = (id: string): Cible => ({ kind: "card", id });
-const joueur = (id: string): Cible => ({ kind: "player", id });
 
 function enMain(g: GameState, p: string, card: CardData, n = 0): [GameState, string] {
   g = structuredClone(g);
@@ -112,8 +107,6 @@ function tourDe(g: GameState, p: string, etape: string, c: Conduite = {}): GameS
   for (let i = 0; i < 10 && g.turn.step !== etape; i++) g = resoudre(nextStepNoBlocks(g), c);
   return g;
 }
-const versAttaque = (g: GameState) => act(g, g.turn.activePlayerId, { type: "nextStep", to: "declareAttackers" });
-const attaque = (...ids: string[]) => ({ type: "declareAttackers", attackers: ids.map((cardId) => ({ cardId, defender: "p2" })) });
 const lancer = (g: GameState, id: string, pool: string, extra: object = {}) => act(mana(g, "p1", pool), "p1", { type: "castSpell", cardId: id, ...extra });
 
 /** Passe l'étape de fin de ce tour, déclencheurs résolus, et s'arrête au début du tour suivant. */

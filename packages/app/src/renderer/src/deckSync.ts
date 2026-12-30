@@ -10,7 +10,7 @@ import { session } from "./session";
  * processus principal.
  */
 
-export type DeckSyncStatus = "off" | "syncing" | "ok" | "error";
+type DeckSyncStatus = "off" | "syncing" | "ok" | "error";
 
 const DEBOUNCE_MS = 3000;
 const PERIOD_MS = 5 * 60_000;

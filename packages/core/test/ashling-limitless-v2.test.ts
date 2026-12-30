@@ -15,12 +15,6 @@ function act(g: GameState, actorId: string, action: GameAction): GameState {
   return r.state;
 }
 
-function refuse(g: GameState, actorId: string, action: GameAction): string {
-  const r = applyAction(g, { actorId, action });
-  if (r.ok) throw new Error("L'action aurait dû être refusée");
-  return r.error;
-}
-
 type OracleCard = { name: string; typeLine: string; oracleText?: string; manaCost?: string; power?: string; toughness?: string };
 
 function real(name: string, extra: Partial<CardData> = {}): CardData {
@@ -33,14 +27,6 @@ function real(name: string, extra: Partial<CardData> = {}): CardData {
     ...(c.power ? { power: c.power, toughness: c.toughness } : {}),
     ...extra,
   });
-}
-
-/** Une carte à deux faces (la face avant donne le nom et les caractéristiques). */
-function dfc(front: string, back: string, extra: Partial<CardData> = {}): CardData {
-  const f = (deck as OracleCard[]).find((d) => d.name === front)!;
-  const b = (deck as OracleCard[]).find((d) => d.name === back)!;
-  const face = (c: OracleCard) => ({ name: c.name, manaCost: c.manaCost ?? "", typeLine: c.typeLine, oracleText: c.oracleText ?? "", ...(c.power ? { power: c.power, toughness: c.toughness } : {}) });
-  return { ...real(front, extra), faces: [face(f), face(b)] };
 }
 
 function put(g: GameState, playerId: string, card: CardData, n = 0): [GameState, string] {

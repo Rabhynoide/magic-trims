@@ -98,7 +98,6 @@ function mana(g: GameState): GameState {
   return g;
 }
 type Plus = Partial<Extract<GameAction, { type: "activateAbility" }>>;
-const essaie = (g: GameState, id: string, index: number, plus: Plus = {}, joueur = "p1") => applyAction(mana(g), { actorId: joueur, action: { type: "activateAbility", cardId: id, index, ...plus } as GameAction });
 /** Active la capacité et résout la pile. */
 const active = (g: GameState, id: string, index = 0, plus: Plus = {}, r: Reponses = {}, joueur = "p1"): GameState => resous(act(mana(g), joueur, { type: "activateAbility", cardId: id, index, ...plus } as GameAction), r);
 /** Pose une carte du lot et la créature ou les créatures voulues. */

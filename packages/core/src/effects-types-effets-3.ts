@@ -1,7 +1,6 @@
 import type { RegleMana } from "./mana-regle.js";
 import type { PhaseSautable } from "./types.js";
 import type { ObjetsVote } from "./effects-types-effets-10.js";
-import { amount } from "./effects-filters.js";
 import { type Effect, type Unless } from "./effects-types-condition.js";
 import { type Amount, type FaceDownAs, type VillainFacing, type Who } from "./effects-types-quantites.js";
 import { type TokenSpec } from "./effects-types-sorts.js";

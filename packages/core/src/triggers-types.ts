@@ -3,7 +3,6 @@ import { type StaticCondition } from "./statics.js";
 import type { TurnStep } from "./turn.js";
 import { type ConditionPieces } from "./trigger-pieces.js";
 import type { CardInstanceId, CastRecord, PlayerId, Zone } from "./types.js";
-import { whose } from "./triggers-lecture-conditions.js";
 
 export type TriggerEvent =
   /** `cast` : le permanent arrive depuis la pile (il a été lancé). */

@@ -9,7 +9,6 @@ import { act, artefact, auCimetiere, creature, dessus, enJeu, essaie, foret, lan
 const joueur = (id: string) => [{ kind: "player" as const, id }];
 const pv = (g: GameState, j: string) => g.players[j]!.life;
 const force = (n: string, f: number, plus: Partial<CardData> = {}) => creature(n, [], { power: String(f), toughness: String(f), ...plus });
-const enchantement = (nom: string, plus: Partial<CardData> = {}) => creature(nom, [], { typeLine: "Enchantment", power: undefined, toughness: undefined, ...plus });
 const etape = (g: GameState, to: string, r: Reponses = {}) => resous(act(g, g.turn.activePlayerId, { type: "nextStep", to } as GameAction), r);
 /** p1 attaque avec ces créatures ; déclencheurs d'attaque résolus. */
 function attaque(g: GameState, qui: string[], defenseur = "p2", r: Reponses = {}): GameState {

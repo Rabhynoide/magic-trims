@@ -5,11 +5,11 @@ import { V } from "../reducer-variables.js";
 import { editCardOf, liveCard } from "../etat-copie.js";
 import { blockedBy, blockersOf, formerlyBlockedBy, creatureStats, isCreature } from "../combat.js";
 import { counterLabel, playerCounterAmount } from "../counters.js";
-import { depuis, rangsDepuis, type Effect, isLegalTarget, matchesPermanent, parseToken, remplacerCible } from "../effects.js";
+import { depuis, rangsDepuis, type Effect, matchesPermanent, parseToken, remplacerCible } from "../effects.js";
 import { addContinuousEffect } from "../layers.js";
 import { lifeSharers } from "../modes.js";
 import { premierDuTour } from "../reducer-instances.js";
-import { changeLife, PROLIFERATE_PLAYER, addCounters, playerCounterCount, addRevealed, announceReveal, eachCounterKey, sacrificeOrder, pairedPartner, counterTweakOptions, removeCounters, timeTravelObjects, timeTravelRemoveKey, cardName, createLandTokens, createNamedTokens, createIncubators, createRoleTokens, currentTypeLine, drawCards, dealDamage, distributeKey, actingPermanent, discardCard, discardCards, emit, givePoison, grantCitysBlessing, log, moveCardTo, newInstance, opponentsOf, plural, sacrificePermanent, retargetSlotsToSelf, stackTargetSpecs } from "../reducer.js";
+import { changeLife, PROLIFERATE_PLAYER, addCounters, playerCounterCount, addRevealed, announceReveal, eachCounterKey, sacrificeOrder, pairedPartner, counterTweakOptions, removeCounters, timeTravelObjects, timeTravelRemoveKey, cardName, createLandTokens, createNamedTokens, createIncubators, createRoleTokens, currentTypeLine, drawCards, dealDamage, distributeKey, actingPermanent, discardCard, discardCards, emit, givePoison, grantCitysBlessing, log, moveCardTo, newInstance, opponentsOf, plural, sacrificePermanent, retargetSlotsToSelf } from "../reducer.js";
 import { capacitesIncontrables, cantBeCountered, countersForbiddenOn, hasSuspend, isSuspended, playersCantGetCounters, proliferateCount } from "../statics.js";
 import { askReplacementChoice } from "../replacement.js";
 import { apnapRank } from "../reducer-effets.js";
@@ -21,7 +21,7 @@ import type { EffectContext } from "./context.js";
 /** Jetons, emblèmes, marqueurs et prolifération. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): boolean {
   const contexte = c;
-  const { g, source, effects, targets, legal, caster, ability, sourceName, damageFrom, state, given, amountOf, controllers, self, whoOf, card, player, makeTokens, allMatching, noteObject, destroy } = c;
+  const { g, source, effects, targets, legal, caster, ability, sourceName, damageFrom, state, amountOf, self, whoOf, card, makeTokens, allMatching, noteObject, destroy } = c;
   /** Les permanents d'un « each … explores / connives » : ceux du filtre, ou toutes les cibles encore légales. */
   const ceuxQuiAgissent = (on: "self" | "event" | { target: number; each?: boolean } | { all: PermanentFilter }): (CardInstanceId | undefined)[] =>
     typeof on === "object" && "all" in on ? allMatching(on.all).map((c) => c.instanceId)

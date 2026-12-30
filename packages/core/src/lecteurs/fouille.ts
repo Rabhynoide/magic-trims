@@ -145,13 +145,12 @@ function lireLots(texte: string, c: Lecture): (Pick<Fouille, "lots" | "nomsDiffe
 function lireMelange(s: string, c: Lecture): boolean {
   if (!c.result.effects.some((e) => e.type === "topSearch")) return false;
   const re = /^(?:if (?:you|they|that player) search(?:es)?(?:ed)? (?:your|their) library this way, )?(?:(?:you|they|that player|the player|its controller|each player who searched (?:their|a) library this way) )?shuffles?(?: (?:your|their|that) library)?$/i;
-  let m: RegExpExecArray | null;
   if (re.test(s)) {
     c.result.effects.push({ type: "topShuffle" });
     return true;
   }
   // « shuffle and put that card on top », « shuffle and put those cards on top in any order » (701.24d).
-  if ((m = /^shuffles? and puts? (it|them|that card|the card|those cards)( back)? on top(?: of (?:your|their) library)?(?: in any order)?$/i.exec(s))) {
+  if (/^shuffles? and puts? (it|them|that card|the card|those cards)( back)? on top(?: of (?:your|their) library)?(?: in any order)?$/i.test(s)) {
     c.result.effects.push({ type: "topShuffle" }, { type: "topTake", hits: true, max: "all", to: "top" });
     return true;
   }

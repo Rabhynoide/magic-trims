@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GameAction } from "./preparation.js";
-import { cardSupport, parseSpellEffects } from "../src/effects.js";
+import { cardSupport } from "../src/effects.js";
 import { applyAction } from "./preparation.js";
 import type { ManaType } from "../src/mana.js";
 import type { CardData, GameState } from "../src/types.js";
@@ -27,19 +27,8 @@ function toGraveyard(g: GameState, playerId: string, card: CardData, n = 0): [Ga
   g = act(g, playerId, { type: "moveCard", cardId: id, to: "graveyard" });
   return [g, id];
 }
-function put(g: GameState, playerId: string, card: CardData, n = 0): [GameState, string] {
-  let id: string;
-  [g, id] = inHand(g, playerId, card, n);
-  g = act(g, playerId, { type: "moveCard", cardId: id, to: "battlefield", force: true });
-  delete g.cards[id]!.summoningSick;
-  return [g, id];
-}
 function mana(g: GameState, playerId: string, pool: string): GameState {
   for (const m of pool.match(/[WUBRGC]/g) ?? []) g = act(g, playerId, { type: "adjustMana", mana: m as ManaType, delta: 1 });
-  return g;
-}
-function resolveAll(g: GameState): GameState {
-  for (let i = 0; i < 100 && g.priority && g.stack.length > 0; i++) g = act(g, g.priority.playerId, { type: "passPriority" });
   return g;
 }
 const bear = (name: string) => fakeCard(name, { typeLine: "Creature — Bear", manaCost: "{1}{G}", manaValue: 2, power: "2", toughness: "2", oracleText: "" });

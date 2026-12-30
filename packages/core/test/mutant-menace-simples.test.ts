@@ -28,7 +28,6 @@ function real(name: string): CardData {
   if (!c) throw new Error(`Carte absente : ${name}`);
   return fakeCard(c.name, { typeLine: c.typeLine, oracleText: c.oracleText, manaCost: c.manaCost, manaValue: c.manaValue, ...(c.faces ? { faces: c.faces } : {}), ...(c.power ? { power: c.power, toughness: c.toughness! } : {}) });
 }
-const shock = () => fakeCard("Shock", { typeLine: "Instant", oracleText: "Shock deals 2 damage to any target.", manaCost: "{R}", manaValue: 1 });
 const bear = (name = "Ours") => fakeCard(name, { typeLine: "Creature — Bear", power: "2", toughness: "2", manaCost: "{1}{G}", manaValue: 2 });
 function inHand(g: GameState, playerId: string, card: CardData, n = 0): [GameState, string] {
   g = structuredClone(g);
@@ -75,8 +74,6 @@ function abilityIndex(g: GameState, cardId: string, part: string): number {
   return i;
 }
 const toMain = (g: GameState) => act(g, "p1", { type: "nextStep", to: "main1" });
-const name = (g: GameState, id: string) => g.cardData[g.cards[id]!.cardId]!.name;
-
 
 describe("Mutant Menace : support", () => {
   it("toutes les cartes sont entièrement gérées", () => {

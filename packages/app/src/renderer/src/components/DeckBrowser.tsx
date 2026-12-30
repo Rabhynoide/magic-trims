@@ -32,7 +32,6 @@ import {
   type DeckFacts,
   matchesFilters,
   NO_FILTERS,
-  nextSort,
   SortableHeader,
   sortByValue,
   type DeckFilters,
@@ -47,7 +46,7 @@ import {
  * d'amis sur le serveur central facultatif.
  */
 
-export type DeckCategory = "official" | "imported" | "community";
+type DeckCategory = "official" | "imported" | "community";
 
 const CATEGORIES: { id: DeckCategory; label: string; empty: string; available: boolean }[] = [
   {
@@ -84,7 +83,7 @@ export const MODE_SHORT: Record<GameModeType, string> = {
 export const MODES = Object.keys(GAME_MODES) as GameModeType[];
 
 /** Decks partagés par le groupe sur le serveur central (absent : pas de serveur central sur cet écran). */
-export interface CommunityDecks {
+interface CommunityDecks {
   /** `off` : pas connecté à un groupe. */
   status: "off" | "loading" | "ok" | "error";
   error?: string;
@@ -130,7 +129,7 @@ interface Props {
   page?: PageDecks;
 }
 
-export interface PageDecks {
+interface PageDecks {
   /** À côté du titre (état de la synchronisation, taille de la collection). */
   entete?: ReactNode;
   /** Sous les onglets (brouillon à reprendre, avertissements). */
@@ -520,7 +519,7 @@ export function DeckBrowser(props: Props) {
 const issuesTraduites = (deck: ResolvedDeck, issues: DeckIssue[] = []) => issues.map((i) => ({ ...i, message: traduireNoms(deck, i.message) }));
 
 /** Un deck en construction peut être enregistré sans commandant : il ne se joue pas encore. */
-export const isPlayable = (deck: ResolvedDeck) => deck.commanders.length > 0 && deckComplet(deck);
+const isPlayable = (deck: ResolvedDeck) => deck.commanders.length > 0 && deckComplet(deck);
 
 function DeckRow(props: {
   deck: DeckLike;

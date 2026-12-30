@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GameAction } from "./preparation.js";
-import { hasKeyword } from "../src/combat.js";
-import { cardSupport, parseSpellEffects } from "../src/effects.js";
+import { cardSupport } from "../src/effects.js";
 import { applyAction } from "./preparation.js";
 import { abilitiesOf } from "../src/triggers.js";
 import type { CardData, GameState } from "../src/types.js";
@@ -73,7 +72,6 @@ const nameOf = (g: GameState, id: string) => g.cardData[g.cards[id]!.cardId]?.na
 const creature = (name: string, extra: Partial<CardData> = {}) => fakeCard(name, { typeLine: "Creature — Bear", manaCost: "{1}{G}", manaValue: 2, power: "2", toughness: "2", ...extra });
 const artifact = (name: string) => fakeCard(name, { typeLine: "Artifact", manaCost: "{2}", manaValue: 2 });
 const land = (name: string) => fakeCard(name, { typeLine: "Basic Land — Forest", manaCost: "", manaValue: 0, oracleText: "({T}: Add {G}.)" });
-const instant = (name: string) => fakeCard(name, { typeLine: "Instant", manaCost: "{G}", manaValue: 1 });
 /** Met une carte de la main du joueur sur le champ de bataille (sans mal d'invocation). */
 function put(g: GameState, playerId: string, card: CardData, n = 0): [GameState, string] {
   g = structuredClone(g);

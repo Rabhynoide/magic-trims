@@ -13,7 +13,7 @@ import { finirDureesDegagee } from "./layers.js";
 import { type TurnStep } from "./turn.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PlayerState } from "./types.js";
 import { currentTypeLine } from "./reducer-mana.js";
-import { cardName, log, names, plural } from "./reducer-divers.js";
+import { cardName, log, plural } from "./reducer-divers.js";
 import { ActionError } from "./reducer-types.js";
 import { emit } from "./reducer-instances.js";
 import { V } from "./reducer-variables.js";
@@ -511,7 +511,7 @@ export const CARD_TYPE_WORDS = [...PERMANENT_TYPES, "instant", "sorcery", "kindr
  * « For each player, choose target … that player controls » (601.2c) : un joueur qui contrôle un permanent valide
  * doit en avoir un ciblé. Renvoie le nom du premier joueur oublié.
  */
-export function missingPerPlayerTarget(g: GameState, specs: TargetSpec[], chosen: Target[], actorId: PlayerId, sourceId: CardInstanceId): string | undefined {
+function missingPerPlayerTarget(g: GameState, specs: TargetSpec[], chosen: Target[], actorId: PlayerId, sourceId: CardInstanceId): string | undefined {
   const spec = specs.find((s) => (s.perPlayer || s.perOpponent) && s.eachRequired);
   if (!spec) return undefined;
   // Mysterious Stranger : « for each graveyard with an instant or sorcery card in it » (une carte par cimetière, par propriétaire).

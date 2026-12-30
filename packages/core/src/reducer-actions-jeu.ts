@@ -6,7 +6,7 @@ import { formatMana } from "./mana.js";
 import { plotCostReduction, cantPlayLands, landsFromGraveyard, castRestriction, morphInfo, faceUpCost, suspendInfo, topPlayOption, graveyardPlayOption, landPlaysAllowed, entersUntappedChoice, entersTappedForRad, chooseTypeOf, chooseOptionsOf, foretellCostFor, plotCost, costReductions, applyColoredReductions } from "./statics.js";
 import { type CardInstance, type CastRecord } from "./types.js";
 import { ActionError, type Handler } from "./reducer-types.js";
-import { offerIgnoreMostPermanents, checkChosenType, payLife, sacrificePermanent, untap } from "./reducer-permanents.js";
+import { offerIgnoreMostPermanents, checkChosenType, payLife, sacrificePermanent } from "./reducer-permanents.js";
 import { askReplacementChoice } from "./replacement.js";
 import { discardedThisTurn, hasPlainMayhem } from "./statics-cout-mot-cle.js";
 import { matchesPermanent } from "./effects-match.js";
@@ -228,4 +228,3 @@ export const actions_jeu: { [T in "playLand" | "foretell" | "revealMiracle" | "o
     emit(g, { type: "turnedFaceUp", cardId: card.instanceId, controllerId: card.controllerId });
   }
 };
-

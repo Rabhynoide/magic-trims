@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GameAction } from "./preparation.js";
-import { chooseBotAction } from "../src/bot.js";
-import { creatureStats, hasKeyword } from "../src/combat.js";
 import { cardSupport } from "../src/effects.js";
-import { cardName } from "../src/reducer.js";
 import { applyAction } from "./preparation.js";
 import type { CardData, GameState } from "../src/types.js";
 import { fakeCard, newTestGame, endTurn, keepTriggerOrder } from "./helpers.js";
@@ -13,12 +10,6 @@ function act(g: GameState, actorId: string, action: GameAction): GameState {
   const r = applyAction(g, { actorId, action });
   if (!r.ok) throw new Error(r.error);
   return r.state;
-}
-
-function refuse(g: GameState, actorId: string, action: GameAction): string {
-  const r = applyAction(g, { actorId, action });
-  if (r.ok) throw new Error("L'action aurait dû être refusée");
-  return r.error;
 }
 
 type OracleCard = { name: string; typeLine: string; oracleText?: string; manaCost?: string; power?: string; toughness?: string; loyalty?: string };
@@ -71,7 +62,6 @@ function mana(g: GameState, playerId: string, pool: string): GameState {
 
 const toMain = (g: GameState) => act(g, "p1", { type: "nextStep", to: "main1" });
 const bear = (name = "Bear") => fakeCard(name, { typeLine: "Creature — Bear", power: "2", toughness: "2", manaCost: "{1}{G}" });
-
 
 const NOMS = ["Debt to the Deathless","Death Cloud","Angelic Arbiter","Orb of Dreams","Tsabo's Web","Lightmine Field","Lethal Vapors","Divine Reckoning","Magus of the Abyss","World Queller","Damping Engine","Nevermore","Phyrexian Revoker","Chancellor of the Annex","Karmic Justice","Thrull Parasite","Chalice of Life // Chalice of Death","Increasing Ambition","Portcullis","Grave Betrayal","Curse of the Cabal"];
 

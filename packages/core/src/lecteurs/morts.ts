@@ -10,7 +10,6 @@ import { parsePermanentFilter, permanentLabel } from "../effects-filters.js";
 import { offsetTargets } from "../effects-match.js";
 import { knownKeyword } from "../effects-support.js";
 import type { Amount, Effect, PermanentFilter, SpellEffects, TargetSpec } from "../effects-types.js";
-import { parseStaticCondition } from "../statics.js";
 import { parseSpellEffects } from "../effects.js";
 import { quantityOf } from "../effects-variable.js";
 import { keywordList, NUMBER_WORDS } from "../text.js";
@@ -147,8 +146,6 @@ const REECRITURES: Reecriture[] = [
   // King of the Oathbreakers.
   [/^it phases out\.?$/i, "that creature phases out."],
 ];
-
-const NOTE = "etait";
 
 /** Ce qu'était l'objet parti : « attacking », « a Cleric », « had a death counter on it ». */
 function qualiteDeLEvenement(texte: string): PermanentFilter | null {

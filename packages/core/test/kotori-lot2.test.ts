@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import type { GameAction } from "./preparation.js";
-import { creatureStats, isCreature } from "../src/combat.js";
 import { cardSupport } from "../src/effects.js";
 import { applyAction } from "./preparation.js";
 import type { ManaType } from "../src/mana.js";
@@ -65,8 +64,6 @@ function resolveAll(g: GameState, max = 100): GameState {
 const choosing = (g: GameState) => g.stack.map((id) => g.cards[id]!).find((c) => c.cardChoice);
 const toMain = (g: GameState) => act(g, "p1", { type: "nextStep", to: "main1" });
 const rock = (name = "Caillou", mv = 1) => fakeCard(name, { typeLine: "Artifact", manaCost: `{${mv}}`, manaValue: mv });
-const bear = (name = "Ours", p = "2", t = "2") => fakeCard(name, { typeLine: "Creature — Bear", manaCost: "{1}{G}", manaValue: 2, power: p, toughness: t });
-
 
 describe("Mirrodin Besieged", () => {
   const BESIEGED = () => real("Mirrodin Besieged");

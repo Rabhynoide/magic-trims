@@ -4,7 +4,7 @@ import { applyAction } from "./preparation.js";
 import type { GameAction } from "./preparation.js";
 import { createGame } from "../src/setup.js";
 import type { GameState } from "../src/types.js";
-import { fakeCard, fakeDeck, newTestGame, endTurn, openingTestGame } from "./helpers.js";
+import { fakeDeck, newTestGame, endTurn, openingTestGame } from "./helpers.js";
 
 function act(state: GameState, actorId: string, action: GameAction): GameState {
   const result: ActionResult = applyAction(state, { actorId, action });

@@ -1,5 +1,5 @@
 import { nombreMeule, regardRemplace } from "../remplacements-actifs.js";
-import { editCardOf, editCard, liveCard } from "../etat-copie.js";
+import { editCardOf, editCard } from "../etat-copie.js";
 import { addContinuousEffect, nextTimestamp, withReadOnlyLayers } from "../layers.js";
 import { counterLabel, playerCounterText } from "../counters.js";
 import { blockedBy, creatureStats, isCreature } from "../combat.js";
@@ -7,7 +7,7 @@ import { noterRevelees } from "./revelees.js";
 import { depuis, type Effect, typeLineMatches } from "../effects.js";
 import { halve, isLegalTarget, matchesPermanent } from "../effects-match.js";
 import { type TargetSpec, graveyardLabel, rangsDepuis } from "../effects-types.js";
-import { emitAttache, emit, emitMilled, FINALITY, dealDamage, opponentsOf, askOrderByChoice, energyToPay, digPicksCount, digSacrificeKey, addCounters, addRevealed, announceReveal, arriverAttaquante, addDelayedAction, cardName, changeLife, createNamedTokens, currentTypeLine, digPickKey, discardCard, discardCards, discardPlayerKey, drawCards, faceTypeLine, gainEnergy, playerCounterCount, millTop, spendEnergy, tapCard, WORD_OPTION, grantAbilityText, graveyardBottomRun, searchZones, grantKeywords, inChosenOrder, keepKey, log, moveCardTo, noncreatureSpellTypes, orderKey, payLife, plural, sacrificePermanent, sacrificeKey, sacrificeOrder, setCounter, shuffleLibrary, startLateSurveil, untap } from "../reducer.js";
+import { emitAttache, emit, emitMilled, FINALITY, dealDamage, opponentsOf, askOrderByChoice, energyToPay, digPicksCount, digSacrificeKey, addCounters, addRevealed, announceReveal, arriverAttaquante, addDelayedAction, cardName, changeLife, createNamedTokens, currentTypeLine, digPickKey, discardCard, discardCards, discardPlayerKey, drawCards, faceTypeLine, gainEnergy, playerCounterCount, millTop, spendEnergy, tapCard, WORD_OPTION, graveyardBottomRun, searchZones, grantKeywords, inChosenOrder, keepKey, log, moveCardTo, noncreatureSpellTypes, orderKey, payLife, plural, sacrificePermanent, sacrificeKey, sacrificeOrder, setCounter, shuffleLibrary, startLateSurveil, untap } from "../reducer.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import { askReplacementChoice } from "../replacement.js";
 import { lifeLocked } from "../reducer-permanents.js";

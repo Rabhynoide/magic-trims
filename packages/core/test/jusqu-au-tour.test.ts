@@ -65,7 +65,6 @@ function mana(g: GameState, p: string, pool: string): GameState {
 const debut = (n = 2) => act(newTestGame(n), "p1", { type: "nextStep", to: "main1" });
 const zone = (g: GameState, id: string) => g.cards[id]?.zone;
 const pv = (g: GameState, p: string) => g.players[p]!.life;
-const main = (g: GameState, p: string) => g.players[p]!.zones.hand.length;
 
 /** Répond à tout ce qui est demandé et vide la pile. */
 function resoudre(g: GameState, c: Conduite = {}): GameState {

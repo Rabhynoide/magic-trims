@@ -1,6 +1,6 @@
 # Mode Progression (nom de code ; le produit s'appellera « Campagne »)
 
-Dans le code, « campagne » désigne encore les tests bot contre bot (`scripts/bots/campagne.mts`, `mesure-campagne.ts`) : le nouveau mode s'appelle **progression** (`packages/core/src/progression/`) jusqu'au renommage des campagnes de bots en « benchmark ».
+Le mode est ouvert à tous depuis le 2026-12-26. Dans le code il s'appelle **progression** (`packages/core/src/progression/`) ; les parties de test bot contre bot s'appellent « benchmark » (`scripts/bots/benchmark.mts`).
 
 ## Décisions du user (cadrage du 2026-12-26)
 En ligne obligatoire ; préconstruit de départ au choix (ses cartes entrent dans la collection) ; pièces à chaque partie (plus pour une victoire), abandon = 0, 3 joueurs ou plus : 300 au vainqueur et 100 aux autres ; boutique = boosters réels, cartes précises, préconstruits ; collection sans limite par deck, terrains de base gratuits ; decks de campagne = collection seulement ; partie campagne = type à part au salon ; exclusives de préconstruits : échange à 1 000 pièces ET petite chance en booster ; pas d'échange entre joueurs en v1 ; doublons convertis en pièces à l'ouverture ; cartes bannies gardées en collection (non jouables). Barème (100/200/300, doublons 2/5/20/40, booster 100, préco 1 000, exclusive 1 sur 6) = valeurs de départ de Claude, à régler dans un seul fichier.
@@ -15,7 +15,6 @@ En ligne obligatoire ; préconstruit de départ au choix (ses cartes entrent dan
 | Interface : Départ, Boutique, ouverture de booster, Collection | **Faite** (PR 986) |
 | Éditeur de deck limité à la collection | **Fait** (section « Decks », salon Campagne : decks de Campagne seulement) ; import d'une liste avec cartes manquantes **fait** |
 | Elo et classement | **Faite** (`docs/progression-elo.md`) : Elo serveur, bonus 300/400/500, bot conseillé, section Classement, écran de fin ; Elo des niveaux de bot provisoires en attendant la série de mesure |
-| Renommage « campagne » → « benchmark » (bots) ; classement des préconstruits ; bot amélioré | À faire |
 
 ## À retenir pour la suite
 - Les données (`editions.json`, ~1,6 Mo, ~0,5 Mo compressé) ne sont pas importées par `core` : le serveur et l'appli les importent eux-mêmes et les passent à `indexerBoosters`.

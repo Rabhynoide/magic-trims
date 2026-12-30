@@ -6,7 +6,7 @@
  */
 import { amount, COUNTER_KIND_WORDS, escapeRe, parsePermanentFilter, permanentLabel } from "../effects-filters.js";
 import { KEYWORD_HELP, knownKeyword } from "../effects-support.js";
-import type { Amount, Effect } from "../effects-types.js";
+import type { Effect } from "../effects-types.js";
 import { countOf, negate, quantityOf } from "../effects-variable.js";
 import { parseSpellEffects } from "../effects.js";
 import { CANT_ATTACK, CANT_BE_REGENERATED, CANT_BLOCK, keywordList, NUM } from "../text.js";

@@ -107,7 +107,6 @@ describe("Terrapliage (701.66) : Earthbend", () => {
   });
 });
 
-const bear = (name = "Bear") => fakeCard(name, { typeLine: "Creature — Bear", power: "2", toughness: "2", manaCost: "{1}{G}", oracleText: "" });
 const cardT = (id: string) => ({ kind: "card" as const, id });
 /** Accepte la capacité facultative en attente (« you may … »). */
 const accept = (g: GameState): GameState => {

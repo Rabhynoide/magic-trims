@@ -1,6 +1,5 @@
 import { addContinuousEffect } from "../layers.js";
 import { rangsDepuis } from "../effects.js";
-import { editCard } from "../etat-copie.js";
 import { askReplacementChoice } from "../replacement.js";
 import type { CopyExcept, Effect } from "../effects.js";
 import { typeFr } from "../reducer-effets.js";

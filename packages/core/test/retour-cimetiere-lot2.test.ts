@@ -24,8 +24,6 @@ const artifact = (name: string, manaValue: number) => fakeCard(name, { typeLine:
 const swamp = fakeCard("Swamp", { typeLine: "Basic Land — Swamp", oracleText: "({T}: Add {B}.)" });
 const toMain = (g: GameState) => act(g, "p1", { type: "nextStep", to: "main1" });
 const carte = (id: string) => ({ kind: "card" as const, id });
-const joueur = (id: string) => ({ kind: "player" as const, id });
-const main = (g: GameState, p: string) => g.players[p]!.zones.hand.length;
 
 function inHand(g: GameState, p: string, card: CardData, n = 0): [GameState, string] {
   g = structuredClone(g);

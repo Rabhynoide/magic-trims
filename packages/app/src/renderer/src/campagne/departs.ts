@@ -4,7 +4,7 @@
  * Un préconstruit proposé par le serveur sans ligne ici s'affiche quand même, sans ces ajouts.
  * Les listes et les chiffres sont vérifiés par `test/departs.test.ts`.
  */
-export interface PresentationDepart {
+interface PresentationDepart {
   jeu: string;
   cles: [string, string, string, string];
   /** Créatures hors commandant(s). */

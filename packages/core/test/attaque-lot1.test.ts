@@ -23,7 +23,6 @@ const act = (g: GameState, joueur: string, action: GameAction): GameState => {
 };
 const creature = (nom: string, colors: string[] = [], plus: Partial<CardData> = {}) => fakeCard(nom, { typeLine: "Creature — Bear", power: "2", toughness: "2", oracleText: "", colors, ...plus });
 const terrain = (nom: string, typeLine = "Land", oracleText = "") => fakeCard(nom, { typeLine, oracleText, manaCost: "", manaValue: 0, colors: [] });
-const foret = () => terrain("Forest", "Basic Land — Forest");
 
 /** Une carte (la première de la main) prend les données voulues, puis va dans la zone voulue, sans mal d'invocation. */
 function pose(g: GameState, carte: CardData, joueur = "p1", ou: "battlefield" | "hand" = "battlefield"): [GameState, string] {

@@ -1,12 +1,10 @@
 // Obligations de combat (508.1d, 509.1c) : Khârn et motifs génériques (Oracle exact dans zedruu-v2-oracle.json).
 import { describe, expect, it } from "vitest";
 import type { GameAction } from "./preparation.js";
-import { hasKeyword } from "../src/combat.js";
 import { cardSupport } from "../src/effects.js";
-import { cardManaOptions } from "../src/reducer.js";
 import { applyAction } from "./preparation.js";
 import type { CardData, GameState } from "../src/types.js";
-import { fakeCard, newTestGame, endTurn, keepTriggerOrder } from "./helpers.js";
+import { fakeCard, newTestGame, keepTriggerOrder } from "./helpers.js";
 import deck from "./zedruu-v2-oracle.json" with { type: "json" };
 
 function act(g: GameState, actorId: string, action: GameAction): GameState {
@@ -47,10 +45,6 @@ function put(g: GameState, playerId: string, card: CardData, n = 0): [GameState,
   delete g.cards[id]!.summoningSick;
   return [g, id];
 }
-function mana(g: GameState, playerId: string, pool: string): GameState {
-  for (const m of pool.match(/[WUBRGC]/g) ?? []) g = act(g, playerId, { type: "adjustMana", mana: m as "W", delta: 1 });
-  return g;
-}
 function resolveAll(g: GameState, max = 100): GameState {
   for (let i = 0; i < max && g.priority && g.stack.length > 0; i++) {
     g = keepTriggerOrder(g);
@@ -62,8 +56,6 @@ function resolveAll(g: GameState, max = 100): GameState {
 const toMain = (g: GameState) => act(g, "p1", { type: "nextStep", to: "main1" });
 const creature = (name: string, extra: Partial<CardData> = {}) =>
   fakeCard(name, { typeLine: "Creature — Bear", power: "2", toughness: "2", manaCost: "{1}{G}", ...extra });
-const legend = (name: string) => creature(name, { typeLine: "Legendary Creature — Human" });
-
 
 const KHARN_TEXT = "Khârn the Betrayer attacks or blocks each combat if able.";
 const attacker = (name = "Obligé", text = `${name} attacks each combat if able.`) => creature(name, { oracleText: text });

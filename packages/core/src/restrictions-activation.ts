@@ -10,7 +10,7 @@ import type { StaticAbility, StaticCondition } from "./statics-types.js";
 
 export type QuandActiver = Extract<StaticAbility, { kind: "castWhen" }>;
 
-export interface RestrictionsLues {
+interface RestrictionsLues {
   corps: string;
   sorcery?: true;
   oncePerTurn?: true;

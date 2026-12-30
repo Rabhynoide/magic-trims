@@ -20,7 +20,6 @@ const act = (g: GameState, joueur: string, action: GameAction): GameState => {
   return r.state;
 };
 const creature = (nom: string, plus: Partial<CardData> = {}) => fakeCard(nom, { typeLine: "Creature — Bear", power: "2", toughness: "2", oracleText: "", ...plus });
-const terrain = (nom = "Terrain", typeLine = "Land") => fakeCard(nom, { typeLine, oracleText: "", manaCost: "", manaValue: 0 });
 const nomDe = (g: GameState, id: string) => g.cardData[g.cards[id]!.cardId]!.name;
 
 /** Une carte (la première de la main) prend les données voulues, puis va dans la zone voulue, sans mal d'invocation. */

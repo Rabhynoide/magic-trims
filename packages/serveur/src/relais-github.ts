@@ -5,7 +5,7 @@
  */
 import type { Journal } from "./journal.js";
 
-export interface RelaisGithubOptions {
+interface RelaisGithubOptions {
   jeton: string;
   /** `proprietaire/depot`. */
   depot: string;

@@ -228,7 +228,7 @@ const enFrancais = (cout: ResolutionCost, texte: string): string =>
     : texte;
 
 /** « {1}{W} any number of times », « {3} and sacrifice an artifact », « {R}{R} or 2 life », « any amount of life », « {2} for each wage counter on it » ; `null` si une partie n'est pas comprise. */
-export function coutsProposes(texte: string): ResolutionCost[] | null {
+function coutsProposes(texte: string): ResolutionCost[] | null {
   const t = texte.trim();
   let m: RegExpExecArray | null;
   const mana = (s: string): string | null => (/^(?:\{(?:\d+|[WUBRGCS]|[WUBRGC2]\/[WUBRGC])\})+$/.test(s) ? s : null);

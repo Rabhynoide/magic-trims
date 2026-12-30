@@ -30,8 +30,6 @@ function put(g: GameState, playerId: string, card: CardData): [GameState, string
   return [g, id];
 }
 
-const sourceOf = (g: GameState, id: string) => g.cards[id]!.ability!.sourceName;
-
 /** Alice contrôle deux capacités d'entretien différentes ; on passe jusqu'à son entretien. */
 function twoDifferent(): GameState {
   let g = newTestGame(2);

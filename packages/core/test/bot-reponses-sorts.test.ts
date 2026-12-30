@@ -2,20 +2,14 @@
 // (en-tête hérité) « Counter target spell unless its controller pays … » à montant variable (Oppressive Will, Spell Rupture…) et « unless you pay N life » (texte Oracle exact).
 import { describe, expect, it } from "vitest";
 import type { GameAction } from "./preparation.js";
-import { cardSupport } from "../src/effects.js";
 import { applyAction } from "./preparation.js";
 import type { CardData, GameState } from "../src/types.js";
-import { fakeCard, newTestGame, endTurn, keepTriggerOrder } from "./helpers.js";
+import { fakeCard, newTestGame, keepTriggerOrder } from "./helpers.js";
 
 function act(g: GameState, actorId: string, action: GameAction): GameState {
   const r = applyAction(g, { actorId, action });
   if (!r.ok) throw new Error(r.error);
   return r.state;
-}
-function refuse(g: GameState, actorId: string, action: GameAction): string {
-  const r = applyAction(g, { actorId, action });
-  if (r.ok) throw new Error("L'action aurait dû être refusée");
-  return r.error;
 }
 
 function inHand(g: GameState, playerId: string, card: CardData, n = 0): [GameState, string] {
@@ -23,17 +17,6 @@ function inHand(g: GameState, playerId: string, card: CardData, n = 0): [GameSta
   const id = g.players[playerId]!.zones.hand[n]!;
   g.cardData[g.cards[id]!.cardId] = { ...card, id: g.cards[id]!.cardId };
   return [g, id];
-}
-function put(g: GameState, playerId: string, card: CardData, n = 0): [GameState, string] {
-  let id: string;
-  [g, id] = inHand(g, playerId, card, n);
-  g = act(g, playerId, { type: "moveCard", cardId: id, to: "battlefield", force: true });
-  delete g.cards[id]!.summoningSick;
-  return [g, id];
-}
-function mana(g: GameState, playerId: string, pool: string): GameState {
-  for (const m of pool.match(/[WUBRGC]/g) ?? []) g = act(g, playerId, { type: "adjustMana", mana: m as "W", delta: 1 });
-  return g;
 }
 function resolveAll(g: GameState, max = 100): GameState {
   for (let i = 0; i < max && g.priority && g.stack.length > 0; i++) {

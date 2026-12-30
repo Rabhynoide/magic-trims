@@ -8,7 +8,6 @@ import { evenementTient } from "./triggers-evenements.js";
 import { duringHolds, piecesMatch } from "./trigger-pieces.js";
 import type { CardInstance, CardInstanceId, CastRecord, GameState, LastKnown, PlayerId } from "./types.js";
 import { type TriggerCondition, type TriggerEvent, type Whose } from "./triggers-types.js";
-import { whose } from "./triggers-lecture-conditions.js";
 import { statsConnues, type ContexteSi } from "./triggers-si.js";
 import { type TriggeredAbility, castExtrasMatch, castFilterMatches } from "./triggers-lancer.js";
 

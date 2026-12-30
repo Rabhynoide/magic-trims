@@ -66,7 +66,7 @@ export function comparerNumeros(a: string, b: string): number {
   return a.localeCompare(b, "en", { numeric: true });
 }
 
-export interface LigneApercu {
+interface LigneApercu {
   code: string;
   nom: string;
   date: string;

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { cardSupport } from "../src/effects.js";
 import type { GameState } from "../src/types.js";
 import { newTestGame, endTurn } from "./helpers.js";
-import { BEAR, act, inHand, mana, put, real, resolveAll, setData, toMain, waiting } from "./sheoldred-v2-helpers.js";
+import { BEAR, act, inHand, mana, put, real, resolveAll, setData, toMain } from "./sheoldred-v2-helpers.js";
 
 describe("The One Ring", () => {
   it("est entièrement géré", () => {

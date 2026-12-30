@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { GameAction } from "./preparation.js";
-import { creatureStats, hasKeyword } from "../src/combat.js";
 import { cardSupport } from "../src/effects.js";
-import { characteristics } from "../src/layers.js";
 import type { ManaType } from "../src/mana.js";
-import { cardTypeLine } from "../src/statics.js";
 import { applyAction } from "./preparation.js";
 import type { CardData, GameState } from "../src/types.js";
 import { endTurn, fakeCard, newTestGame } from "./helpers.js";
@@ -15,11 +12,6 @@ function act(g: GameState, actorId: string, action: GameAction): GameState {
   const r = applyAction(g, { actorId, action });
   if (!r.ok) throw new Error(r.error);
   return r.state;
-}
-function refuse(g: GameState, actorId: string, action: GameAction): string {
-  const r = applyAction(g, { actorId, action });
-  if (r.ok) throw new Error("L'action aurait dû être refusée");
-  return r.error;
 }
 
 type OracleCard = { name: string; typeLine: string; oracleText?: string; manaCost?: string; power?: string; toughness?: string; loyalty?: string; faces?: unknown };
@@ -93,15 +85,7 @@ function settle(g: GameState, max = 80, pick?: (c: GameState["cards"][string]) =
 }
 const toMain = (g: GameState) => act(g, "p1", { type: "nextStep", to: "main1" });
 const card = (id: string) => ({ kind: "card" as const, id });
-const player = (id: string) => ({ kind: "player" as const, id });
 const bear = (name = "Ours", cost = "{1}{G}") => fakeCard(name, { typeLine: "Creature — Bear", power: "2", toughness: "2", manaCost: cost, manaValue: mv(cost), colors: ["G"] });
-const stats = (g: GameState, id: string) => creatureStats(g, g.cards[id]!);
-const plus = (g: GameState, id: string) => g.cards[id]!.counters["+1/+1"] ?? 0;
-const pending = (g: GameState) => g.stack.map((id) => g.cards[id]!).find((c) => c.cardChoice)!;
-const choose = (g: GameState, ids: string[]) => {
-  const p = pending(g);
-  return act(g, p.cardChoice!.playerId ?? p.controllerId, { type: "chooseCards", cardId: p.instanceId, cardIds: ids });
-};
 /** Le coût de mana payé en incolore pour le générique et X (X fois). */
 const costPool = (cost: string, x = 0) => cost.replace(/\{(\d+)\}/g, (_, n) => "C".repeat(parseInt(n, 10))).replace(/\{X\}/g, "C".repeat(x)).replace(/\{G\/U\}/g, "G");
 const cast = (g: GameState, data: CardData, extra: Partial<Extract<GameAction, { type: "castSpell" }>> = {}, playerId = "p1", n = 0): [GameState, string] => {
@@ -111,28 +95,9 @@ const cast = (g: GameState, data: CardData, extra: Partial<Extract<GameAction, {
   g = act(g, playerId, { type: "castSpell", cardId: id, ...extra } as GameAction);
   return [g, id];
 };
-const tokensNamed = (g: GameState, playerId: string, re: RegExp) => g.players[playerId]!.zones.battlefield.filter((id) => g.cards[id]!.isToken && re.test(g.cardData[g.cards[id]!.cardId]?.name ?? ""));
 
-
-/** Fin du tour du joueur actif, puis phase principale du suivant. */
-function nextTurn(g: GameState): GameState {
-  g = settle(endTurn(settle(g), g.turn.activePlayerId));
-  return settle(act(g, g.turn.activePlayerId, { type: "nextStep", to: "main1" }));
-}
-const land = (name = "Forest") => fakeCard(name, { typeLine: `Basic Land — ${name}`, manaCost: "", manaValue: 0 });
 const relic = (name = "Relique", cost = "{4}", text = "") => fakeCard(name, { typeLine: "Artifact", oracleText: text, manaCost: cost, manaValue: mv(cost) });
 const creature = (name: string, extra: Partial<CardData> = {}) => fakeCard(name, { typeLine: "Creature — Bear", power: "2", toughness: "2", manaCost: "{1}{G}", manaValue: 2, colors: ["G"], ...extra });
-/** Remplace la carte n° `i` de la bibliothèque (0 = dessus). */
-function libraryCard(g: GameState, playerId: string, i: number, data: CardData): string {
-  const id = g.players[playerId]!.zones.library[i]!;
-  g.cardData[g.cards[id]!.cardId] = { ...data, id: g.cards[id]!.cardId };
-  return id;
-}
-const loyalty = (g: GameState, id: string) => g.cards[id]!.counters.loyalty ?? 0;
-const pw = (g: GameState, playerId: string, name: string, n = 0): [GameState, string] => put(g, playerId, real(name), n);
-const activate = (g: GameState, id: string, index: number, targets: { kind: "card" | "player"; id: string }[] = [], playerId = "p1") =>
-  settle(act(g, playerId, { type: "activateAbility", cardId: id, index, ...(targets.length ? { targets } : {}) } as GameAction));
-
 
 describe("Tyranid Swarm : cartes délicates", () => {
   it("Magus Lucea Kane est entièrement gérée ; Mawloc : seule « Ravenous » (mot-clé, autre lot) peut rester", () => {

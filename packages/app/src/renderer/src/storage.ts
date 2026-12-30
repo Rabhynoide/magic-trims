@@ -35,7 +35,7 @@ export interface BuilderPrefs {
   onlyFull: boolean;
 }
 
-export interface LastSession {
+interface LastSession {
   url: string;
   token: string;
   name: string;
@@ -112,7 +112,7 @@ function write(key: string, value: unknown): boolean {
 }
 
 /** Deck supprimé ici, à propager aux autres PC à la prochaine synchronisation. */
-export interface DeckDeletion {
+interface DeckDeletion {
   id: string;
   deletedAt: number;
 }

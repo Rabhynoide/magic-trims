@@ -10,7 +10,7 @@ export interface MenuItem {
   separator?: boolean;
 }
 
-export interface PromptRequest {
+interface PromptRequest {
   title: string;
   kind: "number" | "text" | "choice";
   initial: string;
@@ -34,7 +34,7 @@ export interface Targeting {
 }
 
 /** Choix des modes d'un sort qu'on lance (« Choose two — » avec des cibles). */
-export interface ModesRequest {
+interface ModesRequest {
   title: string;
   labels: string[];
   min: number;
@@ -73,7 +73,7 @@ export interface Zoom {
 export const ZOOM_DELAY_MS = 250;
 
 /** Choix de permanents en cliquant directement sur la table (sacrifice, porteur de l'Anneau…). */
-export interface BoardPick {
+interface BoardPick {
   ids: string[];
   picked: string[];
   min: number;

@@ -81,12 +81,6 @@ const partie = (n = 2): GameState => {
   return g;
 };
 const surCarte = (...ids: string[]): Target[] => ids.map((id) => ({ kind: "card", id }));
-/** Lance une carte de la main de p1 sans payer (réserve pleine) et résout. */
-function lance(g: GameState, nom: string, targets: Target[], r: Reponses = {}, plus: object = {}): GameState {
-  let id;
-  [g, id] = pose(g, vraie(nom), "p1", "hand");
-  return resous(act(g, "p1", { type: "castSpell", cardId: id, targets, ...plus } as GameAction), r);
-}
 /** Déclare ces attaquants (créature, joueur, planeswalker éventuel) puis résout les déclencheurs. */
 function declare(g: GameState, attaques: [string, string, string?][], joueur = "p1", r: Reponses = {}): GameState {
   g = act(g, joueur, { type: "nextStep", to: "declareAttackers" });

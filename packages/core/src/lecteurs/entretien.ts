@@ -19,7 +19,6 @@ import { NUMBER_WORDS } from "../text.js";
 import { parseStaticCondition, type StaticCondition } from "../statics.js";
 import type { Lecture } from "./contexte.js";
 
-type Lu = { targets: TargetSpec[]; effects: Effect[] };
 type Corps = { effects: SpellEffects; optional: boolean };
 type LireCorps = (texte: string) => (Corps & Record<string, unknown>) | null;
 
@@ -63,7 +62,7 @@ const REECRITURES: Reecriture[] = [
   [new RegExp(`^(put ${N} \\S+ counters? on target [^.]+?) and (${N} \\S+ counters? on target )`, "i"), "$1. Put $2"],
   [/^(put a \S+ counter on ~, )then (each player exiles)\b/i, "$1$2"],
   // Serendib Djinn.
-  [/\bIf you sacrifice an? (Island|Plains|Swamp|Mountain|Forest) this way\b/g, (t, type) => `If ${type === "Island" ? "an" : "a"} ${type!} was sacrificed this way`],
+  [/\bIf you sacrifice an? (Island|Plains|Swamp|Mountain|Forest) this way\b/g, (_t, type) => `If ${type === "Island" ? "an" : "a"} ${type!} was sacrificed this way`],
   // Paroxysm : « that creature » est la créature enchantée, « that card » la carte révélée.
   [/^(that player reveals the top card of their library)\. If that card is a land card, destroy that creature\. Otherwise, it gets\b/i, "$1. If it's a land card, destroy enchanted creature. Otherwise, enchanted creature gets"],
   // Runo Stromkirk : seulement si la carte est révélée.
@@ -92,7 +91,7 @@ const REECRITURES: Reecriture[] = [
   [/\binstead only you draw a card\b/gi, "you draw a card instead"],
 ];
 
-export const reecrireEntretien = (texte: string): string => REECRITURES.reduce((x, [re, par]) => x.replace(re, par as string), texte);
+const reecrireEntretien = (texte: string): string => REECRITURES.reduce((x, [re, par]) => x.replace(re, par as string), texte);
 
 /** « that player … their hand » → « … your hand » : lu pour ce joueur, avant d'être exécuté à sa place. */
 const enTu = (t: string): string =>
@@ -334,7 +333,7 @@ export function corpsEntretien(texte: string, parse: LireCorps): Corps | null {
 }
 
 /** Une phrase que rien d'autre ne lit (dernier recours de `parseSpellEffects`). */
-export function lireEntretien(c: Lecture, phrase: string, lirePhrase: (texte: string) => Lu | null): boolean {
+export function lireEntretien(c: Lecture, phrase: string): boolean {
   const { result } = c;
   if (/["•]/.test(phrase)) return false;
   let m: RegExpExecArray | null;

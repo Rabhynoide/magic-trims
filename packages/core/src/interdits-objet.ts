@@ -14,7 +14,7 @@ export interface FiltreSource {
   types?: string[];
 }
 
-export type InterditObjet =
+type InterditObjet =
   /** Ne peut pas être la cible de ces sorts et de ces capacités (115.4 ; `false` : cette moitié est permise). `adversairesDe` : seulement ceux de ses adversaires. */
   | { kind: "cible"; sorts: FiltreSource | false; capacites: FiltreSource | false; activees?: true; adversairesDe?: string }
   /** Ne peut pas recevoir de marqueurs (de cette sorte). */

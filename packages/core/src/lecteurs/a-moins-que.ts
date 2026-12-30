@@ -15,7 +15,7 @@ import { quantityOf } from "../effects-variable.js";
 import { parseStaticCondition, type StaticCondition } from "../statics.js";
 import { NUMBER_WORDS } from "../text.js";
 
-export interface OutilsSauf {
+interface OutilsSauf {
   cibles: () => TargetSpec[];
   /** Les effets de la phrase précédente. */
   avant: () => Effect[];

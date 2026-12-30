@@ -22,8 +22,6 @@ function real(name: string, extra: Partial<CardData> = {}): CardData {
   });
 }
 
-const life = (g: GameState, p: string) => g.players[p]!.life;
-
 describe("Blech : Rejeton (702.175)", () => {
   it("Darkstar Augur : payé, un jeton copie 1/1 arrive ; sans paiement, rien", () => {
     let g = toMain(newTestGame(2));

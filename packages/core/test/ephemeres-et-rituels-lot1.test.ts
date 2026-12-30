@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { GameAction } from "./preparation.js";
 import type { CardData, GameState } from "../src/types.js";
 import { fakeCard } from "./helpers.js";
-import { vraie, essaie, act, creature, foret, pose, partie, surCarte, lance, main, enJeu, zone, artefact, rangPosee, fond, dessus, adverse, flash, contre, pose2, ours, epee, equipe, oui, non } from "./sorts-outils.js";
+import { vraie, essaie, act, creature, foret, pose, partie, surCarte, lance, main, enJeu, zone, artefact, rangPosee, fond, dessus, adverse, flash, pose2, ours, epee, equipe, oui, non } from "./sorts-outils.js";
 
 describe("Éphémères et rituels, lot 1", () => {
   it("608.2e « instead » : une seule des deux phrases a lieu (Galvanic Blast)", () => {

@@ -7,7 +7,7 @@ import { textBoxOf } from "../src/layers.js";
 import { abilitiesOfCard } from "../src/triggers.js";
 import { applyAction } from "./preparation.js";
 import type { CardData, GameState } from "../src/types.js";
-import { fakeCard, newTestGame, endTurn } from "./helpers.js";
+import { fakeCard, newTestGame } from "./helpers.js";
 
 function act(g: GameState, actorId: string, action: GameAction): GameState {
   const r = applyAction(g, { actorId, action });
@@ -45,22 +45,11 @@ function mana(g: GameState, playerId: string, pool: string): GameState {
   return g;
 }
 
-function decide(g: GameState, accept = true): GameState {
-  const card = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.awaitingDecision);
-  if (!card) throw new Error("Aucune décision en attente");
-  return resolveAll(act(g, card.controllerId, { type: "decideOptional", cardId: card.instanceId, accept }));
-}
-
 const toMain = (g: GameState) => act(g, g.turn.activePlayerId, { type: "nextStep", to: "main1" });
 
 const bear = (name: string, extra: Partial<CardData> = {}) =>
   fakeCard(name, { typeLine: "Creature — Bear", manaCost: "{1}{G}", colors: ["G"], power: "2", toughness: "2", ...extra });
 const LEGEND = bear("Grizzly Legend", { typeLine: "Legendary Creature — Bear", oracleText: "Whenever Grizzly Legend attacks, you gain 1 life." });
-
-const data = (g: GameState, id: string) => g.cardData[g.cards[id]!.cardId]!;
-const named = (g: GameState, player: string, name: string) => g.players[player]!.zones.battlefield.filter((id) => data(g, id).name === name);
-
-
 
 const eow = fakeCard("Exchange of Words", { typeLine: "Enchantment", manaCost: "{2}{U}", colors: ["U"], oracleText: "When this enchantment enters, choose two target creatures. For as long as this enchantment remains on the battlefield, exchange the text boxes of those creatures." });
 const newBlood = fakeCard("New Blood", { typeLine: "Sorcery", manaCost: "{2}{B}", colors: ["B"], oracleText: "As an additional cost to cast this spell, tap an untapped Vampire you control.\nGain control of target creature. Change the text of that creature by replacing all instances of one creature type with Vampire." });

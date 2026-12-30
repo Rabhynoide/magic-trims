@@ -3,26 +3,24 @@ import { resoudreTypes } from "./effects-match.js";
 import { flipCoin } from "./pile-ou-face.js";
 import { verserMana } from "./mana-verse.js";
 import { editCardOf, editCard, liveCard } from "./etat-copie.js";
-import { counterKey, counterLabel } from "./counters.js";
 import { nextRandom, shuffleInPlace } from "./rng.js";
 import { lifeSharers, turnDriverId } from "./modes.js";
-import { MANA_LABELS, emptyPool, formatMana, isManaType } from "./mana.js";
+import { formatMana } from "./mana.js";
 import { isLegalTarget, targetSetError, specAt, cibleAuRang, rangCible, rangerCibles, rangsValides, matchesPermanent, spellEffectsOf, modesTargeted, permanentLabel } from "./effects.js";
 import { stackTrigger } from "./triggers.js";
 import { mayStayTapped, isCreatureSubtype, opponentSacrificeBlocked } from "./statics.js";
-import { nextTimestamp } from "./layers.js";
 import { TURN_STEPS, isTurnStep, stepIndex } from "./turn.js";
 import { type AutoPassMode, type CardInstance, type CardInstanceId } from "./types.js";
 import { askReplacementChoice } from "./replacement.js";
 
 const AUTO_PASS_MODES: readonly AutoPassMode[] = ["response", "turn", "endStep"];
 import { ActionError, type Handler } from "./reducer-types.js";
-import { annoncerDes, cardName, log, names, declencherTransplanation, plural, setMonarch, zoneTo } from "./reducer-divers.js";
-import { assertCanHandle, canSee, discardCard, getCard, getPlayer, moveCardTo, getCardToEdit } from "./reducer-zones.js";
-import { addRevealed, announceReveal, assertHandSizeRespected, assertMulligansDone, assertStackEmpty, emit, emitUnattached, nextActivePlayer, noteLifeLost, priorityUnits, samePriorityUnit, shuffleLibrary } from "./reducer-instances.js";
-import { erreurCibleParJoueur, noteAttached, payLife, requiredTargets, sacrificePermanent, unlessManaCost, unlessX } from "./reducer-permanents.js";
+import { cardName, log, names, plural, zoneTo } from "./reducer-divers.js";
+import { canSee, discardCard, getCard, getPlayer, moveCardTo, getCardToEdit } from "./reducer-zones.js";
+import { addRevealed, announceReveal, assertHandSizeRespected, assertMulligansDone, assertStackEmpty, emit, nextActivePlayer, priorityUnits, samePriorityUnit, shuffleLibrary } from "./reducer-instances.js";
+import { erreurCibleParJoueur, payLife, requiredTargets, sacrificePermanent, unlessManaCost, unlessX } from "./reducer-permanents.js";
 import { RESPONSE_STEPS, assertNoResponseWindow, assertSorceryTiming, assertTurnDriver, unitWantsToRespond } from "./reducer-mana.js";
-import { advanceTurn, followingStep, passTurn } from "./reducer-tour.js";
+import { advanceTurn, followingStep } from "./reducer-tour.js";
 import { PROLIFERATE_PLAYER, abilityEffects, assignAbilityTargets, chooseCopyTargets, emitTargeted, emplacementsCibles, exchangePairLegal, kickedTargetSpecs, legalModes, modesVisentJoueursDifferents, nombreFixeSurLaPile, resolveAbility, targetName } from "./reducer-cibles.js";
 import { activateAbility } from "./reducer-activation.js";
 import { choisirFletrie, choisirMaitriseEau, choisirPreuves, exilerPreuves, fletrir, peutMaitriserEau, peutRassemblerPreuves } from "./reducer-mots-cles-cout.js";
@@ -103,7 +101,7 @@ export const actions_divers: { [T in "revealCards" | "nextStep" | "passTurn" | "
     log(g, actor.id, keep ? `${actor.name} ne dégagera pas ${cardName(g, card)} à son étape de dégagement.` : `${actor.name} dégagera ${cardName(g, card)} à son étape de dégagement.`);
   },
 
-  setPriorityStops(g, actor, { stops }) {
+  setPriorityStops(_g, actor, { stops }) {
     if (!Array.isArray(stops) || !stops.every((s) => RESPONSE_STEPS.has(s))) {
       throw new ActionError("On ne peut s'arrêter qu'aux étapes clés.");
     }
@@ -662,4 +660,3 @@ export const actions_divers: { [T in "revealCards" | "nextStep" | "passTurn" | "
     leaveGame(g, leaving);
   }
 };
-

@@ -9,7 +9,7 @@
  * `lireNoms` : phrase par phrase (`dernierRecours` d'`effects.ts`).
  */
 import { parsePermanentFilter, permanentLabel, playerTarget } from "../effects-filters.js";
-import type { FiltreCarte, RefNom } from "../effects-types-effets-9.js";
+import type { FiltreCarte } from "../effects-types-effets-9.js";
 import { graveyardLabel, parseGraveyardTarget } from "../effects-types-filtres.js";
 import type { Effect, PermanentFilter, SpellEffects, TargetSpec, Who } from "../effects-types.js";
 import { RE_ACTIVEE_D_UN_SORT } from "../motifs-phrases.js";
@@ -380,5 +380,3 @@ export const lireNoms: Lecteur = (c) => {
   if (/^counter target spell with the chosen name$/i.test(s)) return pousser({ type: "counter", target: c.target({ label: "sort du nom choisi", spell: { types: [], notTypes: [], nomChoisi: true } }) });
   return false;
 };
-
-export type { RefNom };

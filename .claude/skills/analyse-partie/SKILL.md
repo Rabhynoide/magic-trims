@@ -9,7 +9,7 @@ Précédent : PR 335 (journal du 2026-12-02, Zedruu / Captain America / T'Challa
 
 ## 1. Lire le journal sans le charger en entier
 
-Un journal exporté (bouton dans `HistoryPanel.tsx`) suit le type `GameLogFile` (`packages/core/src/history.ts`) : `players` (decks), `summary`, `config`, `seed`, `actions` (`{ t, version, actorId, action, turn… }` ; un refus a la même `version` que l'action suivante), `log` (`{ seq, actorId, message }`, en français, déjà expurgé), `timeline` (photo de la table à chaque tour), `oracle`, `finalState`, et `truncated` si le journal a été allégé. Il peut être gros : l'interroger avec `jq`, jamais l'ouvrir en entier.
+Un journal exporté (bouton dans `historique/Historique.tsx`) suit le type `GameLogFile` (`packages/core/src/history.ts`) : `players` (decks), `summary`, `config`, `seed`, `actions` (`{ t, version, actorId, action, turn… }` ; un refus a la même `version` que l'action suivante), `log` (`{ seq, actorId, message }`, en français, déjà expurgé), `timeline` (photo de la table à chaque tour), `oracle`, `finalState`, et `truncated` si le journal a été allégé. Il peut être gros : l'interroger avec `jq`, jamais l'ouvrir en entier.
 
 ```bash
 jq '{actions: (.actions|length), log: (.log|length), truncated}' journal.json

@@ -61,7 +61,7 @@ export function chercherCollection(cartes: readonly CardData[], f: CardSearchFil
 /** Cartes demandées à la fois : la première ouverture (rien en cache) montre les cartes au fil de leur arrivée. */
 const PAQUET = 150;
 
-export interface CartesCollection {
+interface CartesCollection {
   /** `null` : rien reçu encore. */
   cartes: CardData[] | null;
   /** Avancement du chargement, `null` une fois fini. */

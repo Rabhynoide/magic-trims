@@ -86,7 +86,7 @@ const prepHandlers: { [T in PrepAction["type"]]: Prep<T> } = {
 
   moveCard(g, actor, { cardId, to, controllerId, position, tapped, faceDown, force }) {
     const card = getCard(g, cardId);
-    assertCanHandle(g, actor, card);
+    assertCanHandle(actor, card);
     if (controllerId !== undefined) getPlayer(g, controllerId);
     const from = card.zone;
     if (
@@ -111,7 +111,7 @@ const prepHandlers: { [T in PrepAction["type"]]: Prep<T> } = {
     const names: string[] = [];
     for (const id of cardIds) {
       const card = getCard(g, id);
-      assertCanHandle(g, actor, card);
+      assertCanHandle(actor, card);
       if (card.zone !== "battlefield") throw new ActionError("Seuls les permanents s'engagent.");
       if (tapped) tapCard(g, card);
       else untap(g, card, { ignoreStun: true });
@@ -131,7 +131,7 @@ const prepHandlers: { [T in PrepAction["type"]]: Prep<T> } = {
 
   adjustCardCounter(g, actor, { cardId, kind: typed, delta }) {
     let card = getCard(g, cardId);
-    assertCanHandle(g, actor, card);
+    assertCanHandle(actor, card);
     if (!typed.trim()) throw new ActionError("Type de marqueur vide.");
     // Un nom saisi en français ou en anglais (« étourdissement », « stun ») désigne le même marqueur (counters.ts).
     const kind = counterKey(typed);
@@ -144,7 +144,7 @@ const prepHandlers: { [T in PrepAction["type"]]: Prep<T> } = {
 
   attach(g, actor, { cardId, targetId }) {
     let card = getCard(g, cardId);
-    assertCanHandle(g, actor, card);
+    assertCanHandle(actor, card);
     const previousHost = card.attachedTo;
     if (targetId === null) {
       card = editCardOf(g, card);

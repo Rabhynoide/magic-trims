@@ -6,14 +6,13 @@ import { activationRestriction, grantedTo, staticsOfData } from "./statics.js";
 import type { StaticAbility } from "./statics-types.js";
 import { addCounters } from "./reducer-marqueurs.js";
 import { askReplacementChoice } from "./replacement.js";
-import { PUBLIC_ZONES, type CardInstance } from "./types.js";
 import { ActionError, type Handler } from "./reducer-types.js";
-import { assertCount, cardName, deName, drawCards, handSizeDiscards, log, names, plural, zoneFrom, zoneTo } from "./reducer-divers.js";
-import { assertCanHandle, discardCard, getCard, getPlayer, isVisibleToAll, moveCardTo } from "./reducer-zones.js";
+import { assertCount, cardName, handSizeDiscards, log, plural } from "./reducer-divers.js";
+import { assertCanHandle, discardCard, getCard, getPlayer, moveCardTo } from "./reducer-zones.js";
 import { addRevealed, announceReveal, emit, shuffleLibrary } from "./reducer-instances.js";
 import { activePlayers } from "./reducer-verification.js";
 import { passTurn } from "./reducer-tour.js";
-import { payLife, tapCard, untap } from "./reducer-permanents.js";
+import { payLife } from "./reducer-permanents.js";
 import { changeDoor, roomBase, unlockCost } from "./reducer-sorts.js";
 import { assertSorceryTiming, cardManaOptions, tapForMana } from "./reducer-mana.js";
 import { payMana } from "./reducer-pile.js";
@@ -212,7 +211,7 @@ export const actions_partie: { [T in "mulligan" | "bottomMulligan" | "keepHand" 
 
   tapForMana(g, actor, { cardId, choice }) {
     const card = getCard(g, cardId);
-    assertCanHandle(g, actor, card);
+    assertCanHandle(actor, card);
     if (card.zone !== "battlefield") throw new ActionError("Seuls les permanents produisent du mana.");
     if (card.tapped) throw new ActionError(`${cardName(g, card)} est déjà engagé.`);
     const mute = grantedTo(g, card).keywords;
@@ -227,4 +226,3 @@ export const actions_partie: { [T in "mulligan" | "bottomMulligan" | "keepHand" 
     tapForMana(g, actor, card, choice ?? 0);
   }
 };
-

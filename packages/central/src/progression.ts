@@ -137,14 +137,14 @@ function alea32(): number {
   return crypto.getRandomValues(new Uint32Array(1))[0]!;
 }
 
-export type EntreeGain = {
+type EntreeGain = {
   discordId: string;
   issue: "victoire" | "defaite" | "abandon";
   /** Moyenne des Elo des adversaires humains moins l'Elo du joueur (partie entre joueurs seulement). */
   ecartElo?: number;
 };
 
-export interface PartieTerminee {
+interface PartieTerminee {
   /** Identifiant de la partie : un gain n'est jamais versé deux fois pour (partie, joueur). */
   id: string;
   /** Les joueurs humains de la partie. */
@@ -155,7 +155,7 @@ export interface PartieTerminee {
   botsVainqueurs?: BotLevel[];
 }
 
-export interface GainVerse {
+interface GainVerse {
   discordId: string;
   pieces: number;
   /** Vrai si ce joueur avait déjà été payé pour cette partie (rien versé). */

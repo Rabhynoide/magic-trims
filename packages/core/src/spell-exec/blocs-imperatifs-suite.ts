@@ -1,6 +1,5 @@
 /** Phrases à une seule carte des decks préconstruits, seconde partie : effets répétés, jetons, blessures, contrôle et capacités retardées (`lecteurs/blocs-imperatifs.ts`). */
 import { colorsOf, creatureStats, isCreature } from "../combat.js";
-import { matchesPermanent } from "../effects-match.js";
 import { rangsDepuis } from "../effects.js";
 import type { Effect } from "../effects-types.js";
 import { editCardOf } from "../etat-copie.js";

@@ -83,7 +83,7 @@ const enQuantite = (o: Omit<Objet, "value"> | "cost" | "exile" | null, value: Va
   !o ? null : typeof o === "string" ? (value === "power" || value === "toughness" || value === "manaValue" ? { q: { sacrificed: value, ...(o === "exile" ? { linked: true as const } : {}) } } : null) : { q: { objet: { ...o, value } } };
 
 /** La quantité qui renvoie à la résolution, ou `null`. */
-export function lireReferent(texte: string, c: Contexte): Amount | null {
+function lireReferent(texte: string, c: Contexte): Amount | null {
   const t = texte.trim().replace(/\.$/, "");
   let m: RegExpExecArray | null;
   if ((m = /^twice (.+)$/i.exec(t))) {

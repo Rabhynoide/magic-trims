@@ -24,7 +24,7 @@ import { RE_COUT_PUIS_COPIE, RE_ENGAGER_OU_RENDRE } from "./lecteurs/outils.js";
 import { porteSonMay as porteLeSien, RE_EXIL_DE_MAIN } from "./lecteurs/permission-exil.js";
 import { splitSentencesOutsideQuotes } from "./lecteurs/outils.js";
 import { type PermanentAbilities, type TriggeredAbility } from "./triggers-lancer.js";
-import { parseTriggerCondition, whose } from "./triggers-lecture-conditions.js";
+import { parseTriggerCondition } from "./triggers-lecture-conditions.js";
 import { type TriggerCondition } from "./triggers-types.js";
 
 /** Un corps qui n'est lu que d'un bloc (`lecteurs/blocs-imperatifs.ts`) : ses choix sont portés par ses effets. */

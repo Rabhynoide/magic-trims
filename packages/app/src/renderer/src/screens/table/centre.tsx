@@ -5,11 +5,10 @@ import { type CardView, type GameView, type PlayerView, type VisibleCardView, lo
 import { Card } from "../../components/Card";
 import { Modal } from "../../components/Modal";
 import { ManaText } from "../../components/ManaText";
-import { cardData, cardImage, cardName, cardText, abilityText, localizeLogMessage } from "../../cards";
+import { cardData, cardName, cardText, abilityText, localizeLogMessage } from "../../cards";
 import { ui, useUi } from "../../ui-store";
 import { localizer } from "../../localization";
 import { type ZoneTarget, useDrop, estMachination, findCard, targetProps, openCardMenu, stackOffset, ZONE_TITLES } from "./utils";
-import { Pile } from "./joueur";
 
 /**
  * Cartes dont les effets touchent toute la table : plan actif (Planechase) et machinations en marche (Archenemy, 904.8).

@@ -72,7 +72,7 @@ export function CardImageTile(props: { card: CardData } & HTMLAttributes<HTMLDiv
 
 /** Carte ou ligne du deck en train d'être glissée (glisser-déposer interne à l'éditeur). */
 export type Dragged = { from: "search"; card: CardData } | { from: "deck"; key: string; category: string | null };
-export const drag: { current: Dragged | null } = { current: null };
+const drag: { current: Dragged | null } = { current: null };
 
 /** Zone où l'on peut lâcher une carte. */
 export function DropZone(props: { onDrop: (d: Dragged) => void; className?: string; children: ReactNode; testId?: string }) {

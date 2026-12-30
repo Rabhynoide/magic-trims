@@ -108,7 +108,7 @@ interface Pese {
 }
 
 /** Toutes les interdictions de ce genre qui pèsent sur ce joueur : permanents, emblèmes, puis effets en cours. */
-export function interditsSur(g: GameState, playerId: PlayerId, quoi: Interdit["quoi"]): Pese[] {
+function interditsSur(g: GameState, playerId: PlayerId, quoi: Interdit["quoi"]): Pese[] {
   return withReadOnlyLayers(g, () => interditsSurIn(g, playerId, quoi));
 }
 

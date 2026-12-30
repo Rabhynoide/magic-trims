@@ -625,7 +625,7 @@ describe("bots", () => {
         hostKey: "secret",
         seed: 3,
         botDelayMs: 10,
-        botThinker: async (game, botId) => {
+        botThinker: async (game, _botId) => {
           calls.push(game.version);
           // La première réflexion attend : pendant ce temps, Alice garde sa main (la partie change).
           if (calls.length === 1) await new Promise<void>((r) => (release = r));

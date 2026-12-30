@@ -15,7 +15,7 @@ import { staticConditionHolds } from "./statics-conditions.js";
 import { matchesPermanent, type StaticAbility } from "./statics-types.js";
 import type { CardInstance, GameState, PlayerId, PlayerState } from "./types.js";
 
-export interface StatiqueActif<K extends StaticAbility["kind"]> {
+interface StatiqueActif<K extends StaticAbility["kind"]> {
   s: Extract<StaticAbility, { kind: K }>;
   /** Identité stable de l'effet (614.5). */
   id: string;
@@ -177,4 +177,3 @@ export function defaiteEstRemplacee(g: GameState, p: PlayerState): boolean {
   }));
   return !resolveReplacements({ perd: true }, reps, { score: (e) => (e.perd ? 1 : 0), chooser: { playerId: p.id, what: `Défaite de ${p.name}` } }).event.perd;
 }
-
