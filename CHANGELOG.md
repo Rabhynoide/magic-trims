@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Grand ménage interne : code et documentation inutiles retirés, sans changement dans le jeu (PR 1212).
 - 115 cartes de plus sont gérées (30 083 cartes Commander), surtout des cartes présentes dans les decks : Moraug, Kodama of the East Tree, Galactus, Duplicant, Comet Storm, Reins of Power, Genesis Wave, Warp World, Commander's Plate, Assault Suit… (PR 1211)
 - Correctif : une créature devenue artefact compte bien pour la métallurgie et les conditions du même genre ; cela pouvait bloquer une partie de bots (PR 1211)
 - **112 cartes Commander de plus** gérées par le moteur (29 968) : capacités activées de Thanos, Kozilek, Jhoira of the Ghitu, Jarad, Arcum Dagsson, les Genju, Arcane Lighthouse, Hall of Storm Giants… Les emblèmes qui laissent lancer des sorts depuis le cimetière ou sans payer sont maintenant appliqués. Rakdos Riteknife compte de nouveau ses marqueurs sang. Moteur 330 (PR 1210).
