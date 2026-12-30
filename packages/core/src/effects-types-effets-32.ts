@@ -1,4 +1,4 @@
-import type { Amount, Effect, PermanentFilter } from "./effects-types.js";
+import type { Amount, Effect, PermanentFilter, SpellEffects } from "./effects-types.js";
 
 /** Cartes restantes des decks préconstruits : lecture `lecteurs/blocs-imperatifs.ts`, exécution `spell-exec/blocs-imperatifs.ts` et `spell-exec/blocs-imperatifs-suite.ts`. */
 export type EffectPart32 =
@@ -44,7 +44,9 @@ export type EffectPart32 =
         /** Diabolic Servitude : exile la créature que la source a mise sur le champ de bataille. */
         | "exilerPosees"
         /** Assault Suit : le joueur de l'événement prend le contrôle de la créature équipée jusqu'à la fin du tour, si tu veux ; elle se dégage alors. */
-        | "preterEquipee";
+        | "preterEquipee"
+        /** Tahngarth : le joueur de l'événement prend le contrôle de la source jusqu'à la fin du combat ; elle attaque un joueur ou un planeswalker qu'il attaque, au choix de son contrôleur d'avant. */
+        | "rejoindreLAttaque";
     }
   /** Fevered Visions : « If the player is your opponent and has four or more cards in hand, … » (le joueur de l'événement, vérifié à la résolution). */
   | { type: "siMainAdverse"; min: number; effets: Effect[] }
@@ -116,5 +118,11 @@ export type EffectPart32 =
   | { type: "renvoyerPuis"; filtre: PermanentFilter; effets: Effect[] }
   /** Mirkwood Trapper : le joueur de l'événement choisit une créature attaquante, qui gagne +N/+N. */
   | { type: "attaquantChoisi"; power: number; toughness: number }
+  /** Nihiloor : pour chaque adversaire, jusqu'à une créature dégagée que tu contrôles, engagées ensemble ; puis une capacité réflexe par créature engagée (« it » : elle, « that player » : cet adversaire). */
+  | { type: "engagerParAdversaire"; reflexe: SpellEffects }
+  /** Cmdr. Troi : le joueur visé peut lancer un sort de sa main sans payer ; tu le copies s'il le fait, tu pioches `sinon` cartes sinon. */
+  | { type: "lanceDeSaMainEtCopie"; target: number; sinon: number }
+  /** Finale of Promise : lancer sans payer les cartes de cimetière visées, exilées ensuite ; si X vaut `siX` ou plus, `fois` copies de chacun de ces sorts. */
+  | { type: "lancerViseesEtCopier"; premier: number; siX: number; fois: number }
   /** Dragonhawk : à ta prochaine étape de fin, le texte, avec les cartes exilées ainsi. */
   | { type: "retarderAvecExilees"; texte: string };

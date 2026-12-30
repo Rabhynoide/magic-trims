@@ -12,7 +12,7 @@ import { type Amount, type FilterThreshold, type GraveyardFilter, type Permanent
 import { parseSpellEffects } from "./effects.js";
 import { attaquantsDe, joueurDefenseur } from "./defenseur.js";
 import { objetsLies } from "./face-a-face.js";
-import { areTeammates } from "./modes.js";
+import { areTeammates, isActivePlayer } from "./modes.js";
 import { abilitiesOfCard } from "./triggers-acces.js";
 import { isRingBearer, staticsOfKind } from "./statics.js";
 import { memeNomQue, nomsDeCarte, nomsExilesPar } from "./statics-noms.js";
@@ -520,7 +520,7 @@ export function thresholdValue(g: GameState, amount: Amount, casterId: PlayerId,
   else if ("stat" in q && q.of === "event") {
     // Colfenor : la créature de l'événement, telle qu'elle est ou telle qu'elle était en partant (608.2h).
     const lui = src?.ability?.eventCardId ? g.cards[src.ability.eventCardId] : undefined;
-    v = Math.max(0, src?.ability?.eventStats?.[q.stat] ?? (lui?.zone === "battlefield" ? creatureStats(g, lui)[q.stat] : lui?.lastKnown?.stats?.[q.stat]) ?? 0);
+    v = Math.max(0, src?.ability?.eventStats?.[q.stat] ?? (lui?.zone === "battlefield" ? creatureStats(g, lui)[q.stat] : lui?.lastKnown?.stats?.[q.stat]) ?? src?.ability?.statsAuDeclenchement?.[q.stat] ?? 0);
   } else if ("stat" in q) v = porteur?.zone === "battlefield" ? Math.max(0, creatureStats(g, porteur)[q.stat]) : Math.max(0, src?.ability?.sourceStats?.[q.stat] ?? 0);
   else if ("greatest" in q) v = Math.max(0, ...permanents(q.filter, true).map((c) => (q.greatest === "manaValue" ? (c.faceDown ? 0 : (g.cardData[c.cardId]?.manaValue ?? 0)) : stateOf(g, c).types.includes("Creature") ? creatureStats(g, c)[q.greatest] : 0)));
   // Undergrowth : les cartes du cimetière du lanceur d'un type (« creature cards in your graveyard »).
@@ -761,6 +761,7 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
       if (p.combatDamagedBy?.turn !== g.turn.number || !p.combatDamagedBy.sources.some((s) => s.id === lui)) return false;
     }
     if (spec.joueurSi === "aPerduDesPv" && !(p.lifeLost?.turn === g.turn.number && p.lifeLost.amount > 0)) return false;
+    if (spec.joueurSi === "sonTour" && !isActivePlayer(g, p.id)) return false;
     if (spec.joueurSi === "blesseParSource") {
       const src = sourceId ? g.cards[sourceId] : undefined;
       const lui = src?.ability ? g.cards[src.ability.sourceId] : src;

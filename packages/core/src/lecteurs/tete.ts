@@ -385,7 +385,7 @@ export function lireTete(c: Lecture): boolean {
     if (voteIf && options.includes(voteIf[1]!.toLowerCase())) {
       c.pendingVote = { from: result.effects.length, option: voteIf[1]!.toLowerCase(), tie: !!voteIf[2] };
       s = c.s = voteIf[3]!.charAt(0).toUpperCase() + voteIf[3]!.slice(1);
-    } else if (each && !/^(?:choose a permanent owned by the voter|each opponent (?:sacrifices|discards)|~ deals \d+ damage to that player) /i.test(`${each.inner} `)) {
+    } else if (each && !/^(?:choose a permanent owned by the voter|the voter chooses|each opponent (?:sacrifices|discards)|~ deals \d+ damage to that player) /i.test(`${each.inner} `)) {
       const { option, inner } = each;
       if (options.includes(option.toLowerCase())) {
         c.pendingPerVote = { from: result.effects.length, option: option.toLowerCase(), sentence };

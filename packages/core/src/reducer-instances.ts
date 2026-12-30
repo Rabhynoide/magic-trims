@@ -2,7 +2,8 @@ import { editCardOf } from "./etat-copie.js";
 import { V } from "./reducer-variables.js";
 import { nextRandom, shuffleInPlace } from "./rng.js";
 import { lifeSharers, areTeammates, teamOf, turnDriverId } from "./modes.js";
-import { type TriggerEvent, type TriggerCondition, sagaChapters } from "./triggers.js";
+import { type TriggerEvent, type TriggerCondition, conditionMatches, sagaChapters } from "./triggers.js";
+import { cleDuLot } from "./triggers-evenements.js";
 import { type PermFilter, type StaticAbility, matchesFilter, donnesParLesAttaches, doubleLesMorts, fouillable, maxHandSizeOf, staticsOf, staticsOfData, isChangeling, typeLineHasCreatureType, rawStaticsOf } from "./statics.js";
 import { CARD_TYPES, staticConditionHolds } from "./statics-conditions.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
@@ -635,8 +636,8 @@ export const MAX_TRIGGERS_PER_ACTION = 2000;
  * au moins une capacité a été ajoutée.
  */
 /** Yarok, Twinflame Travelers : combien de fois de plus la capacité se déclenche. */
-export function extraTriggers(g: GameState, permanents: CardInstance[], source: CardInstance, dataId: string, faceIndex: number, event: TriggerEvent, events: readonly TriggerEvent[] = [event]): number {
-  let extra = dyingExtraTriggers(g, permanents, source, event, events);
+export function extraTriggers(g: GameState, permanents: CardInstance[], source: CardInstance, dataId: string, faceIndex: number, event: TriggerEvent, events: readonly TriggerEvent[] = [event], condition?: TriggerCondition): number {
+  let extra = dyingExtraTriggers(g, permanents, source, event, events) + blesseExtraTriggers(g, permanents, source, event, events, condition);
   // Une créature qui meurt n'a plus d'Équipement : ceux de sa dernière information connue (603.10a).
   const attachesA = (porteur: CardInstance, objet: CardInstance): boolean =>
     porteur.zone === "battlefield" ? objet.attachedTo === porteur.instanceId : event.type !== "enters" && events.some((e) => e.type === "dies" && e.cardId === porteur.instanceId && !!e.attachedIds?.includes(objet.instanceId));
@@ -690,6 +691,37 @@ export function extraTriggers(g: GameState, permanents: CardInstance[], source: 
   return extra;
 }
 
+
+/**
+ * Wayta (603.2d) : une capacité dont la condition parle de blessures infligées (« is dealt damage », « deals damage ») et qu'une créature blessée de son
+ * contrôleur fait se déclencher. Les blessures simultanées regroupées en une capacité comptent si l'une d'elles touche une telle créature. La source, la
+ * créature blessée et Wayta peuvent mourir de ces blessures : elles étaient là au moment de l'événement.
+ */
+function blesseExtraTriggers(g: GameState, permanents: CardInstance[], source: CardInstance, event: TriggerEvent, events: readonly TriggerEvent[], condition?: TriggerCondition): number {
+  if ((event.type !== "damaged" && event.type !== "damageDealt") || source.ability || source.zone === "stack") return 0;
+  const parti = (id: CardInstanceId) => events.find((e): e is Extract<TriggerEvent, { type: "leaves" }> => e.type === "leaves" && e.cardId === id);
+  if (source.zone !== "battlefield" && !parti(source.instanceId)) return 0;
+  const joueur = source.controllerId;
+  const taCreature = (id: CardInstanceId | undefined): boolean => {
+    const k = id ? g.cards[id] : undefined;
+    if (k?.zone === "battlefield") return k.controllerId === joueur && isCreature(g, k);
+    const depart = id ? parti(id) : undefined;
+    return !!depart?.creature && depart.controllerId === joueur;
+  };
+  const cle = condition && (cleDuLot(condition, event) ?? damageBatchKey(condition, event));
+  const memes = cle === undefined ? [event] : events.filter((e) => e === event || (e.type === event.type && (cleDuLot(condition!, e) ?? damageBatchKey(condition!, e)) === cle && conditionMatches(g, condition!, e, source)));
+  if (!memes.some((e) => taCreature(e.type === "damaged" ? e.cardId : e.type === "damageDealt" ? e.targetId : undefined))) return 0;
+  const double = (st: StaticAbility) => st.kind === "triggerDoubler" && !!st.taCreatureBlessee;
+  let extra = 0;
+  for (const d of permanents) if (d.controllerId === joueur) extra += staticsOf(g, d).filter(double).length;
+  // Une Wayta partie après les blessures (dernière information connue).
+  events.slice(events.indexOf(event) + 1).forEach((e) => {
+    if (e.type !== "leaves" || e.controllerId !== joueur || g.cards[e.cardId]?.zone === "battlefield") return;
+    const data = g.cardData[e.dataId];
+    if (data) extra += staticsOfData(data, e.faceIndex).filter(double).length;
+  });
+  return extra;
+}
 
 /** Veyran, Krang, Dr. Beverly Crusher, Wulfgar : l'événement est-il celui que double le permanent de ce joueur ? */
 function evenementDoubleur(g: GameState, quoi: NonNullable<Extract<StaticAbility, { kind: "triggerDoubler" }>["evenement"]>, event: TriggerEvent, joueur: PlayerId): boolean {

@@ -11,7 +11,8 @@ import { staticConditionHolds, unlockReduction, suspendInfo, hasSuspend, kickerI
 import { addContinuousEffect, nextTimestamp } from "./layers.js";
 import { HIDDEN_ORDERED_ZONES, type CardData, type CardInstance, type CardInstanceId, type CastRecord, type EffectDuration, type GameState, type PlayerId, type Zone } from "./types.js";
 import { ActionError } from "./reducer-types.js";
-import { cardName, log, plural, zoneTo } from "./reducer-divers.js";
+import { copierSort } from "./spell-exec/copies-sorts.js";
+import { cardName, drawCards, log, plural, zoneTo } from "./reducer-divers.js";
 import { currentTypeLine, faceTypeLine } from "./reducer-mana.js";
 import { addRevealed, emit, newInstance, renameKey, shuffleLibrary } from "./reducer-instances.js";
 import { insertAt, moveCardTo, noterAuCimetiere, removeFromZone, zoneList } from "./reducer-zones.js";
@@ -279,6 +280,33 @@ export function promoteCastQueue(g: GameState, playerId: PlayerId, queue: CardIn
       g.pendingCast = { ...(before ? { stackBefore: before } : {}), cardId: id, playerId: c.castPermission.caster ?? playerId, declined: "stay", ...(rest.length > 0 ? { queue: rest } : {}), ...(extra?.totalMv !== undefined ? { totalMv: extra.totalMv } : {}), ...(extra?.left !== undefined ? { left: extra.left } : {}), ...(extra?.must ? { must: true } : {}) };
       return;
     }
+  }
+}
+
+
+/**
+ * Cmdr. Troi, Finale of Promise : après chaque lancer proposé (`lance` : le sort, s'il est sur la pile), la suite « copie ce sort » de la même résolution
+ * attend que la file soit vide. Les copies vont au-dessus des sorts lancés, mais sous les capacités déclenchées entre-temps (603.3).
+ */
+export function suiteDesCopies(g: GameState, offre: NonNullable<GameState["pendingCast"]>, lance?: CardInstanceId): void {
+  if (!offre.copier) return;
+  const copier = { ...offre.copier, lances: [...offre.copier.lances, ...(lance ? [lance] : [])] };
+  if (g.pendingCast) {
+    g.pendingCast = { ...g.pendingCast, copier };
+    return;
+  }
+  const joueur = g.players[copier.joueur];
+  if (!joueur || joueur.hasConceded) return;
+  if (copier.lances.length === 0) {
+    if (copier.sinonPioche) drawCards(g, joueur, copier.sinonPioche);
+    return;
+  }
+  for (const id of copier.lances) {
+    const sort = g.cards[id];
+    if (sort?.zone !== "stack") continue;
+    const copies = copierSort(g, sort, joueur.id, copier.fois, { newTargets: true });
+    if (copies.length > 0) log(g, null, `${joueur.name} copie ${cardName(g, sort)}${copies.length > 1 ? ` ${copies.length} fois` : ""}.`);
+    for (const k of copies) if (offre.stackBefore) placeUnderNewTriggers(g, k.instanceId, g.stack.filter((x) => offre.stackBefore!.includes(x) || !g.cards[x]?.ability));
   }
 }
 

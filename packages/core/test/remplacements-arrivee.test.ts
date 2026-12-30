@@ -92,8 +92,7 @@ describe("Remplacements d'arrivée, ordre 616.1b et c", () => {
   it("lit les trois phrases", () => {
     expect(cardSupport(essence).level).toBe("full");
     expect(cardSupport(specimens).level).toBe("full");
-    // La première ligne (« becomes a copy of that creature » pour les autres créatures) n'est pas lue.
-    expect(cardSupport(reflection).unknown).toHaveLength(1);
+    expect(cardSupport(reflection).level).toBe("full");
   });
 
   it("616.1 : un remplacement de contrôle passe avant une copie, une copie avant les autres", () => {

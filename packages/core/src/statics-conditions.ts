@@ -197,6 +197,11 @@ function lireCondition(text: string): StaticCondition | null {
     const etat = filterHooks.decrireCible?.(m[1]!);
     if (etat) return { kind: "targets", etat };
   }
+  // Wayta, Trainer Prodigy : « it targets two creatures you control ».
+  if ((m = /^it targets (two|three|four) (\w+)s you control$/i.exec(t))) {
+    const filter = parsePermanentFilter(`${m[2]!} you control`);
+    if (filter) return { kind: "targets", filter, nombre: numberOf(m[1]!)! };
+  }
   if (/^you control a permanent of each color$/i.test(t)) return { kind: "controlsEachColor" };
   if (/^you(?:'re| are) the monarch$/i.test(t)) return { kind: "designation", which: "monarch" };
   // Queen Marchesa : « if an opponent is the monarch ».
@@ -514,7 +519,7 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
     }
     case "targets":
       if (cond.etat) return !!castTargets?.some((t) => filterHooks.cibleRepond?.(g, cond.etat!, t, source.controllerId, source.instanceId));
-      return !!castTargets?.some((t) => t.kind === "card" && !!g.cards[t.id] && !!cond.filter && matchesPermanent(g, g.cards[t.id]!, cond.filter, source.controllerId));
+      return (castTargets ?? []).filter((t) => t.kind === "card" && !!g.cards[t.id] && !!cond.filter && matchesPermanent(g, g.cards[t.id]!, cond.filter, source.controllerId)).length >= (cond.nombre ?? 1);
     case "selfCounters": {
       const held = cond.counter === "*" ? Object.values(source.counters).reduce((a, n) => a + (n ?? 0), 0) : (source.counters[cond.counter] ?? 0);
       if (cond.parity) return held % 2 === (cond.parity === "odd" ? 1 : 0);

@@ -28,7 +28,7 @@ import { payMana, resolveTop } from "./reducer-pile.js";
 import { coutZeroPermis } from "./statics-couts-donnes.js";
 import type { Unless } from "./effects-types-condition.js";
 import { applySpellEffects, payXMax, noteScry, noteSurveil } from "./reducer-effets.js";
-import { checkModes, controlsCommander, modesAlreadyChosen, promoteCastQueue } from "./reducer-sorts.js";
+import { checkModes, controlsCommander, modesAlreadyChosen, promoteCastQueue, suiteDesCopies } from "./reducer-sorts.js";
 import { leaveGame } from "./reducer-joueurs.js";
 
 export const actions_divers: { [T in "revealCards" | "nextStep" | "passTurn" | "chooseNameType" | "stayTapped" | "setPriorityStops" | "setAutoPass" | "chooseTargets" | "activateAbility" | "decideOptional" | "chooseCards" | "declineCast" | "commanderZone" | "orderTriggers" | "chooseReplacement" | "chooseMana" | "keepLegend" | "chooseModes" | "scry" | "passPriority" | "rollPlanarDie" | "rollDie" | "concede"]: Handler<T> } = {
@@ -406,6 +406,7 @@ export const actions_divers: { [T in "revealCards" | "nextStep" | "passTurn" | "
     const src = pending.onDecline ? g.cards[pending.onDecline.sourceId] : undefined;
     if (pending.onDecline && src) applySpellEffects(g, src, pending.onDecline.effects, [], []);
     promoteCastQueue(g, pending.playerId, pending.queue, pending.stackBefore, pending);
+    suiteDesCopies(g, pending);
   },
 
   commanderZone(g, actor, { cardId, accept }) {

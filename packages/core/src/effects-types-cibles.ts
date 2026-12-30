@@ -61,7 +61,7 @@ export interface TargetSpec {
   /** Outwit, Hindering Light : « target spell that targets a player / you or a permanent you control » : ou l'une des cibles est un joueur, ou toi (115.9c). */
   viseJoueur?: "tous" | "toi";
   /** Rix Maadi Guildmage : « target player who lost life this turn » ; Wicked Akuba : « dealt damage by ~ this turn ». */
-  joueurSi?: "aPerduDesPv" | "blesseParSource";
+  joueurSi?: "aPerduDesPv" | "blesseParSource" | /** Cmdr. Troi : « target opponent whose turn it is ». */ "sonTour";
   /** Keeper of the Mind : « target opponent who has at least two more cards in hand than you do as you activate this ability » : `serment` comparé à toi, d'au moins cet écart, en activant seulement. */
   sermentDeToi?: number;
   /** Radiant Performer : « target spell or ability that targets only a single permanent or player » (une seule cible, permanent ou joueur). */
