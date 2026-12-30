@@ -255,6 +255,22 @@ const BLOCS: [RegExp, (m: RegExpExecArray, lire: Lu) => SpellEffects | null][] =
   // Dragonhawk, Fate's Tempest.
   [/^(exile the top X cards of your library, .+? You may play those cards until your next end step\.) (At the beginning of) your next end step, (~ deals \d+ damage to each opponent for each of those cards that are still exiled\.)$/i, (m, lire) => suite(lire(cap(m[1]!)), bloc({ type: "retarderAvecExilees", texte: `${m[2]!} your end step, ${m[3]!}` }))],
   [/^~ deals (\d+) damage to each opponent for each of those cards that are still exiled\.$/i, (m) => bloc({ type: "blesserParExilee", montant: parseInt(m[1]!, 10) })],
+  // Nihiloor : la créature engagée est l'objet de l'événement de la capacité réflexe, l'adversaire son joueur.
+  [/^for each opponent, tap up to one untapped creature you control\. When you do, (gain control of target creature that player controls with power less than or equal to )the tapped creature's( power for as long as you control ~\.)$/i, (m, lire) => {
+    const reflexe = lire(cap(`${m[1]!}event's${m[2]!}`));
+    return reflexe && bloc({ type: "engagerParAdversaire", reflexe });
+  }],
+  // Cmdr. Troi, Outgoing Empath.
+  [/^Target opponent whose turn it is may cast a spell from their hand without paying its mana cost\. If they do, you copy that spell\. You may choose new targets for the copy\. If they don't, you draw a card\.$/i, () =>
+    bloc({ type: "lanceDeSaMainEtCopie", target: 0, sinon: 1 }, [{ ...playerTarget("target opponent"), label: "adversaire dont c'est le tour", joueurSi: "sonTour" }])],
+  // Tahngarth, First Mate (le « you may » est la décision de la capacité facultative).
+  [/^have that opponent gain control of ~ until end of combat\. If you do, choose a player or planeswalker that opponent is attacking\. ~ is attacking that player or planeswalker\.$/i, () => bloc({ type: "rejoindreLAttaque" })],
+  // Finale of Promise.
+  [/^You may cast up to one target instant card and\/or up to one target sorcery card from your graveyard each with mana value X or less without paying their mana costs\. If a spell cast this way would be put into your graveyard, exile it instead\. If X is (\d+) or more, copy each of those spells twice\. You may choose new targets for the copies\.$/i, (m, lire) => {
+    const cible = (type: string) => lire(`Return up to one target ${type} card with mana value X or less from your graveyard to your hand.`)?.targets ?? [];
+    const targets = [...cible("instant"), ...cible("sorcery")];
+    return targets.length === 2 ? bloc({ type: "lancerViseesEtCopier", premier: 0, siX: parseInt(m[1]!, 10), fois: 2 }, targets) : null;
+  }],
 ];
 
 const retarde = (texte: string): SpellEffects => bloc({ type: "quandBlesseCeCombat", texte });

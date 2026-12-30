@@ -1,0 +1,633 @@
+{
+ "lot": "precons-delicates-1",
+ "titre": "Cartes délicates seules manquantes d'un préconstruit, lot 1",
+ "moteur": 332,
+ "cartes": [
+  {
+   "carte": {
+    "id": "7cc079c8-9c00-439f-9e5d-08e7c8e2c5ed",
+    "oracleId": "9a52cb6b-b0d8-4649-b65a-5f9a9d2a7eb2",
+    "name": "Cmdr. Troi, Outgoing Empath",
+    "manaCost": "{2}{U}{R}",
+    "manaValue": 4,
+    "typeLine": "Legendary Creature — Betazoid Human Advisor",
+    "oracleText": "Vigilance\n{T}: Target opponent whose turn it is may cast a spell from their hand without paying its mana cost. If they do, you copy that spell. You may choose new targets for the copy. If they don't, you draw a card.",
+    "colors": [
+     "R",
+     "U"
+    ],
+    "colorIdentity": [
+     "R",
+     "U"
+    ],
+    "keywords": [
+     "Vigilance"
+    ],
+    "commanderLegality": "legal",
+    "set": "trc",
+    "collectorNumber": "89",
+    "artist": "Justyna Dura",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{T}: Target opponent whose turn it is may cast a spell from their hand without paying its mana cost. If they do, you copy that spell. You may choose new targets for the copy. If they don't, you draw a card.",
+       "costText": "{T}",
+       "cost": {
+        "mana": "",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "adversaire dont c'est le tour",
+          "player": true,
+          "opponent": true,
+          "joueurSi": "sonTour"
+         }
+        ],
+        "effects": [
+         {
+          "type": "lanceDeSaMainEtCopie",
+          "target": 0,
+          "sinon": 1
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "4cdfb792-fe55-4aa0-88df-4296db794bc5",
+    "oracleId": "5ae4a172-b846-4ec2-8178-a8b762134bfe",
+    "name": "Elrond of the White Council",
+    "manaCost": "{3}{G}{U}",
+    "manaValue": 5,
+    "typeLine": "Legendary Creature — Elf Noble",
+    "oracleText": "Secret council — When Elrond enters, each player secretly votes for fellowship or aid, then those votes are revealed. For each fellowship vote, the voter chooses a creature they control. You gain control of each creature chosen this way, and they gain \"This creature can't attack its owner.\" Then for each aid vote, put a +1/+1 counter on each creature you control.",
+    "colors": [
+     "G",
+     "U"
+    ],
+    "colorIdentity": [
+     "G",
+     "U"
+    ],
+    "keywords": [
+     "Secret council"
+    ],
+    "commanderLegality": "legal",
+    "set": "ltc",
+    "collectorNumber": "51",
+    "artist": "Javier Charro",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Secret council — When Elrond enters, each player secretly votes for fellowship or aid, then those votes are revealed. For each fellowship vote, the voter chooses a creature they control. You gain control of each creature chosen this way, and they gain \"This creature can't attack its owner.\" Then for each aid vote, put a +1/+1 counter on each creature you control.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "vote",
+          "options": [
+           "fellowship",
+           "aid"
+          ],
+          "secret": true
+         },
+         {
+          "type": "prendreAuxVotants",
+          "option": "fellowship",
+          "choisiesParEux": true
+         },
+         {
+          "type": "counterAll",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          },
+          "kind": "+1/+1",
+          "count": {
+           "q": {
+            "votes": "aid"
+           },
+           "times": 1
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "0dbbb636-96c2-472c-a51d-d527e8e97798",
+    "oracleId": "d6fafb50-9531-4fbf-bb1e-ebb4dd39281c",
+    "name": "Finale of Promise",
+    "manaCost": "{X}{R}{R}",
+    "manaValue": 2,
+    "typeLine": "Sorcery",
+    "oracleText": "You may cast up to one target instant card and/or up to one target sorcery card from your graveyard each with mana value X or less without paying their mana costs. If a spell cast this way would be put into your graveyard, exile it instead. If X is 10 or more, copy each of those spells twice. You may choose new targets for the copies.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "otc",
+    "collectorNumber": "166",
+    "artist": "Jaime Jones",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "carte de éphémère (valeur de mana ≤ X) de ton cimetière",
+       "graveyard": {
+        "types": [
+         "instant"
+        ],
+        "whose": "you",
+        "threshold": {
+         "stat": "manaValue",
+         "cmp": "le",
+         "amount": "X"
+        }
+       },
+       "upTo": true
+      },
+      {
+       "label": "carte de rituel (valeur de mana ≤ X) de ton cimetière",
+       "graveyard": {
+        "types": [
+         "sorcery"
+        ],
+        "whose": "you",
+        "threshold": {
+         "stat": "manaValue",
+         "cmp": "le",
+         "amount": "X"
+        }
+       },
+       "upTo": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "lancerViseesEtCopier",
+       "premier": 0,
+       "siX": 10,
+       "fois": 2
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "bb6c9287-7af5-4741-9555-c256b82c5b76",
+    "oracleId": "5bbcfb73-cccc-47b0-81ae-17eb7c33ff5e",
+    "name": "Infinite Reflection",
+    "manaCost": "{5}{U}",
+    "manaValue": 6,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nWhen this Aura enters attached to a creature, each other nontoken creature you control becomes a copy of that creature.\nNontoken creatures you control enter as a copy of enchanted creature.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "c14",
+    "collectorNumber": "114",
+    "artist": "Igor Kieryluk",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this Aura enters attached to a creature, each other nontoken creature you control becomes a copy of that creature.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you",
+        "attachee": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "devientCopie",
+          "sujet": {
+           "groupe": {
+            "types": [
+             "creature"
+            ],
+            "notTypes": [],
+            "controller": "you",
+            "nontoken": true
+           }
+          },
+          "modele": "event",
+          "duration": "forever"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "othersEnterAsCopy",
+       "of": "enchanted",
+       "nontoken": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "a652ac92-4e61-45ec-866e-baafefd355e5",
+    "oracleId": "148271de-3351-41a1-bcf5-3ecaadc51540",
+    "name": "Nihiloor",
+    "manaCost": "{2}{W}{U}{B}",
+    "manaValue": 5,
+    "typeLine": "Legendary Creature — Horror",
+    "oracleText": "When Nihiloor enters, for each opponent, tap up to one untapped creature you control. When you do, gain control of target creature that player controls with power less than or equal to the tapped creature's power for as long as you control Nihiloor.\nWhenever you attack with a creature an opponent owns, you gain 2 life and that player loses 2 life.",
+    "colors": [
+     "B",
+     "U",
+     "W"
+    ],
+    "colorIdentity": [
+     "B",
+     "U",
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "afc",
+    "collectorNumber": "53",
+    "artist": "Chris Rallis",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When Nihiloor enters, for each opponent, tap up to one untapped creature you control. When you do, gain control of target creature that player controls with power less than or equal to the tapped creature's power for as long as you control Nihiloor.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "engagerParAdversaire",
+          "reflexe": {
+           "targets": [
+            {
+             "label": "créature (force ≤ une quantité)",
+             "permanent": {
+              "types": [
+               "creature"
+              ],
+              "notTypes": [],
+              "threshold": {
+               "stat": "power",
+               "cmp": "le",
+               "amount": {
+                "q": {
+                 "stat": "power",
+                 "of": "event"
+                }
+               }
+              }
+             },
+             "eventPlayer": true
+            }
+           ],
+           "effects": [
+            {
+             "type": "takeControl",
+             "target": 0,
+             "duration": "whileControlSource"
+            }
+           ],
+           "unknown": []
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Whenever you attack with a creature an opponent owns, you gain 2 life and that player loses 2 life.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false,
+        "anyCreature": true,
+        "filter": {
+         "types": [
+          "creature"
+         ],
+         "notTypes": [],
+         "owner": "opponent",
+         "controller": "you"
+        },
+        "proprietaire": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "life",
+          "who": "you",
+          "amount": 2
+         },
+         {
+          "type": "life",
+          "who": "event",
+          "amount": -2
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "1692c11b-018e-47bf-b38d-3c3e6b79b37c",
+    "oracleId": "1a8a41a1-6fc5-4dc8-bd28-9bf404c777d7",
+    "name": "Tahngarth, First Mate",
+    "manaCost": "{2}{R}{G}",
+    "manaValue": 4,
+    "typeLine": "Legendary Creature — Minotaur Warrior",
+    "oracleText": "Tahngarth can't be blocked by more than one creature.\nWhenever an opponent attacks with one or more creatures, if Tahngarth is tapped, you may have that opponent gain control of Tahngarth until end of combat. If you do, choose a player or planeswalker that opponent is attacking. Tahngarth is attacking that player or planeswalker.",
+    "colors": [
+     "G",
+     "R"
+    ],
+    "colorIdentity": [
+     "G",
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "c19",
+    "collectorNumber": "50",
+    "artist": "Anna Steinbauer",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever an opponent attacks with one or more creatures, if Tahngarth is tapped, you may have that opponent gain control of Tahngarth until end of combat. If you do, choose a player or planeswalker that opponent is attacking. Tahngarth is attacking that player or planeswalker.",
+       "condition": {
+        "on": "evenement",
+        "quoi": {
+         "ev": "assaut",
+         "qui": "opponent",
+         "min": 1
+        }
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "rejoindreLAttaque"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "ifTapped": true,
+       "optional": true
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "maxBlockers",
+       "n": 1
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "04f2d7ee-43a4-48e8-af64-d9fad4b9c5f1",
+    "oracleId": "e507df33-d150-4b21-8ddb-90799f412dd8",
+    "name": "Wayta, Trainer Prodigy",
+    "manaCost": "{R}{G}{W}",
+    "manaValue": 3,
+    "typeLine": "Legendary Creature — Human Warrior",
+    "oracleText": "Haste\n{2}{G}, {T}: Target creature you control fights another target creature. This ability costs {2} less to activate if it targets two creatures you control.\nIf a creature you control being dealt damage causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time.",
+    "colors": [
+     "G",
+     "R",
+     "W"
+    ],
+    "colorIdentity": [
+     "G",
+     "R",
+     "W"
+    ],
+    "keywords": [
+     "Haste",
+     "Fight"
+    ],
+    "commanderLegality": "legal",
+    "set": "lcc",
+    "collectorNumber": "7",
+    "artist": "Magali Villeneuve",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{2}{G}, {T}: Target creature you control fights another target creature. This ability costs {2} less to activate if it targets two creatures you control.",
+       "costText": "{2}{G}, {T}",
+       "cost": {
+        "mana": "{2}{G}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false,
+        "reduction": {
+         "amount": 2,
+         "cond": {
+          "kind": "targets",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          },
+          "nombre": 2
+         }
+        }
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature que tu contrôles",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          },
+          "distinct": true
+         },
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          },
+          "distinct": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "fight",
+          "a": 0,
+          "b": 1
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "triggerDoubler",
+       "taCreatureBlessee": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  }
+ ]
+}

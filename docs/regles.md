@@ -93,7 +93,7 @@ Principe de conception à garder en tête : les actions hors timing sont toujour
 | Deck Azusa, Lost but Seeking (cartes simples : Shared Summons, Woodland Bellower, Horizon of Progress, Mole Man, Nissa, Carpet of Flowers, City of Traitors, Arid Archway, Six, Legolas's Quick Reflexes, Nature's Rhythm, Gemstone Caverns) | `docs/regles/deck-azusa-simples.md` | 12 |
 | Deck Azusa, Lost but Seeking (cartes délicates : Turn the Earth, Destiny Spinner, Frenzied Baloth, Springheart Nantuko, Shifting Woodland, Invasion of Ikoria, Walk-In Closet) | `docs/regles/deck-azusa-delicates.md` | 9 |
 | Deck Urza, Lord High Artificer (cartes simples : Mox Opal, Karn, Radiant Lotus, Forensic Gadgeteer, Jin-Gitaxias, The Reality Chip, Liberator, Tezzeret Artifice Master, Fomori Vault…) | `docs/regles/deck-urza-simples.md` | 13 |
-| Familles d'effets, cartes délicates (#73 #75 #77 #93 #94 : retours en fin de tour, Véhicule nommé, provocation durable, monarque, dernière information connue à la mort, historique, mise hors phase, jouer depuis l'exil, donjons) | `docs/regles/familles-delicates.md` | 29 |
+| Familles d'effets, cartes délicates (#73 #75 #77 #93 #94 : retours en fin de tour, Véhicule nommé, provocation durable, monarque, dernière information connue à la mort, historique, mise hors phase, jouer depuis l'exil, donjons) | `docs/regles/familles-delicates.md` | 35 |
 | Écarts connus hors tableau | `docs/regles/ecarts-connus-hors-tableau.md` | 1 |
 
 ## Comment s'en servir

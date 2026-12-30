@@ -100,6 +100,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^~ enters(?: the battlefield)?$/i.test(t)) {
     return { on: "enters", self: true, another: false, creature: false, whose: "you" };
   }
+  // Infinite Reflection : « When this Aura enters attached to a creature ».
+  if (/^~ enters attached to a creature$/i.test(t)) return { on: "enters", self: true, another: false, creature: false, whose: "you", attachee: true };
   // Curse of the Restless Dead : « a land enchanted player controls enters » (Aura sur un joueur).
   if ((m = /^an? (creature|land|artifact|enchantment|permanent) enchanted player controls enters(?: the battlefield)?$/i.exec(t))) {
     const kind = m[1]!.toLowerCase();
@@ -732,6 +734,11 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (during) {
     const base = parseTriggerCondition(during.base);
     return base && !base.during ? { ...base, during: during.during } : null;
+  }
+  // Nihiloor : « you attack with a creature an opponent owns » : une fois par créature déclarée attaquante (508.3c).
+  if ((m = /^you attack with an? (creature an opponent owns)$/i.exec(t))) {
+    const filter = parsePermanentFilterText(m[1]!);
+    return filter && { on: "combat", attacks: true, blocks: false, anyCreature: true, filter: { ...filter, controller: "you" }, proprietaire: true };
   }
   return parseConditionPieces(t) ?? lireEvenement(t, parseTriggerCondition);
 }

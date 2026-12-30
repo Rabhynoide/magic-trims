@@ -10,7 +10,7 @@ import { ActionError, type ActionResult } from "./reducer-types.js";
 import { V } from "./reducer-variables.js";
 import { getPlayer, removeFromZone } from "./reducer-zones.js";
 import { activeNames, cardName, log, trueCardName } from "./reducer-divers.js";
-import { placeUnderNewTriggers, promoteCastQueue } from "./reducer-sorts.js";
+import { placeUnderNewTriggers, promoteCastQueue, suiteDesCopies } from "./reducer-sorts.js";
 import { checkStateBasedActions, offerRebound, settleLeftChoices } from "./reducer-joueurs.js";
 import { pruneDamagePending } from "./reducer-combat.js";
 import { flushTriggers } from "./reducer-declencheurs.js";
@@ -369,6 +369,7 @@ function applyActionBody(state: GameState, envelope: ActionEnvelope, extra?: Ext
           ...(done.must ? { must: true } : {}),
         });
       }
+      suiteDesCopies(draft, done, draft.cards[done.cardId]?.zone === "stack" ? done.cardId : undefined);
     }
     // 704.5e : les copies de cartes qui n'ont pas été lancées cessent d'exister à la fin de la résolution.
     if (offered && !draft.pendingCast) {
