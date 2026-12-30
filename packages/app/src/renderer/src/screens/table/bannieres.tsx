@@ -231,7 +231,7 @@ export function TargetingBanner(props: { view: GameView }) {
   const spec = targeting.specs[index]!;
   const prises = choisiesPourMot(targeting.specs, index, targeting.chosen).length;
   // Les cibles dans un cimetière ou en exil se choisissent dans la fenêtre de choix (`GraveyardTargetPicker`), qui a ses boutons.
-  if (spec.graveyard || spec.suspended || spec.exiledOfEvent || spec.exiledWithSource || spec.exiledOfOpponent) return null;
+  if (spec.graveyard || spec.suspended || spec.exiledOfEvent || spec.exiledWithSource || spec.exiledOfOpponent || spec.exiledFaceUp) return null;
   const where = spec.player ? (spec.permanent ? "une carte ou sur le portrait d'un joueur" : "le portrait d'un joueur") : spec.spell ? "un sort de la pile" : "une carte";
   const consigne = spec.player ? (spec.permanent ? "Clique sur une carte ou un portrait doré" : "Clique sur un portrait doré") : spec.spell ? "Clique sur un sort de la pile" : "Clique sur une carte dorée";
   const source = [...props.view.stack, ...Object.values(props.view.players).flatMap((p) => Object.values(p.zones).flat())].find(

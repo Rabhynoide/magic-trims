@@ -1,3 +1,4 @@
+import { enArrivant } from "./en-arrivant.js";
 import type { Effect } from "./effects.js";
 import type { MoveRecord } from "./spell-exec/context.js";
 import { formeTiree, lancerPourArriver } from "./arrivee-des-pieces.js";
@@ -9,7 +10,7 @@ import { matchesPermanent } from "./effects.js";
 import { thresholdValue, withThresholdBounds } from "./effects-match.js";
 import { sagaChapters } from "./triggers.js";
 import { manaSpentCondHolds } from "./statics-couts-alternatifs.js";
-import { type GraveyardReplace, cantEnterFrom, isModified, enterAsCopyOf, devourCount, marqueursDevores, marqueursDArrivee, marqueursDonnesAuSort, sharesCreatureType, playsTopRevealed, countersForbiddenOn, entersTapped, entersTappedForRad, entersPrepared, entersTappedByOthers, extraEnterCounters, enterAsByOthers, entersInstead, entersWithCounters, kickConditionHolds, looksAtTop, staticsOf, staticsOfData, chooseTypeOf, choosePlayersOf, chooseOptionsOf, madnessCost, controls, mostCommonCreatureType, countValue, staticConditionHolds, typesDeCreature, typeChoisiEnCout } from "./statics.js";
+import { type GraveyardReplace, cantEnterFrom, isModified, enterAsCopyOf, devourCount, marqueursDevores, marqueursDArrivee, marqueursDonnesAuSort, sharesCreatureType, playsTopRevealed, countersForbiddenOn, entersTapped, entersTappedForRad, entersPrepared, entersTappedByOthers, entersUntappedByOthers, extraEnterCounters, enterAsByOthers, entersInstead, entersWithCounters, kickConditionHolds, looksAtTop, staticsOf, staticsOfData, chooseTypeOf, choosePlayersOf, chooseOptionsOf, madnessCost, controls, mostCommonCreatureType, countValue, staticConditionHolds, typesDeCreature, typeChoisiEnCout } from "./statics.js";
 import { addContinuousEffect, grantedAbilityTexts, forgetEffectsOn, nextTimestamp } from "./layers.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
 import { colorsOf, COMBAT_KEYWORDS, creatureStats, forceHorsJeu, hasKeyword, isCreature, motsClesDeBlessures, objectInfo } from "./combat.js";
@@ -682,6 +683,15 @@ export function moveCardTo(
       }
     }
   }
+  // « As ~ enters, … » (614.12) : ces choix et ces actions précèdent l'arrivée.
+  const formesArrivee: ((arrive: CardInstance) => void)[] = [];
+  if (to === "battlefield" && from !== "battlefield" && !card.ability && !card.faceDown && !options.faceDown && !g.players[options.controllerId ?? card.controllerId]?.hasConceded) {
+    for (const s of staticsOfData(g.cardData[options.copyDataId ?? card.cardId], options.copyDataId ? 0 : card.faceIndex)) {
+      if (s.kind !== "enArrivant") continue;
+      const suite = enArrivant(g, card, s.action, options.controllerId ?? card.controllerId, from);
+      if (suite) formesArrivee.push(suite);
+    }
+  }
   // 800.4b : un objet qui serait mis sur le champ de bataille ou sur la pile sous le contrôle d'un joueur qui a quitté la partie
   // reste dans sa zone.
   if ((to === "battlefield" || to === "stack") && from !== to && !card.ability && g.players[options.controllerId ?? card.controllerId]?.hasConceded) {
@@ -880,7 +890,7 @@ export function moveCardTo(
       card.hasLoyalty = true;
     }
     // 614.1c : marqueurs en plus à l'arrivée, donnés par l'effet qui fait arriver la carte (Semester's End, Spark Double) ou par un statique (Oath of Gideon).
-    const extra = [...(card.enterExtraCounters ?? []).filter((e) => !e.ifType || new RegExp(`\\b${e.ifType}\\b`, "i").test(currentTypeLine(g, card))).map((e) => ({ counter: e.kind, count: e.n })), ...extraEnterCounters(g, card)];
+    const extra = [...(card.enterExtraCounters ?? []).filter((e) => !e.ifType || new RegExp(`\\b${e.ifType}\\b`, "i").test(currentTypeLine(g, card))).map((e) => ({ counter: e.kind, count: e.n })), ...extraEnterCounters(g, card, from)];
     for (const e of extra) {
       if (e.counter === "loyalty" && !card.hasLoyalty) continue;
       marqueursArrivee(g, card, e.counter, e.count);
@@ -922,9 +932,10 @@ export function moveCardTo(
     // Une Classe arrive au niveau 1 : seules les capacités de ce niveau comptent.
     if (!card.faceDown && isClassText(data?.oracleText ?? "")) setClassLevel(g, card, 1);
     if (!card.faceDown) formeTiree(g, card);
+    for (const suite of formesArrivee) suite(card);
     // « This Vehicle enters with X +1/+1 counters on it » : X est la valeur payée en le lançant (0 sinon).
     if (!card.faceDown) {
-      for (const { counter: printed, count, des, per, condition, kickedWith, keywords, abilities, each, when, manaSpent, ouPasLance, ifCastAlt } of [...entersWithCounters(data, card.faceIndex), ...(from === "stack" ? marqueursDonnesAuSort(card) : [])]) {
+      for (const { counter: printed, count, des, per, condition, kickedWith, keywords, abilities, each, when, manaSpent, ouPasLance, ifCastAlt, xAuMoins } of [...entersWithCounters(data, card.faceIndex), ...(from === "stack" ? marqueursDonnesAuSort(card) : [])]) {
         // Sunburst (702.44a) : +1/+1 s'il arrive en tant que créature, charge sinon.
         const counter = printed === "sunburst" ? (/\bCreature\b/.test(currentTypeLine(g, card)) ? "+1/+1" : "charge") : printed;
         if (when && !staticConditionHolds(g, when, card)) continue;
@@ -935,6 +946,11 @@ export function moveCardTo(
         if (condition === "revolt" && g.players[card.controllerId]?.leftBattlefieldTurn !== g.turn.number) continue;
         if (condition === "escaped" && !(from === "stack" && card.escaped)) continue;
         if (condition === "castFromHand" && !(from === "stack" && card.castFromHand)) continue;
+        // « You » : celui sous le contrôle de qui il arrive l'a lancé, de sa main (sa propre carte).
+        if (condition === "pasDeLaMain" && from === "stack" && card.castFromHand) continue;
+        if (condition === "pasEchappe" && from === "stack" && card.escaped) continue;
+        if (condition === "lanceDuCimetiere" && !(from === "stack" && card.castFromGraveyard)) continue;
+        if (xAuMoins && !(from === "stack" && (card.xValue ?? 0) >= xAuMoins)) continue;
         if (condition === "bloodthirst" && !opponentsOf(g, card.controllerId).some((p) => p.damagedTurn === g.turn.number)) continue;
         // Déchaîner, émeute (702.98a, 702.136a) : le choix fait à la résolution du sort (`enterWithCounter`) ; arrivé autrement
         // (réanimé, clignoté, mis en jeu par un effet), son contrôleur choisit au moment où il arrive (614.1c).
@@ -952,7 +968,7 @@ export function moveCardTo(
             continue;
           }
         }
-        let n = count === "returnedMv" ? (from === "stack" ? (card.sacrificedStats?.manaValue ?? 0) : 0) : count === "X" ? (from === "stack" ? (card.xValue ?? 0) * (each ?? 1) : 0) : count === "kicks" ? (from === "stack" ? (card.kickCount ?? 0) * (each ?? 1) : 0) : count === "colorsSpent" ? (from === "stack" ? (card.colorsSpent ?? 0) * (each ?? 1) : 0) : count;
+        let n = count === "returnedMv" ? (from === "stack" ? (card.sacrificedStats?.manaValue ?? 0) : 0) : count === "X" ? (from === "stack" ? (card.xValue ?? 0) * (each ?? 1) : 0) : count === "fouillees" ? (from === "stack" ? (card.fouillees ?? []).filter((id) => /\b(?:Instant|Sorcery)\b/.test(currentTypeLine(g, g.cards[id]!))).length : 0) : count === "convoques" ? (from === "stack" ? (card.convokedBy?.length ?? 0) * (each ?? 1) : 0) : count === "kicks" ? (from === "stack" ? (card.kickCount ?? 0) * (each ?? 1) : 0) : count === "colorsSpent" ? (from === "stack" ? (card.colorsSpent ?? 0) * (each ?? 1) : 0) : count;
         // Volvers : « … and with flying / "Pay 3 life: Regenerate this creature." » : il arrive avec ces capacités (614.1c), tant qu'il reste là.
         if (keywords?.length) addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [card.instanceId], mod: { kind: "keywords", keywords } });
         for (const text of abilities ?? []) addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [card.instanceId], mod: { kind: "ability", text } });
@@ -969,6 +985,7 @@ export function moveCardTo(
   }
   if (from === "stack" && to !== "stack") {
     delete card.colorsSpent;
+    delete card.fouillees;
     delete card.targets;
     delete card.xValue;
   }
@@ -1248,6 +1265,8 @@ export function moveCardTo(
     if (to === "battlefield") card.tapped = true;
     delete card.entersTappedOnce;
   }
+  // « Lands you control enter untapped » : le contrôleur choisit l'ordre des remplacements (616.1e) : dégagé en dernier.
+  if (to === "battlefield" && from !== "battlefield" && card.tapped && entersUntappedByOthers(g, card)) card.tapped = false;
 
   if (card.faceDown) {
     card.revealedTo = [card.controllerId];

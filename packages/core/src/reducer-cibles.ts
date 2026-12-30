@@ -49,6 +49,8 @@ function legalTargetsIn(g: GameState, spec: Parameters<typeof isLegalTarget>[1],
     ...g.turnOrder.flatMap((id) => g.players[id]!.zones.battlefield).map((id) => ({ kind: "card", id }) as Target),
     ...g.stack.map((id) => ({ kind: "card", id }) as Target),
     ...(spec.graveyard ? g.turnOrder.flatMap((id) => g.players[id]!.zones.graveyard).map((id) => ({ kind: "card", id }) as Target) : []),
+    // Riftsweeper : une carte en exil.
+    ...(spec.exiledFaceUp || spec.exiledOfOpponent || spec.exiledOfEvent || spec.exiledWithSource || spec.suspended ? g.turnOrder.flatMap((id) => g.players[id]!.zones.exile).map((id) => ({ kind: "card", id }) as Target) : []),
   ];
   return candidates.filter((t) => isLegalTarget(g, spec, t, casterId, sourceId));
 }

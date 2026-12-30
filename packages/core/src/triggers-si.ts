@@ -14,6 +14,7 @@ import { reecrireLigneAttaque } from "./lecteurs/attaque.js";
 import { reecrireLigneCombat } from "./lecteurs/blessures-de-combat.js";
 import { reecrireLigneLancement } from "./lecteurs/lancement.js";
 import { reecrireLigneMort } from "./lecteurs/morts.js";
+import { conditionSurObjet, reecrireLigneArrivee } from "./lecteurs/arrivee.js";
 import { reecrireLigneEntretien } from "./lecteurs/entretien.js";
 import { parseStaticCondition, staticConditionHolds, type StaticCondition } from "./statics.js";
 import { lastKnownMatches } from "./trigger-pieces.js";
@@ -30,7 +31,7 @@ export type SiDeclencheur = (
   /** Le joueur de l'événement, le joueur attaqué, un membre de votre équipe : la condition est lue avec « you », puis évaluée pour ce joueur. */
   | { de: "joueur" | "defenseur" | "equipe"; cond: StaticCondition }
   /** L'objet de l'événement (sa dernière information connue s'il est parti, 603.10a) : « if it was a Human », « if its power was 3 or greater ». */
-  | { de: "objet"; filtre: PermanentFilter; non?: true }
+  | { de: "objet"; filtre: PermanentFilter; non?: true; /** Sigil Captain : un état qui peut changer, revérifié à la résolution (603.4) tant que l'objet est là. */ revoir?: true }
   /** Mongrel Pack : « when ~ dies during combat » (506.1) : pendant la phase de combat. */
   | { de: "combat" }
   /** Zuberas : « if 4 or more damage was dealt to it this turn » ; Wave of Rats : « if it dealt combat damage to a player this turn » (l'objet de l'événement, avant de partir). */
@@ -40,7 +41,7 @@ export type SiDeclencheur = (
   | { de: "pasSacrifie" | "pasMort" }
   /** Dawn Evangel : « if an Aura you controlled was attached to it ». */
   | { de: "monAuraAttachee" }
-  /** Gandalf, Galadriel, Faramir : « Whenever the Ring tempts you, if you chose a creature other than (?:~|[A-Z][\w-]+) as your Ring-bearer » (701.54). */
+  /** Gandalf, Galadriel, Faramir : « Whenever the Ring tempts you, if you chose a creature other than ~ as your Ring-bearer » (701.54). */
   | { de: "autrePorteur" }
   /** Verity Circle, Rhoda : « becomes tapped, if it isn't being declared as an attacker » (508.1f). */
   | { de: "pasEnAttaquant" }
@@ -60,7 +61,13 @@ export type SiDeclencheur = (
   /** « if it has greater power or toughness than ~ », « if that creature's power is greater than ~'s ». */
   | { de: "plusFort"; endurance?: true }
   /** Comment l'objet de l'événement a été lancé : « if you cast it from your hand », « if it wasn't cast », « if at least four mana was spent to cast it », « if that spell was kicked ». */
-  | { de: "lance"; pasLance?: true; pasDeLaMain?: true; deLaMain?: boolean; /** Arrivé de ton cimetière, ou lancé par toi depuis ton cimetière. */ duCimetiere?: true; minMana?: number; minMemeCouleur?: number; sansCouleur?: true; kicke?: true; /** Ink-Treader Nephilim : « if that spell targets only ~ ». */ cibleSoiSeul?: true; /** Alania : « if it's the first instant spell, the first sorcery spell, or the first Otter spell other than ~ you've cast this turn ». */ premier?: { filtre: CastFilter; saufSoi?: true }[] }
+  | { de: "lance"; pasLance?: true; /** « if it was cast » (par n'importe qui), « if you cast it ». */ lance?: "quelconque" | "toi"; /** Codespell Cleric : « it was the second spell you cast this turn ». */ rang?: number; /** Breathless Knight : arrivé d'un cimetière, ou lancé par toi d'un cimetière. */ dUnCimetiere?: true; pasDeLaMain?: true; deLaMain?: boolean; /** Arrivé de ton cimetière, ou lancé par toi depuis ton cimetière. */ duCimetiere?: true; minMana?: number; minMemeCouleur?: number; sansCouleur?: true; kicke?: true; /** Ink-Treader Nephilim : « if that spell targets only ~ ». */ cibleSoiSeul?: true; /** Alania : « if it's the first instant spell, the first sorcery spell, or the first Otter spell other than ~ you've cast this turn ». */ premier?: { filtre: CastFilter; saufSoi?: true }[] }
+  /** Historian's Wisdom : l'hôte de la source est une créature, et aucune créature n'a plus de force. */
+  | { de: "hotePlusFort" }
+  /** Tunnel Ignus : « if that player had another land enter the battlefield under their control this turn ». */
+  | { de: "autreTerrain" }
+  /** Portal Mage : « enters during the declare attackers step ». */
+  | { de: "etape"; etape: string }
   /** Cemetery Protector : « if it shares a card type with the exiled card » (la carte jouée ou le sort lancé, et une carte exilée par la source, 607.2a). */
   | { de: "typeDeLExilee" }
   /** Obscura Ascendancy : « if its mana value is equal to 1 plus the number of soul counters on ~ ». */
@@ -79,7 +86,7 @@ const NOMBRES: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, fiv
 export function relireDeclencheur(tilde: string, lire: Lire): TriggeredAbility[] | null {
   const m = /^(When|Whenever|At) (.+)$/s.exec(tilde);
   if (!m) return null;
-  const reecrite = reecrireLigneMort(reecrireLigneLancement(reecrireLigneCombat(reecrireLigneAttaque(reecrireLigneEntretien(tilde)))));
+  const reecrite = reecrireLigneMort(reecrireLigneArrivee(reecrireLigneLancement(reecrireLigneCombat(reecrireLigneAttaque(reecrireLigneEntretien(tilde))))));
   if (reecrite !== tilde) return lireLigne(reecrite, lire);
   const mot = m[1]!;
   const suite = m[2]!;
@@ -279,11 +286,43 @@ export function siDeTete(si: string | undefined, evenement: string, c: TriggerCo
   return lues ? { si: lues } : {};
 }
 
+/** Les conditions des capacités d'arrivée : comment l'objet est arrivé, ce qu'il est, l'hôte de la source. */
+function lireSiArrivee(t: string, evenement: string, c: TriggerCondition): SiDeclencheur[] | null {
+  const soi = /^~ /.test(evenement);
+  let m: RegExpExecArray | null;
+  if (PARTI.has(c.on) && !soi && /^that creature's power is greater than ~'s$/i.test(t)) return [{ de: "plusFort" }];
+  if (c.on !== "enters") return null;
+  if (/^(?:it was|they were) cast$/i.test(t)) return [{ de: "lance", lance: "quelconque" }];
+  if (/^you cast (?:it|him|her|them)$/i.test(t)) return [{ de: "lance", lance: "toi" }];
+  if ((m = /^it was the (second|third) spell you cast this turn$/i.exec(t))) return [{ de: "lance", lance: "toi", rang: /^second$/i.test(m[1]!) ? 2 : 3 }];
+  if (/^(?:it|that creature) entered from a graveyard or you cast it from a graveyard$/i.test(t)) return [{ de: "lance", dUnCimetiere: true }];
+  if (/^that player had another land enter the battlefield under their control this turn$/i.test(t)) return [{ de: "autreTerrain" }];
+  if (/^it's during the declare attackers step$/i.test(t)) return [{ de: "etape", etape: "declareAttackers" }];
+  if (soi && (m = /^enchanted (?:creature|permanent) (?=is |has |'s )/i.exec(t))) {
+    if (/ is a creature with the greatest power among creatures on the battlefield$/i.test(t)) return [{ de: "hotePlusFort" }];
+    const sur = conditionSurObjet(t);
+    return sur?.filtre && !parseStaticCondition(t) ? [{ de: "etat", cond: { kind: "hote", filtre: sur.filtre } }] : null;
+  }
+  if (!soi && /^(?:it|its|it's|that creature|that creature's|that permanent)\b/i.test(t)) {
+    const sur = conditionSurObjet(t);
+    if (sur?.force === "plus") return [{ de: "plusFort" }];
+    if (sur?.filtre) return [{ de: "objet", filtre: sur.filtre, revoir: true }];
+  }
+  // Ran and Shaw, Deathbringer Regent : « you cast it … and there are five or more other creatures on the battlefield ».
+  if ((m = /^(you cast (?:it|him|her|them)(?: from your hand)?|it was cast) and (.+)$/i.exec(t))) {
+    const [a, b] = [lireSi(m[1]!, evenement, c), lireSi(m[2]!, evenement, c)];
+    return a && b ? [...a, ...b] : null;
+  }
+  return null;
+}
+
 /** Lit Y dans « if Y » / « while Y » pour cet événement ; plusieurs conditions = toutes. */
 export function lireSi(texte: string, evenement: string, c: TriggerCondition): SiDeclencheur[] | null {
   const t = texte.trim();
   let m: RegExpExecArray | null;
   const soi = /^~ /.test(evenement);
+  const arrivee = lireSiArrivee(t, evenement, c);
+  if (arrivee) return arrivee;
   if ((m = /^~ is (?:in the command zone( or on the battlefield)?|on the battlefield or in the command zone)$/i.exec(t))) return [{ de: "zone", zones: /battlefield/i.test(t) ? ["command", "battlefield"] : ["command"] }];
   // --- Joueurs ---
   if (AVEC_JOUEUR.has(c.on) && /^it(?:'s not| is not| isn't) (?:that player's|their) turn$/i.test(t)) return [{ de: "joueur", cond: { kind: "not", cond: { kind: "self", state: "yourTurn" } } }];
@@ -477,7 +516,7 @@ function unSiTient(g: GameState, s: SiDeclencheur, ctx: ContexteSi): boolean {
     case "equipe":
       return g.turnOrder.some((id) => (id === ctx.controllerId || areTeammates(g, id, ctx.controllerId)) && pour(id, s.cond));
     case "objet": {
-      if (!ctx.event) return true;
+      if (!ctx.event) return !s.revoir || objet?.zone !== "battlefield" || (ctx.eventCardMoves !== undefined && (objet.moves ?? 0) !== ctx.eventCardMoves) || matchesPermanent(g, objet, s.filtre, ctx.controllerId) !== !!s.non;
       if (ctx.event.type !== "dies" && ctx.event.type !== "leaves") return !!objet && matchesPermanent(g, objet, s.filtre, ctx.controllerId) !== !!s.non;
       return lastKnownMatches(g, ctx.event, s.filtre, ctx.controllerId) !== !!s.non;
     }
@@ -531,6 +570,18 @@ function unSiTient(g: GameState, s: SiDeclencheur, ctx: ContexteSi): boolean {
       if (!a || !b) return !ctx.event;
       return a.power > b.power || (!!s.endurance && a.toughness > b.toughness);
     }
+    case "hotePlusFort": {
+      const hote = ici?.zone === "battlefield" && ici.attachedTo ? g.cards[ici.attachedTo] : undefined;
+      if (!hote || hote.zone !== "battlefield" || !matchesPermanent(g, hote, { types: ["creature"], notTypes: [] }, ctx.controllerId)) return false;
+      const force = creatureStats(g, hote).power;
+      return !Object.values(g.cards).some((k) => k.zone === "battlefield" && matchesPermanent(g, k, { types: ["creature"], notTypes: [] }, ctx.controllerId) && creatureStats(g, k).power > force);
+    }
+    case "autreTerrain": {
+      const terrains = g.players[(ctx.event?.type === "enters" ? ctx.event.controllerId : ctx.eventPlayerId) ?? ""]?.landsEnteredThisTurn;
+      return !ctx.event || (terrains?.turn === g.turn.number && terrains.count >= 2);
+    }
+    case "etape":
+      return !ctx.event || g.turn.step === s.etape;
     case "activee":
       // Comment elle a été activée ne change plus : vérifié au déclenchement.
       if (!ctx.event) return true;
@@ -543,6 +594,12 @@ function unSiTient(g: GameState, s: SiDeclencheur, ctx: ContexteSi): boolean {
       if (ctx.event.type === "enters") {
         const lance = !!ctx.event.cast;
         if (s.pasLance) return !lance;
+        if (s.dUnCimetiere) return lance ? !!objet.castFromGraveyard && objet.controllerId === ctx.controllerId : ctx.event.fromZone === "graveyard";
+        if (s.lance && (!lance || (s.lance === "toi" && objet.controllerId !== ctx.controllerId))) return false;
+        if (s.rang) {
+          const h = g.players[ctx.controllerId]?.castHistory;
+          return h?.turn === g.turn.number && h.spells[s.rang - 1]?.cardId === objet.instanceId;
+        }
         if (s.duCimetiere) return objet.ownerId === ctx.controllerId && (lance ? !!objet.castFromGraveyard && objet.controllerId === ctx.controllerId : ctx.event.fromZone === "graveyard");
         if (s.pasDeLaMain) return !(lance && ctx.event.castFromHand && objet.controllerId === ctx.controllerId);
         if (!lance) return false;

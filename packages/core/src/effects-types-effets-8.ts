@@ -28,6 +28,7 @@ import { type EffectPart19 } from "./effects-types-effets-19.js";
 import { type EffectPart21 } from "./effects-types-effets-21.js";
 import { type EffectPart22 } from "./effects-types-effets-22.js";
 import { type EffectPart23 } from "./effects-types-effets-23.js";
+import { type EffectPart26 } from "./effects-types-effets-26.js";
 import { type EffectPart24 } from "./effects-types-effets-24.js";
 import { type EffectPart25 } from "./effects-types-effets-25.js";
 import { type EffectPart28 } from "./effects-types-effets-28.js";
@@ -445,4 +446,4 @@ export interface FiltreLancerGratuit {
 }
 
 
-export type EffectBase = EffectPart1 | EffectPart2 | EffectPart3 | EffectPart4 | EffectPart5 | EffectPart6 | EffectPart7 | EffectPart8 | EffectPart9 | EffectPart10 | EffectPart11 | EffectPart12 | EffectPart13 | EffectPart14 | EffectPart15 | EffectPart16 | EffectPart17 | EffectPart18 | EffectPart19 | EffectPart20 | EffectPart21 | EffectPart22 | EffectPart23 | EffectPart24 | EffectPart25 | EffectPart28;
+export type EffectBase = EffectPart1 | EffectPart2 | EffectPart3 | EffectPart4 | EffectPart5 | EffectPart6 | EffectPart7 | EffectPart8 | EffectPart9 | EffectPart10 | EffectPart11 | EffectPart12 | EffectPart13 | EffectPart14 | EffectPart15 | EffectPart16 | EffectPart17 | EffectPart18 | EffectPart19 | EffectPart20 | EffectPart21 | EffectPart22 | EffectPart23 | EffectPart24 | EffectPart25 | EffectPart26 | EffectPart28;
