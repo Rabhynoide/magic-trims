@@ -7,7 +7,8 @@ import type { CopyExcept, Effect, PermanentFilter } from "./effects-types.js";
 import type { ResolutionCost } from "./effects-types-cibles.js";
 import type { FormeEnPlus } from "./forme-en-plus.js";
 import type { AdditionalCost } from "./effects-types-sorts.js";
-import type { ManaSpentCond } from "./effects-types-condition.js";
+import type { Target } from "./effects-types-cibles.js";
+import type { EtatDeCible, ManaSpentCond } from "./effects-types-condition.js";
 import type { ManaOrigin } from "./mana.js";
 import type { CardInstance, FaitDuTour, GameState, PlayerId, Zone } from "./types.js";
 import { entersTapped } from "./statics-couts-alternatifs.js";
@@ -22,7 +23,7 @@ export const CANT_ATTACK_YOU_ANY = 1_000_000;
  * Lecture et test des filtres de permanents (« creatures you control »), branchés par `effects-match.ts` au chargement : ce module ne doit pas
  * importer les fichiers `effects-*` (cycle d'import à l'évaluation).
  */
-export const filterHooks: { parseSpell?: (text: string) => { effects: unknown[]; targets: unknown[]; unknown: unknown[] }; parseExcept?: (text: string) => CopyExcept | null; parseExtraCost?: (text: string) => AdditionalCost | null; parse?: (text: string) => PermanentFilter | null; /** « unless you sacrifice a land » : les coûts sans mana d'une phrase « unless », alternatives comprises. */ lireCouts?: (text: string) => ResolutionCost[] | null; formeEnPlus?: (text: string, libre?: boolean) => FormeEnPlus | null; match?: (g: GameState, card: CardInstance, filter: PermanentFilter, controllerId: PlayerId) => boolean; /** Tsabo's Web : le permanent a une capacité activée qui n'est pas de mana. */ nonManaActivated?: (g: GameState, card: CardInstance) => boolean } = {};
+export const filterHooks: { /** « it targets a blue spell » : ce que `parse` ne dit pas (`EtatDeCible`), et sa vérification sur une cible. */ decrireCible?: (texte: string) => EtatDeCible | null; cibleRepond?: (g: GameState, etat: EtatDeCible, t: Target, casterId: PlayerId, sourceId: string) => boolean; parseSpell?: (text: string) => { effects: unknown[]; targets: unknown[]; unknown: unknown[] }; parseExcept?: (text: string) => CopyExcept | null; parseExtraCost?: (text: string) => AdditionalCost | null; parse?: (text: string) => PermanentFilter | null; /** « unless you sacrifice a land » : les coûts sans mana d'une phrase « unless », alternatives comprises. */ lireCouts?: (text: string) => ResolutionCost[] | null; formeEnPlus?: (text: string, libre?: boolean) => FormeEnPlus | null; match?: (g: GameState, card: CardInstance, filter: PermanentFilter, controllerId: PlayerId) => boolean; /** Tsabo's Web : le permanent a une capacité activée qui n'est pas de mana. */ nonManaActivated?: (g: GameState, card: CardInstance) => boolean } = {};
 
 export function installFilterHooks(hooks: typeof filterHooks): void {
   Object.assign(filterHooks, hooks);
@@ -1413,7 +1414,7 @@ export type StaticCondition =
   /** « you've cast another spell this turn », « another green spell » (Illusory Angel, Talara's Battalion) : un autre sort lancé ce tour par ce joueur (de cette couleur). */
   | { kind: "castOther"; color?: string }
   /** « if it targets a tapped creature » (Fate of the Sun-Cryst) : une des cibles choisies en lançant le sort correspond au filtre. */
-  | { kind: "targets"; filter: PermanentFilter }
+  | { kind: "targets"; filter?: PermanentFilter; /** Ce que `filter` ne dit pas : un sort, une carte de cimetière, un de plusieurs états. */ etat?: EtatDeCible }
   /** Verge Rangers : « an opponent controls more lands than you » (un adversaire suffit). */
   | { kind: "opponentControlsMore"; filter: PermFilter; /** Isolated Watchtower : « at least two more lands than you » (écart minimal ; 1 par défaut). */ by?: number }
   /** Beza, the Bounding Spring : « an opponent has more life than you », « an opponent has more cards in hand than you » (un adversaire suffit). */

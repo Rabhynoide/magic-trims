@@ -1,7 +1,7 @@
 {
  "lot": "arrivee-2",
  "titre": "Capacités d'arrivée, lot 1 (partie 2)",
- "moteur": 320,
+ "moteur": 324,
  "cartes": [
   {
    "carte": {
@@ -3780,8 +3780,9 @@
           "count": 2
          },
          {
-          "type": "mainDessous",
-          "nombre": 2
+          "type": "mainDansBibliotheque",
+          "nombre": 2,
+          "ou": "bottom"
          }
         ],
         "unknown": []

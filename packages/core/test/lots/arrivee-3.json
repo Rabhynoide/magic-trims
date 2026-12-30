@@ -1,7 +1,7 @@
 {
  "lot": "arrivee-3",
  "titre": "Capacités d'arrivée, lot 1 (partie 3)",
- "moteur": 322,
+ "moteur": 324,
  "cartes": [
   {
    "carte": {
@@ -4460,11 +4460,13 @@
           "count": 1,
           "ifTargetIs": {
            "target": 0,
-           "filtre": {
-            "types": [
-             "creature"
-            ],
-            "notTypes": []
+           "etat": {
+            "permanent": {
+             "types": [
+              "creature"
+             ],
+             "notTypes": []
+            }
            }
           }
          },
@@ -4475,11 +4477,13 @@
           "count": 1,
           "ifTargetIs": {
            "target": 0,
-           "filtre": {
-            "types": [
-             "planeswalker"
-            ],
-            "notTypes": []
+           "etat": {
+            "permanent": {
+             "types": [
+              "planeswalker"
+             ],
+             "notTypes": []
+            }
            }
           }
          }

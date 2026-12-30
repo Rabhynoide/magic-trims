@@ -242,13 +242,6 @@ export function applyArriveeEffect(c: EffectContext, effect: Effect): boolean {
       state.paid = state.optionalDone = true;
       return true;
     }
-    case "mainDessous": {
-      const ids = choisir(c, caster.id, `${sourceName} : quelle carte de ta main mettre au-dessous de ta bibliothèque ?`, [...caster.zones.hand], effect.nombre, { secret: true, conseil: (id) => -valeur(c, id) });
-      // L'ordre des choix est l'ordre des cartes, la dernière tout au fond (401.4).
-      for (const id of ids) moveCardTo(g, id, "library", "bottom");
-      if (ids.length > 0) log(g, null, `${caster.name} met ${plural(ids.length, "carte")} de sa main au-dessous de sa bibliothèque.`);
-      return true;
-    }
     case "rangerDessus": {
       const p = joueurCible(effect.target);
       const dessus = p?.zones.library.slice(0, effect.nombre) ?? [];

@@ -15,6 +15,7 @@ import { relireArrivee } from "./lecteurs/arrivee.js";
 import { lireActivee, relireActivee } from "./lecteurs/activees.js";
 import { lireCombat, relireCombat } from "./lecteurs/blessures-de-combat.js";
 import { lireDeCetteFacon, relireDeCetteFacon } from "./lecteurs/de-cette-facon.js";
+import { relireSort } from "./lecteurs/ephemeres-et-rituels.js";
 import { lireCouleurs, relireCouleurs } from "./lecteurs/couleurs.js";
 import { lireDefausse, relireDefausse } from "./lecteurs/defausse.js";
 import { lireEntretien } from "./lecteurs/entretien.js";
@@ -50,7 +51,7 @@ export { libelleAltPart, altPartChoix } from "./cout-alternatif-libelles.js";
 export type { AltPart } from "./effects-types-sorts.js";
 export { filtreAttacheASource, parsePermanentFilterText, permanentLabel, typeLineMatches } from "./effects-filters.js";
 export { coutSupplementaireEnX, overloadCost, overloadedText, parseCopyExcept, parseToken } from "./effects-helpers.js";
-export { printedAlternativeLine, duplicateTargetError, targetSetError, legaliteDesCibles, flattenModes, giftEffects, kickerEffects, type KickState, isLegalTarget, filtreCimetiereX, resoudreTypes, matchesPermanent, matchesCardInHand, modesAtCast, modesCost, modesMax, modesSelonCout, modesTargeted, permanentMatches, etatDeCombat, resolveAmount, spellEffectsOf, spellMatches, thresholdValue, withThresholdBounds } from "./effects-match.js";
+export { cibleRepond, printedAlternativeLine, duplicateTargetError, targetSetError, legaliteDesCibles, flattenModes, giftEffects, kickerEffects, type KickState, isLegalTarget, filtreCimetiereX, resoudreTypes, matchesPermanent, matchesCardInHand, modesAtCast, modesCost, modesMax, modesSelonCout, modesTargeted, permanentMatches, etatDeCombat, resolveAmount, spellEffectsOf, spellMatches, thresholdValue, withThresholdBounds } from "./effects-match.js";
 export type { PermanentFacts } from "./effects-match.js";
 export { KEYWORD_HELP, knownKeyword, abilityReport, auraTarget, cardSupport, optionalCostOf, printedAdditionalCost, printedOptionalCost } from "./effects-support.js";
 export type { AbilityReportItem, CardSupport, SupportCardData } from "./effects-support.js";
@@ -76,7 +77,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   // Paiements proposés à la résolution et leurs suites, sur plusieurs phrases (lecteurs/peut-payer.ts).
   if ((options.relecture ?? 0) >= 3) return lu;
   const relire = (texte: string) => parseSpellEffects(texte, cardName, { ...options, relecture: (options.relecture ?? 0) + 1 });
-  return relireEntier(oracleText, relire) ?? lireSelonCondition(oracleText, relire) ?? relireChapitre(oracleText, relire) ?? relireTirages(oracleText, cardName, relire) ?? relireNoms(oracleText, cardName, relire) ?? relireFacultatives(oracleText, cardName, relire) ?? relireDefausse(oracleText, cardName, relire) ?? relireCouleurs(oracleText, relire) ?? relireCombat(oracleText, relire) ?? relireDeCetteFacon(oracleText, relire) ?? relireActivee(oracleText, relire) ?? relireArrivee(oracleText, relire) ?? lu;
+  return relireEntier(oracleText, relire) ?? lireSelonCondition(oracleText, relire) ?? relireChapitre(oracleText, relire) ?? relireTirages(oracleText, cardName, relire) ?? relireNoms(oracleText, cardName, relire) ?? relireFacultatives(oracleText, cardName, relire) ?? relireDefausse(oracleText, cardName, relire) ?? relireCouleurs(oracleText, relire) ?? relireCombat(oracleText, relire) ?? relireDeCetteFacon(oracleText, relire) ?? relireActivee(oracleText, relire) ?? relireArrivee(oracleText, relire) ?? (options.relecture ? null : relireSort(oracleText, cardName, lu, (texte) => parseSpellEffects(texte, cardName, { ...options, relecture: 2 }))) ?? lu;
 }
 
 type OptionsLecture = { alternative?: boolean; /** Brique « dessus de la bibliothèque » en premier (voir `parseSpellEffects`) ; `false` : jamais, même en relecture. */ dessus?: boolean; relecture?: number };

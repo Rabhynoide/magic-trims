@@ -3,7 +3,7 @@ import type { PermanentFilter, Who } from "./effects-types.js";
 /** Déclarations d'attaquants : lecture `lecteurs/attaque.ts`, exécution `spell-exec/attaque.ts`. */
 export type EffectPart21 =
   /** Bane of Bala Ged : « defending player exiles two permanents they control » : ce joueur les choisit (608.2d). */
-  | { type: "exilerLesSiens"; who: Who; nombre: number; filtre: PermanentFilter }
+  | { type: "exilerLesSiens"; who: Who; nombre: number; filtre: PermanentFilter; /** End of the Hunt, Olórin's Searing Light : « … with the greatest mana value / power among … they control » (à égalité, son contrôleur choisit). */ plusGrande?: "manaValue" | "power" }
   /** Super-Soldier Serum : « attach any number of target Equipment you control to it » : toutes les cibles à partir de celle-ci, à la source ou à la créature de l'événement (301.5). */
   | { type: "attacherCibles"; debut: number; a: "source" | "event" }
   /** Archnemesis : « attach this Aura to that player » (303.4). */
