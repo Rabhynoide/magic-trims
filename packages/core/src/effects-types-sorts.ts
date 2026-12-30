@@ -106,7 +106,7 @@ export type AdditionalCost = (
   | { kind: "exileGraveyard"; count: number | "X"; types?: string[]; /** Flash of Insight : « X blue cards » (lettre de la couleur). */ color?: string }
   | { kind: "discard"; count: number | "X"; random?: boolean; land?: boolean; /** Aether Tide : « discard X creature cards » (minuscules). */ cardType?: string; /** Surge of Strength : « discard a red or green card » (lettres de couleur, une suffit). */ colors?: string[] }
   | { kind: "bounce"; /** 1 si absent. */ count?: number | "X"; filter: PermanentFilter }
-  | { kind: "sacrificeMany"; /** Immoral Bargain : « sacrifice X creatures » : X est annoncé en lançant le sort (107.3a). Corpse Cobble : « any number » (de zéro à tous). */ count: number | "X" | "any"; filter: PermanentFilter }
+  | { kind: "sacrificeMany"; /** Plumb the Forbidden : le sort est copié une fois par créature sacrifiée. */ copies?: true; /** Immoral Bargain : « sacrifice X creatures » : X est annoncé en lançant le sort (107.3a). Corpse Cobble : « any number » (de zéro à tous). */ count: number | "X" | "any"; filter: PermanentFilter }
   | { kind: "tapMany"; /** Explosive Singularity : « tap any number of untapped creatures you control ». */ count: number | "any"; filter: PermanentFilter }
   /** March of Otherworldly Light : « exile any number of white cards from your hand » (de zéro à toutes, lettre de la couleur). */
   | { kind: "exileHand"; count: "any"; color?: string }

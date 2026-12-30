@@ -10,7 +10,7 @@ import { matchesPermanent } from "./effects.js";
 import { thresholdValue, withThresholdBounds } from "./effects-match.js";
 import { sagaChapters } from "./triggers.js";
 import { manaSpentCondHolds } from "./statics-couts-alternatifs.js";
-import { type GraveyardReplace, cantEnterFrom, isModified, enterAsCopyOf, devourCount, marqueursDevores, marqueursDArrivee, marqueursDonnesAuSort, sharesCreatureType, playsTopRevealed, countersForbiddenOn, entersTapped, entersTappedForRad, entersPrepared, entersTappedByOthers, entersUntappedByOthers, extraEnterCounters, enterAsByOthers, entersInstead, entersWithCounters, kickConditionHolds, looksAtTop, staticsOf, staticsOfData, chooseTypeOf, choosePlayersOf, chooseOptionsOf, madnessCost, controls, mostCommonCreatureType, countValue, staticConditionHolds, typesDeCreature, typeChoisiEnCout } from "./statics.js";
+import { type GraveyardReplace, cantEnterFrom, isModified, enterAsCopyOf, devourCount, marqueursDevores, marqueursDArrivee, marqueursDonnesAuSort, sharesCreatureType, playsTopRevealed, countersForbiddenOn, entersTapped, entersTappedForRad, entersPrepared, entersTappedByOthers, entersUntappedByOthers, extraEnterCounters, enterAsByOthers, entersInstead, entersWithCounters, kickConditionHolds, looksAtTop, staticsOf, staticsOfData, staticsOfKind, chooseTypeOf, choosePlayersOf, chooseOptionsOf, madnessCost, controls, mostCommonCreatureType, countValue, staticConditionHolds, typesDeCreature, typeChoisiEnCout } from "./statics.js";
 import { addContinuousEffect, grantedAbilityTexts, forgetEffectsOn, nextTimestamp } from "./layers.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
 import { colorsOf, COMBAT_KEYWORDS, creatureStats, forceHorsJeu, hasKeyword, isCreature, motsClesDeBlessures, objectInfo } from "./combat.js";
@@ -431,6 +431,15 @@ function ceaseToExist(g: GameState, card: CardInstance): void {
 }
 
 
+function noterExil(g: GameState, mv: number): void {
+  for (const id of g.turnOrder.flatMap((p) => g.players[p]!.zones.battlefield)) {
+    const porteur = g.cards[id]!;
+    if (staticsOfKind(g, porteur, "noteExiledMv").length === 0) continue;
+    const note = porteur.notedMv;
+    editCardOf(g, porteur).notedMv = { turn: g.turn.number, max: Math.max(mv, note?.turn === g.turn.number ? note.max : 0) };
+  }
+}
+
 export function moveCardTo(
   g: GameState,
   cardId: CardInstanceId,
@@ -735,7 +744,7 @@ export function moveCardTo(
   // 608.2h / 113.7a : ses caractéristiques au moment où il part, pour les capacités dont il est la source et qui restent sur la pile.
   if (from === "battlefield" && to !== "battlefield" && !card.ability) {
     const motsCles = motsClesDeBlessures(g, card);
-    card.lastKnown = { moves: card.moves ?? 0, typeLine: currentTypeLine(g, card), colors: colorsOf(g, card), counters: { ...card.counters }, controllerId: card.controllerId, tapped: card.tapped, ...(card.damage ? { blessures: card.damage } : {}), ...(motsCles.length > 0 ? { motsCles } : {}), ...(card.attachedTo ? { attachedTo: card.attachedTo } : {}), ...(!card.faceDown && (card.copyBaseId || card.faceIndex) ? { copie: { ...copiable(g, card) } } : {}), ...(isCreature(g, card) ? { stats: creatureStats(g, card), typesCreature: typesDeCreature(g, card) } : {}) };
+    card.lastKnown = { moves: card.moves ?? 0, typeLine: currentTypeLine(g, card), colors: colorsOf(g, card), counters: { ...card.counters }, controllerId: card.controllerId, tapped: card.tapped, ...(card.damage ? { blessures: card.damage } : {}), ...(card.blessuresRecues?.turn === g.turn.number ? { blessuresRecues: card.blessuresRecues.par } : {}), ...(motsCles.length > 0 ? { motsCles } : {}), ...(card.attachedTo ? { attachedTo: card.attachedTo } : {}), ...(!card.faceDown && (card.copyBaseId || card.faceIndex) ? { copie: { ...copiable(g, card) } } : {}), ...(isCreature(g, card) ? { stats: creatureStats(g, card), typesCreature: typesDeCreature(g, card) } : {}) };
   }
   // 608.2i / 702.171c : une créature qui a sellé une monture ce tour reste connue d'elle après son départ (Calamity, Galloping Inferno).
   if (from === "battlefield" && to !== "battlefield") {
@@ -1232,6 +1241,7 @@ export function moveCardTo(
     delete card.baseControllerId;
     forgetEffectsOn(g, card.instanceId);
   }
+  if (from === "battlefield") delete card.notedMv;
   // « Target spell becomes red » : l'effet suit le sort devenu permanent (400.7a), pas la carte qui part ailleurs.
   if (from === "stack" && to !== "battlefield" && to !== "stack") forgetEffectsOn(g, card.instanceId);
   card.zone = to;
@@ -1249,6 +1259,8 @@ export function moveCardTo(
     card.baseControllerId = card.controllerId;
   }
   card.faceDown = (to === "battlefield" || to === "exile") && (options.faceDown ?? false);
+  // Bell Borca : chaque carte mise en exil est notée par les permanents qui notent (une carte face cachée n'a pas de valeur de mana, un jeton n'est pas une carte).
+  if (to === "exile" && from !== "exile" && !card.faceDown && !card.isToken) noterExil(g, g.cardData[card.cardId]?.manaValue ?? 0);
   if (card.faceDown && options.faceDownAs) card.faceDownAs = options.faceDownAs;
   else delete card.faceDownAs;
   // Salles (709.5d) : la moitié lancée arrive déverrouillée ; sinon aucune porte ne l'est.

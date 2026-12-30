@@ -11,7 +11,7 @@ import { AWAKEN_RE, parseSpellEffects } from "./effects.js";
 import { grantedManaAbility, manaOptions, manaTapEffect } from "./mana.js";
 import { escapeCost, warpCost, warpFromGraveyard, flashbackCompose, foretellCost, kickerInfo, morphInfo, parseStatics, printedEvoke, squadCost, offspringCost, type StaticAbility } from "./statics.js";
 import { conditionDepuisCimetiere } from "./statics-zones-de-jeu.js";
-import { BLOCKS_EACH_ATTACKER, CAN_BLOCK_ANY, canBlockExtra, extraBlocksOf, CANT_BE_BLOCKED_BY_COLOR_OF_CHOICE, HEXPROOF_COLOR_OF_CHOICE, ASSIGNS_NO_DAMAGE, ASSIGNS_TOUGHNESS, ASSIGNS_TOUGHNESS_IF_GREATER, ALL_MUST_BLOCK, ATTACKS_A_PLAYER, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BE_REGENERATED, CAN_ATTACK_DESPITE_DEFENDER, CANT_BLOCK, CANT_BLOCK_THIS, CANT_BE_BLOCKED_POWER_LE_2, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, MUST_BE_BLOCKED, PROTECTION_COLOR_OF_CHOICE, PROTECTION_DE_SES_COULEURS, PROTECTION_CHOSEN_COLOR, HEXPROOF_CHOSEN_COLOR, RE_REGLE_DE_CONSTRUCTION, estPalierDeNiveau, joinModes, selfToTilde } from "./text.js";
+import { BLOCKS_EACH_ATTACKER, CAN_BLOCK_ANY, canBlockExtra, extraBlocksOf, CANT_BE_BLOCKED_BY_COLOR_OF_CHOICE, HEXPROOF_COLOR_OF_CHOICE, ASSIGNS_NO_DAMAGE, ASSIGNS_TOUGHNESS, ASSIGNS_TOUGHNESS_IF_GREATER, ALL_MUST_BLOCK, ATTACKS_A_PLAYER, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BE_REGENERATED, CAN_ATTACK_DESPITE_DEFENDER, CANT_BLOCK, CANT_BLOCK_THIS, CANT_BE_BLOCKED_POWER_LE_2, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, MUST_BE_BLOCKED, PROTECTION_COLOR_OF_CHOICE, PROTECTION_DE_SES_COULEURS, PROTECTION_CHOSEN_COLOR, HEXPROOF_CHOSEN_COLOR, RE_REGLE_DE_CONSTRUCTION, estPalierDeNiveau, joinModes, selfToTilde, MUST_BE_BLOCKED_BY_ONE } from "./text.js";
 import { keywordReminderLines, parsePermanentAbilities, parseWard } from "./triggers.js";
 import type { CardData, CardFace } from "./types.js";
 import { ALT_KEYWORDS, ALT_KEYWORD_TITRE, printedAltKeyword } from "./statics-cout-mot-cle.js";
@@ -417,6 +417,7 @@ export const KEYWORD_HELP: Record<string, { name: string; help: string }> = {
   changeling: { name: "Changelin", help: "Cette carte a tous les types de créature." },
   [CANT_BE_BLOCKED]: { name: "Imblocable", help: "Ne peut pas être bloquée." },
   [ALL_MUST_BLOCK]: { name: "Tous doivent la bloquer", help: "Toutes les créatures qui peuvent la bloquer le font (509.1c), sauf si une restriction l'interdit." },
+  [MUST_BE_BLOCKED_BY_ONE]: { name: "Bloquée par une seule créature", help: "Si c'est possible, exactement une créature la bloque (509.1c)." },
   [MUST_BE_BLOCKED]: { name: "Doit être bloquée", help: "Au moins une créature qui peut la bloquer le fait (509.1c)." },
   [CANT_ATTACK]: { name: "Ne peut pas attaquer", help: "Ne peut pas attaquer (508.1c)." },
   [CANT_BE_REGENERATED]: { name: "Ne peut pas être régénérée", help: "Les boucliers de régénération sont ignorés (701.19)." },

@@ -412,7 +412,7 @@ export function activateAbility(
 
   // Paiement : mana d'abord (sans engager la source si elle s'engage pour le coût), puis le reste.
   const sourceData = g.cardData[card.cardId];
-  const asSpell = { typeLine: currentTypeLine(g, card), oracleText: sourceData?.faces?.[card.faceIndex]?.oracleText ?? sourceData?.oracleText ?? "", ability: true, texteCapacite: ability.text };
+  const asSpell = { typeLine: currentTypeLine(g, card), oracleText: sourceData?.faces?.[card.faceIndex]?.oracleText ?? sourceData?.oracleText ?? "", ability: true, texteCapacite: ability.text, ...(card.chosenType ? { couleurChoisie: card.chosenType } : {}) };
   // Otawara : moins cher pour chaque permanent du filtre qu'on contrôle.
   // Tezzeret : la première capacité d'un artefact que l'on active chaque tour coûte {2} de moins.
   const abilityReduction = !ability.mana && !ability.speciale ? abilityCostReduction(g, actor.id, asSpell.typeLine) : 0;
@@ -577,6 +577,7 @@ export function activateAbility(
     ...(treasureMana > 0 ? { treasureMana } : {}),
     ...(paid && Object.keys(paid.origin).length > 0 ? { originSpent: paid.origin } : {}),
   };
+  const costExiledIds: CardInstanceId[] = [];
   // Les objets donnés pour le coût, notés juste avant de bouger (608.2h).
   const coutCartes: CarteDuCout[] = [];
   const noterCout = (comment: CarteDuCout["comment"], cartes: CardInstance[]): void => {
@@ -593,6 +594,7 @@ export function activateAbility(
         moveCardTo(g, c.instanceId, "exile", "top");
         c = editCardOf(g, c);
         c.exiledWith = card.instanceId;
+        if (cost.sacrifice?.faceDown) costExiledIds.push(c.instanceId);
       } else sacrificeCost(g, c);
     }
     costParts.push(`en ${cost.sacrificeReturn ? "renvoyant en main" : cost.sacrificeExile ? "exilant" : "sacrifiant"} ${sacNames.join(" et ")}`);
@@ -628,7 +630,6 @@ export function activateAbility(
   }
   if (ability.mana && cost.exileSelf && card.zone === "hand") costParts.push("en l'exilant de sa main");
   // Les cartes défaussées ou exilées du cimetière pour le coût, qu'il s'agisse ou non d'une capacité de mana (Skirge Familiar : « Discard a card: Add {B}. »).
-  const costExiledIds: CardInstanceId[] = [];
   let resultatDuCout: number | undefined;
   const defaussesDuCout: MoveRecord[] = [];
   const payerCartes = (): void => {

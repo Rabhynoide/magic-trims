@@ -3,7 +3,7 @@ import { opponentsOf } from "./reducer-degats.js";
 import { poserHote } from "./hote-evenement.js";
 import { performRestart } from "./reducer-restart.js";
 import { editCardOf } from "./etat-copie.js";
-import { BLOCKS_EACH_ATTACKER, ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, mustBeBlockedBySubtype } from "./text.js";
+import { BLOCKS_EACH_ATTACKER, ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, MUST_BE_BLOCKED_BY_ONE, mustBeBlockedBySubtype } from "./text.js";
 import { nextRandom } from "./rng.js";
 import { auraTarget, thresholdValue, isLegalTarget, matchesPermanent, targetSetError, legaliteDesCibles, expandTargetSpecs, fixerNombresDeCibles, specAt, rangCible, rangerCibles, rangsValides, remplacerCible, ciblesParRang, spellEffectsOf, flattenModes, type SpellEffects, type Target, type TargetSpec } from "./effects.js";
 import { sagaChapters } from "./triggers-acces.js";
@@ -502,11 +502,14 @@ interface BlockRequirement {
   attackerId?: CardInstanceId;
   /** Ace's Baseball Bat : « must be blocked by a Dalek if able » : au moins un bloqueur de ce type de créature. */
   bySubtype?: string;
+  /** Nacatl War-Pride : respectée avec exactement un bloqueur. */
+  exactlyOne?: true;
 }
 
 
 /** La déclaration respecte-t-elle cette exigence ? */
 export function requirementObeyed(g: GameState, combat: Pick<CombatState, "blockers">, r: BlockRequirement): boolean {
+  if (r.exactlyOne) return blockersOf(combat, r.attackerId!).length === 1;
   if (r.bySubtype) return blockersOf(combat, r.attackerId!).some((b) => !!g.cards[b] && hasCreatureType(g, g.cards[b]!, r.bySubtype!));
   if (r.blockerId && r.attackerId) return blockedBy(combat, r.blockerId).includes(r.attackerId);
   if (r.blockerId) return blockedBy(combat, r.blockerId).length > 0;
@@ -530,7 +533,7 @@ function blockRequirementsIn(g: GameState, playerId: PlayerId): BlockRequirement
   if (!combat) return [];
   const out: BlockRequirement[] = [];
   const add = (r: BlockRequirement) => {
-    if (!out.some((o) => o.blockerId === r.blockerId && o.attackerId === r.attackerId && o.bySubtype === r.bySubtype)) out.push(r);
+    if (!out.some((o) => o.blockerId === r.blockerId && o.attackerId === r.attackerId && o.bySubtype === r.bySubtype && o.exactlyOne === r.exactlyOne)) out.push(r);
   };
   const candidates = g.players[playerId]!.zones.battlefield.map((id) => g.cards[id]!).filter((c) => isCreature(g, c) && !c.tapped && !cantBlock(g, c));
   const attackers = Object.entries(combat.attackers)
@@ -553,6 +556,7 @@ function blockRequirementsIn(g: GameState, playerId: PlayerId): BlockRequirement
     const able = candidates.filter((c) => !empeche(c, a));
     if (duties.has(ALL_MUST_BLOCK)) for (const c of able) add({ blockerId: c.instanceId, attackerId: a.instanceId });
     if (duties.has(MUST_BE_BLOCKED) && able.length > 0) add({ attackerId: a.instanceId });
+    if (duties.has(MUST_BE_BLOCKED_BY_ONE) && able.length > 0 && minBlockersOf(g, a) < 2) add({ attackerId: a.instanceId, exactlyOne: true });
     for (const d of duties) {
       const sub = mustBeBlockedBySubtype(d);
       if (sub && able.some((c) => hasCreatureType(g, c, sub))) add({ attackerId: a.instanceId, bySubtype: sub });
@@ -623,15 +627,16 @@ export function planBlockRequirements(g: GameState, playerId: PlayerId, requirem
     const needy = attackers.flatMap((a) => (count(a) > 0 && count(a) < minOf(a) ? Array<CardInstance>(minOf(a) - count(a)).fill(a) : []));
     if (oneOnly && needy.length > 0) return;
     const bearerObeyed = requirements.filter((r) => r.blockerId).filter((r) => (r.attackerId ? !!choice[bearers.indexOf(r.blockerId!)]?.some((a) => a.instanceId === r.attackerId) : choice[bearers.indexOf(r.blockerId!)] !== null)).length;
-    const mustBeBlocked = (a: CardInstance) => requirements.filter((r) => !r.blockerId && !r.bySubtype && r.attackerId === a.instanceId).length;
+    const mustBeBlocked = (a: CardInstance) => requirements.filter((r) => !r.blockerId && !r.bySubtype && !r.exactlyOne && r.attackerId === a.instanceId).length;
+    const oneBlocker = (a: CardInstance) => requirements.filter((r) => r.exactlyOne && r.attackerId === a.instanceId).length;
     // Ace's Baseball Bat : « must be blocked by a Dalek if able » : couverte seulement par un bloqueur de ce type.
     const bySub = (a: CardInstance) => requirements.filter((r) => r.bySubtype && r.attackerId === a.instanceId).map((r) => r.bySubtype!);
     const pickedSub = (a: CardInstance, sub: string) => picked.some((p) => p.attackerId === a.instanceId && hasCreatureType(g, g.cards[p.cardId]!, sub));
-    const covered = attackers.filter((a) => count(a) > 0).reduce((n, a) => n + mustBeBlocked(a), 0) + attackers.reduce((n, a) => n + bySub(a).filter((sub) => pickedSub(a, sub)).length, 0);
+    const covered = attackers.filter((a) => count(a) > 0).reduce((n, a) => n + mustBeBlocked(a) + (count(a) === 1 ? oneBlocker(a) : 0), 0) + attackers.reduce((n, a) => n + bySub(a).filter((sub) => pickedSub(a, sub)).length, 0);
     // Les attaquants à bloquer qui n'ont encore aucun bloqueur : un bloqueur libre (deux avec la menace) les couvre.
     type Need = { a: CardInstance; sub?: string; gain: number };
     const optional: Need[] = [
-      ...attackers.filter((a) => count(a) === 0 && mustBeBlocked(a) > 0).map((a) => ({ a, gain: mustBeBlocked(a) })),
+      ...attackers.filter((a) => count(a) === 0 && mustBeBlocked(a) + oneBlocker(a) > 0).map((a) => ({ a, gain: mustBeBlocked(a) + oneBlocker(a) })),
       ...attackers.flatMap((a) => bySub(a).filter((sub) => !pickedSub(a, sub)).map((sub) => ({ a, sub, gain: 1 }))),
     ];
     for (let mask = 0; mask < 1 << optional.length; mask++) {

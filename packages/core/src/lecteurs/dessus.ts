@@ -636,7 +636,8 @@ export function lireDessus(c: Lecture): boolean {
  */
 export function corpsDessus(text: string) {
   if (!parleDuDessus(text)) return null;
-  const nu = text.replace(/"[^"]*"/g, "");
+  // « For as long as that card remains exiled, you may cast it » (Durnan) est une permission, pas un choix à la résolution.
+  const nu = text.replace(/"[^"]*"/g, "").replace(/for as long as that card remains exiled, you may cast it\b/gi, "");
   const portes = nu.match(/\b(?:you|they|that player|the player|its controller|that [a-z]+'s controller|each (?:player|opponent)) may (?:search\b|cast (?:it|that card|the exiled card) without|look at|reveal (?:it|that|an?|any|up|the top|cards)|(?:put|return|exile) (?:it|that card|them|those|one|any number|up to|an? [^.]*?from among|an? [^.]*? this way))\b/gi) ?? [];
   if (portes.length !== (nu.match(/\bmay\b/gi) ?? []).length) return null;
   const r = parseSpellEffects(`${text.charAt(0).toUpperCase()}${text.slice(1)}`, "~", { dessus: true });

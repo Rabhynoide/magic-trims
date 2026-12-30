@@ -177,6 +177,8 @@ Faits (PR 928) : objets désignés par l'effet précédent (« dealt damage this
 - « Exiled / discarded / sacrificed this way » (moteur 244, PR 962) : Specter of Mortality, « you may exile one or more creature cards » est lu comme « any number » (zéro carte est permis, la capacité réflexe « when you do » est alors posée avec X = 0 : sans effet visible) ; Mind Maggots, Indominus Rex : seules les cartes du type demandé sont proposées (`discardChoose.onlyType`).
 - **Superior Spider-Man** (moteur 283, copies lot 1) : « When you do, exile that card » est fait tout de suite en arrivant en copie (707.9, 603.7) au lieu d'une capacité réflexe qui passe par la pile ; attendu : déclencheur réflexe, mais le résultat est le même sans réponse intermédiaire. Mockingbird : le mana dépensé est le nombre de symboles de mana payés (`manaSpentCast`), comme pour les autres comptes de mana dépensé.
 - 311 / 312 / 901 Planechase (PR 1147) : les capacités des plans (chaos compris) et des phénomènes ne sont pas jouées ; un phénomène révélé fait changer de plan aussitôt, sans sa capacité de rencontre. d, L.
+- Grothama, All-Devouring (201.5a) : la capacité donnée désigne Grothama par son identifiant d'exemplaire → un Grothama parti puis revenu avant la résolution pourrait être combattu (400.7 : c'est un nouvel objet). d, S.
+- Vulpine Harvester : « their total power » compte les Phyrexians qui attaquent encore à la résolution → attendu : ceux qui ont déclenché la capacité, dernière information connue s'ils sont partis (608.2h). d, S.
 
 ## Undead Unleashed (cartes simples)
 

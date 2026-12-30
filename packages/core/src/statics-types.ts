@@ -2,7 +2,7 @@ import { suiteImmediate } from "./statics-remplacements.js";
 import { type DamageModify, type DamagePrevent } from "./damage-modify.js";
 import { type DamageRedirectSpec } from "./damage-redirect.js";
 import { type DrawReplace, type LifeGainReplace } from "./life-draw-replace.js";
-import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED } from "./text.js";
+import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, MUST_BE_BLOCKED_BY_ONE } from "./text.js";
 import type { CopyExcept, Effect, PermanentFilter } from "./effects-types.js";
 import type { ResolutionCost } from "./effects-types-cibles.js";
 import type { FormeEnPlus } from "./forme-en-plus.js";
@@ -284,7 +284,7 @@ export type StaticAbility =
    * attack or block unless you control three or more creatures ». Sans `attack` ni `block` : une phrase sans effet
    * (« This effect reduces only the amount of colored mana you pay »).
    */
-  | { kind: "combatDuty"; duty: typeof ALL_MUST_BLOCK | typeof MUST_BE_BLOCKED | typeof BLOCKS_EACH_COMBAT | typeof ATTACKS_EACH_COMBAT }
+  | { kind: "combatDuty"; duty: typeof ALL_MUST_BLOCK | typeof MUST_BE_BLOCKED | typeof MUST_BE_BLOCKED_BY_ONE | typeof BLOCKS_EACH_COMBAT | typeof ATTACKS_EACH_COMBAT }
   /**
    * Defiler of Faith : « As an additional cost to cast white permanent spells, you may pay 2 life. Those spells cost {W} less to cast if you paid life this way.
    * This effect reduces only the amount of white mana you pay. » (601.2b, 601.2f) : coût supplémentaire facultatif de PV, réduction de mana coloré seulement.
@@ -521,6 +521,8 @@ export type StaticAbility =
       sharesTypeWithImprint?: boolean;
       /** Killian, Ink Duelist ; Esior, Wardwing Familiar : « Spells you cast that target a creature » : une des cibles du sort correspond au filtre (vu du contrôleur de la source). */
       targetsFilter?: PermanentFilter;
+      /** Jubilant Skybonder : le montant compte une fois par permanent ciblé qui passe `targetsFilter`. */
+      parCible?: true;
     }
   /**
    * Le coût du sort lui-même, appliqué en le lançant : « This spell costs {1} less to cast for each creature on the
@@ -617,6 +619,8 @@ export type StaticAbility =
   | { kind: "handGrant"; text: string; historic?: boolean; types?: string[] }
   /** Young Deathclaws : « Each creature card in your graveyard has scavenge. The scavenge cost is equal to its mana cost. » (702.97 : capacité donnée aux cartes du cimetière du contrôleur). */
   | { kind: "graveyardScavenge"; types: string[] }
+  /** Sliver Gravemother : « Each Sliver creature card in your graveyard has encore {X}, where X is its mana value. » (702.141). */
+  | { kind: "graveyardEncore"; subtype: string }
   /** Lier, Disciple of the Drowned : « Each instant and sorcery card in your graveyard has flashback. The flashback cost is equal to that card's mana cost. » ;
    *  Return the Past : « During your turn, … » (`yourTurn`). Rétrospective (702.34a) donnée aux cartes du cimetière du contrôleur (`grantedFlashbackCost`). */
   | { kind: "graveyardFlashback"; types: string[]; yourTurn?: boolean }
@@ -946,7 +950,8 @@ export type StaticAbility =
   | { kind: "exileInsteadOfGraveyard" }
   /** 614.1a / 614.6 « would die / would be put into a graveyard … instead » (Possessed Skaab, Vren, Rest in Peace, Darksteel Colossus, Kumano) : `graveyard-replace`. */
   | { kind: "graveyardReplace"; rep: GraveyardReplace }
-  | { kind: "noLegendRule"; /** Mirror Gallery : « The "legend rule" doesn't apply » (à aucun joueur). */ tous?: true; tokensOnly: boolean; creaturesOnly?: boolean }
+  | { kind: "noteExiledMv" }
+  | { kind: "noLegendRule"; /** Sliver Gravemother : « … doesn't apply to Slivers you control » (type de créature). */ subtype?: string; /** Mirror Gallery : « The "legend rule" doesn't apply » (à aucun joueur). */ tous?: true; tokensOnly: boolean; creaturesOnly?: boolean }
   /** The Master, Multiplied : « Triggered abilities you control can't cause you to sacrifice or exile creature tokens you control. » */
   | { kind: "triggersSpareTokens" }
   /**
@@ -1269,6 +1274,8 @@ export type CountSpec =
   /** Dragon Man : « the greatest mana value among noncreature permanents you control and noncreature cards in your graveyard ». */
   | { kind: "greatestManaValue"; permanents: PermFilter; /** Absent : seuls les permanents comptent (Sunderflock : « the greatest mana value among Elementals you control »). */ graveyardNotTypes?: string[] }
   /** Délire : « N or more card types among cards in your graveyard » : le nombre de types de cartes différents dans votre cimetière (205.2a). */
+  /** Bell Borca : « the greatest number noted for it this turn » (valeur de mana des cartes exilées pendant qu'il est sur le champ de bataille). */
+  | { kind: "notedExileMv" }
   | { kind: "graveyardTypes"; /** Pyrogoyf, Tarmogoyf : « among cards in all graveyards ». */ all?: boolean; /** Nighthawk Scavenger : « among cards in your opponents' graveyards ». */ opponents?: boolean }
   /** Nighthawk Scavenger : « 1 plus the number of … » (constante d'une somme). */
   | { kind: "fixed"; n: number }

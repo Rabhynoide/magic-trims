@@ -4,7 +4,7 @@ import { parseDamageModify, parseDamagePrevent } from "./damage-modify.js";
 import { parseDamageRedirect } from "./damage-redirect.js";
 import { parseDrawReplace, parseLifeGainReplace } from "./life-draw-replace.js";
 import { marquerLeDonneur } from "./donneur.js";
-import { COND_EXTRA, blockMoreKeyword, capaciteNommantLEquipement, extraBlocksOf, ASSIGNS_TOUGHNESS, ASSIGNS_TOUGHNESS_IF_GREATER, CAN_ATTACK_DESPITE_DEFENDER, ALL_MUST_BLOCK, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, expandKeywordReminders, keywordList, NUMBER_WORDS, oracleLines, selfToTilde, stripAbilityWord } from "./text.js";
+import { COND_EXTRA, blockMoreKeyword, capaciteNommantLEquipement, extraBlocksOf, ASSIGNS_TOUGHNESS, ASSIGNS_TOUGHNESS_IF_GREATER, CAN_ATTACK_DESPITE_DEFENDER, ALL_MUST_BLOCK, MUST_BE_BLOCKED_BY_ONE, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, expandKeywordReminders, keywordList, NUMBER_WORDS, oracleLines, selfToTilde, stripAbilityWord } from "./text.js";
 import { CANT_ATTACK_YOU_ANY, type CountSpec, type PermFilter, type StaticAbility, type StaticCondition, filterHooks, parseCopyExceptHook, parseGraveyardReplace, parsePermanentFilter } from "./statics-types.js";
 import { parseStaticCondition } from "./statics-conditions.js";
 import { COLOR_WORDS, NOT_SUBTYPES, PERMANENT_TYPES, capitalize, grant, parseAnthem, parseBlockerMatch, parseCount, parseFlashClasses, parsePermanentGroup, parsePermanentSubject, parseSpellClass, parseSujetsCombat, parseXValue, quotedGrants, singularSubtype } from "./statics-filtres.js";
@@ -455,6 +455,12 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   // Mot de capacité sans effet de jeu (Khârn : « Berzerker — ~ attacks … », « The Betrayer — If damage … ») ; « Revolt — » reste (Narnam Renegade).
   let l = line.replace(/^metalcraft — /i, "").replace(/^(?!Revolt\b)[A-Z][a-z]+(?: [A-Za-z]+)* — (?=If\b|~ |As long as\b)/, "").replace(/\.$/, "").replace(/\. this effect reduces only the amount of colored mana you pay$/i, "").trim();
   let m: RegExpExecArray | null;
+  // Jubilant Skybonder : « Creatures you control with flying have "Spells your opponents cast that target this creature cost {2} more to cast." » :
+  // chaque créature du groupe a la capacité, donc le surcoût se paie pour chacune d'elles qui est ciblée (113.2c).
+  if ((m = /^(.+? you control(?: with [a-z ]+)?) have "spells your opponents cast that target (?:this creature|~) cost \{(\d+)\} more to cast\.?"$/i.exec(l))) {
+    const filtre = parsePermanentFilter(m[1]!);
+    if (filtre) return { kind: "costReduction", amount: -parseInt(m[2]!, 10), colors: [], types: [], notTypes: [], everyone: true, opponents: true, targetsFilter: filtre, parCible: true };
+  }
   // Valentin, Dean of the Vein : « … would die, exile it instead. When you do, … » : le remplacement (la capacité réflexe est lue par `parsePermanentAbilities`).
   {
     const refl = /^(if .+? would die, exile it instead)\. When you do, /i.exec(l);
@@ -1373,6 +1379,9 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   // Susan Foreman : « If you would planeswalk, instead look at the top two cards of your planar deck, put one on the bottom of your planar deck and the other on top, then planeswalk. »
   if ((m = /^if you would planeswalk, instead look at the top (two|three) cards of your planar deck, put one on the bottom of your planar deck and the other on top, then planeswalk$/i.exec(l)) && m[1]!.toLowerCase() === "two") return { kind: "planeswalkLook", count: 2 };
   // Sakashima (permanents), Cadric (tokens), Council of Reeds (creatures).
+  // Sliver Gravemother : « The "legend rule" doesn't apply to Slivers you control. »
+  if ((m = /^[Tt]he "legend rule" doesn't apply to ([A-Z][a-z]+)s you control$/.exec(l)) && !/^(?:Permanent|Token|Creature)$/.test(m[1]!)) return { kind: "noLegendRule", tokensOnly: false, subtype: m[1]! };
+  if ((m = /^each ([A-Z][a-z]+) creature card in your graveyard has encore \{X\}, where X is its mana value$/i.exec(l))) return { kind: "graveyardEncore", subtype: m[1]! };
   if ((m = /^the "legend rule" doesn't apply to (permanents|tokens|creatures|creature tokens) you control$/i.exec(l))) {
     const what = m[1]!.toLowerCase();
     return { kind: "noLegendRule", tokensOnly: what.endsWith("tokens"), ...(what.startsWith("creature") ? { creaturesOnly: true } : {}) };
@@ -1739,6 +1748,8 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     if (count) return { kind: "ptEquals", count };
   }
   // Sharpshooter Elf : « ~'s power is equal to the number of creatures you control » ; Treefolk Seedlings : « ~'s toughness is equal to … » (604.3, 7a).
+  if (/^~'s power is equal to the greatest number noted for it this turn$/i.test(l)) return { kind: "ptEquals", only: "power", count: { kind: "notedExileMv" } };
+  if (/^note the mana value of each card as it's put into exile$/i.test(l)) return { kind: "noteExiledMv" };
   if ((m = /^~'s (power|toughness) is equal to (the number of .+)$/i.exec(l))) {
     const count = parseXValue(m[2]!);
     if (count) return { kind: "ptEquals", count, only: m[1]!.toLowerCase() as "power" | "toughness" };
@@ -2190,6 +2201,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if (/^(?:equipped|enchanted) creature blocks each combat if able$/i.test(l)) return { kind: "attached", keywords: [BLOCKS_EACH_COMBAT], power: 0, toughness: 0 };
   if (/^all creatures able to block ~ do so$/i.test(l)) return { kind: "combatDuty", duty: ALL_MUST_BLOCK };
   if (/^~ must be blocked (?:each combat )?if able$/i.test(l)) return { kind: "combatDuty", duty: MUST_BE_BLOCKED };
+  if (/^~ must be blocked by exactly one creature if able$/i.test(l)) return { kind: "combatDuty", duty: MUST_BE_BLOCKED_BY_ONE };
   if (/^~ blocks each combat if able$/i.test(l)) return { kind: "combatDuty", duty: BLOCKS_EACH_COMBAT };
   if (/^~ attacks each combat if able$/i.test(l)) return { kind: "combatDuty", duty: ATTACKS_EACH_COMBAT };
   if (/^~ attacks or blocks each combat if able$/i.test(l)) return { kind: "attacksOrBlocks" };

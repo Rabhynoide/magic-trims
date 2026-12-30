@@ -25,7 +25,7 @@ export type TriggerEvent =
   /** Une carte est défaussée de la main de `playerId` (701.9) : Liliana's Caress, Necropotence. `cardId` : la carte, maintenant au cimetière. */
   | { type: "discarded"; playerId: PlayerId; cardId: CardInstanceId; /** Le contrôleur du sort ou de la capacité qui a causé la défausse (absent si c'est un coût ou la taille de main). */ cause?: PlayerId; /** « for the first time each turn » : les sortes de cartes déjà défaussées ce tour par ce joueur, avant cette action. */ dejaVu?: string[] }
   /** Un fait simple d'un joueur ou d'une carte (`triggers-evenements.ts`). `autreId` : le Véhicule piloté ; `lanceur` : qui avait lancé le sort contrecarré. */
-  | { type: "action"; action: import("./triggers-evenements.js").ActionSimple; playerId: PlayerId; cardId?: CardInstanceId; autreId?: CardInstanceId; amount?: number; premier?: boolean; lanceur?: PlayerId }
+  | { type: "action"; action: import("./triggers-evenements.js").ActionSimple; playerId: PlayerId; cardId?: CardInstanceId; autreId?: CardInstanceId; amount?: number; premier?: boolean; lanceur?: PlayerId; /** « a spell or ability causes its controller to shuffle » : le contrôleur du sort ou de la capacité qui a mélangé. */ cause?: PlayerId }
   /** Une Aura devient attachée au permanent `hostId` (303.4, 701.3). */
   | { type: "attache"; cardId: CardInstanceId; hostId: CardInstanceId; controllerId: PlayerId }
   /** Recyclage (702.29) : `playerId` a recyclé `cardId` (déjà au cimetière) ; `x` : le X payé dans le coût de recyclage (Shark Typhoon). */

@@ -332,11 +332,11 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
     }
     case "playExiledThisTurn": {
       const names: string[] = [];
-      for (const id of effect.cartes ?? state.exiledThisWay) {
+      for (const id of effect.cartes ?? (effect.costExiled ? ability?.costExiledIds ?? [] : state.exiledThisWay)) {
         const c = g.cards[id];
         if (!c || c.zone !== "exile") continue;
         if (effect.onlyTypes && !effect.onlyTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(g.cardData[c.cardId]?.faces?.[0]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? ""))) continue;
-        c.castPermission = { free: !!effect.free, turn: g.turn.number, reason: sourceName, caster: caster.id, ...(effect.castOnly ? {} : { lands: true }), ...(effect.anyColor ? { anyColor: true } : {}), ...(effect.anyType ? { anyType: true } : {}), ...(effect.exileInstead ? { exileInstead: true } : {}), ...(effect.duration === "untilEndOfYourNextTurn" ? { untilNextTurnEnd: true } : {}), ...(effect.duration === "untilYourNextEndStep" ? { untilNextEndStep: true } : {}) };
+        editCardOf(g, c).castPermission = { free: !!effect.free, turn: g.turn.number, reason: sourceName, caster: caster.id, ...(effect.castOnly ? {} : { lands: true }), ...(effect.anyColor ? { anyColor: true } : {}), ...(effect.anyType ? { anyType: true } : {}), ...(effect.exileInstead ? { exileInstead: true } : {}), ...(effect.duration === "untilEndOfYourNextTurn" ? { untilNextTurnEnd: true } : {}), ...(effect.duration === "untilYourNextEndStep" ? { untilNextEndStep: true } : {}) };
         names.push(cardName(g, c));
       }
       if (names.length > 0) log(g, null, `${caster.name} peut ${effect.castOnly ? "lancer" : "jouer"} ${effect.duration === "untilEndOfYourNextTurn" ? "jusqu'à la fin de son prochain tour" : effect.duration === "untilYourNextEndStep" ? "jusqu'à sa prochaine étape de fin" : "ce tour"} : ${names.join(", ")} (${sourceName}).`);
@@ -386,7 +386,7 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
         if (effect.landsOnly && !isLand) continue;
         if (effect.onlyTypes && !effect.onlyTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(faceTypeLine(g, c, 0)))) continue;
         if (effect.notTypes?.some((t) => new RegExp(`\\b${t}\\b`, "i").test(faceTypeLine(g, c, 0)))) continue;
-        c.castPermission = { free: !effect.landsOnly && !effect.paid, turn: g.turn.number, ...(effect.thisTurn ? {} : { lasting: true }), reason: sourceName, caster: caster.id, ...(effect.lands ? { lands: true } : {}), ...(effect.anyType ? { anyType: true } : {}), ...(effect.anyColor ? { anyColor: true } : {}), ...(by ? { untilNextExileBy: by } : {}) };
+        c.castPermission = { free: !effect.landsOnly && !effect.paid, turn: g.turn.number, ...(effect.thisTurn ? {} : { lasting: true }), reason: sourceName, caster: caster.id, ...(effect.lands ? { lands: true } : {}), ...(effect.anyType ? { anyType: true } : {}), ...(effect.anyColor ? { anyColor: true } : {}), ...(by ? { untilNextExileBy: by } : {}), ...(effect.undaunted ? { undaunted: true } : {}) };
       }
       log(g, null, `${caster.name} peut jouer ${effect.landsOnly ? "les terrains" : effect.lands ? "les terrains et lancer les sorts" : "lancer les sorts"} parmi les cartes exilées ainsi${effect.landsOnly || effect.paid ? "" : ", sans payer leur coût"} (${effect.thisTurn ? "ce tour-ci" : "tant qu'elles restent exilées"}).`);
       break;

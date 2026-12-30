@@ -36,7 +36,9 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         const before = p.drawsThisTurn?.turn === g.turn.number ? p.drawsThisTurn.count : 0;
         drawCards(g, p, n);
         // Cut a Deal : « for each opponent who drew a card this way ».
-        if ((p.drawsThisTurn?.turn === g.turn.number ? p.drawsThisTurn.count : 0) > before) (state.drewThisWay ??= []).push(p.id);
+        const apres = p.drawsThisTurn?.turn === g.turn.number ? p.drawsThisTurn.count : 0;
+        if (apres > before) (state.drewThisWay ??= []).push(p.id);
+        state.cartesPiochees = (state.cartesPiochees ?? 0) + Math.max(0, apres - before);
       }
       break;
     case "drawUpTo":

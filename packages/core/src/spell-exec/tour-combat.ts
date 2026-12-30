@@ -332,6 +332,11 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
       break;
     }
     case "reflexive": {
+      if (effect.parCartePiochee) {
+        const { parCartePiochee: _p, ...une } = effect;
+        for (let i = 0; i < (state.cartesPiochees ?? 0); i++) applySpellEffects(g, source, [une], [], []);
+        break;
+      }
       if (effect.afterCost && !state.paid) break;
       // « If you do, … » sans « when » : la suite fait partie de la même résolution.
       if (effect.inline) {

@@ -136,6 +136,9 @@ export function applyManaEffect(c: EffectContext, effect: Effect): boolean {
       // « Add mana of the chosen color », « of any of this creature's colors » : les couleurs permises se lisent sur la source (607.2d).
       if (effect.couleurs || effect.regle || effect.persistCombat || effect.fois) {
         const allowed = effect.couleurs ? couleursDe(c, effect.couleurs) : (effect.allowed as ManaType[]);
+        // « … monocolored spells of that color » : la règle prend la couleur choisie par la source.
+        const regle = effect.regle && allowed.length === 1 ? { ...effect.regle, ...(effect.regle.sorts ? { sorts: effect.regle.sorts.map((x) => (x.couleur === "chosen" ? { ...x, couleur: allowed[0]! } : x)) } : {}) } : effect.regle;
+        const garde = { ...effect, ...(regle ? { regle } : {}) };
         if (n === 0 || allowed.length === 0) break;
         if (effect.fois) {
           // Open the Omenpaths : « two mana of any one color and two mana of any other color ».
@@ -144,9 +147,9 @@ export function applyManaEffect(c: EffectContext, effect: Effect): boolean {
             const reste = allowed.filter((m) => !prises.includes(m));
             prises.push(askReplacementChoice(recipient.id, `${sourceName} : ${n} mana de quelle couleur ?`, reste.map((m) => ({ id: m, label: formatMana(Array(n).fill(m)) })), reste[0]!) as ManaType);
           }
-          ajouterFixe(c, recipient, prises.flatMap((m) => Array<ManaType>(n).fill(m)), effect);
-        } else if (allowed.length === 1) ajouterFixe(c, recipient, Array(n).fill(allowed[0]!), effect);
-        else demanderMana(c, recipient, n, { allowed, ...(effect.sameColor ? { sameColor: true } : {}), ...(effect.distinct ? { distinct: true } : {}) }, effect);
+          ajouterFixe(c, recipient, prises.flatMap((m) => Array<ManaType>(n).fill(m)), garde);
+        } else if (allowed.length === 1) ajouterFixe(c, recipient, Array(n).fill(allowed[0]!), garde);
+        else demanderMana(c, recipient, n, { allowed, ...(effect.sameColor ? { sameColor: true } : {}), ...(effect.distinct ? { distinct: true } : {}) }, garde);
         break;
       }
       if (n > 0) g.pendingMana = { playerId: recipient.id, count: n, allowed: effect.allowed as ManaType[], sourceName, ...(effect.sameColor ? { sameColor: true } : {}), ...(effect.persist ? { persist: true } : {}), ...(effect.distinct ? { distinct: true } : {}), ...(effect.restrict ? { restrict: effect.restrict } : {}), ...(effect.restrictMinMv !== undefined ? { restrictMinMv: effect.restrictMinMv } : {}) };

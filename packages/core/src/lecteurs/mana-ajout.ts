@@ -101,7 +101,7 @@ export function lireManaAjout(c: Lecture): boolean {
     return true;
   }
   // Crypt Rats, Consume Spirit : la phrase est appliquée au paiement (`coutAPayer`, reducer-pile.ts).
-  if (/^spend only (?:white|blue|black|red|green) mana on X$/i.test(s)) return true;
+  if (/^spend only (?:white|blue|black|red|green) mana on X$/i.test(s) || /^spend only mana of the chosen color to activate this ability$/i.test(s)) return true;
   if ((m = /^until end of (turn|combat), (?:you|they) don't lose this mana as steps(?: and phases)? end$/i.exec(s))) {
     const cibles = derniers(result.effects);
     if (cibles.length === 0) return false;
