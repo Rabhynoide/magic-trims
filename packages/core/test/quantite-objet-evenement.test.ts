@@ -32,8 +32,7 @@ describe("Quantité d'un objet de l'événement ou désigné : lecture", () => {
   for (const [nom, texte] of Object.entries(TEXTES)) {
     it(`${nom} : toutes les phrases sont lues`, () => {
       const niveau = cardSupport({ name: nom, typeLine: typeLine(nom), oracleText: texte } as never).level;
-      // Mutiny (« that player controls ») reste à lire : seule la morsure d'un adversaire est vérifiée plus bas.
-      expect(niveau).toBe(nom === "Mutiny" ? "manual" : "full");
+      expect(niveau).toBe("full");
     });
   }
 

@@ -57,3 +57,9 @@ Statut : **R** respectée · **P** partielle · **A** absente. Voir l'index `doc
 | 608.2c « … instead » d'un sort (Galvanic Blast, Groundswell) : une seule des deux phrases a lieu ; « you may … instead » refusé : la première (Sweep Away) | R | `lireConditionnel` (`lecteurs/ephemeres-et-rituels.ts`) | | |
 | 601.2f « costs … less if it targets a blue spell / a tapped or attacking creature / a card » (Mystical Dispute, Uncharted Voyage) | R | condition statique `targets` (`etat`) | | |
 | 401.4, 608.2d « its owner puts it into their library second from the top or on the bottom » : choix du propriétaire | R | effet `groupToLibraryChoice` (`deuxieme`) | | |
+| 115.1, 608.2d un objet choisi à la résolution n'est pas visé (Imperial Edict, Settle the Score, Scrounge) : le joueur désigné choisit, la suite le lit comme une cible | R | `choisirEnCible`, `RANG_CHOISI` (`lecteurs/sorts-suite.ts`) | | |
+| 608.2e, 101.4 « Tempting offer », « choose friend or foe », Eureka : réponses dans l'ordre du tour, choix de chaque joueur posés à lui | P | `offreTentante`, `amisEtEnnemis`, `poserTourATour` (`spell-exec/sorts-suite.ts`) | les actions des joueurs se suivent au lieu d'être simultanées | #231 |
+| 601.2b « if you control … as you cast this spell » (Flame of Anor, See Double : nombre de modes ; Steer Clear : effet) : vérifié en lançant le sort | R | `modes.maxSi`, `condLancement` | | |
+| 702.183 « Tiered », 702.47 « Splice onto instant or sorcery » | R | modes à coût (`effects.ts`), `raccordPossible` (`raccord.ts`) | | |
+| 611.2c règle d'un sort pour ce tour (Angel's Grace 104.3b, Gilded Light 702.18, Due Respect) | R | `regleDeCeTour`, `controls`, `cantLoseGame`, `entersTappedByOthers` lisent aussi la zone de commandement | | |
+| 903.11 cartes de l'extérieur de la partie (Burning Wish) | P | `horsPartie` : l'effet ne trouve rien | l'appli n'a pas de cartes hors du deck | #231 |

@@ -329,7 +329,9 @@ export function entersTappedByOthers(g: GameState, card: CardInstance): boolean 
   const sources = battlefield(g);
   // Orb of Dreams : « Permanents enter tapped » s'applique aussi à elle-même (614.12), même si elle n'est pas encore sur le champ de bataille.
   if (!sources.some((o) => o.instanceId === card.instanceId)) sources.push(card);
-  return sources.some((other) => staticsOfKind(g, other, "othersEnterTapped").some((s) => s.kind === "othersEnterTapped" && s.filters.some((f) => matchesFilter(g, card, f, other))));
+  // Due Respect : la règle d'un sort pour ce tour.
+  sources.push(...emblems(g));
+  return sources.some((other) => staticsOfOrEmblem(g, other).some((s) => s.kind === "othersEnterTapped" && s.filters.some((f) => matchesFilter(g, card, f, other))));
 }
 
 

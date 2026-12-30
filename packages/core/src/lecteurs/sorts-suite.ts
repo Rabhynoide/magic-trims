@@ -121,13 +121,13 @@ const complet = (lu: SpellEffects): boolean => lu.unknown.length === 0 && !lu.mo
 
 /** Une phrase sans pronom, lue par les lecteurs du corps des déclencheurs (« When ~ enters, … ») : ni événement ni source. */
 export function parDeclencheur(phrase: string): Repris | null {
-  if (enDeclencheur || /~|"|\b(?:it|its|that|those|they|them|their|this|another|other)\b/i.test(phrase.replace(/\btheir (?:choice|hand|library|graveyard|owners?'?s?)\b|\bits (?:owner|controller)'s\b/gi, "")) || /^(?:if|when|whenever|at|then|otherwise)\b/i.test(phrase)) return null;
+  if (enDeclencheur || /~|"|\b(?:he|she|him|her|his|hers|it|its|that|those|they|them|their|this|another|other)\b/i.test(phrase.replace(/\btheir (?:choice|hand|library|graveyard|owners?'?s?)\b|\bits (?:owner|controller)'s\b/gi, "")) || /^(?:if|when|whenever|at|then|otherwise)\b/i.test(phrase)) return null;
   enDeclencheur = true;
   try {
     const lu = parsePermanentAbilities(`When this creature enters, ${phrase.charAt(0).toLowerCase()}${point(phrase.slice(1))}`, "Aucune Carte", "Creature — Goblin");
     const t = lu.triggers.length === 1 && lu.unknown.length === 0 ? lu.triggers[0]! : null;
     const effets = t?.effects;
-    if (!t || t.optional || !effets || !complet(effets) || /"(?:self|source|toSelf)"|"event|Event|counterSelf|eventAmount/.test(JSON.stringify(effets))) return null;
+    if (!t || t.optional || !effets || !complet(effets) || /"(?:self|source|toSelf)"|"event|Event|[a-z]Self"|counterSelf|eventAmount/.test(JSON.stringify(effets))) return null;
     // La lecture d'une capacité est gardée en cache : rendue en copie, ses effets reçoivent ensuite une condition.
     return structuredClone({ targets: effets.targets, effects: effets.effects });
   } finally {

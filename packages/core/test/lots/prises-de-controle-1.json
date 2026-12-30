@@ -1,7 +1,7 @@
 {
  "lot": "prises-de-controle-1",
  "titre": "Prises de contrôle, lot 1",
- "moteur": 268,
+ "moteur": 328,
  "cartes": [
   {
    "carte": {
@@ -1838,22 +1838,12 @@
      "targets": [],
      "effects": [
       {
-       "type": "grantAll",
-       "filter": {
-        "types": [
-         "creature"
-        ],
-        "notTypes": [],
-        "controller": "you",
-        "subtype": "Outlaw"
-       },
-       "keywords": [],
-       "power": 1,
-       "toughness": 0
-      },
-      {
        "type": "devientEnPlus",
        "forme": {
+        "bonus": {
+         "power": 1,
+         "toughness": 0
+        },
         "abilities": [
          "{T}: this permanent deals damage equal to its power to target creature."
         ]
@@ -1864,7 +1854,13 @@
         ],
         "notTypes": [],
         "controller": "you",
-        "subtype": "Outlaw"
+        "anySubtype": [
+         "Assassin",
+         "Mercenary",
+         "Pirate",
+         "Rogue",
+         "Warlock"
+        ]
        }
       }
      ],
