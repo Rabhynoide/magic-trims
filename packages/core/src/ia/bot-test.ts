@@ -5,6 +5,7 @@
  * exercés par les benchmarks. Ce n'est pas un bot pour jouer : il ne sert qu'à faire passer les cartes dans le moteur.
  * Le bot simple et les autres bots ne sont pas touchés (le coût n'existe qu'avec `--ia test`).
  */
+import { declarationAttendue } from "../declaration.js";
 import type { GameAction } from "../actions.js";
 import { chooseBotAction, holdsManaForAttackTax } from "../bot.js";
 import { isActivePlayer } from "../modes.js";
@@ -90,6 +91,8 @@ export function coupNuisible(g: GameState, botId: PlayerId, a: GameAction, aleat
 export function chooseTestAction(g: GameState, botId: PlayerId): GameAction | null {
   const base = chooseBotAction(g, botId);
   if (g.priority) return base?.type === "passPriority" ? (reponse(g, botId) ?? base) : base;
+  // 508.1, 509.1 : rien d'autre à jouer avant la déclaration attendue.
+  if (declarationAttendue(g)) return base;
   // Pendant un combat (attaquants déclarés, étape des attaquants ou des blockers), à son tour comme à celui d'un autre :
   // les éphémères de combat (« cast this spell only during combat », « attacking creature ») n'ont pas d'autre moment.
   const enCombat = (g.turn.step === "declareAttackers" || g.turn.step === "declareBlockers") && !!g.combat && Object.keys(g.combat.attackers).length > 0;

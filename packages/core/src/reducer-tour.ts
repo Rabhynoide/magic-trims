@@ -201,6 +201,11 @@ export function advanceTurn(g: GameState, actor: PlayerState, request: PendingAd
       // 508.8 : quitter l'étape sans rien déclarer vaut une déclaration vide ; sans attaquant, ni bloqueurs ni blessures.
       g.combat.attackersDeclared = true;
       if (noAttack(g)) log(g, actor.id, `${g.players[g.turn.activePlayerId]!.name} n'attaque pas.`);
+      // Ce qui s'est déclenché avant cette déclaration vide va maintenant sur la pile (508.2b).
+      if (flushTriggers(g)) {
+        if (!first) log(g, actor.id, `${actor.name} passe à ${STEP_PHRASES[g.turn.step]}.`);
+        return;
+      }
     }
     if (g.turn.step === "declareBlockers" && pendingBlockers(g).length > 0) {
       if (first) throw new ActionError(`En attente des bloqueurs de ${names(declarantsAttendus(g))}.`);

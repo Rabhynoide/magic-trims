@@ -1,3 +1,4 @@
+import { assertPeutAgir } from "./declaration.js";
 import { objetInterdit } from "./interdits-objet.js";
 import { grantedTo } from "./statics.js";
 import { editCardOf } from "./etat-copie.js";
@@ -15,7 +16,7 @@ import { discardCard, getCard, moveCardTo, getCardToEdit } from "./reducer-zones
 import { exilePermissionHolds } from "./reducer-sorts.js";
 import { assertSorceryTiming, faceTypeLine } from "./reducer-mana.js";
 import { cardName, consumeOneOf, log, plural, usePlayPermission } from "./reducer-divers.js";
-import { addRevealed, emit, samePriorityUnit } from "./reducer-instances.js";
+import { addRevealed, emit } from "./reducer-instances.js";
 import { noteManaSpentCasting, payMana, spellsCastThisTurn } from "./reducer-pile.js";
 import { manaEnPlusChoisi } from "./reducer-mots-cles-cout.js";
 import { addCounters } from "./reducer-marqueurs.js";
@@ -76,9 +77,7 @@ export const actions_jeu: { [T in "playLand" | "foretell" | "revealMiracle" | "o
     const cost = foretellCostFor(g, actor.id, g.cardData[card.cardId]);
     if (!cost) throw new ActionError("Cette carte n'a pas le présage.");
     if (!isActivePlayer(g, actor.id)) throw new ActionError("Tu ne peux présager que pendant ton tour.");
-    if (g.priority && !samePriorityUnit(g, g.priority.playerId, actor.id)) {
-      throw new ActionError(`Attends d'avoir la priorité (c'est à ${g.players[g.priority.playerId]!.name}).`);
-    }
+    assertPeutAgir(g, actor);
     payMana(g, actor, "{2}", 0, 0, card.instanceId, "présager", { typeLine: "", oracleText: "", presager: true });
     const exiled = moveCardTo(g, cardId, "exile", "top", { faceDown: true });
     exiled.castPermission = { free: false, turn: g.turn.number, foretell: cost, reason: "présage" };
@@ -131,7 +130,7 @@ export const actions_jeu: { [T in "playLand" | "foretell" | "revealMiracle" | "o
     // Action spéciale (116.2f) : au moment où l'on pourrait lancer cette carte.
     const fast = /\bInstant\b/.test(data?.typeLine ?? "") || !!data?.keywords.includes("Flash");
     if (fast) {
-      if (g.priority && !samePriorityUnit(g, g.priority.playerId, actor.id)) throw new ActionError(`Attends d'avoir la priorité (c'est à ${g.players[g.priority.playerId]!.name}).`);
+      assertPeutAgir(g, actor);
     } else assertSorceryTiming(g, actor, "suspendre cette carte");
     const name = cardName(g, card);
     payMana(g, actor, info.cost, 0, 0, card.instanceId, "suspendre", { typeLine: data?.typeLine ?? "", oracleText: data?.oracleText ?? "" });
@@ -185,7 +184,7 @@ export const actions_jeu: { [T in "playLand" | "foretell" | "revealMiracle" | "o
     const info = faceUpCost(g.cardData[card.cardId], card);
     if (!info) throw new ActionError("Cette créature ne peut pas être retournée face visible en payant un coût de morph.");
     // Action spéciale (116.2b) : quand on a la priorité, sans utiliser la pile.
-    if (g.priority && !samePriorityUnit(g, g.priority.playerId, actor.id)) throw new ActionError(`Attends d'avoir la priorité (c'est à ${g.players[g.priority.playerId]!.name}).`);
+    assertPeutAgir(g, actor);
     // Coût de morph : une carte de la main à défausser ou à révéler, des PV, du mana.
     let chosen: CardInstance | undefined;
     if (info.discard || info.reveal) {

@@ -1,3 +1,4 @@
+import { assertPeutAgir } from "./declaration.js";
 import type { CoutDonne } from "./statics-zones-de-jeu.js";
 import { spellClassMatches } from "./statics.js";
 import { RE_CHANGELIN } from "./motifs-phrases.js";
@@ -27,7 +28,7 @@ import { applyCommanderManaRiders, cardName, consumeOneOf, log, usePlayPermissio
 import { assertSorceryTiming, currentTypeLine, sorceryTimingNow } from "./reducer-mana.js";
 import { TYPE_FR } from "./reducer-effets.js";
 import { changeLife, opponentsOf } from "./reducer-degats.js";
-import { emit, samePriorityUnit } from "./reducer-instances.js";
+import { emit } from "./reducer-instances.js";
 import { offerIgnoreMostPermanents, checkChosenType, lifeLocked, erreurCibleParJoueur, payLifeCost, requiredTargets, sacrificeCost, spendEnergy, tapCard } from "./reducer-permanents.js";
 import { verifierCoutAlternatif, payerCoutAlternatif } from "./reducer-cout-alternatif.js";
 import { ALT_KEYWORD_FR, altKeywordCosts, altKeywordError, altKeywordFromGraveyard, isAltKeyword } from "./statics-cout-mot-cle.js";
@@ -164,9 +165,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       // Complot (702.170d) : pendant sa phase principale, pile vide, même pour un éphémère.
       assertSorceryTiming(g, actor, "lancer une carte complotée");
     } else if (fast || permission?.ignoreTiming || castAlt === "sneak") {
-      if (g.priority && !samePriorityUnit(g, g.priority.playerId, actor.id)) {
-        throw new ActionError(`Attends d'avoir la priorité (c'est à ${g.players[g.priority.playerId]!.name}).`);
-      }
+      assertPeutAgir(g, actor);
     } else {
       assertSorceryTiming(g, actor, "lancer ce sort");
     }

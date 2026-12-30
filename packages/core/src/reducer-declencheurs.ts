@@ -21,6 +21,7 @@ import { CIPHER_TEXT, DISGUISE_WARD, GRANTED_KEY, MADNESS_CAST, MAX_TRIGGERS_PER
 import { RADIATION_TEXT, SPEED_TEXT, designationCard, log } from "./reducer-divers.js";
 import { opponentsOf } from "./reducer-degats.js";
 import { enResolution } from "./reducer-effets.js";
+import { declarationAttendue } from "./declaration.js";
 import { modalAtStack } from "./reducer-sorts.js";
 import { assignAbilityTargets, legalModes, modesMin, targetName } from "./reducer-cibles.js";
 
@@ -517,7 +518,8 @@ export function flushTriggers(g: GameState): boolean {
     if (g.delayedTriggers.length === 0) delete g.delayedTriggers;
   }
   // 603.3 : pendant une résolution interrompue par un choix, personne ne reçoit la priorité : ce qui s'est déclenché attend sa fin.
-  if (enResolution(g)) {
+  // De même avant la déclaration attendue des attaquants ou des bloqueurs : la priorité vient après (508.2b, 509.2a).
+  if (enResolution(g) || declarationAttendue(g)) {
     if (pending.length > 0) {
       g.declencheursEnAttente = [
         ...(g.declencheursEnAttente ?? []),

@@ -24,7 +24,7 @@ import { stateFromView, type CardView, type GameView, type VisibleCardView } fro
 const CHOICE_PENDING = /^(Choisis |Cible invalide|Valeur de X|Il faut (sacrifier|engager)|Modes?\b|Escalade)/;
 
 /** Refus de timing (vitesse rituel, priorité, un terrain par tour) : la carte est à griser, pas seulement sans contour. */
-const TIMING_REFUSAL = /que pendant ton tour|que pendant une phase principale|que quand la pile est vide|peut encore répondre|^Attends d'avoir la priorité|déjà joué (un|\d+) terrains? ce tour|en dehors de ton tour|ce tour \(Conduit/;
+const TIMING_REFUSAL = /que pendant ton tour|que pendant une phase principale|que quand la pile est vide|peut encore répondre|^Attends (d'avoir la priorité|la déclaration)|^Déclare d'abord|déjà joué (un|\d+) terrains? ce tour|en dehors de ton tour|ce tour \(Conduit/;
 
 const cache = new WeakMap<GameView, Set<string>>();
 const blockedCache = new WeakMap<GameView, Set<string>>();

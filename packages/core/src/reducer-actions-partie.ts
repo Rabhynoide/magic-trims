@@ -1,3 +1,4 @@
+import { assertManaPermis } from "./declaration.js";
 import { objetInterdit } from "./interdits-objet.js";
 import { DETAINED, CANT_ACTIVATE } from "./text.js";
 import { areTeammates, playersChoosingOpeningHand } from "./modes.js";
@@ -204,6 +205,7 @@ export const actions_partie: { [T in "mulligan" | "bottomMulligan" | "keepHand" 
     if (actor.lifeForMana !== g.turn.number) throw new ActionError("Aucun effet ne te permet de payer des PV pour du mana ce tour.");
     // 119.4 : on ne peut payer des PV qu'en en ayant assez.
     if (actor.life < 1) throw new ActionError("Tu n'as pas assez de points de vie.");
+    assertManaPermis(g, actor);
     payLife(g, actor, 1);
     actor.manaPool.C += 1;
     log(g, actor.id, `${actor.name} paie 1 PV et ajoute {C}.`);
@@ -214,6 +216,7 @@ export const actions_partie: { [T in "mulligan" | "bottomMulligan" | "keepHand" 
     assertCanHandle(actor, card);
     if (card.zone !== "battlefield") throw new ActionError("Seuls les permanents produisent du mana.");
     if (card.tapped) throw new ActionError(`${cardName(g, card)} est déjà engagé.`);
+    assertManaPermis(g, actor);
     const mute = grantedTo(g, card).keywords;
     if (mute.includes(DETAINED) || mute.includes(CANT_ACTIVATE) || objetInterdit(mute, "activerEngager")) throw new ActionError(`${cardName(g, card)} ne peut pas activer de capacité.`);
     const locked = activationRestriction(g, actor.id, card);

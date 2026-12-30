@@ -404,6 +404,9 @@ test("frise du tour entre les boards : étape en cours, saut d'étape, plus de b
   // La touche 1 (bouton « OK / Passer ») avance à l'étape suivante.
   await appli.page.getByTestId("touche-1").click();
   await expect(frise.locator('[aria-current="step"]')).toHaveAttribute("title", /combat/i);
+  // Début de combat : le bouton rappelle qu'on ne pourra plus agir avant de déclarer ses attaquants (508.1, #1216).
+  await expect(appli.page.getByTestId("touche-1")).toContainText("dernier moment pour agir avant l'attaque");
+  if (process.env.CAPTURE) await appli.page.screenshot({ path: process.env.CAPTURE });
   expect(await positions()).toEqual(avant);
   expect(await placesTouches()).toEqual(placesAvant);
   expect(await coupes()).toEqual([]);

@@ -57,6 +57,8 @@ export class GameReplay {
   constructor(source: ReplaySource) {
     this.source = source;
     this.head = structuredClone(source.start);
+    // Avant le moteur 337, on pouvait agir avant de déclarer attaquants ou bloqueurs (508.1, 509.1) : ces parties se revoient telles quelles.
+    if (source.engine < 337) this.head.declarationLibre = true;
     this.keys.push(this.head);
     this.cache = { at: 0, state: this.head };
     this.turns.push(this.head.turn.number);

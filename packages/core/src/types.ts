@@ -1682,6 +1682,8 @@ export interface GameState {
    */
   /** 603.2 / 603.3 : capacités déclenchées pendant une résolution interrompue par un choix : elles vont sur la pile à la fin de celle-ci (`enResolution`). */
   declencheursEnAttente?: DeclencheurEnAttente[];
+  /** Replay d'une partie jouée avant le moteur 337 : on pouvait agir avant la déclaration des attaquants ou des bloqueurs (`declaration.ts`). */
+  declarationLibre?: true;
   pendingCast?: {
     cardId: CardInstanceId;
     playerId: PlayerId;
