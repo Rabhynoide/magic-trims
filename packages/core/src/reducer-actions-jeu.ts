@@ -17,6 +17,7 @@ import { assertSorceryTiming, faceTypeLine } from "./reducer-mana.js";
 import { cardName, consumeOneOf, log, plural, usePlayPermission } from "./reducer-divers.js";
 import { addRevealed, emit, samePriorityUnit } from "./reducer-instances.js";
 import { noteManaSpentCasting, payMana, spellsCastThisTurn } from "./reducer-pile.js";
+import { manaEnPlusChoisi } from "./reducer-mots-cles-cout.js";
 import { addCounters } from "./reducer-marqueurs.js";
 
 export const actions_jeu: { [T in "playLand" | "foretell" | "revealMiracle" | "offerAssist" | "plot" | "suspend" | "castMorph" | "turnFaceUp"]: Handler<T> } = {
@@ -154,7 +155,10 @@ export const actions_jeu: { [T in "playLand" | "foretell" | "revealMiracle" | "o
     if (actor.noMoreSpellsTurn === g.turn.number) throw new ActionError("Tu ne peux plus lancer de sort ce tour (Conduit of Worlds).");
     // Le sort face cachée est une créature sans nom ni couleur, de valeur de mana 0 ; il coûte {3}.
     const reductions = costReductions(g, actor.id, { typeLine: "Creature", colors: [], oracleText: "", faceDown: true });
-    const payment = payMana(g, actor, "{3}", 0, -(reductions.generic + applyColoredReductions("{3}", reductions.colored).generic), card.instanceId, "lancer une carte face cachée", { typeLine: "Creature", oracleText: "" }, payWith);
+    const baisse = -(reductions.generic + applyColoredReductions("{3}", reductions.colored).generic);
+    // Chorus of the Conclave : le sort face cachée est un sort de créature (708.4).
+    const enPlus = manaEnPlusChoisi(g, actor, card, { typeLine: "Creature", oracleText: "", colors: [], depuis: "hand" }, "{3}", 0, baisse, "Sort face cachée");
+    const payment = payMana(g, actor, `{${3 + enPlus}}`, 0, baisse, card.instanceId, "lancer une carte face cachée", { typeLine: "Creature", oracleText: "" }, payWith, enPlus > 0);
     noteManaSpentCasting(g, actor, payment.spent.length);
     const stormCount = spellsCastThisTurn(g);
     actor.spellsCast = { turn: g.turn.number, count: castThisTurn + 1 };
@@ -163,6 +167,7 @@ export const actions_jeu: { [T in "playLand" | "foretell" | "revealMiracle" | "o
     cast.stormCount = stormCount;
     cast.castFromHand = true;
     cast.faceDown = true;
+    if (enPlus > 0) cast.enterExtraCounters = [{ kind: "+1/+1", n: enPlus }];
     cast.revealedTo = [actor.id];
     const record: CastRecord = { cardId: cast.instanceId, typeLine: "Creature", colors: [], manaValue: 0, fromHand: true, hasX: false };
     const history = actor.castHistory?.turn === g.turn.number ? actor.castHistory.spells : [];

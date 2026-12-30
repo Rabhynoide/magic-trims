@@ -1,6 +1,6 @@
 import { parsePermanentFilterText } from "./effects.js";
 import { NUMBER_WORDS } from "./text.js";
-import { parseStaticCondition } from "./statics.js";
+import { isCreatureSubtype, parseStaticCondition } from "./statics.js";
 import { lireEvenement } from "./triggers-evenements.js";
 import { parseConditionPieces, splitDuring } from "./trigger-pieces.js";
 import type { Zone } from "./types.js";
@@ -123,7 +123,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
       on: "enters",
       self: false,
       another: !/^an?$/.test(m[1]!),
-      creature: kind === "creature" || !!subtype,
+      // Hazezon : « a Desert you control » n'est pas une créature.
+      creature: kind === "creature" || (!!subtype && isCreatureSubtype(subtype)),
       ...(kind === "land" || landType ? { land: true } : {}),
       ...(landType ? { landType } : {}),
       ...(subtype ? { subtype } : {}),

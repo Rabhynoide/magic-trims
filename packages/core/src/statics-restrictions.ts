@@ -298,6 +298,8 @@ export function selfFlashCost(g: GameState, playerId: PlayerId, card: CardInstan
 /** Le moment d'un « Cast ~ only … » ou d'un « Activate only … » (étapes, tour, « you've been attacked this step », condition). */
 export function momentTient(g: GameState, s: Extract<StaticAbility, { kind: "castWhen" }>, playerId: PlayerId, source: CardInstance): boolean {
   const mine = isActivePlayer(g, playerId);
+  // « before attackers / blockers are declared » : seulement avant ceux de la première phase de combat du tour.
+  if (s.steps?.includes("untap") && !s.steps.includes("endCombat") && (g.turn.combats ?? 0) > 1) return false;
   return (!s.steps || s.steps.includes(g.turn.step)) &&
     (s.turn === undefined || (s.turn === "you" ? mine : !mine)) &&
     (!s.attacked || Object.values(g.combat?.attackers ?? {}).includes(playerId)) &&

@@ -44,6 +44,15 @@ export function pendingBlockers(view: GameView): PlayerId[] {
   return [...attacked].filter((id) => !combat.blocksDeclared.includes(id) && !view.players[id]!.hasConceded);
 }
 
+/** Qui déclare les bloqueurs de ce défenseur : lui, ou le joueur qu'un effet désigne (Master Warcraft, Brutal Hordechief). */
+export const declarantDe = (view: GameView, defenseur: PlayerId): PlayerId => view.blocagesDelegues?.[defenseur] ?? defenseur;
+
+/** Le défenseur dont je dois déclarer les bloqueurs maintenant : moi d'abord, sinon un joueur dont je choisis les blocages. */
+export function blocageAMoi(view: GameView): PlayerId | null {
+  const siens = pendingBlockers(view).filter((d) => declarantDe(view, d) === view.viewerId);
+  return siens.includes(view.viewerId) ? view.viewerId : (siens[0] ?? null);
+}
+
 /** Même joueur, ou coéquipiers qui jouent ensemble (tours partagés). */
 export function sameSide(view: GameView, a: PlayerId, b: PlayerId): boolean {
   return a === b || (view.settings.sharedTurns && view.teams.some((t) => t.includes(a) && t.includes(b)));

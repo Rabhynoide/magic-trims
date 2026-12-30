@@ -46,7 +46,11 @@ export type EffectPart32 =
         /** Assault Suit : le joueur de l'événement prend le contrôle de la créature équipée jusqu'à la fin du tour, si tu veux ; elle se dégage alors. */
         | "preterEquipee"
         /** Tahngarth : le joueur de l'événement prend le contrôle de la source jusqu'à la fin du combat ; elle attaque un joueur ou un planeswalker qu'il attaque, au choix de son contrôleur d'avant. */
-        | "rejoindreLAttaque";
+        | "rejoindreLAttaque"
+        /** Berserker's Frenzy : tu choisis autant de créatures que tu veux ; elles bloquent ce tour si elles le peuvent (509.1c). */
+        | "obligerABloquer"
+        /** Havengul Lich : la source gagne jusqu'à la fin du tour les capacités activées de la carte de l'événement (602.1, 613.1f). */
+        | "gagnerActiveesDeLEvenement";
     }
   /** Fevered Visions : « If the player is your opponent and has four or more cards in hand, … » (le joueur de l'événement, vérifié à la résolution). */
   | { type: "siMainAdverse"; min: number; effets: Effect[] }
@@ -124,5 +128,7 @@ export type EffectPart32 =
   | { type: "lanceDeSaMainEtCopie"; target: number; sinon: number }
   /** Finale of Promise : lancer sans payer les cartes de cimetière visées, exilées ensuite ; si X vaut `siX` ou plus, `fois` copies de chacun de ces sorts. */
   | { type: "lancerViseesEtCopier"; premier: number; siX: number; fois: number }
+  /** Master Warcraft, Berserker's Frenzy, Brutal Hordechief, Odric : tu choisis les attaquants et / ou les bloqueurs, ce tour ou ce combat (508.1a, 509.1a ; `combat-choisi.ts`). */
+  | { type: "choisirLesCombats"; attaques?: true; blocages: "tous" | "adversaires"; obliges?: true; ceCombat?: true }
   /** Dragonhawk : à ta prochaine étape de fin, le texte, avec les cartes exilées ainsi. */
   | { type: "retarderAvecExilees"; texte: string };

@@ -6,7 +6,7 @@ import { editCardOf, memoEtatGele } from "./etat-copie.js";
 import { isActivePlayer, turnDriverId } from "./modes.js";
 import { emptyPool, type CostSymbol, type ManaPool, formatMana, manaRestrictionLabel, isManaType, manaOptionsDetailed, type ManaOption, type ManaRestriction, grantedManaAbility, manaTapEffect, manaTapSourceFits, type ManaTapEffect, MANA_TYPES, MANA_ORIGINS, type ManaOrigin, type ManaNeed, type ManaType, payFromPool } from "./mana.js";
 import { abilitiesAsThoughHaste, staticsOf, cardTypeLine, lostPrintedAbilities, colorsAmongPermanents, typeLineHasCreatureType, parseStaticCondition, staticConditionHolds } from "./statics.js";
-import { withLayerScope, characteristicsBeforePT, memoInScope, textBoxOf, withReadOnlyLayers } from "./layers.js";
+import { withLayerScope, characteristicsBeforePT, memoInScope, textBoxOf, withReadOnlyLayers, ligneHorsChamp } from "./layers.js";
 import { colorsOf, creatureStats, hasKeyword, isCreature } from "./combat.js";
 import { STEP_LABELS, type TurnStep } from "./turn.js";
 import { type AutoPass, type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PendingAdvance, type PlayerState, type PriorityStops } from "./types.js";
@@ -351,6 +351,7 @@ export function assertSorceryTiming(g: GameState, actor: PlayerState, what: stri
 export function faceTypeLine(g: GameState, card: CardInstance, faceIndex: number): string {
   const data = g.cardData[card.cardId];
   if (!data) return "";
+  if (faceIndex === 0 && card.zone !== "battlefield" && !card.faceDown) return ligneHorsChamp(g, card);
   return data.faces?.[faceIndex]?.typeLine ?? data.typeLine;
 }
 

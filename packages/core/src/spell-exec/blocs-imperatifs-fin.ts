@@ -3,13 +3,16 @@ import { creatureStats, isCreature } from "../combat.js";
 import { matchesPermanent } from "../effects-match.js";
 import type { Effect } from "../effects-types.js";
 import { editCardOf } from "../etat-copie.js";
+import { capacitesActiveesDeCarte } from "../layers.js";
 import { arriveAttaquant } from "../reducer-combat.js";
 import { currentTypeLine } from "../reducer-mana.js";
 import { cardName, drawCards, log, moveCardTo, opponentsOf, tapCard, untap } from "../reducer.js";
 import { applySpellEffects } from "../reducer-effets.js";
 import { giveControl } from "../reducer-pile.js";
+import { grantAbilityText, grantKeywords } from "../reducer-sorts.js";
 import { askReplacementChoice } from "../replacement.js";
 import { shuffleInPlace } from "../rng.js";
+import { BLOCKS_EACH_COMBAT } from "../text.js";
 import type { CardInstance, CardInstanceId, PlayerId } from "../types.js";
 import { typeImprime, valeurDe } from "./blocs-imperatifs.js";
 import { choisir } from "./chapitres.js";
@@ -38,6 +41,29 @@ export function applyBlocsImperatifsFinEffect(c: EffectContext, effect: Effect):
       g.rngState = shuffleInPlace(possibles, g.rngState);
       log(g, null, `${sourceName} : ${g.players[possibles[0]!]!.name} est choisi(e) au hasard.`);
       (g.forcedPlayerAttacks ??= []).push({ creatureId: soi.instanceId, defender: possibles[0]!, turn: g.turn.number });
+      return true;
+    }
+    case "choisirLesCombats": {
+      const choix = (g.choixDuCombat ?? []).filter((x) => x.turn === g.turn.number);
+      g.choixDuCombat = [...choix, { par: caster.id, turn: g.turn.number, ...(effect.ceCombat ? { combat: g.turn.combats ?? 0 } : {}), ...(effect.attaques ? { attaques: true as const } : {}), blocages: effect.blocages, ...(effect.obliges ? { obliges: true as const } : {}) }];
+      log(g, caster.id, `${caster.name} choisit ${effect.attaques ? "les attaquants et " : ""}les blocages ${effect.blocages === "tous" ? "" : "de ses adversaires "}${effect.ceCombat ? "pour ce combat" : "pour ce tour"} (${sourceName}).`);
+      return true;
+    }
+    case "gagnerActiveesDeLEvenement": {
+      const soi = enJeu(porteur);
+      const carte = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+      const data = carte && g.cardData[carte.cardId];
+      if (!soi || !data) return true;
+      const textes = capacitesActiveesDeCarte(data, g.cardData[soi.cardId]?.name ?? "~");
+      for (const texte of textes) grantAbilityText(g, soi, texte);
+      log(g, null, textes.length > 0 ? `${cardName(g, soi)} gagne les capacités activées de ${data.faces?.[0]?.name ?? data.name} jusqu'à la fin du tour.` : `${data.faces?.[0]?.name ?? data.name} n'a pas de capacité activée à donner à ${cardName(g, soi)}.`);
+      return true;
+    }
+    case "obligerABloquer": {
+      const enJeuTous = g.turnOrder.flatMap((id) => g.players[id]!.zones.battlefield).filter((id) => isCreature(g, g.cards[id]!));
+      const elues = choisir(c, caster.id, `${sourceName} : quelles créatures doivent bloquer ce tour-ci ?`, enJeuTous, enJeuTous.length, { min: 0, conseil: (id) => (g.cards[id]!.controllerId === caster.id ? 0 : 1), arret: (id) => g.cards[id]!.controllerId === caster.id });
+      for (const id of elues) grantKeywords(g, g.cards[id]!, [BLOCKS_EACH_COMBAT]);
+      if (elues.length > 0) log(g, caster.id, `${elues.map((id) => cardName(g, g.cards[id]!)).join(", ")} : bloque(nt) ce tour-ci si possible (${sourceName}).`);
       return true;
     }
     case "forcerProchainCombat": {

@@ -162,10 +162,49 @@ function stationOf(g: GameState, card: CardInstance): ReturnType<typeof stationT
   return st && { ...st, lines: oracleLines(selfToTilde(st.lines.join("\n"), face.name)) };
 }
 
-/** La ligne de type d'une carte hors du champ de bataille quand une capacité statique la change (Grist, the Hunger Tide, 113.6), sinon `undefined`. */
+/** La ligne de type d'une carte hors du champ de bataille quand une capacité statique la change (Grist, the Hunger Tide, 113.6 ; Dune Chanter), sinon `undefined`. */
 export function offBattlefieldTypeLine(g: GameState, card: CardInstance): string | undefined {
-  if (card.zone === "battlefield" || card.faceDown || !faceOfCard(g, card).offField) return undefined;
-  return stateTypeLine(printedState(g, card));
+  if (card.zone === "battlefield" || card.faceDown) return undefined;
+  if (faceOfCard(g, card).offField) return stateTypeLine(printedState(g, card));
+  const plus = typesDonnesHorsChamp(g, card);
+  return plus.length > 0 ? ajouterSousTypes(ligneImprimee(g, card, card.faceIndex), plus) : undefined;
+}
+
+const RE_CARTES_AUSSI = /aren't on the battlefield are /;
+const donneHorsChamp = new WeakMap<CardData, boolean>();
+
+/**
+ * Dune Chanter : les sous-types que les permanents de son propriétaire donnent à cette carte de terrain hors du champ de bataille. Couche 4 : une source
+ * qui perd ses capacités (couche 6) les donne quand même (613.6), d'où la lecture des statiques imprimés.
+ */
+function typesDonnesHorsChamp(g: GameState, card: CardInstance): string[] {
+  if (card.zone === "battlefield" || card.isToken || card.ability || !/\bLand\b/.test(ligneImprimee(g, card, 0))) return [];
+  const out: string[] = [];
+  for (const id of g.players[card.ownerId]?.zones.battlefield ?? []) {
+    const src = g.cards[id];
+    const data = src && g.cardData[src.cardId];
+    if (!src || !data) continue;
+    let donne = donneHorsChamp.get(data);
+    if (donne === undefined) donneHorsChamp.set(data, (donne = RE_CARTES_AUSSI.test(data.oracleText ?? "")));
+    if (!donne || src.faceDown || src.controllerId !== card.ownerId) continue;
+    for (const s of rawStaticsOf(g, src)) if (s.kind === "layered" && s.cartesDeTerrainAussi && Array.isArray(s.addSubtypes)) out.push(...s.addSubtypes);
+  }
+  return out;
+}
+
+const ligneImprimee = (g: GameState, card: CardInstance, face: number): string => {
+  const data = g.cardData[card.cardId];
+  return data?.faces?.[face]?.typeLine ?? data?.typeLine ?? "";
+};
+
+function ajouterSousTypes(ligne: string, sousTypes: string[]): string {
+  const neufs = [...new Set(sousTypes)].filter((t) => !new RegExp(`\\b${t}\\b`).test(ligne.split("—")[1] ?? ""));
+  return neufs.length === 0 ? ligne : `${ligne}${ligne.includes("—") ? "" : " —"} ${neufs.join(" ")}`;
+}
+
+/** La ligne de type d'une carte hors du champ de bataille, lue sur sa face avant (712.8a), avec les sous-types que lui donne Dune Chanter. */
+export function ligneHorsChamp(g: GameState, card: CardInstance): string {
+  return ajouterSousTypes(ligneImprimee(g, card, 0), typesDonnesHorsChamp(g, card));
 }
 
 /** Les lignes de la zone de texte imprimée de la face visible (le nom de la carte devient « ~ »). */
@@ -297,7 +336,8 @@ export function printedState(g: GameState, card: CardInstance): CardState {
   // 105.3 : la couleur d'un sort changée sur la pile (« target spell or permanent becomes red ») ; les autres couches ne valent que sur le champ de bataille.
   const teinte = card.zone === "stack" ? storedEffectsOn(g, card.instanceId).filter((e) => e.mod.kind === "setColors").at(-1) : undefined;
   if (teinte?.mod.kind === "setColors") return { supertypes: parsed.supertypes, types: parsed.types, subtypes, colors: [...teinte.mod.colors], keywords: [], abilities: [], noPrinted: false, changeling: face.changeling, power: toNumber(face.power), toughness: toNumber(face.toughness) };
-  return { supertypes: parsed.supertypes, types: parsed.types, subtypes: text.subtypes, ...(text.textBox ? { textBox: text.textBox } : {}), colors: face.devoid ? [] : [...face.colors], keywords: [], abilities: [], noPrinted: false, changeling: face.changeling, power: toNumber(face.power), toughness: toNumber(face.toughness) };
+  const donnes = typesDonnesHorsChamp(g, card);
+  return { supertypes: parsed.supertypes, types: parsed.types, subtypes: donnes.length > 0 ? [...new Set([...text.subtypes, ...donnes])] : text.subtypes, ...(text.textBox ? { textBox: text.textBox } : {}), colors: face.devoid ? [] : [...face.colors], keywords: [], abilities: [], noPrinted: false, changeling: face.changeling, power: toNumber(face.power), toughness: toNumber(face.toughness) };
 }
 
 const lower = (keywords: string[]) => keywords.map((k) => k.toLowerCase());
@@ -383,13 +423,17 @@ function capacitesActiveesDe(g: GameState, src: CardInstance, de: { zone: "cimet
   const ids = de.zone === "exileAvecElle" ? Object.values(g.cards).filter((c) => c.zone === "exile" && c.exiledWith === src.instanceId && !c.faceDown).map((c) => c.instanceId) : de.zone === "dessus" ? moi.zones.library.slice(0, 1) : de.zone === "tonCimetiere" ? moi.zones.graveyard : g.turnOrder.flatMap((p) => g.players[p]!.zones.graveyard);
   return ids.flatMap((id) => {
     const data = g.cardData[g.cards[id]!.cardId];
-    if (!data) return [];
-    // 712.8a : hors du champ de bataille, une carte à deux faces n'a que les caractéristiques de sa face avant.
-    const face = data.faces?.[0];
-    if (de.type && !new RegExp(`\\b${de.type}\\b`, "i").test(face?.typeLine ?? data.typeLine)) return [];
-    // « Equip » et « Reconfigure » ne feraient rien sur une créature (301.5c).
-    return lignesDonnees({ ...data, name: face?.name ?? data.name, oracleText: face?.oracleText ?? data.oracleText }, own).filter((l) => !/^(?:[A-Z][A-Za-z' -]+ — )?(?:When|Whenever|At)\b/.test(l) && !/^(?:Equip|Reconfigure)\b/.test(l));
+    if (!data || (de.type && !new RegExp(`\\b${de.type}\\b`, "i").test(data.faces?.[0]?.typeLine ?? data.typeLine))) return [];
+    return capacitesActiveesDeCarte(data, own);
   });
+}
+
+/** Les capacités activées de cette carte (« all activated abilities of that card »), à donner au permanent nommé `own`. */
+export function capacitesActiveesDeCarte(data: CardData, own: string): string[] {
+  // 712.8a : hors du champ de bataille, une carte à deux faces n'a que les caractéristiques de sa face avant.
+  const face = data.faces?.[0];
+  // « Equip » et « Reconfigure » ne feraient rien sur une créature (301.5c).
+  return lignesDonnees({ ...data, name: face?.name ?? data.name, oracleText: face?.oracleText ?? data.oracleText }, own).filter((l) => !/^(?:[A-Z][A-Za-z' -]+ — )?(?:When|Whenever|At)\b/.test(l) && !/^(?:Equip|Reconfigure)\b/.test(l));
 }
 
 /** Les mots-clés imprimés d'une carte hors du champ de bataille (face avant), en minuscules. */

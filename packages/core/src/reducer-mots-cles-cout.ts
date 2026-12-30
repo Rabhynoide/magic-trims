@@ -5,7 +5,8 @@
 import { creatureStats, isCreature } from "./combat.js";
 import { editCardOf, liveCard } from "./etat-copie.js";
 import { parseManaCost } from "./mana.js";
-import { currentTypeLine, manaSurelyShort } from "./reducer-mana.js";
+import type { CoutPaye } from "./mana-regle.js";
+import { currentTypeLine, manaSurelyShort, restrictionFits } from "./reducer-mana.js";
 import { addCounters, avecPoseur } from "./reducer-marqueurs.js";
 import { cardName, plural } from "./reducer-divers.js";
 import { emit } from "./reducer-instances.js";
@@ -13,7 +14,7 @@ import { tapCard } from "./reducer-permanents.js";
 import { ActionError } from "./reducer-types.js";
 import { getCard, moveCardTo } from "./reducer-zones.js";
 import { askReplacementChoice } from "./replacement.js";
-import { countersForbiddenOn } from "./statics.js";
+import { countersForbiddenOn, staticsOfKind } from "./statics.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId, PlayerState } from "./types.js";
 
 /** Le mana générique d'un coût, X compris. */
@@ -77,6 +78,32 @@ export function peutMaitriserEau(g: GameState, actor: PlayerState, cost: string)
 /** Ce joueur peut-il payer ce coût de mana pendant une résolution (Chain Lightning) ? */
 export function peutPayerMana(g: GameState, actor: PlayerState, cost: string): boolean {
   return !manaInsuffisant(g, actor, cost, 0, 0);
+}
+
+/**
+ * Chorus of the Conclave : « As an additional cost to cast creature spells, you may pay any amount of mana » (601.2b) : une question par permanent qui le
+ * permet, avant de payer. Rend le mana générique ajouté au coût, autant que de marqueurs +1/+1. `extra` : taxe, moins ce que les réductions et les
+ * permanents engagés paient déjà.
+ */
+export function manaEnPlusChoisi(g: GameState, actor: PlayerState, card: CardInstance, spell: CoutPaye, cost: string, x: number, extra: number, nom: string): number {
+  if (!/\bCreature\b/.test(spell.typeLine)) return 0;
+  const reserve = () => {
+    const pool = { ...actor.manaPool };
+    for (const r of actor.restrictedMana ?? []) if (restrictionFits(r, spell, /\{X\}/.test(cost))) pool[r.mana] += 1;
+    return pool;
+  };
+  const manque = (n: number) => manaSurelyShort(g, actor, reserve(), parseManaCost(cost), x, extra + n, card.instanceId, spell, /\{X\}/.test(cost));
+  let total = 0;
+  for (const id of actor.zones.battlefield) {
+    for (let i = staticsOfKind(g, g.cards[id]!, "manaEnPlusCreature").length; i > 0; i--) {
+      let max = 0;
+      while (max < 999 && !manque(total + max + 1)) max++;
+      if (max === 0) continue;
+      const pick = askReplacementChoice(actor.id, `${nom} : combien de mana payer en plus, pour autant de marqueurs +1/+1 (${cardName(g, g.cards[id]!)}) ?`, Array.from({ length: max + 1 }, (_, k) => ({ id: String(k), label: k === 0 ? "Rien de plus" : `{${k}} : ${plural(k, "marqueur +1/+1", "marqueurs +1/+1")}` })), "0");
+      total += Number(pick);
+    }
+  }
+  return total;
 }
 
 /** 701.68a : les créatures sur lesquelles ce joueur peut mettre des marqueurs -1/-1 en flétrissant. */

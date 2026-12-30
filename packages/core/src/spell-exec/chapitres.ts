@@ -22,7 +22,7 @@ import { attachByEffect } from "./modifications.js";
 const FIN = "fin";
 
 /** Le joueur choisit jusqu'à `max` cartes, une à la fois ; `min` : le nombre à partir duquel il peut s'arrêter. `conseil` donne la meilleure en tête. */
-export function choisir(c: EffectContext, joueur: PlayerId, question: string, ids: CardInstanceId[], max: number, options: { min?: number; secret?: boolean; conseil?: (id: CardInstanceId) => number; arret?: boolean } = {}): CardInstanceId[] {
+export function choisir(c: EffectContext, joueur: PlayerId, question: string, ids: CardInstanceId[], max: number, options: { min?: number; secret?: boolean; conseil?: (id: CardInstanceId) => number; arret?: boolean | ((suivante: CardInstanceId) => boolean) } = {}): CardInstanceId[] {
   const { g } = c;
   const min = options.min ?? max;
   const choisies: CardInstanceId[] = [];
@@ -47,7 +47,7 @@ export function choisir(c: EffectContext, joueur: PlayerId, question: string, id
       const k = g.cards[id]!;
       return k.zone === "battlefield" && k.controllerId !== joueur ? `${cardName(g, k)} (${g.players[k.controllerId]!.name})` : cardName(g, k);
     };
-    const pick = askReplacementChoice(joueur, `${question}${max > 1 && max < 100 ? ` (${choisies.length + 1}/${max})` : ""}`, [...l.map((id) => ({ id, cardId: id, label: nom(id) })), ...(libre ? [{ id: FIN, label: choisies.length === 0 ? "Aucun" : "C'est tout" }] : [])], options.arret && libre ? FIN : l[0]!, options.secret ?? false);
+    const pick = askReplacementChoice(joueur, `${question}${max > 1 && max < 100 ? ` (${choisies.length + 1}/${max})` : ""}`, [...l.map((id) => ({ id, cardId: id, label: nom(id) })), ...(libre ? [{ id: FIN, label: choisies.length === 0 ? "Aucun" : "C'est tout" }] : [])], (typeof options.arret === "function" ? options.arret(l[0]!) : options.arret) && libre ? FIN : l[0]!, options.secret ?? false);
     if (pick === FIN) break;
     choisies.push(pick);
   }

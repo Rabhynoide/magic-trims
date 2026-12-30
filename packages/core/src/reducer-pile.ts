@@ -289,6 +289,8 @@ export function payMana(
   what: string,
   spell?: CoutPaye,
   payWith?: ManaSource[],
+  /** Chorus of the Conclave : une partie du coût a été choisie après les sources ; le moteur engage ce qui manque. */
+  completer = false,
 ): Depense {
   const { cost, x, extraGeneric } = coutAPayer(g, actor, costText, xPaye, enPlus, spell);
   const xCost = /\{X\}/i.test(costText);
@@ -302,12 +304,13 @@ export function payMana(
   // Règles 601.2g-h : le joueur choisit lui-même les sources qu'il engage ; son choix n'est jamais complété
   // par le moteur (le mana en trop reste dans sa réserve jusqu'à la fin de l'étape).
   const imbrique = V.paiementImbrique;
-  const manual = imbrique !== null || (payWith !== undefined && payWith.length > 0);
+  const choisies = imbrique !== null || (payWith !== undefined && payWith.length > 0);
+  const manual = choisies && !(completer && imbrique === null);
   if (V.paymentRecorder) {
     const net = enPlus < 0 ? reduceGenericCost(costText, -enPlus) : enPlus > 0 ? `${costText}{${enPlus}}` : costText;
     V.paymentRecorder.cost = net.replace(/\{X\}/gi, `{${xPaye}}`);
   }
-  if (manual) {
+  if (choisies) {
     for (const src of payWith ?? []) {
       const card = getCard(g, src.cardId);
       if (card.zone !== "battlefield" || card.controllerId !== actor.id) throw new ActionError("Tu ne peux engager que tes propres permanents pour payer.");

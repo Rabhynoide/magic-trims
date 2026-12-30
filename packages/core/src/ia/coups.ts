@@ -16,6 +16,9 @@
  * Non énumérés (le moteur les fait lui-même ou ils ne changent pas la partie) : le choix des sources de mana
  * (paiement automatique du moteur), les capacités de mana activées à la main, l'abandon, les réglages (arrêts de priorité).
  */
+import { blocageAFaire } from "../combat-choisi.js";
+import { attaqueImposee } from "../reducer-attaque-choisie.js";
+import { requiredBlocks } from "../reducer-cibles.js";
 import { ensembleConvient, type EnsembleDeCout } from "../couts-ensembles.js";
 import type { GameAction } from "../actions.js";
 import { coutEnX } from "../activated.js";
@@ -1044,6 +1047,8 @@ function attackChoices(ctx: Ctx): void {
     }
   }
   type Attack = { cardId: CardInstanceId; defender: PlayerId; permanent?: CardInstanceId };
+  const imposee = attaqueImposee(g, g.players[playerId]!);
+  if (imposee) offer(ctx, { type: "declareAttackers", attackers: imposee });
   const options = attackers.map((a) => [null, ...defenders.map((d) => ({ cardId: a.instanceId, ...d }))] as (Attack | null)[]);
   const total = options.reduce((n, o) => n * o.length, 1);
   const combos: (Attack | null)[][] = [];
@@ -1062,8 +1067,11 @@ function attackChoices(ctx: Ctx): void {
 
 /** Blocages : chaque créature dégagée bloque un attaquant qui la menace, ou rien. Même borne que les attaques. */
 function blockChoices(ctx: Ctx): void {
-  const { g, playerId } = ctx;
+  const { g } = ctx;
   const combat = g.combat!;
+  // Master Warcraft : le défenseur dont on choisit les blocages n'est pas forcément soi.
+  const playerId = blocageAFaire(g, ctx.playerId) ?? ctx.playerId;
+  const pour = playerId !== ctx.playerId ? { pour: playerId } : {};
   const attackers = Object.keys(combat.attackers).filter((id) => g.cards[id]?.zone === "battlefield").map((id) => g.cards[id]!);
   const blockers = g.players[playerId]!.zones.battlefield
     .map((id) => g.cards[id]!)
@@ -1086,7 +1094,8 @@ function blockChoices(ctx: Ctx): void {
     options.forEach((o, i) => o.slice(1).forEach((b) => combos.push(options.map((_, j) => (j === i ? b : null)))));
     for (const a of attackers) combos.push(options.map((o) => o.find((b) => b?.[0]!.attackerId === a.instanceId) ?? null));
   }
-  for (const combo of combos) offer(ctx, { type: "declareBlockers", blocks: combo.flatMap((b) => b ?? []) });
+  for (const combo of combos) offer(ctx, { type: "declareBlockers", blocks: combo.flatMap((b) => b ?? []), ...pour });
+  if (pour.pour) offer(ctx, { type: "declareBlockers", blocks: requiredBlocks(g, playerId).blocks, ...pour });
 }
 
 /**

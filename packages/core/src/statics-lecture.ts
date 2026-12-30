@@ -1356,6 +1356,8 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if ((m = /^as an additional cost to cast (white|blue|black|red|green) permanent spells, you may pay (\d+) life\. those spells cost \{([WUBRG])\} less to cast if you paid life this way\. this effect reduces only the amount of (white|blue|black|red|green) mana you pay$/i.exec(line.replace(/\.$/, "").trim())) && COLOR_WORDS[m[1]!.toLowerCase()] === m[3]!.toUpperCase() && m[1]!.toLowerCase() === m[4]!.toLowerCase()) {
     return { kind: "optionalLifeCost", color: m[3]!.toUpperCase(), life: parseInt(m[2]!, 10) };
   }
+  // Chorus of the Conclave.
+  if (/^as an additional cost to cast creature spells, you may pay any amount of mana\. if you do, that creature enters with that many additional \+1\/\+1 counters on it$/i.test(l)) return { kind: "manaEnPlusCreature" };
   // Lurrus of the Dream-Den : « Once during each of your turns, you may cast a permanent spell with mana value 2 or less from your graveyard. »
   if ((m = /^once during each of your turns, you may cast a permanent spell with mana value (\d+) or less from your graveyard$/i.exec(l))) {
     return { kind: "playFromGraveyard", historic: false, permanentOnly: true, once: "yourTurn", exileIfLeaves: false, maxManaValue: parseInt(m[1]!, 10) };
@@ -2319,6 +2321,12 @@ function parseLayered(l: string): StaticAbility | null {
     const filters = m[1]!.split(/ and (?=nontoken )/i).map((x) => parsePermanentSubject(x));
     if (!filters.every((x): x is PermFilter => !!x)) return null;
     return { kind: "layered", filters, addSubtypes: "chosen", ...(m[2] ? {} : { remplaceTypesCreature: true }), ...(m[3] ? { sortsAussi: true } : {}) };
+  }
+  // Dune Chanter : aussi les cartes de terrain que tu possèdes hors du champ de bataille.
+  if ((m = /^lands you control and land cards you own that aren't on the battlefield are ([A-Z][a-z]+s) in addition to their other types$/i.exec(l))) {
+    const words = parseTypeWords(m[1]!);
+    const filter = parsePermanentSubject("lands you control");
+    return words && filter && words.types.length === 0 && words.subtypes.length > 0 ? { kind: "layered", filters: [filter], addSubtypes: words.subtypes, cartesDeTerrainAussi: true } : null;
   }
   // « … are Forest lands in addition to their other types », « Each land is a Swamp in addition to its other land types ».
   if ((m = /^(?!.* base power and toughness )(.+?) (?:are|is) (.+?) in addition to (?:their|its) other (?:(?:land|creature) )?types$/i.exec(l))) {

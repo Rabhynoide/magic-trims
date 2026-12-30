@@ -38,6 +38,7 @@ export const CARTES = {
   bolasCitadel: oracle("Bolas's Citadel", "Legendary Artifact", "{3}{B}{B}{B}", "You may look at the top card of your library any time.\nYou may play lands and cast spells from the top of your library. If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost.\n{T}, Sacrifice ten nonland permanents: Each opponent loses 10 life.", { manaValue: 6, colors: ["B"] }),
   arcane: oracle("Reach Through Mists", "Instant — Arcane", "{U}", "Draw a card.", { manaValue: 1, colors: ["U"] }),
   veil: oracle("Veil of Secrecy", "Instant — Arcane", "{1}{U}", "Target creature gains shroud until end of turn and can't be blocked this turn.\nSplice onto Arcane—Return a blue creature you control to its owner's hand. (As you cast an Arcane spell, you may reveal this card from your hand and pay its splice cost. If you do, add this card's effects to that spell.)", { manaValue: 2, colors: ["U"] }),
+  brutalHordechief: oracle("Brutal Hordechief", "Creature — Orc Warrior", "{3}{B}", "Whenever a creature you control attacks, defending player loses 1 life and you gain 1 life.\n{3}{R/W}{R/W}: Creatures your opponents control block this turn if able, and you choose how those creatures block.", { manaValue: 4, colors: ["B"], power: "3", toughness: "3" }),
   oiseau: oracle("Storm Crow", "Creature — Bird", "{1}{U}", "Flying", { manaValue: 2, colors: ["U"], power: "1", toughness: "2" }),
   gush: oracle("Gush", "Instant", "{4}{U}", "You may return two Islands you control to their owner's hand rather than pay this spell's mana cost.\nDraw two cards.", { manaValue: 5, colors: ["U"] }),
   karai: oracle("Karai, Future of the Foot", "Legendary Creature — Human Ninja", "{1}{W}{B}", "Sneak {2}{W}{B} (You may cast this spell for {2}{W}{B} if you also return an unblocked attacker you control to hand during the declare blockers step. She enters tapped and attacking.)\nWhenever Karai deals combat damage to a player, return target creature card from your graveyard to your hand. If her sneak cost was paid this turn, instead return that card to the battlefield.", { power: "3", toughness: "3", manaValue: 3, colors: ["W", "B"] }),
@@ -395,6 +396,24 @@ export function blocageMultiple(): Scenario {
   g = act(g, "p2", { type: "declareAttackers", attackers: [a, b].map((cardId) => ({ cardId, defender: "p1" })) });
   g = act(g, "p2", { type: "nextStep", to: "declareBlockers" });
   return { game: g, ids: { garde, a, b } };
+}
+
+/** Alice attaque Bruno après avoir activé Brutal Hordechief : elle choisit les blocages de Bruno à sa place. */
+export function blocageDUnAutre(): Scenario {
+  let g = base(2);
+  let chef: string, ours: string, garde: string;
+  ({ g, id: chef } = enJeu(g, "p1", CARTES.brutalHordechief));
+  ({ g, id: ours } = enJeu(g, "p1", CARTES.ours));
+  ({ g, id: garde } = enJeu(g, "p2", CARTES.oiseau));
+  g = mana(g, "p1", "RRRRR");
+  g = act(g, "p1", { type: "activateAbility", cardId: chef, index: 0 });
+  const vider = () => { for (let i = 0; i < 20 && g.stack.length > 0; i++) g = act(g, g.priority!.playerId, { type: "passPriority" }); };
+  vider();
+  g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
+  g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: ours, defender: "p2" }] });
+  vider();
+  g = act(g, "p1", { type: "nextStep", to: "declareBlockers" });
+  return { game: g, ids: { ours, garde } };
 }
 
 /** Rassilon en jeu et un sort noir exilé jouable : menu « avec conspiration ». */

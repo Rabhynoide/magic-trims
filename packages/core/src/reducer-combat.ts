@@ -2,6 +2,7 @@ import { toutFletrit } from "./combat.js";
 import { plafonnerPerte, pvSousZero } from "./remplacements-actifs.js";
 import { editCard, editCardOf } from "./etat-copie.js";
 import { noteDamageStat } from "./recap.js";
+import { quiDeclareLesBlocages } from "./combat-choisi.js";
 import { isActivePlayer, lifeSharers, poisonSharers, teamOf } from "./modes.js";
 import { type Target } from "./effects.js";
 import { autresDeLaBande, blockedBy, blockersOf, colorsOf, creatureStats, hasKeyword, totalToxic, isCreature, lethalDamage, type CombatState } from "./combat.js";
@@ -39,6 +40,12 @@ export function pendingBlockers(g: GameState): PlayerState[] {
     .filter((id) => !combat.blocksDeclared.includes(id))
     .map((id) => g.players[id]!)
     .filter((p) => !p.hasConceded);
+}
+
+
+/** Les joueurs qui doivent encore déclarer des bloqueurs : ces défenseurs, ou ceux qui choisissent à leur place (Master Warcraft). */
+export function declarantsAttendus(g: GameState): PlayerState[] {
+  return [...new Set(pendingBlockers(g).map((p) => quiDeclareLesBlocages(g, p.id)))].map((id) => g.players[id]!);
 }
 
 

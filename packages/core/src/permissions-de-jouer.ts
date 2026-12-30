@@ -2,6 +2,7 @@
  * Permissions de jouer des cartes hors de la main (601.3) lues par `lecteurs/permissions-de-jouer.ts` : la carte correspond-elle, et à quel prix ?
  * Appelé par `topPlayOption` (dessus de la bibliothèque) et `graveyardPlayOption` (cimetière, cartes exilées avec la source, carte qui se lance elle-même).
  */
+import { ligneHorsChamp } from "./layers.js";
 import { isActivePlayer } from "./modes.js";
 import { RE_ARTEFACT_LEGENDAIRE_SAGA, RE_EPHEMERE_RITUEL } from "./motifs-types.js";
 import { staticsOfData, staticsOfKind } from "./statics-acces.js";
@@ -39,7 +40,7 @@ export interface OptionDeJeu {
 const caracteristiques = (g: GameState, card: CardInstance, faceIndex: number) => {
   const data = g.cardData[card.cardId];
   const face = data?.faces?.[faceIndex];
-  return { data, typeLine: face?.typeLine ?? data?.typeLine ?? "", oracle: face?.oracleText ?? data?.oracleText ?? "" };
+  return { data, typeLine: faceIndex === 0 && card.zone !== "battlefield" ? ligneHorsChamp(g, card) : (face?.typeLine ?? data?.typeLine ?? ""), oracle: face?.oracleText ?? data?.oracleText ?? "" };
 };
 
 /** Ce sort (ou ce terrain) est-il de cette sorte ? `source` : le permanent qui donne la permission (pour les décomptes). */

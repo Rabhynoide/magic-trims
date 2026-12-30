@@ -16,7 +16,7 @@ Gravité : **G** = peut fausser une partie réelle ; **d** = détail (cas rare o
 | 6 | Mécaniques à moitié lues (Anneau, hors de la partie, relance…) | 7 | d | M | 4 |
 | 7 | Mana, coûts, réserve | 9 | d | S | 4 |
 | 8 | Interface et face cachée | 4 | d | S | 5 |
-| 9 | Divers (cartes isolées) | 30 | d | S | 5 |
+| 9 | Divers (cartes isolées) | 31 | d | S | 5 |
 
 Ordre conseillé : 1, puis 2 et 4 (même mécanisme : moment de la résolution), puis 3 par morceaux, le reste à la demande. Aucune de ces familles ne bloque un deck « full ».
 
@@ -219,3 +219,4 @@ Faits (PR 928) : objets désignés par l'effet précédent (« dealt damage this
 - Déclencheurs aux événements rares, lot 1 (moteur 327, PR 1206) : Haunting Wind, Powerleech, Artifact Possession (603.2) ne voient pas une capacité de mana d'artefact sans {T} ; Weaver of Lies, « any number of target creatures » est plafonné à 10 cibles (601.2c) ; Riders of the Mark crée ses jetons avant de revenir en main, donc aussi si un effet de remplacement l'envoie ailleurs (608.2c : attendu, seulement si elle est revenue). d, S.
 - Éphémères et rituels, lot 2 (moteur 329, PR 1209) : « Tempting offer » et « friend or foe », les joueurs agissent l'un après l'autre (608.2e : attendu en même temps) ; souhaits (Burning Wish, Living Wish), rien n'est trouvé car l'appli n'a pas de cartes de l'extérieur de la partie (903.11a) ; Hail Storm, Firespout et leurs semblables, blessures en événements successifs (120.3). d, S.
 - Capacités activées, lot 2 (moteur 330, PR 1210) : Baba Lysaga (601.2b), « Sacrifice up to three permanents » demande au moins un permanent (attendu : zéro permis, sans effet) ; Whipkeeper (120.6), « the damage already dealt to it this turn » lit les blessures marquées (attendu : toutes celles du tour, même après une régénération). d, S.
+- Dernières cartes seules des préconstruits, lot 2 (moteur 333, PR 1215) : Havengul Lich (613.1f), les capacités activées écrites par un mot-clé (Outlast, montée de niveau) ne sont pas données, comme pour Necrotic Ooze (attendu : toutes) ; Chorus of the Conclave (707.10), la copie d'un sort de créature n'a pas les marqueurs payés pour l'original. d, S.

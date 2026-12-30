@@ -13,7 +13,7 @@ import { resoudreDepuisLeDonneur } from "./donneur.js";
 import { maxOneCreature, motCleDeSortControle, hasCreatureType, combatDuties, sourceLastKnown, staticsOfKind } from "./statics.js";
 import { battlefield } from "./statics-acces.js";
 import { withLayerScope, withReadOnlyLayers } from "./layers.js";
-import { blockedBy, blockersOf, blockLimit, type CombatState, blockRestriction, minBlockersOf, cantBlock, isCreature } from "./combat.js";
+import { blockedBy, blockersOf, blockLimit, type CombatState, blockRestriction, minBlockersOf, canBlockFree, cantBlock, isCreature } from "./combat.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PlayerState } from "./types.js";
 import { areTeammates, comptesDeJoueurs } from "./modes.js";
 import { modesAlreadyChosen, startModes, withModes } from "./reducer-sorts.js";
@@ -536,19 +536,21 @@ function blockRequirementsIn(g: GameState, playerId: PlayerId): BlockRequirement
   const attackers = Object.entries(combat.attackers)
     .filter(([id, defender]) => g.cards[id]?.zone === "battlefield" && defendingSide(g, defender).includes(playerId))
     .map(([id]) => g.cards[id]!);
+  // 509.1c : un coût de blocage n'est jamais obligatoire ; une créature qui ne pourrait bloquer cet attaquant qu'en payant n'y est pas tenue.
+  const empeche = (c: CardInstance, a: CardInstance) => !canBlockFree(g, c, a);
   for (const c of candidates) {
     for (const r of c.blockRequirements ?? []) {
       const att = g.cards[r.attackerId];
-      if (r.turn !== g.turn.number || !att || !attackers.includes(att) || blockRestriction(g, c, att)) continue;
+      if (r.turn !== g.turn.number || !att || !attackers.includes(att) || empeche(c, att)) continue;
       add({ blockerId: c.instanceId, attackerId: r.attackerId });
     }
     // Blaze of Glory : « It blocks each attacking creature this turn if able » : une exigence par attaquant.
-    if (combatDuties(g, c).has(BLOCKS_EACH_ATTACKER)) for (const a of attackers) if (!blockRestriction(g, c, a)) add({ blockerId: c.instanceId, attackerId: a.instanceId });
-    if (combatDuties(g, c).has(BLOCKS_EACH_COMBAT) && attackers.some((a) => !blockRestriction(g, c, a))) add({ blockerId: c.instanceId });
+    if (combatDuties(g, c).has(BLOCKS_EACH_ATTACKER)) for (const a of attackers) if (!empeche(c, a)) add({ blockerId: c.instanceId, attackerId: a.instanceId });
+    if (combatDuties(g, c).has(BLOCKS_EACH_COMBAT) && attackers.some((a) => !empeche(c, a))) add({ blockerId: c.instanceId });
   }
   for (const a of attackers) {
     const duties = combatDuties(g, a);
-    const able = candidates.filter((c) => !blockRestriction(g, c, a));
+    const able = candidates.filter((c) => !empeche(c, a));
     if (duties.has(ALL_MUST_BLOCK)) for (const c of able) add({ blockerId: c.instanceId, attackerId: a.instanceId });
     if (duties.has(MUST_BE_BLOCKED) && able.length > 0) add({ attackerId: a.instanceId });
     for (const d of duties) {

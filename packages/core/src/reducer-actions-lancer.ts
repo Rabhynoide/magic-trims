@@ -21,7 +21,7 @@ import type { MoveRecord } from "./spell-exec/context.js";
 import { defausseDeCout, discardCard, getCard, moveCardTo, getCardToEdit } from "./reducer-zones.js";
 import { emitTargeted, emplacementsCibles, splitSecondSpell, targetName } from "./reducer-cibles.js";
 import { bestowData, checkModes, controlsCommander, exilePermissionHolds, fusedData, prototypeData, splicedData, subtypesOf } from "./reducer-sorts.js";
-import { cartesMaitriseEau, cartesPreuves, exigerChoixMaitriseEau, exilerPreuves, manaGenerique } from "./reducer-mots-cles-cout.js";
+import { cartesMaitriseEau, cartesPreuves, exigerChoixMaitriseEau, exilerPreuves, manaEnPlusChoisi, manaGenerique } from "./reducer-mots-cles-cout.js";
 import { convokeCards, counterCostReduction, exileCostReduction, delveCards, escapeCards, graveyardCastOption, improviseCards, removeCounters, addCounters } from "./reducer-marqueurs.js";
 import { applyCommanderManaRiders, cardName, consumeOneOf, log, usePlayPermission } from "./reducer-divers.js";
 import { assertSorceryTiming, currentTypeLine, sorceryTimingNow } from "./reducer-mana.js";
@@ -589,6 +589,10 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       }
       reduction += Math.max(0, creatureStats(g, harmonizeTapped).power);
     }
+    // Chorus of the Conclave : le mana payé en plus s'ajoute au coût du sort (601.2b, 601.2f).
+    const convocable = convokeCards(g, actor, card, (faceData?.oracleText ?? data.oracleText) + (spellGrants.includes("Convoke") ? "\nConvoke" : ""), convoke ?? [], `${paidCost}{999}`, xValue);
+    const manaEnPlus = manaEnPlusChoisi(g, actor, card, { typeLine, oracleText: faceData?.oracleText ?? data.oracleText, ...(card.isCommander ? { commander: true } : {}), colors: faceData?.colors ?? data.colors, depuis: card.zone }, convocable.cost.replace(/\{999\}$/, ""), xValue, tax - reduction - (improvise ?? []).length - (delve ?? []).length - convocable.generic, name);
+    if (manaEnPlus > 0) paidCost += `{${manaEnPlus}}`;
     const improvised = improviseCards(g, actor, card, (faceData?.oracleText ?? data.oracleText) + (spellGrants.includes("Improvise") ? "\nImprovise" : ""), improvise ?? [], paidCost, xValue);
     for (const c of improvised) tapCard(g, c);
     if (harmonizeTapped) {
@@ -794,7 +798,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       if (engagesEau === 0 && !payWith?.length) exigerChoixMaitriseEau(g, actor, payableCost, xValue, extra, max);
       coutReduit += engagesEau;
     }
-    const payment = payMana(g, actor, payableCost, effects?.payLifeX ? 0 : xValue, tax - reduction - improvised.length - delved.length - coutReduit - (cutCounters.reduction + cutExile.reduction) - convoked.generic - assisted, card.instanceId, `lancer ${name}`, { typeLine, oracleText: faceData?.oracleText ?? data.oracleText, ...(card.isCommander ? { commander: true } : {}), ...(permission?.snowAnyColor ? { snowAnyColor: true } : {}), colors: faceData?.colors ?? data.colors, depuis: card.zone, kicke: kicks > 0, xImprime: /\{X\}/i.test(faceData?.manaCost ?? data.manaCost), manaValue: (faceData ? manaValueOfCost(faceData.manaCost) : data.manaValue) + xValue * ((faceData?.manaCost ?? data.manaCost).match(/\{X\}/g)?.length ?? 0) }, payWith);
+    const payment = payMana(g, actor, payableCost, effects?.payLifeX ? 0 : xValue, tax - reduction - improvised.length - delved.length - coutReduit - (cutCounters.reduction + cutExile.reduction) - convoked.generic - assisted, card.instanceId, `lancer ${name}`, { typeLine, oracleText: faceData?.oracleText ?? data.oracleText, ...(card.isCommander ? { commander: true } : {}), ...(permission?.snowAnyColor ? { snowAnyColor: true } : {}), colors: faceData?.colors ?? data.colors, depuis: card.zone, kicke: kicks > 0, xImprime: /\{X\}/i.test(faceData?.manaCost ?? data.manaCost), manaValue: (faceData ? manaValueOfCost(faceData.manaCost) : data.manaValue) + xValue * ((faceData?.manaCost ?? data.manaCost).match(/\{X\}/g)?.length ?? 0) }, payWith, manaEnPlus > 0);
     noteManaSpentCasting(g, actor, payment.spent.length);
     if (lifeX > 0) payLifeCost(g, actor, lifeX);
     if (optionalLife > 0) {
@@ -1007,6 +1011,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     const fromZone = card.zone === "graveyard" || card.zone === "exile" || card.zone === "library" ? card.zone : undefined;
     const cast = moveCardTo(g, cardId, "stack", "top", { controllerId: actor.id });
     cast.stormCount = stormCount;
+    if (manaEnPlus > 0) cast.enterExtraCounters = [...(cast.enterExtraCounters ?? []), { kind: "+1/+1", n: manaEnPlus }];
     if (payment.riders.length > 0) applyCommanderManaRiders(g, actor, cast, payment.riders);
     usePlayPermission(g, actor, cast, topCast, gyPlay, fromZone === "exile");
     consumeOneOf(g, permission?.oneOf, cast.instanceId);

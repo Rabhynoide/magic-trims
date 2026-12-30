@@ -22,6 +22,7 @@ import { offerRebound } from "./reducer-joueurs.js";
 import { addCounters, avecPoseur } from "./reducer-marqueurs.js";
 import { setSchemeInMotion } from "./reducer-machinations.js";
 import { changeLife, replaceDestruction } from "./reducer-degats.js";
+import { choisirLesAttaquants } from "./reducer-attaque-choisie.js";
 import { dealCombatDamage, defendingSide, markBlocksDeclared, newCombat, pendingBlockers } from "./reducer-combat.js";
 import { syncControl } from "./reducer-pile.js";
 
@@ -433,7 +434,7 @@ export function enterStep(g: GameState, step: TurnStep): void {
         combat.attackersDeclared = true;
         if (players.length === 0) log(g, null, "Personne n'attaque : le joueur actif a quitté la partie (800.4j).");
         else log(g, null, `${names(players)} n'${players.length > 1 ? "ont" : "a"} aucune créature pouvant attaquer.`);
-      }
+      } else choisirLesAttaquants(g);
       break;
     }
     case "declareBlockers": {

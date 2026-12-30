@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { lancer, lancerAccueil, menuDeCarte, nouvellePartie, ouvrirDecks, type AppliLancee } from "./lancer-appli.js";
 import { fakeDeck } from "../../core/test/helpers.js";
-import { raccordEnCartes, choixHorsTour, coutsMotsCles, blocageMultiple, activableParTous, activerDepuisCommandement, ninjutsuCommandant, cibleParCouleur, archenemy, aventureExilee, badges, boardRempli, capacitesCreatures, cinqJoueurs, rangeeMixte, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, paiement, planActif, grandeMain, joueurCharge, cibleAuto, cibleChoisie, cartesRevelees, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, creatureEnX, mainTropPleine, coutFacultatif, coutFacultatifPermanent, offrande, modesJoueursDifferents, sacrificeFacultatif, cibleJoueurs, choixDonjon, miracle, ponder, voteEnCours, etiquettesSerrees, toursAdverses } from "./scenarios.js";
+import { raccordEnCartes, choixHorsTour, coutsMotsCles, blocageMultiple, blocageDUnAutre, activableParTous, activerDepuisCommandement, ninjutsuCommandant, cibleParCouleur, archenemy, aventureExilee, badges, boardRempli, capacitesCreatures, cinqJoueurs, rangeeMixte, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, paiement, planActif, grandeMain, joueurCharge, cibleAuto, cibleChoisie, cartesRevelees, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, creatureEnX, mainTropPleine, coutFacultatif, coutFacultatifPermanent, offrande, modesJoueursDifferents, sacrificeFacultatif, cibleJoueurs, choixDonjon, miracle, ponder, voteEnCours, etiquettesSerrees, toursAdverses } from "./scenarios.js";
 
 
 let appli: AppliLancee | null = null;
@@ -248,6 +248,19 @@ test("blocage de deux attaquants par la même créature (Night Market Guard) : l
   await page.screenshot({ path: "e2e-captures/blocage-multiple.png" });
   await page.getByRole("button", { name: "Bloquer (2)" }).click();
   await expect(carte(ids.garde!)).toContainText("bloque Ours et Ours");
+});
+
+test("blocages choisis pour un adversaire (Brutal Hordechief) : ses créatures se choisissent sur la table", async () => {
+  appli = await lancer(blocageDUnAutre());
+  const { page, ids } = appli;
+  const carte = (id: string) => page.locator(`[data-instance-id="${id}"]`).first();
+  await expect(page.getByTestId("combat")).toContainText("Tu choisis les blocages");
+  await carte(ids.garde!).click();
+  await carte(ids.ours!).click();
+  await expect(page.getByTestId("blocage-prevu")).toHaveCount(1);
+  await page.screenshot({ path: "e2e-captures/blocage-d-un-autre.png" });
+  await page.getByRole("button", { name: "Bloquer (1)" }).click();
+  await expect(carte(ids.garde!)).toContainText("bloque Ours");
 });
 
 test("menu « avec conspiration » donnée par Rassilon (sort exilé)", async () => {
