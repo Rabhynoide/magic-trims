@@ -4,6 +4,7 @@ import { colorsOf } from "./combat.js";
 import { V } from "./reducer-variables.js";
 import { editCardOf } from "./etat-copie.js";
 import { isActivePlayer } from "./modes.js";
+import { copiable } from "./reducer-marqueurs.js";
 import { matchesPermanent } from "./effects.js";
 import { cleDuLot, montantDe, noterCartesVues, objetDuLot, referentsEvenement, repetitions } from "./triggers-evenements.js";
 import { lastKnownMatches } from "./trigger-pieces.js";
@@ -440,7 +441,7 @@ export function flushTriggers(g: GameState): boolean {
           }
           // « Whenever a time counter is removed » : une fois par marqueur retiré.
           const perCounter = trigger.condition.on === "countersRemoved" && trigger.condition.perCounter && event.type === "countersRemoved" ? event.amount : 1;
-          const copies = repetitions(trigger.condition, event) * perCounter * (1 + extraTriggers(g, permanents, card, dataId, faceIndex, event, events));
+          const copies = repetitions(trigger.condition, event) * perCounter * (1 + extraTriggers(g, permanents, card, dataId, faceIndex, event, events, trigger.condition));
           for (let i = 0; i < copies; i++) pending.push({ source: card, dataId, faceIndex, index, controllerId: card.controllerId, event, trigger, ...(grantedText ? { grantedText } : {}), ...(damageKey !== undefined ? { damageKey } : {}), ...(cle !== undefined ? { damageKey: cle, montant: montantDe(event, trigger.condition), batch: [objetDuLot(event)].filter((x): x is CardInstanceId => !!x) } : {}) });
         });
       }
@@ -664,6 +665,15 @@ export function flushTriggers(g: GameState): boolean {
     if ((ev.type === "attacks" || ev.type === "blocks") && trigger.condition.on === "combat" && trigger.condition.anyCreature && g.cards[ev.cardId] && /\b(?:its|that creature's) controller\b/i.test(trigger.text) && !/\b(?:that|defending) player\b/i.test(trigger.text)) instance.ability.eventPlayerId = g.cards[ev.cardId]!.controllerId;
     // Psychic Purge : « … an opponent controls causes you to discard this card, that player loses 5 life » : cet adversaire, pas celui qui a défaussé.
     if (ev.type === "discarded" && ev.cause && trigger.condition.on === "evenement" && trigger.condition.quoi.ev === "defausse" && trigger.condition.quoi.cause) instance.ability.eventPlayerId = ev.cause;
+    if (ev.type === "attacks" && trigger.condition.on === "combat" && trigger.condition.proprietaire && g.cards[ev.cardId]) instance.ability.eventPlayerId = g.cards[ev.cardId]!.ownerId;
+    // Infinite Reflection : « that creature » : celle à laquelle l'Aura était attachée en arrivant.
+    if (ev.type === "enters" && trigger.condition.on === "enters" && trigger.condition.attachee) {
+      const hote = g.cards[g.cards[p.source.instanceId]?.attachedTo ?? ""];
+      if (hote) {
+        instance.ability.eventCardId = hote.instanceId;
+        instance.ability.eventHote = { moves: hote.moves ?? 0, copie: copiable(g, hote) };
+      }
+    }
     if (p.delayedPlayerId) instance.ability.eventPlayerId = p.delayedPlayerId;
     // Rona : « that source's controller » (la source de blessures de l'événement).
     if (ev.type === "damaged" && trigger.condition.on === "damaged" && trigger.condition.sourceController && ev.sourceControllerId) instance.ability.eventPlayerId = ev.sourceControllerId;

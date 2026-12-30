@@ -34,7 +34,9 @@ export function applyDevientCopieEffect(c: EffectContext, effect: Effect): boole
   if (modele === "source") objet = self ? (self.zone === "battlefield" ? { x: self, valeurs: copiable(g, self) } : { x: self, valeurs: self.lastKnown?.copie ?? { dataId: self.cardId, faceIndex: 0 } }) : undefined;
   else if (modele === "event") {
     const valeurs = valeursEvenement(c);
-    objet = valeurs ? { x: ability?.eventCardId ? g.cards[ability.eventCardId] : undefined, valeurs } : undefined;
+    // Revenue depuis, la créature d'alors est un autre objet (400.7), qui devient une copie comme les autres.
+    const autre = !!ability?.eventHote && (g.cards[ability.eventCardId ?? ""]?.moves ?? 0) !== ability.eventHote.moves;
+    objet = valeurs ? { x: ability?.eventCardId && !autre ? g.cards[ability.eventCardId] : undefined, valeurs } : undefined;
   } else if (modele === "hote") {
     const hote = hoteConnu(c);
     objet = hote ? { x: hote.carte, valeurs: hote.valeurs } : undefined;

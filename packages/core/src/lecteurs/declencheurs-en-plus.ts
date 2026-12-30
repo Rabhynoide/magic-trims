@@ -40,6 +40,7 @@ export function lireDeclencheursEnPlus(ligne: string): StaticAbility[] | null {
   if ((m = /^if (.+) causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time$/i.exec(l))) {
     const evenement = EVENEMENTS.find(([re]) => re.test(m![1]!))?.[1];
     if (evenement) return [{ kind: "triggerDoubler", evenement }];
+    if (/^a creature you control being dealt damage$/i.test(m[1]!)) return [{ kind: "triggerDoubler", taCreatureBlessee: true }];
     // Gandalf the White : « a legendary permanent or an artifact entering or leaving the battlefield ».
     const bouge = /^(.+) entering or leaving the battlefield$/i.exec(m[1]!);
     const filtres = bouge?.[1]!.split(/ or /i).map((t) => parsePermanentGroup(t.replace(/^an? /i, ""), "all"));

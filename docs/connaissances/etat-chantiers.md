@@ -1,6 +1,6 @@
 # État du moteur et des chantiers
 
-Dernière mise à jour : 2026-12-30. **30 099 cartes Commander « full »** (moteur 332).
+Dernière mise à jour : 2026-12-30. **30 106 cartes Commander « full »** (moteur 333).
 
 **Règle de mise à jour : une PR ajoute UNE ligne (≤ 300 caractères) au tableau ci-dessous** (date, lot, moteur, PR, total « Commander full » avant → après, reste éventuel) et remplace le total ci-dessus ; le détail va dans la PR et `changelog.d/`, pas ici. Au-delà d'une douzaine de lignes, supprimer les plus anciennes (les PR les gardent).
 
@@ -8,7 +8,8 @@ Dernière mise à jour : 2026-12-30. **30 099 cartes Commander « full »** (mot
 
 | Date | Lot | Moteur | Total full | Reste notable |
 |---|---|---|---|---|
-| 30/12 | Cartes seules des préconstruits, lot « simples » : 14 des 20 cartes (Grothama, Bell Borca, Nacatl War-Pride, Sliver Gravemother, Throne of Eldraine…) | 332 | 30 083 → 30 099 (+16) | Pour Opus : Master Warcraft, Berserker's Frenzy, Brutal Hordechief, Dune Chanter, Chorus of the Conclave, Havengul Lich |
+| 30/12 | Cartes seules des préconstruits, lot « simples » : 14 des 20 cartes (Grothama, Bell Borca, Nacatl War-Pride, Sliver Gravemother, Throne of Eldraine…) | 333 | 30 090 → 30 106 (+16) | Pour Opus : Master Warcraft, Berserker's Frenzy, Brutal Hordechief, Dune Chanter, Chorus of the Conclave, Havengul Lich |
+| 30/12 | Cartes délicates seules manquantes d'un préconstruit (PR 1213) : Nihiloor, Elrond, Troi, Infinite Reflection, Tahngarth, Finale of Promise, Wayta ; 7 préconstruits à 100 % | 332 | 30 083 → 30 090 (+7) | |
 | 30/12 | Cartes restantes des decks, lot 1 (PR 1211) : 103 des 135 cartes non gérées des decks du dépôt, lues par blocs de phrases ; cadeau sur un permanent, dé planaire ; bug #1207 (couches) | 331 | 29 968 → 30 083 (+115) | 32 cartes des decks, voir la file (x) |
 | 30/12 | Capacités activées et de loyauté, lot 2 (PR 1210) : carte donnée pour le coût (`coutCartes`), « Only your opponents may activate », carte de valeur X à défausser, emblèmes qui laissent jouer du cimetière | 330 | 29 856 → 29 968 (+112) | ~250 isolées, voir la file (r) |
 | 30/12 | Éphémères et rituels, lot 2 (PR 1209) : objets choisis à la résolution, offres tentantes, ami ou ennemi, « Tiered », deux cibles d'un même joueur, conditions en lançant, greffe sur tout sort | 329 | 29 696 → 29 856 (+160) | 883 sorts dispersés, voir la file (t) |

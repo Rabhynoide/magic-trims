@@ -80,6 +80,12 @@ export function valeursEvenement({ g, ability }: EffectContext): ValeursCopie | 
   const visee = ability?.eventCibleId ? g.cards[ability.eventCibleId] : undefined;
   if (visee) return visee.zone === "battlefield" ? (visee.faceDown ? undefined : copiable(g, visee)) : (visee.lastKnown?.copie ?? { dataId: visee.cardId, faceIndex: 0 });
   const e = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+  // Infinite Reflection : la créature enchantée à l'arrivée ; partie, ses dernières valeurs copiables (608.2h).
+  if (ability?.eventHote) {
+    const { moves, copie } = ability.eventHote;
+    if (e?.zone === "battlefield" && (e.moves ?? 0) === moves) return copiable(g, e);
+    return (e?.lastKnown?.moves === moves ? e.lastKnown.copie : undefined) ?? copie;
+  }
   const dataId = ability?.eventDataId ?? (e && !e.faceDown ? e.cardId : undefined);
   if (!dataId || !g.cardData[dataId]) return undefined;
   const faceIndex = ability?.eventFaceIndex ?? e?.faceIndex ?? 0;

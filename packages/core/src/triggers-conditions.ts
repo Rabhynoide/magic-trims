@@ -78,6 +78,10 @@ export function conditionMatches(
       if (c.fromYourGraveyard && g.cards[event.cardId]?.ownerId !== source.controllerId) return false;
       if (c.ifCast && !event.cast) return false;
       if (c.tapped && !event.tapped) return false;
+      if (c.attachee) {
+        const hote = g.cards[g.cards[source.instanceId]?.attachedTo ?? ""];
+        if (hote?.zone !== "battlefield" || !isCreature(g, hote)) return false;
+      }
       if (c.self) return event.cardId === source.instanceId;
       if (c.enchantedPlayer && (g.cards[source.instanceId]?.attachedPlayer === undefined || g.cards[source.instanceId]?.attachedPlayer !== event.controllerId)) return false;
       if (c.commander) {

@@ -7,6 +7,8 @@ import { addCounters, cardName, changeDoor, currentTypeLine, discardCards, drawC
 import { nextRandom } from "../rng.js";
 import { sacrifiables } from "../statics.js";
 import type { CardInstance, CardInstanceId, PlayerId, PlayerState } from "../types.js";
+import { isCreature } from "../combat.js";
+import { CANT_ATTACK_ONLY_PLAYER } from "../text.js";
 import type { EffectContext } from "./context.js";
 
 const COULEUR_FR: Record<string, string> = { white: "blanc", blue: "bleu", black: "noir", red: "rouge", green: "vert" };
@@ -98,6 +100,26 @@ export function applyVotesDesSallesEffect(c: EffectContext, effect: Effect): boo
       break;
     }
     case "prendreAuxVotants": {
+      if (effect.choisiesParEux) {
+        // Chaque votant, dans l'ordre du tour à partir du joueur actif (101.4), une créature qu'il contrôle par vote ; la même peut revenir.
+        const choisies = whoOf("all").flatMap((p) =>
+          (state.voteBy?.[p.id] ?? []).filter((v) => v === effect.option).flatMap(() => {
+            const ids = parValeur(p.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!))).reverse();
+            if (ids.length === 0) return [];
+            const id = ids.length === 1 ? ids[0]! : askReplacementChoice(p.id, `${sourceName} : quelle créature donner à ${caster.name} ?`, ids.map(option), p.id === caster.id ? ids.at(-1)! : ids[0]!);
+            log(g, null, `${p.name} choisit ${cardName(g, g.cards[id]!)} (${sourceName}).`);
+            return [id];
+          }),
+        );
+        for (const id of new Set(choisies)) {
+          const x = editCard(g, id);
+          if (x.controllerId !== caster.id) log(g, null, `${caster.name} acquiert le contrôle de ${cardName(g, x)}.`);
+          giveControl(g, x, caster.id);
+          // « They gain "This creature can't attack its owner." » : sans durée (611.2a), le joueur seul, pas ses planeswalkers.
+          addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [id], mod: { kind: "keywords", keywords: [`${CANT_ATTACK_ONLY_PLAYER}${x.ownerId.toLowerCase()}`] } });
+        }
+        break;
+      }
       const pris: CardInstanceId[] = [];
       for (const [votant, choix] of Object.entries(state.voteBy ?? {})) {
         for (const _ of choix.filter((v) => v === effect.option)) {

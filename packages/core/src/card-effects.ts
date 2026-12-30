@@ -74,7 +74,7 @@ function keywordLabelFr(keyword: string): string {
   if (interdit) return interdit;
   if (k.startsWith(GOADED_BY)) return "Provoquée";
   if (k.startsWith(ATTACKS_THAT_PLAYER)) return "Attaque un joueur désigné à chaque combat";
-  if (k.startsWith(CANT_ATTACK_ONLY_PLAYER)) return "Ne peut pas attaquer le contrôleur de l'Aura";
+  if (k.startsWith(CANT_ATTACK_ONLY_PLAYER)) return "Ne peut pas attaquer un certain joueur (le contrôleur de l'Aura ou son propriétaire)";
   if (k.startsWith(CANT_ATTACK_PLAYER)) return "Ne peut pas attaquer le contrôleur de l'Aura ni ses planeswalkers";
   if (k.startsWith(OPPONENT_UNTARGETABLE)) return "Ne peut pas être ciblée par ses adversaires";
   if (k.startsWith(CANT_BLOCK_PREFIX)) return "Ne peut pas bloquer une créature précise";

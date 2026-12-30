@@ -141,6 +141,15 @@ export function resolveAbility(g: GameState, card: CardInstance): void {
     moveCardTo(g, card.instanceId, "graveyard", "top");
     return;
   }
+  // « if ~ is tapped » (Tahngarth), « if ~ is untapped » (Howling Mine, pas « when ~ enters untapped ») : revérifié à la résolution (603.4).
+  if (!reprise && (trigger?.ifTapped || (trigger?.ifUntapped && trigger.condition.on !== "enters")) && ability.accepted === undefined) {
+    const soi = g.cards[ability.sourceId];
+    if (soi?.zone === "battlefield" && soi.tapped !== !!trigger.ifTapped) {
+      log(g, null, `La capacité de ${ability.sourceName} ne fait rien : sa condition n'est plus remplie.`);
+      moveCardTo(g, card.instanceId, "graveyard", "top");
+      return;
+    }
+  }
   if (!reprise && trigger?.si) {
     const lastKnown = sourceLastKnown(g, card);
     if (!siTient(g, trigger.si, { sourceId: ability.sourceId ?? card.instanceId, controllerId: card.controllerId, eventCardId: ability.eventCardId, eventPlayerId: ability.eventPlayerId, ...(lastKnown ? { lastKnown } : {}), ...moment, ...(ability.sourceMoves !== undefined ? { sourceMoves: ability.sourceMoves } : {}) })) {

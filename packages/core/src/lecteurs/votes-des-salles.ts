@@ -37,6 +37,8 @@ export function normaliserVotesEtDes(text: string): string {
     t = t.replace(/For each ([\w' ]+?) vote, take an extra turn after this one\./g, "Take X extra turns after this one, where X is the number of $1 votes.");
     t = t.replace(/Reveal cards from the top of your library until you reveal a (\w+) card for each ([\w' ]+?) vote\. Put those \w+ cards onto the battlefield, then shuffle the rest into your library\./g, "Reveal X $1 cards onto the battlefield, where X is the number of $2 votes.");
     t = t.replace(/You may put a permanent card from your hand onto the battlefield for each ([\w' ]+?) vote\./g, "You may put up to X permanent cards from your hand onto the battlefield, where X is the number of $1 votes.");
+    // Elrond of the White Council : trois phrases sur les mêmes créatures, dites en une.
+    t = t.replace(/(For each [\w' ]+? vote, the voter chooses a creature they control)\. You gain control of each creature chosen this way, and they gain "(?:~|This creature) can't attack its owner\."/g, "$1 for you to gain control of.");
     // « Then for each aid vote, put … » : la quantité rejetée en fin de phrase, comme les autres quantités en facteur.
     t = t.replace(/(?<=^|[.\n] ?)(?:Then f|F)or each ([\w' ]+?) vote, (?!choose\b|the voter\b)([^.,]+)\./g, (_, o: string, action: string) => `${action.charAt(0).toUpperCase()}${action.slice(1)} for each ${o} vote.`);
     t = t.replace(/\bEach player returns each creature card from their graveyard to the battlefield\b/gi, "return all creature cards from all graveyards to the battlefield under their owners' control");
@@ -145,6 +147,10 @@ function lireVotes(c: Lecture): boolean {
     }
     if ((m = /^for each ([\w' ]+?) vote, choose a permanent owned by the voter and gain control of it$/i.exec(s)) && options.includes(m[1]!.toLowerCase())) {
       result.effects.push({ type: "prendreAuxVotants", option: m[1]!.toLowerCase() });
+      return true;
+    }
+    if ((m = /^for each ([\w' ]+?) vote, the voter chooses a creature they control for you to gain control of$/i.exec(s)) && options.includes(m[1]!.toLowerCase())) {
+      result.effects.push({ type: "prendreAuxVotants", option: m[1]!.toLowerCase(), choisiesParEux: true });
       return true;
     }
     if ((m = /^if there are ([\w' ]+?) votes, (search .+)£ shuffle$/i.exec(s)) && options.includes(m[1]!.toLowerCase())) {

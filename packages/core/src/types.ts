@@ -1033,6 +1033,8 @@ export interface StackAbility {
   eventAttachedIds?: CardInstanceId[];
   /** Vesuvan Duplimancy : la seule cible du sort de l'événement (« a spell that targets only a single creature …, that creature »). */
   eventCibleId?: CardInstanceId;
+  /** Infinite Reflection : « enters attached to a creature … that creature » : la créature d'alors (`eventCardId`), à copier telle qu'elle était si elle est partie (608.2h). */
+  eventHote?: { moves: number; copie: { dataId: string; faceIndex: number } };
   /** Force et endurance de la créature morte (dernière information connue, 608.2h) : « equal to its power ». */
   eventStats?: { power: number; toughness: number; typesCreature?: string[] };
   /** Le contrôleur doit encore choisir les cibles. */
@@ -1690,6 +1692,11 @@ export interface GameState {
      * déclenchées mises sur la pile pendant cette résolution (elles attendaient sa fin pour y aller, 603.3).
      */
     stackBefore?: CardInstanceId[];
+    /**
+     * Cmdr. Troi, Finale of Promise : une fois tous les lancers proposés faits ou refusés, `joueur` copie `fois` fois chaque sort lancé ainsi (`lances`),
+     * avec de nouvelles cibles s'il veut ; aucun sort lancé : il pioche `sinonPioche` cartes.
+     */
+    copier?: { joueur: PlayerId; fois: number; lances: CardInstanceId[]; sinonPioche?: number };
     /** Chandra, Torch of Defiance : « If you don't, … » : effets de la source (`sourceId`) appliqués si le joueur renonce. */
     onDecline?: { sourceId: CardInstanceId; effects: Effect[] };
   };

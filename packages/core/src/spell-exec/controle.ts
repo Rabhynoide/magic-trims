@@ -40,7 +40,7 @@ export function prendreControle(c: EffectContext, effect: Prise): void {
   // Kellogg : « for as long as you control ~ » : l'effet prend fin si la source part ou change de contrôleur (611.2b).
   const src = ability ? g.cards[ability.sourceId] : self;
   const tantQueSource = effect.duration === "whileControlSource";
-  if (tantQueSource && (!src || src.zone !== "battlefield" || src.controllerId !== caster.id)) return;
+  if (tantQueSource && (!src || src.zone !== "battlefield" || src.controllerId !== caster.id || (ability?.sourceMoves !== undefined && (src.moves ?? 0) !== ability.sourceMoves))) return;
   const duree: EffectDuration =
     effect.duration === "whileControlSource"
       ? { type: "sourceControlled", playerId: caster.id }

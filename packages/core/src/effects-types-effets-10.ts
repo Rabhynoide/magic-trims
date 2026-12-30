@@ -34,7 +34,7 @@ export type EffectPart10 =
   /** Council Guardian : « ~ gains protection from each color with the most votes or tied for most votes. » */
   | { type: "protectionVotee" }
   /** Expropriate : « For each money vote, choose a permanent owned by the voter and gain control of it. » */
-  | { type: "prendreAuxVotants"; option: string }
+  | { type: "prendreAuxVotants"; option: string; /** Elrond of the White Council : le votant choisit une créature qu'il contrôle, qui gagne « ~ can't attack its owner ». */ choisiesParEux?: true }
   /** Truth or Consequences : « Choose an opponent at random » : il devient « that player ». */
   | { type: "adversaireAuHasard" }
   /** Model of Unity : « … may scry 2 » pour plusieurs joueurs (chacun son regard, 701.22). */
