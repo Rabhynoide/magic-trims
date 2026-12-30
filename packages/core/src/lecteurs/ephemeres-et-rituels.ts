@@ -12,9 +12,11 @@
 import { parsePermanentFilter, permanentLabel, playerTarget } from "../effects-filters.js";
 import { offsetTargets, parseSpellFilter } from "../effects-match.js";
 import { type Effect, parseGraveyardTarget, type PermanentFilter, type SpellEffects, type TargetSpec, type Who } from "../effects-types.js";
+import { NOTE_AU_LANCEMENT } from "../effects-types-effets-29.js";
 import { parseStaticCondition } from "../statics.js";
 import { NUMBER_WORDS, selfToTilde, stripAbilityWord } from "../text.js";
 import { splitSentencesOutsideQuotes } from "./outils.js";
+import { lireBlocs, lireGesteSuite, REECRITURES_SUITE } from "./sorts-suite.js";
 
 const cap = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
 const point = (t: string): string => (/[.")]$/.test(t) ? t : `${t}.`);
@@ -26,6 +28,7 @@ type Condition = { oui: Cond; non?: Cond };
 
 /** Le texte redit comme les lecteurs l'attendent. */
 const REECRITURES: [RegExp, string | ((...m: string[]) => string)][] = [
+  ...REECRITURES_SUITE,
   // Misleading Motes, Aether Gust.
   [/\btarget ([^.•]+?)'s owner puts it on their choice of the top or bottom of their library/gi, "the owner of target $1 puts it on their choice of the top or bottom of their library"],
   [/^Choose target ([^.]+)\. Its owner puts it on their choice/i, "The owner of target $1 puts it on their choice"],
@@ -159,10 +162,12 @@ const VIDE: SpellEffects = { targets: [], effects: [], unknown: [] };
 
 type Morceau = { cond: Condition; corps: string; instead: boolean; texte: string };
 
-/** `dejaLu` : la lecture (incomplète) de ce texte par les autres lecteurs. */
-export function relireSort(oracleText: string, cardName: string, dejaLu: SpellEffects, relire: Lire): SpellEffects | null {
+/** `sortEntier` : le texte d'un sort, jamais le corps d'une capacité déclenchée (qui a ses propres lecteurs pour « if » et « you may » en tête). `dejaLu` : la lecture (incomplète) de ce texte par les autres lecteurs. */
+export function relireSort(oracleText: string, cardName: string, dejaLu: SpellEffects, relire: Lire, sortEntier = false): SpellEffects | null {
   if (/•/.test(oracleText)) return null;
-  const texte = selfToTilde(oracleText, cardName).trim();
+  // « Exile target … », « Regenerate target … » : le verbe d'une carte du même nom, pas la carte.
+  const verbe = /^(?:Exile|Regenerate|Destroy|Tap|Counter|Fight)$/.test(cardName) ? cardName.toLowerCase() : null;
+  const texte = selfToTilde(oracleText, verbe ? "" : cardName).replace(verbe ? new RegExp(`^${verbe} target`, "i") : /$^/, `${verbe ?? ""} target`).trim();
   // Les mêmes phrases sont relues plusieurs fois : chaque lecture est gardée, et rendue en copie (les effets reçoivent ensuite leur condition).
   const lues = new Map<string, SpellEffects>([[texte, dejaLu]]);
   const lire: Lire = (t) => {
@@ -175,11 +180,13 @@ export function relireSort(oracleText: string, cardName: string, dejaLu: SpellEf
     const lu = lire(reecrit);
     if (lu.unknown.length === 0 && (lu.effects.length > 0 || lu.modes)) return lu;
   }
+  const blocs = lireBlocs(reecrit, lire);
+  if (blocs) return blocs;
   // Les relectures d'une phrase ne redécoupent pas à leur tour.
   if (enCours) return null;
   enCours = true;
   try {
-    return lireConditionnel(reecrit, lire);
+    return lireConditionnel(reecrit, lire, sortEntier);
   } finally {
     enCours = false;
   }
@@ -189,7 +196,7 @@ let enCours = false;
 /** Les mots qui ne disent qu'une addition à la phrase d'avant. */
 const sansAussi = (t: string): string => t.replace(/\b(it|he|she|they|~|that creature|those creatures|you) also (?=\w)/i, "$1 ").replace(/^also /i, "").replace(/ gets? an additional (?=[+-])/i, (g) => (/gets/i.test(g) ? " gets " : " get "));
 
-function lireConditionnel(texte: string, lire: Lire): SpellEffects | null {
+function lireConditionnel(texte: string, lire: Lire, sortEntier: boolean): SpellEffects | null {
   if (/^(?:when|whenever|at) /i.test(texte)) return null;
   // Les lignes de coût et de mots-clés (« Kicker {2} », « As an additional cost … ») gardent leur ligne, devant les phrases de l'effet.
   const entete: string[] = [];
@@ -200,9 +207,9 @@ function lireConditionnel(texte: string, lire: Lire): SpellEffects | null {
     else phrases.push(...splitSentencesOutsideQuotes(ligne).map((p) => p.trim()).filter(Boolean));
   }
   // 603.4 : « When …, if C, A » : la condition d'une capacité déclenchée est vérifiée aussi au déclenchement ; elle appartient à ses lecteurs.
-  if (/^(?:then )?if\b/i.test(stripAbilityWord(phrases[0] ?? ""))) return null;
+  if (!sortEntier && /^(?:then )?if\b/i.test(stripAbilityWord(phrases[0] ?? ""))) return null;
   // « When …, you may A. If you do, B » : le choix, le prix ou la cible facultative d'une capacité déclenchée appartient à ses lecteurs.
-  if (/^you may\b/i.test(stripAbilityWord(phrases[0] ?? "")) && (phrases.length === 1 || /\b(?:if|when) you (?:do|don't)\b/i.test(texte))) return null;
+  if (!sortEntier && /^you may\b/i.test(stripAbilityWord(phrases[0] ?? "")) && (phrases.length === 1 || /\b(?:if|when) you (?:do|don't)\b/i.test(texte))) return null;
   const avecEntete = (ps: string[]): string => [...entete, ps.map((p) => point(cap(p))).join(" ")].filter(Boolean).join("\n");
   /** Les phrases lues, sans leur condition. */
   let dit: string[] = [];
@@ -217,6 +224,13 @@ function lireConditionnel(texte: string, lire: Lire): SpellEffects | null {
     if ((!HORS_ETAT.test(t) || /^it's (?:not |neither |either )?(?:your turn|night|day)\b/i.test(t)) && !/[."]/.test(t)) {
       const c = parseStaticCondition(t);
       if (c && c.kind !== "targets") return { oui: { ifCond: c, condNote: `${i}:${t}` }, non: { ifCond: c, condNote: `${i}:${t}`, condNon: true } };
+    }
+    // Steer Clear, Faerie Fencing : « if you controlled a Mount as you cast ~ » : vérifiée en lançant le sort.
+    const lance = /^(you (?:controlled|control|had|have) .+) as you cast ~$/i.exec(t)?.[1]?.replace(/^you controlled/i, "you control").replace(/^you had/i, "you have");
+    if (lance) {
+      const c = parseStaticCondition(lance);
+      const note = `${NOTE_AU_LANCEMENT}${lance}`;
+      return c && c.kind !== "targets" ? { oui: { ifCond: c, condNote: note }, non: { ifCond: c, condNote: note, condNon: true } } : null;
     }
     // « If ~ was cast from anywhere other than your hand » : la négation d'une condition lue.
     if (/^(?:~|it) (?:wasn't cast from your hand|was cast from anywhere other than your hand)$/i.test(t)) {
@@ -574,7 +588,7 @@ function lireGeste(phrase: string, targets: TargetSpec[], effets: Effect[], lire
     const spell = parseSpellFilter(m[1]!);
     return spell && { targets: [{ label: `sort ${m[1]!}`, spell }], effects: [{ type: "counter", target: n }] };
   }
-  return null;
+  return lireGesteSuite(phrase, targets, effets, lire);
 }
 
 /** La phrase remplacée et celle qui la remplace ont les mêmes cibles : elles sont choisies une seule fois, en lançant le sort (601.2c). */

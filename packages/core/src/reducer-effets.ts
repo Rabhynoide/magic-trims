@@ -174,7 +174,7 @@ function effetALieu(c: EffectContext, effects: Effect[], at: number): boolean {
   if (effect.ifCond) {
     const tient = () => staticConditionHolds(g, effect.ifCond!, source.ability ? (g.cards[source.ability.sourceId] ?? source) : source);
     // 608.2c : « Otherwise » et la suite de la phrase gardent la réponse donnée au premier effet, même s'il a changé la partie.
-    const reponse = effect.condNote === undefined ? tient() : ((c.state.condNotes ??= {})[effect.condNote] ??= tient());
+    const reponse = effect.condNote === undefined ? tient() : ((c.state.condNotes ??= {})[effect.condNote] ??= source.condLancement?.[effect.condNote] ?? tient());
     if (reponse === !!effect.condNon) return false;
   }
   if (effect.ifJoueur && !(c.eventPlayer && staticConditionHolds(g, effect.ifJoueur, { ...(source.ability ? (g.cards[source.ability.sourceId] ?? source) : source), controllerId: c.eventPlayer.id }))) return false;

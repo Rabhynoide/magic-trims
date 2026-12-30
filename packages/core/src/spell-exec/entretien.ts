@@ -9,7 +9,7 @@ import { addCounters, addRevealed, announceReveal, cardName, changeLife, dealDam
 import { transformPermanent } from "../reducer-divers.js";
 import { applySpellEffects } from "../reducer-effets.js";
 import { choixBibliotheque } from "../reducer-choix-bibliotheque.js";
-import type { ContexteChoix } from "../reducer-choix-cartes.js";
+import { etapeDeChoix, type ContexteChoix } from "../reducer-choix-cartes.js";
 import { choixJoueurs } from "../reducer-choix-joueurs.js";
 import { choixMain } from "../reducer-choix-main.js";
 import { choixRecherche } from "../reducer-choix-recherche.js";
@@ -37,11 +37,12 @@ export function faireCommeJoueur(c: EffectContext, p: PlayerState, effets: Effec
   const { cardChoice: _, choices: __, ...reste } = c.source;
   const source: CardInstance = { ...reste, controllerId: p.id };
   effets.forEach((e, i) => {
-    const etape = CHOIX[e.type];
-    while (etape?.({ g: c.g, card: source, effects: effets, targets: [], legal: [], controller: p }, e, i) && source.cardChoice) {
+    const k0: ContexteChoix = { g: c.g, card: source, effects: effets, targets: [], legal: [], controller: p };
+    const etape = CHOIX[e.type] ?? ((k: ContexteChoix) => etapeDeChoix(k, i));
+    while (etape(k0, e, i) && source.cardChoice) {
       const k = source.cardChoice;
       delete source.cardChoice;
-      const pris = choisir(c, k.playerId ?? p.id, `${c.sourceName} : ${k.label}`, k.options, k.max, { min: k.min, secret: true, conseil: (id) => (e.type === "discardPlayers" ? -1 : 1) * valeur(c, id) });
+      const pris = choisir(c, k.playerId ?? p.id, `${c.sourceName} : ${k.label}`, k.options, k.max, { min: k.min, secret: true, conseil: (id) => (e.type === "discardPlayers" || e.type.startsWith("sacrifice") ? -1 : 1) * valeur(c, id) });
       source.choices = { ...(source.choices ?? {}), [k.index]: pris };
       if (k.index === i) break;
     }

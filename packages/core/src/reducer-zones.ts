@@ -1125,6 +1125,7 @@ export function moveCardTo(
     delete card.resolveAnnounced;
     delete card.modes;
     delete card.castWithCommander;
+    delete card.condLancement;
     delete card.alternative;
     delete card.castFromHand;
     if (to !== "battlefield") delete card.castFromGraveyard;
