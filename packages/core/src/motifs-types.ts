@@ -4,6 +4,9 @@
  * Ce module n'importe rien (pas de cycle possible).
  */
 
+/** Texte Oracle d'une capacité de recyclage (702.29), recyclages de type compris (702.29e). */
+export const RE_RECYCLAGE = /(?:^|\n|, )(?:Basic land|[A-Za-z]+)?cycling ?(?:\{|—)/i;
+
 /** Ligne de types d'un éphémère ou d'un rituel (sensible à la casse : les lignes de types Oracle ont des majuscules). */
 export const RE_EPHEMERE_RITUEL = /\b(?:Instant|Sorcery)\b/;
 /** Même chose, en minuscules (types cités dans un texte Oracle). */

@@ -777,6 +777,9 @@ export function cantAttackPlayer(g: GameState, card: CardInstance, defenderId: P
   if (ban?.combat) return `${ban.source} : tes créatures ne peuvent pas attaquer ${defender.name} pendant ce combat.`;
   if (ban?.sonProchainTour) return `${ban.source} : tes créatures ne peuvent pas attaquer ${defender.name} ni ses permanents pendant ce tour.`;
   if (ban) return `${ban.source} : tes créatures ne peuvent pas attaquer ${defender.name} ni ses planeswalkers jusqu'à son prochain tour.`;
+  // Illusionist's Gambit : « They can't attack you or planeswalkers you control that combat » (une bataille que ce joueur protège reste attaquable).
+  const obligee = g.turn.attaqueObligee;
+  if (obligee?.epargne === defenderId && obligee.ids.includes(card.instanceId) && (!permanent || /\bPlaneswalker\b/.test(cardTypeLine(g, g.cards[permanent]!)))) return `${obligee.source} : cette créature ne peut pas attaquer ${defender.name} ni ses planeswalkers pendant ce combat.`;
   // Promise of Loyalty, Immortal Obligation : tant que la créature a le marqueur.
   const bond = card.bondedTo?.find((b) => b.player === defenderId && (card.counters[b.counter] ?? 0) > 0);
   if (bond) return `Cette créature ne peut pas attaquer ${defender.name} ni ses planeswalkers tant qu'elle a un marqueur ${bond.counter}.`;

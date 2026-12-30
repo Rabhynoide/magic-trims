@@ -28,6 +28,8 @@ export function terminerLeTour(g: GameState): true {
   delete g.turn.extraPhases;
   delete g.turn.entretienSeul;
   delete g.turn.extraCombatOnly;
+  delete g.turn.extraCombatObligees;
+  delete g.turn.attaqueObligee;
   delete g.turn.resumeStep;
   enterStep(g, "cleanup");
   return true;

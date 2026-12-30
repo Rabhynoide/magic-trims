@@ -116,6 +116,8 @@ export interface EffectState {
   ecartForceChoisis?: number;
   /** Surrounded by Orcs : l'Armée du dernier `amass`. */
   amassed?: CardInstanceId;
+  /** Illusionist's Gambit : les créatures que `removeFromCombat` (groupe) vient de retirer. */
+  retiresDuCombat?: CardInstanceId[];
   /** Stinging Study : le commandant choisi pour « a commander you own » (celui qui en a deux). */
   commanderChosen?: CardInstanceId;
   /** Tevesh Szat, Doom of Fools : le permanent sacrifié par le coût facultatif (`mayPayCost`) était un commandant. */
@@ -451,7 +453,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
               ? movedThisWay(state, way ?? {}, undefined, caster.id).map((m) => m.info)
               : typeof ref === "number"
                 ? [infosAtStart[ref]]
-                : [event?.zone === "battlefield" ? objectInfo(g, event) : event && ability?.eventStats ? { ...objectInfo(g, event), ...ability.eventStats } : army ? objectInfo(g, army) : undefined];
+                : [event?.zone === "battlefield" ? objectInfo(g, event) : event && ability?.eventStats ? { ...objectInfo(g, event), ...ability.eventStats } : ref === "army" && ability?.reprise?.armee ? ability.reprise.armee : army ? objectInfo(g, army) : undefined];
           const of = (i: ObjectInfo) => (value === "sum" ? i.power + i.toughness : value === "difference" ? Math.abs(i.power - i.toughness) : value === "totalManaValue" || value === "totalPower" ? 0 : i[value]);
           if (value === "totalManaValue") return infos.reduce((n, i) => n + (i?.manaValue ?? 0), 0);
           if (value === "totalPower") return infos.reduce((n, i) => n + Math.max(0, i?.power ?? 0), 0);

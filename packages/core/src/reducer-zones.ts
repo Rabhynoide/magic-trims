@@ -10,8 +10,8 @@ import { matchesPermanent } from "./effects.js";
 import { thresholdValue, withThresholdBounds } from "./effects-match.js";
 import { sagaChapters } from "./triggers.js";
 import { manaSpentCondHolds } from "./statics-couts-alternatifs.js";
-import { type GraveyardReplace, cantEnterFrom, isModified, enterAsCopyOf, devourCount, marqueursDevores, marqueursDArrivee, marqueursDonnesAuSort, sharesCreatureType, playsTopRevealed, countersForbiddenOn, entersTapped, entersTappedForRad, entersPrepared, entersTappedByOthers, entersUntappedByOthers, extraEnterCounters, enterAsByOthers, entersInstead, entersWithCounters, kickConditionHolds, looksAtTop, staticsOf, staticsOfData, staticsOfKind, chooseTypeOf, choosePlayersOf, chooseOptionsOf, madnessCost, controls, mostCommonCreatureType, countValue, staticConditionHolds, typesDeCreature, typeChoisiEnCout } from "./statics.js";
-import { addContinuousEffect, grantedAbilityTexts, forgetEffectsOn, nextTimestamp } from "./layers.js";
+import { type GraveyardReplace, handGrantedAbilities, cantEnterFrom, isModified, enterAsCopyOf, devourCount, marqueursDevores, marqueursDArrivee, marqueursDonnesAuSort, sharesCreatureType, playsTopRevealed, countersForbiddenOn, entersTapped, entersTappedForRad, entersPrepared, entersTappedByOthers, entersUntappedByOthers, extraEnterCounters, enterAsByOthers, entersInstead, entersWithCounters, kickConditionHolds, looksAtTop, staticsOf, staticsOfData, staticsOfKind, chooseTypeOf, choosePlayersOf, chooseOptionsOf, madnessCost, controls, mostCommonCreatureType, countValue, staticConditionHolds, typesDeCreature, typeChoisiEnCout } from "./statics.js";
+import { addContinuousEffect, characteristics, grantedAbilityTexts, forgetEffectsOn, nextTimestamp } from "./layers.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
 import { colorsOf, COMBAT_KEYWORDS, creatureStats, forceHorsJeu, hasKeyword, isCreature, motsClesDeBlessures, objectInfo } from "./combat.js";
 import { type StaticAbility } from "./statics-types.js";
@@ -32,7 +32,7 @@ import { changeLife, opponentsOf } from "./reducer-degats.js";
 import { commanderColors, controlsCommander, grantAbilityText, grantKeywords, roomBase, setRoomDoors, splitMerged, unbestow } from "./reducer-sorts.js";
 import { zoneBatchOf } from "./reducer-effets.js";
 import { removeAttacker } from "./reducer-combat.js";
-import { RE_EPHEMERE_RITUEL, RE_TYPE_PERMANENT } from "./motifs-types.js";
+import { RE_EPHEMERE_RITUEL, RE_RECYCLAGE, RE_TYPE_PERMANENT } from "./motifs-types.js";
 
 // ---------------------------------------------------------------------------
 // Outils internes, exportés pour la mise en place de partie et les tests.
@@ -159,7 +159,7 @@ export function defausseDeCout(g: GameState, card: CardInstance): MoveRecord {
  * Défausse une carte de la main (701.9) : elle va au cimetière de son propriétaire, puis l'événement « discarded » est émis.
  * `cost` : défausse payée en coût (ou imposée par la taille maximale de main), qui n'est pas « causée par un effet » (Library of Leng).
  */
-export function discardCard(g: GameState, cardId: CardInstanceId, opts: { cost?: boolean } = {}): CardInstanceId | undefined {
+export function discardCard(g: GameState, cardId: CardInstanceId, opts: { cost?: boolean; /** Défaussée pour payer son propre coût de recyclage (702.29a). */ recyclee?: boolean } = {}): CardInstanceId | undefined {
   const c = getCard(g, cardId);
   const playerId = c.ownerId;
   const madness = c.zone === "hand" && !!madnessCost(g.cardData[c.cardId], c.faceIndex);
@@ -222,12 +222,11 @@ export function discardCard(g: GameState, cardId: CardInstanceId, opts: { cost?:
       return moved.instanceId;
     }
   }
-  const moved = moveCardTo(g, cardId, "graveyard", "top");
+  const moved = moveCardTo(g, cardId, "graveyard", "top", opts.recyclee ? { recyclee: true } : {});
   noteDiscarded(cardId);
-  if (moved.zone === "graveyard") {
-    editCardOf(g, moved).graveyardCause = { turn: g.turn.number, kind: "discard" };
-    emit(g, { type: "discarded", playerId, cardId, ...cause });
-  }
+  // 701.9c : une carte que Rest in Peace ou Abandoned Sarcophagus exile à la place est défaussée quand même.
+  if (moved.zone === "graveyard") editCardOf(g, moved).graveyardCause = { turn: g.turn.number, kind: "discard" };
+  emit(g, { type: "discarded", playerId, cardId, ...cause });
 }
 
 
@@ -243,6 +242,16 @@ export function discardCards(g: GameState, cardIds: CardInstanceId[]): void {
   const order = askOrderByChoice(g, owner.id, onTop.filter((id) => library.includes(id)), "Cartes défaussées sur ta bibliothèque");
   for (const id of order) library.splice(library.indexOf(id), 1);
   library.unshift(...order);
+}
+
+
+/** Cette carte a-t-elle une capacité de recyclage là où elle est (702.29, recyclages de type compris) ? Un permanent qui l'a perdue, ou face cachée, n'en a pas. */
+function aLeRecyclage(g: GameState, card: CardInstance): boolean {
+  const data = g.cardData[card.cardId];
+  const imprime = RE_RECYCLAGE.test(data?.faces?.[card.faceIndex]?.oracleText ?? data?.oracleText ?? "");
+  if (card.zone !== "battlefield") return imprime || handGrantedAbilities(g, card).some((t) => RE_RECYCLAGE.test(t));
+  const etat = characteristics(g, card);
+  return (imprime && !card.faceDown && !etat.noPrinted) || etat.abilities.some((t) => RE_RECYCLAGE.test(t));
 }
 
 
@@ -445,7 +454,7 @@ export function moveCardTo(
   cardId: CardInstanceId,
   to: Zone,
   position: "top" | "bottom" | number,
-  options: { /** Desertion : le sort contrecarré arrive sans avoir été lancé avec succès (608.3, 400.7). */ contrecarre?: true; controllerId?: PlayerId | undefined; tapped?: boolean | undefined; faceDown?: boolean | undefined; /** « They're 2/2 Cyberman artifact creatures » : ses caractéristiques face cachée (708.2a). */ faceDownAs?: FaceDownAs | undefined; untapChoice?: boolean | undefined; copyDataId?: string | undefined; /** Capacités déclenchées données en arrivant (évocation) : couche 6, 613.1f. */ grantAbilities?: string[] | undefined } = {},
+  options: { /** Recyclée (702.29a) : le remplacement d'Abandoned Sarcophagus ne s'applique pas. */ recyclee?: true; /** Desertion : le sort contrecarré arrive sans avoir été lancé avec succès (608.3, 400.7). */ contrecarre?: true; controllerId?: PlayerId | undefined; tapped?: boolean | undefined; faceDown?: boolean | undefined; /** « They're 2/2 Cyberman artifact creatures » : ses caractéristiques face cachée (708.2a). */ faceDownAs?: FaceDownAs | undefined; untapChoice?: boolean | undefined; copyDataId?: string | undefined; /** Capacités déclenchées données en arrivant (évocation) : couche 6, 613.1f. */ grantAbilities?: string[] | undefined } = {},
 ): CardInstance {
   // 712.21c, 730.3c : l'effet qui a fait partir un permanent fusionné retrouve toutes ses cartes : elles font le même déplacement.
   const scission = V.scissions?.get(cardId);
@@ -524,6 +533,13 @@ export function moveCardTo(
       if (ab && !ab.sortParti && (ab.eventCardId === cardId || ab.sourceId === cardId) && /\bcop(?:y|ies)\b|^(?:Storm|Casualty|Conspire|Replicate|Demonstrate)$/i.test(ab.grantedText ?? ab.text)) editCard(g, id).ability = { ...ab, sortParti: structuredClone(card) };
     }
   }
+  // 608.2h : la capacité réflexe qui parle de l'Armée amassée garde ce qu'elle était en quittant le champ de bataille (Grishnákh, Foray of Orcs).
+  if (from === "battlefield" && to !== "battlefield") {
+    for (const id of g.stack) {
+      const ab = g.cards[id]?.ability;
+      if (ab?.reprise?.amassed === cardId && !ab.reprise.armee) editCard(g, id).ability = { ...ab, reprise: { ...ab.reprise, armee: objectInfo(g, card) } };
+    }
+  }
   // Prototype (702.160c), raccord : hors de la pile et du champ de bataille, la carte retrouve ses caractéristiques normales.
   if (card.originalCardId && (from === "stack" || from === "battlefield") && to !== "battlefield") {
     card.cardId = card.originalCardId;
@@ -584,6 +600,7 @@ export function moveCardTo(
       if (rep.filter && (from !== "battlefield" || !matchesPermanent(g, card, rep.filter, ctrl))) return false;
       if (rep.cards) {
         if (card.isToken && !rep.cards.tokens) return false;
+        if (rep.cards.nonRecyclee && (options.recyclee || !aLeRecyclage(g, card))) return false;
         if (rep.cards.types && !rep.cards.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(typeLine))) return false;
         if (rep.cards.owner === "you" && card.ownerId !== ctrl) return false;
         if (rep.cards.owner === "enchanted" && holder?.attachedPlayer !== card.ownerId) return false;
@@ -1187,6 +1204,7 @@ export function moveCardTo(
     }
     delete card.chosenNumbers;
     delete card.viePayeeEnArrivant;
+    delete card.choixDesJoueurs;
     delete card.attaquesAuCombat;
     delete card.poseePar;
     delete card.prochainCombat;

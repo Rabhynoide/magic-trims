@@ -202,6 +202,11 @@ export function parsePermanentSubject(text: string): PermFilter | null {
     const base = parsePermanentSubject(`${duType[1]!} ${duType[2] ?? duType[3] ?? "on the battlefield"}`);
     return base && !base.chosenType ? { ...base, chosenType: true } : null;
   }
+  // Archangel of Strife : « creatures controlled by players who chose war » (choix fait pendant l'arrivée de la source, 607.2d).
+  if ((m = /^(.+?) controlled by players who chose ([a-z]+)$/i.exec(t))) {
+    const base = parsePermanentSubject(`${m[1]!} on the battlefield`);
+    return base && !base.joueurAChoisi ? { ...base, joueurAChoisi: m[2]!.toLowerCase() } : null;
+  }
   // « Commanders you control have protection from everything » (903.3).
   if (/^commanders you control$/i.test(t)) return { types: [], commander: true, whose: "you" };
   // Blast-Furnace Hellkite : « creatures attacking your opponents » (un joueur adverse, pas un planeswalker).

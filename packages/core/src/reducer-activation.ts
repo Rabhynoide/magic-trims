@@ -714,10 +714,11 @@ export function activateAbility(
     costParts.push("en le renvoyant dans la main de son propriétaire");
   }
   if (cost.discardSelf) {
-    discardCard(g, card.instanceId, { cost: true });
+    const recyclage = /^(?:Basic land|[A-Za-z]+)?cycling\b/i.test(ability.text);
+    discardCard(g, card.instanceId, { cost: true, recyclee: recyclage });
     costParts.push("en le défaussant");
     // Recyclage (702.29a) : défausser la carte est le coût ; « when you cycle this card » se déclenche (702.29d).
-    if (/^(?:Basic land|[A-Za-z]+)?cycling\b/i.test(ability.text)) emit(g, { type: "cycled", playerId: actor.id, cardId: card.instanceId, x: hasX ? xPaid : 0 });
+    if (recyclage) emit(g, { type: "cycled", playerId: actor.id, cardId: card.instanceId, x: hasX ? xPaid : 0 });
   }
   payerCartes();
   if (toGraveyard) {

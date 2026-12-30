@@ -1092,6 +1092,8 @@ function thresholdAmountSupported(a: Amount): boolean {
   if ("perPermanent" in a) return a.ofPlayer === undefined;
   if (!("q" in a)) return false;
   if ("stat" in a.q) return a.q.of === "self";
+  // Grishnákh : « the amassed Army's power » (cible d'une capacité réflexe, qui sait quelle Armée : `ability.reprise`).
+  if ("objet" in a.q) return a.q.objet.ref === "army" && (a.q.objet.value === "power" || a.q.objet.value === "toughness");
   // Undergrowth : « the number of creature cards in your graveyard » (le cimetière du lanceur, sans cible).
   if ("graveyard" in a.q) return a.q.graveyard.of === undefined;
   return "count" in a.q || "kicks" in a.q || "timesMutated" in a.q || "opponentsCount" in a.q || "counters" in a.q || "greatest" in a.q || "colorsSpent" in a.q || "manaSpentOnSource" in a.q || "snowSpent" in a.q || "symbolsSpent" in a.q || "originSpent" in a.q || ("eventSpell" in a.q && a.q.eventSpell === "manaValue");

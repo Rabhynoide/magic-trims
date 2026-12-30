@@ -45,7 +45,7 @@ export interface GraveyardReplace {
   /** Un permanent qui correspond au filtre, du point de vue du contrôleur de l'effet (« a creature an opponent controls »). */
   filter?: PermanentFilter;
   /** « a card or token / an instant or sorcery card … from anywhere » (Rest in Peace, Dryad Militant). */
-  cards?: { types?: string[]; tokens?: boolean; owner?: "you" | "opponents" | /** Wheel of Sun and Moon : « enchanted player's graveyard ». */ "enchanted"; /** Valgavoth : « a card you didn't control » (pas un permanent ni un sort que contrôlait le contrôleur de l'effet). */ notControlled?: boolean };
+  cards?: { types?: string[]; tokens?: boolean; owner?: "you" | "opponents" | /** Wheel of Sun and Moon : « enchanted player's graveyard ». */ "enchanted"; /** Valgavoth : « a card you didn't control » (pas un permanent ni un sort que contrôlait le contrôleur de l'effet). */ notControlled?: boolean; /** Abandoned Sarcophagus : « a card that has a cycling ability … and it wasn't cycled » (702.29 ; recyclages de type compris). */ nonRecyclee?: true };
   /** Kumano : « dealt damage by ~ / enchanted creature this turn » ; `tesSources` : « dealt damage this turn by a source you controlled » (Etching of Kumano). */
   damagedBy?: "self" | "attached" | "tesSources";
   /** Ce qui arrive en plus, juste après (Kalitas, Ravenous Slime, Ugin's Nexus : « instead exile it and … ») ; « that creature » est la carte de l'événement. */
@@ -96,6 +96,12 @@ export function parseGraveyardReplace(sentence: string): { rep: GraveyardReplace
     const base = parseGraveyardReplace(`${suite[1]!}, exile it instead`);
     const then = base && !base.turn ? suiteImmediate(suite[2]!) : null;
     return base && then ? { rep: { ...base.rep, then }, turn: false } : null;
+  }
+  // Abandoned Sarcophagus : « If a card that has a cycling ability would be put into your graveyard from anywhere and it wasn't cycled, exile it instead. »
+  const nonRecyclee = /^if a card that has a cycling ability (would be put into .+?) and it wasn't cycled, (.+)$/i.exec(s);
+  if (nonRecyclee) {
+    const base = parseGraveyardReplace(`If a card ${nonRecyclee[1]!}, ${nonRecyclee[2]!}`);
+    return base?.rep.cards ? { ...base, rep: { ...base.rep, cards: { ...base.rep.cards, nonRecyclee: true } } } : null;
   }
   // Etching of Kumano : « If a creature dealt damage this turn by a source you controlled would die, exile it instead. »
   const tesSources = /^if an? (.+?) dealt damage this turn by a source you controlled (would die, .+)$/i.exec(s);
@@ -182,6 +188,8 @@ export interface SortPermis {
   mvMaxCompte?: CountSpec;
   /** Errant and Giada : « spells with flash or flying » (minuscules). */
   motCle?: string;
+  /** Abandoned Sarcophagus : « spells that have a cycling ability » (702.29e : recyclages de type compris). */
+  recyclage?: true;
 }
 
 export interface AvecPermission {
@@ -1117,6 +1125,8 @@ export interface PermFilter {
   historic?: boolean;
   /** Azure Fleet Admiral : « creatures the monarch controls » (le monarque, 724). */
   monarchControls?: boolean;
+  /** Archangel of Strife : « creatures controlled by players who chose war » (`choixDesJoueurs` de la source). */
+  joueurAChoisi?: string;
   /** « artifact and/or enchantment you control », « Squirrels, Bats, Lizards, and Rats » : au moins un de ces groupes (en plus des autres critères). */
   anyOf?: PermFilter[];
   /** Strata Scythe : « land … with the same name as the exiled card » : une carte exilée par la source (607.2a). */

@@ -153,7 +153,7 @@ export type EffectPart5 =
   /** Comeuppance (suite de prévention, 615.5) : la source créature reçoit les blessures prévenues (`toCreature`), sinon son contrôleur (`toController`). */
   | { type: "reflectPrevented"; toCreature?: boolean; toController?: boolean }
   /** Labyrinth of Skophos : « Remove target attacking or blocking creature from combat » (506.4). */
-  | { type: "removeFromCombat"; target: number }
+  | { type: "removeFromCombat"; target?: number; /** Illusionist's Gambit : « remove all attacking creatures from combat and untap them » : ce groupe, sans cible ; la suite les appelle « those creatures ». */ groupe?: PermanentFilter; degage?: true }
   /** Gustcloak Runner, Nivea : « you may untap it and remove it from combat » : la créature de l'événement (ou la source), sans cible (506.4). */
   | { type: "removeEventFromCombat"; /** « remove ~ from combat » : la source, quel que soit l'événement. */ soi?: true }
   /** Redemption Arc : « Exile enchanted creature », « Destroy enchanted creature » ; Watery Grasp : « Enchanted creature's owner shuffles it into their library » (le permanent auquel la source est, ou était, attachée : 608.2h). */

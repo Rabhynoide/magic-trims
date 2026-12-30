@@ -113,6 +113,7 @@ export function matchesFilterState(g: GameState, card: CardInstance, st: CardSta
   if (filter.whose === "equipe" && card.controllerId !== source.controllerId && !areTeammates(g, card.controllerId, source.controllerId)) return false;
   if (filter.whose === "opponents" && (card.controllerId === source.controllerId || areTeammates(g, card.controllerId, source.controllerId))) return false;
   if (filter.monarchControls && card.controllerId !== g.monarch) return false;
+  if (filter.joueurAChoisi && g.cards[source.instanceId]?.choixDesJoueurs?.[card.controllerId] !== filter.joueurAChoisi) return false;
   const typeLine = stateTypeLine(st);
   const has = (t: string) => wordRe(t).test(typeLine);
   if (!filter.types.every(has) && !(filter.orSubtype && stateHasCreatureType(st, filter.orSubtype))) return false;

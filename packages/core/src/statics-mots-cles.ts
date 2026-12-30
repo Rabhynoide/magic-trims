@@ -42,6 +42,8 @@ export function combatDuties(g: GameState, card: CardInstance): Set<string> {
   // Trench Behemoth : cette phase de combat seulement.
   const pris = card.prochainCombat?.pris;
   if (pris?.turn === g.turn.number && pris.combat === g.turn.combats) out.add(ATTACKS_EACH_COMBAT);
+  // Illusionist's Gambit : la phase de combat supplémentaire en cours.
+  if (g.turn.attaqueObligee?.ids.includes(card.instanceId)) out.add(ATTACKS_EACH_COMBAT);
   if (card.zone === "battlefield" && doiventBloquer(g, card.controllerId)) out.add(BLOCKS_EACH_COMBAT);
   if (out.has(ATTACKS_A_PLAYER)) out.add(ATTACKS_EACH_COMBAT);
   return out;

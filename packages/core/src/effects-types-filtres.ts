@@ -96,7 +96,7 @@ export interface GraveyardFilter {
 
 /** « force ≤ X », « valeur de mana ≤ une quantité ». */
 export function libelleSeuil(t: FilterThreshold): string {
-  return `${{ manaValue: "valeur de mana", power: "force", toughness: "endurance" }[t.stat]} ${{ le: "≤", lt: "<", ge: "≥", gt: ">", eq: "=" }[t.cmp]} ${t.amount === "X" ? "X" : "une quantité"}`;
+  return `${{ manaValue: "valeur de mana", power: "force", toughness: "endurance" }[t.stat]} ${{ le: "≤", lt: "<", ge: "≥", gt: ">", eq: "=" }[t.cmp]} ${t.amount === "X" ? "X" : typeof t.amount === "object" && "q" in t.amount && "objet" in t.amount.q && t.amount.q.objet.ref === "army" ? "celle de l'Armée amassée" : "une quantité"}`;
 }
 
 /** « carte de créature (valeur de mana 3 ou moins) de ton cimetière ». */

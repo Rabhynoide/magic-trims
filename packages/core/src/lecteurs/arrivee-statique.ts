@@ -132,11 +132,14 @@ export type ActionEnArrivant =
   /** Thief of Blood : tous les marqueurs de tous les permanents ; un marqueur +1/+1 pour chacun. */
   | { a: "retirerMarqueurs" }
   /** Phyrexian Processor : « pay any amount of life » (`CardInstance.viePayeeEnArrivant`). */
-  | { a: "payerVie" };
+  | { a: "payerVie" }
+  /** Archangel of Strife : « each player chooses war or peace » (`CardInstance.choixDesJoueurs`). */
+  | { a: "chacunChoisit"; parmi: [string, string] };
 
 function lireAction(l: string): ActionEnArrivant | null {
   let m: RegExpExecArray | null;
   if ((m = /^~ enters with your choice of (two|three) different counters on it from among ([a-z, ]+)$/i.exec(l))) return { a: "marqueursAuChoix", n: nombre(m[1]!), parmi: m[2]!.split(/,? and |, /) };
+  if ((m = /^as ~ enters, each player chooses ([a-z]+) or ([a-z]+)$/i.exec(l))) return { a: "chacunChoisit", parmi: [m[1]!.toLowerCase(), m[2]!.toLowerCase()] };
   const s = /^as ~ enters, (.+)$/i.exec(l)?.[1];
   if (!s) return null;
   const filtreDe = (t: string) => parsePermanentFilterText(t.replace(/s$/, "").replace(/s and\/or /, " or "));
