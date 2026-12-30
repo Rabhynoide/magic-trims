@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CardData, GameView, LocalizedCard } from "@magic-trims/core";
 
 /** Stockage simulé : la langue et la connexion au serveur central sont réglables par test. */
@@ -39,6 +39,10 @@ async function neuf() {
 }
 
 describe("localizer : traduction des cartes", () => {
+  // Le premier import compile tout le moteur (plusieurs secondes) : fait ici, il ne compte pas dans le délai du premier test.
+  beforeAll(async () => {
+    await import("../src/renderer/src/localization");
+  }, 60_000);
   beforeEach(() => {
     vi.useFakeTimers();
     stockage.lang = "fr";
