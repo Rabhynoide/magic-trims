@@ -3,7 +3,7 @@ import { creatureStats, isCreature } from "../combat.js";
 import { isLegalTarget, matchesPermanent } from "../effects-match.js";
 import { addContinuousEffect } from "../layers.js";
 import type { Effect } from "../effects.js";
-import { WORD_OPTION, addDelayedAction, moveCardTo, stackTargetSpecs, targetName, attackDefender, opponentsOf, cardName, copiable, copyDataWith, currentTypeLine, confirmKey, copyPerCreatureOptions, copySpellOnStack, copyTokenReplacement, copyTokenKind, emitEnters, giveControl, grantAbilityText, grantKeywords, log, newInstance, plural, tokenCount } from "../reducer.js";
+import { WORD_OPTION, addDelayedAction, moveCardTo, stackTargetSpecs, targetName, arriverAttaquante, opponentsOf, cardName, copiable, copyDataWith, currentTypeLine, confirmKey, copyPerCreatureOptions, copySpellOnStack, copyTokenReplacement, copyTokenKind, emitEnters, giveControl, grantAbilityText, grantKeywords, log, newInstance, plural, tokenCount } from "../reducer.js";
 import type { EffectContext } from "./context.js";
 import { creerJetonsCopies, valeursEvenement, hoteConnu, type ValeursCopie } from "./jetons-copies.js";
 import type { CopyExcept } from "../effects-types.js";
@@ -340,8 +340,7 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
           instance.summoningSick = true;
           instance.tapped = true;
           caster.zones.battlefield.push(instance.instanceId);
-          const defender = attackDefender(g, mount?.instanceId, caster.id, cardName(g, instance));
-          if (defender && g.combat) g.combat.attackers[instance.instanceId] = defender;
+          arriverAttaquante(g, instance, mount?.instanceId);
           noteObject(instance.instanceId);
           emitEnters(g, instance);
           made.push(instance);
@@ -482,8 +481,7 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
         caster.zones.battlefield.push(instance.instanceId);
         if (effect.attacking) {
           instance.tapped = true;
-          const contre = isCreature(g, instance) ? attackDefender(g, self?.instanceId, caster.id, cardName(g, instance)) : undefined;
-          if (contre && g.combat) g.combat.attackers[instance.instanceId] = contre;
+          arriverAttaquante(g, instance, self?.instanceId);
         }
         emitEnters(g, instance);
         log(g, null, `${caster.name} peuple : un jeton copie de ${cardName(g, tok)}.`);

@@ -14,7 +14,7 @@ import { addContinuousEffect, nextTimestamp } from "../layers.js";
 import { counterLabel } from "../counters.js";
 import { colorsOf, creatureStats, isCreature, sacrificedInfo, protectedFromObject } from "../combat.js";
 import { depuis, rangsDepuis, type Effect, KEYWORD_HELP, matchesPermanent, auraTarget, typeLineMatches } from "../effects.js";
-import { addCounters, shuffleLibrary, discardCard, releasePhased, confirmKey, askOrderByChoice, attackDefender, addDelayedAction, addRevealed, applySpellEffects, cardName, copiable, currentTypeLine, dealDamage, drawCards, emit, grantAbilityText, log, moveCardTo, names, phaseOut, plural, keepSeatKey, sacrificeKey, sacrificeOrder, sacrificePermanent, setMonarch, tapCard } from "../reducer.js";
+import { addCounters, shuffleLibrary, discardCard, releasePhased, confirmKey, askOrderByChoice, arriverAttaquante, addDelayedAction, addRevealed, applySpellEffects, cardName, copiable, currentTypeLine, dealDamage, drawCards, emit, grantAbilityText, log, moveCardTo, names, phaseOut, plural, keepSeatKey, sacrificeKey, sacrificeOrder, sacrificePermanent, setMonarch, tapCard } from "../reducer.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import { hasCreatureType, foretellCostFor, hasSuspend, sharesCreatureType, attacheInterdite, opponentSacrificeBlocked, sacrifiables } from "../statics.js";
 import type { CardInstance, CardInstanceId, PlayerId, PlayerState } from "../types.js";
@@ -1418,10 +1418,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       if (host && back.zone === "battlefield") enchanter(g, back, host);
       // Jocasta : arrive attaquante sans avoir été déclarée (pas de déclencheur « attacks »), contre le même joueur que les autres attaquants.
       if (effect.counters && back.zone === "battlefield") addCounters(g, back, effect.counters.kind, effect.counters.n);
-      if (effect.attacking && back.zone === "battlefield" && g.combat) {
-        const defender = attackDefender(g, undefined, back.controllerId, cardName(g, back));
-        if (defender) g.combat.attackers[back.instanceId] = defender;
-      }
+      if (effect.attacking) arriverAttaquante(g, back);
       log(g, null, faceDown ? `${g.players[self.ownerId]!.name} remet une carte face cachée sur le champ de bataille (elle revient du cimetière).` : `${name} revient ${effect.depuisExil ? "d'exil" : "du cimetière"} sur le champ de bataille.`);
       if (back.zone === "battlefield") {
         noteObject(back.instanceId);

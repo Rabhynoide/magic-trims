@@ -7,7 +7,7 @@ import { V } from "../reducer-variables.js";
 import { rangsDepuis, type Effect, type PermanentFilter, type SpellEffects, type Target, type ThisWay, type TokenSpec, type Who, cibleRepond, matchesCardInHand, matchesPermanent, resolveAmount, resoudreTypes, typeLineMatches, withThresholdBounds } from "../effects.js";
 import { type Duration } from "../effects-types.js";
 import { symbolesDepenses, isManaType } from "../mana.js";
-import { copiable, attackDefender, defendingPlayerOf, cardName, villainChoosers, currentTypeLine, emit, emitEnters, grantKeywords, log, moveCardTo, newInstance, opponentsOf, playersWithMoreLands, replaceDestruction, tokenCount, tokenReplacement, registerTokenData } from "../reducer.js";
+import { copiable, arriverAttaquante, defendingPlayerOf, cardName, villainChoosers, currentTypeLine, emit, emitEnters, grantKeywords, log, moveCardTo, newInstance, opponentsOf, playersWithMoreLands, replaceDestruction, tokenCount, tokenReplacement, registerTokenData } from "../reducer.js";
 import { bloquerLaBande } from "../reducer-combat.js";
 import { askReplacementChoice } from "../replacement.js";
 import { ATTACKS_EACH_COMBAT } from "../text.js";
@@ -819,15 +819,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         instance.summoningSick = true;
         owner.zones.battlefield.push(instance.instanceId);
         // « Enters tapped and attacking » : attaque sans avoir été déclaré attaquant (pas de déclencheur « attacks »).
-        const defender = combat.attacking ? (combat.defender ?? attackDefender(g, self?.instanceId, owner.id, cardName(g, instance))) : undefined;
-        if (defender && g.combat) {
-          g.combat.attackers[instance.instanceId] = defender;
-          const walkers = combat.orPlaneswalker ? g.players[defender]!.zones.battlefield.filter((id) => /\bPlaneswalker\b/.test(currentTypeLine(g, g.cards[id]!))) : [];
-          if (walkers.length > 0) {
-            const pick = askReplacementChoice(owner.id, `${cardName(g, instance)} : attaquer ${g.players[defender]!.name} ou l'un de ses planeswalkers ?`, [{ id: defender, label: g.players[defender]!.name }, ...walkers.map((id) => ({ id, label: cardName(g, g.cards[id]!) }))], defender);
-            if (pick !== defender) (g.combat.attackTargets ??= {})[instance.instanceId] = pick;
-          }
-        }
+        if (combat.attacking) arriverAttaquante(g, instance, self?.instanceId, combat.defender ? { joueur: combat.defender, ...(combat.orPlaneswalker ? { ouPlaneswalker: true } : {}) } : {});
         // 506.3e : il ne bloque que si cet attaquant attaque encore son contrôleur, l'un de ses planeswalkers ou une bataille qu'il protège.
         if (combat.blocks && g.combat && !original.notCreature && g.combat.attackers[combat.blocks] === owner.id) {
           g.combat.blockers[instance.instanceId] = [combat.blocks];

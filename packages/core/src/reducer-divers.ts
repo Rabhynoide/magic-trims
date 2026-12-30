@@ -692,26 +692,57 @@ export function defendingPlayerOf(g: GameState, source: CardInstance | undefined
 }
 
 
+/** Ce qu'une créature peut attaquer : `id` est le joueur ou le permanent, `joueur` celui qui le défend (508.1b). */
+export interface Attaquable { id: string; joueur: PlayerId; label: string }
+
+/** Les adversaires de `playerId`, les planeswalkers qu'ils contrôlent et les batailles qu'ils protègent (508.1b, 508.4). */
+export function attaquables(g: GameState, playerId: PlayerId): Attaquable[] {
+  const surLeChamp = g.turnOrder.flatMap((pid) => g.players[pid]!.zones.battlefield).map((id) => g.cards[id]!);
+  const planeswalkers = surLeChamp.filter((k) => /\bPlaneswalker\b/.test(currentTypeLine(g, k)));
+  const batailles = surLeChamp.filter((k) => k.protectorId && /\bBattle\b/.test(currentTypeLine(g, k)));
+  return opponentsOf(g, playerId).flatMap((p) => [
+    { id: p.id, joueur: p.id, label: p.name },
+    ...planeswalkers.filter((k) => k.controllerId === p.id).map((k) => ({ id: k.instanceId, joueur: p.id, label: `${cardName(g, k)} (${p.name})` })),
+    ...batailles.filter((k) => k.protectorId === p.id).map((k) => ({ id: k.instanceId, joueur: p.id, label: `${cardName(g, k)} (défendue par ${p.name})` })),
+  ]);
+}
+
+/** Note ce qu'attaque cette créature : `attackers` désigne toujours un joueur, le permanent attaqué va dans `attackTargets`. */
+export function noterAttaque(g: GameState, id: CardInstanceId, choix: Pick<Attaquable, "id" | "joueur">): void {
+  if (!g.combat) return;
+  g.combat.attackers[id] = choix.joueur;
+  delete g.combat.attackTargets?.[id];
+  if (choix.id !== choix.joueur) (g.combat.attackTargets ??= {})[id] = choix.id;
+}
+
 /**
- * Joueur attaqué par une créature qui arrive « tapped and attacking » (508.4) :
- * son contrôleur choisit parmi les joueurs qu'il peut attaquer ; proposé par
- * défaut : celui qu'attaque la source (Kari Zev, Shadowfax), sinon celui d'un
- * autre attaquant du joueur. Seul adversaire : pas de question. `undefined`
- * hors combat. Approximation : les planeswalkers et batailles ne sont pas proposés.
+ * Une créature arrive attaquante (508.4) sans avoir été déclarée : son contrôleur choisit le joueur, le planeswalker ou la
+ * bataille qu'elle attaque, sauf ce que l'effet précise (`joueur` : « attacking that player » ; `ouPlaneswalker` : « … or a
+ * planeswalker they control »). Proposé par défaut : ce qu'attaque la source (Kari Zev), sinon un autre attaquant du joueur.
+ * Un seul choix possible : pas de question. Faux si elle n'attaque pas : hors combat, pas une créature (506.3a), créature
+ * et bataille (506.3f), contrôleur qui n'est pas un joueur attaquant (506.3b), joueur parti (508.4a).
  */
-export function attackDefender(g: GameState, sourceId: CardInstanceId | undefined, playerId: PlayerId, name?: string): PlayerId | undefined {
-  if (!g.combat) return undefined;
-  const opponents = opponentsOf(g, playerId).map((p) => p.id);
-  if (opponents.length <= 1) return opponents[0];
-  const bySource = sourceId ? g.combat.attackers[sourceId] : undefined;
-  const other = Object.entries(g.combat.attackers).find(([id]) => g.cards[id]?.controllerId === playerId)?.[1];
-  const recommended = [bySource, other].find((p) => p && opponents.includes(p)) ?? opponents[0]!;
-  return askReplacementChoice(
-    playerId,
-    `${name ?? "Créature arrivant attaquante"} : quel joueur attaque-t-elle ?`,
-    opponents.map((pid) => ({ id: pid, label: g.players[pid]!.name })),
-    recommended,
+export function arriverAttaquante(g: GameState, entree: CardInstance, sourceId?: CardInstanceId, precise: { joueur?: PlayerId; ouPlaneswalker?: boolean } = {}): boolean {
+  if (!g.combat || entree.zone !== "battlefield" || !isCreature(g, entree) || !isActivePlayer(g, entree.controllerId)) return false;
+  if (/\bBattle\b/.test(currentTypeLine(g, entree))) return false;
+  const { attackers, attackTargets } = g.combat;
+  const options = attaquables(g, entree.controllerId).filter((o) => {
+    if (precise.joueur === undefined) return true;
+    if (o.joueur !== precise.joueur) return false;
+    return o.id === o.joueur || (!!precise.ouPlaneswalker && /\bPlaneswalker\b/.test(currentTypeLine(g, g.cards[o.id]!)));
+  });
+  if (options.length === 0) return false;
+  const vise = (id: CardInstanceId | undefined): string | undefined => (id ? (attackTargets?.[id] ?? attackers[id]) : undefined);
+  const autre = Object.keys(attackers).find((id) => g.cards[id]?.controllerId === entree.controllerId);
+  const conseil = [vise(sourceId), vise(autre)].find((x) => x && options.some((o) => o.id === x)) ?? options[0]!.id;
+  const pris = options.length === 1 ? options[0]!.id : askReplacementChoice(
+    entree.controllerId,
+    `${cardName(g, entree)} : qui attaque-t-elle ?`,
+    options.map((o) => ({ id: o.id, ...(o.id !== o.joueur ? { cardId: o.id } : {}), label: o.label })),
+    conseil,
   );
+  noterAttaque(g, entree.instanceId, options.find((o) => o.id === pris) ?? options[0]!);
+  return true;
 }
 
 

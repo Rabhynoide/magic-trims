@@ -553,18 +553,27 @@ function oracleOf(g: GameState, card: CardInstance): string {
  * les variantes par carte (cibles, modes, X).
  */
 export function testBotExtras(g: GameState, playerId: PlayerId, limit = 6): { spells: GameAction[]; abilities: GameAction[] } {
+  const { spells, abilities } = testBotSources(g, playerId);
+  return { spells: spells.flatMap((id) => testBotVariantes(g, playerId, id, "spells", limit)), abilities: abilities.flatMap((id) => testBotVariantes(g, playerId, id, "abilities", limit)) };
+}
+
+/** Les cartes dont le bot test peut essayer un sort (`spells`) ou une capacité (`abilities`), sans rien essayer : ~700 essais par décision sinon (#1169). */
+export function testBotSources(g: GameState, playerId: PlayerId): { spells: CardInstanceId[]; abilities: CardInstanceId[] } {
+  const me = g.players[playerId]!;
+  return {
+    spells: me.zones.hand.filter((id) => testBotCastsFromHand(g, g.cards[id]!)),
+    abilities: [...me.zones.battlefield.filter((id) => g.cards[id]!.controllerId === playerId), ...me.zones.graveyard, ...me.zones.command],
+  };
+}
+
+/** Les coups légaux d'une seule de ces cartes : chaque variante (cibles, X, coûts) est essayée pour de vrai. */
+export function testBotVariantes(g: GameState, playerId: PlayerId, id: CardInstanceId, quoi: "spells" | "abilities", limit = 6): GameAction[] {
   freezeState(g);
   const control = activeTurnControl(g);
   const ctx: Ctx = { g, playerId, actorId: control?.controlledId === playerId ? control.controllerId : playerId, limit, validate: true, complete: true, out: [], seen: new Set() };
-  const me = g.players[playerId]!;
-  for (const id of me.zones.hand) {
-    const card = g.cards[id]!;
-    if (testBotCastsFromHand(g, card)) castVariants(ctx, card);
-  }
-  const spells = ctx.out.splice(0);
-  const sources = [...me.zones.battlefield.filter((id) => g.cards[id]!.controllerId === playerId), ...me.zones.graveyard, ...me.zones.command];
-  for (const id of sources) activationVariants(ctx, g.cards[id]!);
-  return { spells, abilities: ctx.out.splice(0) };
+  if (quoi === "spells") castVariants(ctx, g.cards[id]!);
+  else activationVariants(ctx, g.cards[id]!);
+  return ctx.out;
 }
 
 /**
