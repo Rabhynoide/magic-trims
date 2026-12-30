@@ -1,7 +1,7 @@
 {
  "lot": "arrivee-1",
  "titre": "Capacités d'arrivée, lot 1 (partie 1)",
- "moteur": 323,
+ "moteur": 324,
  "cartes": [
   {
    "carte": {
@@ -1238,12 +1238,12 @@
           "count": 1,
           "ifTargetIs": {
            "target": 0,
-           "filtre": {
-            "types": [
-             "creature"
-            ],
-            "notTypes": [],
-            "maxPower": 2
+           "etat": {
+            "permanent": {
+             "types": [],
+             "notTypes": [],
+             "maxPower": 2
+            }
            }
           }
          }
@@ -1608,8 +1608,9 @@
           "count": 1
          },
          {
-          "type": "mainDessous",
+          "type": "mainDansBibliotheque",
           "nombre": 1,
+          "ou": "bottom",
           "ifCond": {
            "kind": "not",
            "cond": {
@@ -1626,7 +1627,8 @@
             },
             "min": 1
            }
-          }
+          },
+          "condNote": "1:you don't control a legendary creature"
          }
         ],
         "unknown": []
@@ -4881,11 +4883,13 @@
           "count": 1,
           "ifTargetIs": {
            "target": 0,
-           "filtre": {
-            "types": [
-             "creature"
-            ],
-            "notTypes": []
+           "etat": {
+            "permanent": {
+             "types": [
+              "creature"
+             ],
+             "notTypes": []
+            }
            }
           }
          },
@@ -4896,11 +4900,13 @@
           "count": 1,
           "ifTargetIs": {
            "target": 0,
-           "filtre": {
-            "types": [
-             "planeswalker"
-            ],
-            "notTypes": []
+           "etat": {
+            "permanent": {
+             "types": [
+              "planeswalker"
+             ],
+             "notTypes": []
+            }
            }
           }
          }
@@ -5475,7 +5481,13 @@
           ],
           "ifTargetIs": {
            "target": 0,
-           "subtype": "Goblin"
+           "etat": {
+            "graveyard": {
+             "types": [],
+             "subtype": "Goblin",
+             "whose": "any"
+            }
+           }
           }
          }
         ],

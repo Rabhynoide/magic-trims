@@ -439,7 +439,7 @@ export function lireRecherche(c: Lecture): boolean {
     const body = nth ? nth[1]! : nthHead![2]!;
     const r = parseSpellEffects(`${body.charAt(0).toUpperCase()}${body.slice(1)}.`, cardName);
     if (r.unknown.length === 0 && r.targets.length === 0 && r.effects.length > 0) {
-      for (const e of r.effects) result.effects.push({ ...e, ...(rank === "first" ? { ifFirstResolution: true } : { ifNthResolution: ({ second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6 } as Record<string, number>)[rank]! }) });
+      for (const e of r.effects) result.effects.push({ ...e, ...(rank === "first" ? { ifFirstResolution: true } : { ifNthResolution: ({ second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6 } as Record<string, number>)[rank]! }) } as Effect);
       return true;
     }
   }

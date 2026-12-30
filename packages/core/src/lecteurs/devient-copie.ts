@@ -42,6 +42,8 @@ export function lireDevientCopie(c: Lecture): boolean {
   const m = PHRASE.exec(s);
   if (!m) return false;
   const [, tete, may, qui, quoi, fin, exception] = m;
+  // Une durée que cette phrase ne sait pas tenir (« until ~ leaves the battlefield ») n'est pas perdue en silence.
+  if (/\buntil\b/i.test(quoi!)) return false;
   // « Then you may have it become … » : la source, si aucune cible n'a été nommée avant.
   const derniere = result.targets.length - 1;
   const permanentVise = derniere >= 0 && (result.targets[derniere]!.permanent || result.targets[derniere]!.graveyard);

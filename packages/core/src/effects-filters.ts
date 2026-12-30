@@ -517,6 +517,40 @@ const FILTER_KEYWORDS = "flying|reach|trample|haste|vigilance|deathtouch|lifelin
  * le vocabulaire en plus (mots d'avant le nom : « nontoken », « multicolored », « colorless », « historic », « basic » ;
  * « token » en fin ; « with X or Y », « with X and Y » ; un type de créature suivi de « with … »), sans changer une lecture existante.
  */
+const NOM_DE_COULEUR = "(?:white|blue|black|red|green)";
+/** Dernier recours : les descriptions des éphémères et des rituels, ajoutées au filtre du reste de la phrase. */
+function parDescription(t: string): PermanentFilter | null {
+  let m: RegExpExecArray | null;
+  const avec = (reste: string, plus: Partial<PermanentFilter>): PermanentFilter | null => {
+    const inner = parsePermanentFilter(reste);
+    return inner && !Object.keys(plus).some((k) => k in inner) ? { ...inner, ...plus } : null;
+  };
+  const couleurs = (mots: string): string[] => mots.toLowerCase().split(/,? or |, /).map((mot) => COLORS[mot]!);
+  // Devout Decree : « creature or planeswalker that's black or red » ; Terminal Criticism ; Fry.
+  if ((m = new RegExp(`^(.+?) that(?:'s| is| are) (${NOM_DE_COULEUR}(?: or ${NOM_DE_COULEUR})?)( an opponent controls| you control| you don't control)?$`, "i").exec(t))) return avec(`${m[1]!}${m[3] ?? ""}`, { colors: couleurs(m[2]!) });
+  // Flourishing Grapple : « creature or planeswalker an opponent controls that's red or white » : même forme, le contrôleur est dans le reste.
+  // Essence Burn, Display of Dominance : « black or green creature or planeswalker », « blue or black noncreature permanent » (la couleur vaut pour toute la liste).
+  if ((m = new RegExp(`^(${NOM_DE_COULEUR} or ${NOM_DE_COULEUR}) (?!${NOM_DE_COULEUR})(.+)$`, "i").exec(t))) return avec(m[2]!, { colors: couleurs(m[1]!) });
+  // Avenging Arrow, Treacherous Greed, Inflame.
+  if ((m = /^(.+?) that dealt damage this turn$/i.exec(t))) return avec(m[1]!, { aBlesseCeTour: true });
+  if ((m = /^(.+?) dealt damage this turn$/i.exec(t)) && !/ that$/i.test(m[1]!)) return avec(m[1]!, { damagedThisTurn: true });
+  // Shoot the Sheriff (700.12) ; Power Word Kill, Victim of Night.
+  if ((m = /^non-outlaw (.+)$/i.exec(t))) return avec(m[1]!, { notSubtypes: ["Assassin", "Mercenary", "Pirate", "Rogue", "Warlock"] });
+  if ((m = /^((?:non-[A-Z][a-z]+, )+non-[A-Z][a-z]+) (.+)$/.exec(t))) return avec(m[2]!, { notSubtypes: m[1]!.split(", ").map((mot) => mot.slice(4)) });
+  // Isolate.
+  if ((m = /^(.+?) with mana value (\d+)$/i.exec(t))) return avec(m[1]!, { minManaValue: parseInt(m[2]!, 10), maxManaValue: parseInt(m[2]!, 10) });
+  // Savage Swipe : « if its power is 2 ».
+  if ((m = /^(.+?) with (power|toughness) (\d+)$/i.exec(t))) return avec(m[1]!, /^p/i.test(m[2]!) ? { minPower: parseInt(m[3]!, 10), maxPower: parseInt(m[3]!, 10) } : { minToughness: parseInt(m[3]!, 10), maxToughness: parseInt(m[3]!, 10) });
+  // Sonar Strike.
+  if ((m = /^attacking, blocking, or tapped (.+)$/i.exec(t))) {
+    const inner = parsePermanentFilter(m[1]!);
+    return inner && !inner.anyOf && !inner.state ? { ...inner, anyOf: [{ types: [], notTypes: [], state: "attackingOrBlocking" }, { types: [], notTypes: [], state: "tapped" }] } : null;
+  }
+  // Alarum, Uneasy Partings.
+  if ((m = /^nonattacking (.+)$/i.exec(t))) return avec(m[1]!, { state: "notAttacking" });
+  return null;
+}
+
 export function parsePermanentFilter(text: string): PermanentFilter | null {
   // Tombstone Stairwell : « tokens created with this enchantment » (les jetons créés par la source).
   const creeAvec = / created with (?:this (?:creature|artifact|enchantment|permanent|land|planeswalker)|~)$/i.exec(text);
@@ -908,7 +942,7 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
   // Merfolk Assassin : « creature with islandwalk ».
   const traversee = /^(creatures?) with (plainswalk|islandwalk|swampwalk|mountainwalk|forestwalk)$/.exec(t);
   if (traversee) return { types: ["creature"], notTypes: [], withKeyword: traversee[2]! };
-  return null;
+  return parDescription(t);
 }
 
 const cap1 = (mot: string): string => mot.charAt(0).toUpperCase() + mot.slice(1).toLowerCase();
@@ -955,10 +989,11 @@ export function permanentLabel(f: PermanentFilter): string {
   if (f.nomSansJeton) label += " dont aucun de tes jetons ne porte le nom";
   if (f.notTypes.length > 0) label += ` ${f.notTypes.map((t) => (t === "basic" ? "non de base" : `non-${labels[t] ?? t}`)).join(", ")}`;
   if (f.notColors?.length) label += ` non-${f.notColors.map((c) => ({ W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" })[c] ?? c).join(", non-")}`;
-  if (f.state) label += { attacking: " attaquant(e)", blocking: " bloqueur(se)", attackingOrBlocking: " attaquant(e) ou bloqueur(se)", tapped: " engagé(e)", untapped: " dégagé(e)", unblocked: " attaquant(e) non bloqué(e)", blocked: " bloqué(e)" }[f.state];
+  if (f.state) label += { notAttacking: " non attaquant(e)", attacking: " attaquant(e)", blocking: " bloqueur(se)", attackingOrBlocking: " attaquant(e) ou bloqueur(se)", tapped: " engagé(e)", untapped: " dégagé(e)", unblocked: " attaquant(e) non bloqué(e)", blocked: " bloqué(e)" }[f.state];
   if (f.face) label += libelleLien(f.face);
   if (f.attacheAUn) label += ` attaché(e) à un(e) ${permanentLabel(f.attacheAUn)}`;
   if (f.damagedThisTurn) label += " blessé(e) ce tour";
+  if (f.aBlesseCeTour) label += " qui a infligé des blessures ce tour";
   if (f.controllerCombatDamagedBy) label += ` d'un joueur blessé au combat par ${f.controllerCombatDamagedBy.min} ${f.controllerCombatDamagedBy.subtype} ou plus ce tour`;
   if (f.commander) label = `commandant${f.enteredThisTurn ? " arrivé ce tour" : ""}`;
   else if (f.enteredThisTurn) label += " arrivé(e) ce tour";
@@ -979,8 +1014,9 @@ export function permanentLabel(f: PermanentFilter): string {
   if (f.controller === "notYou") label += f.defendingPlayer ? " du joueur attaqué" : f.owner === "you" ? "" : " que tu ne contrôles pas";
   if (f.owner === "you" && !f.controller) label += " que tu possèdes";
   if (f.maxTotalPT !== undefined) label += ` (force + endurance ≤ ${f.maxTotalPT})`;
-  if (f.minManaValue !== undefined) label += ` de valeur de mana ${f.minManaValue} ou plus`;
-  if (f.maxManaValue !== undefined) label += ` de valeur de mana ${f.maxManaValue} ou moins`;
+  if (f.minManaValue !== undefined && f.minManaValue === f.maxManaValue) label += ` de valeur de mana ${f.minManaValue}`;
+  else if (f.minManaValue !== undefined) label += ` de valeur de mana ${f.minManaValue} ou plus`;
+  if (f.maxManaValue !== undefined && f.maxManaValue !== f.minManaValue) label += ` de valeur de mana ${f.maxManaValue} ou moins`;
   if (f.threshold) label += ` (${libelleSeuil(f.threshold)})`;
   if (f.chosenType) label += f.chosenType === "is" ? " du type choisi" : " qui n'est pas du type choisi";
   if (f.partage) label += " qui partage un type de créature";

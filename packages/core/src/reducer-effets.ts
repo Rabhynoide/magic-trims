@@ -5,7 +5,7 @@ import { editCard, editCardOf } from "./etat-copie.js";
 import { counterLabel } from "./counters.js";
 import { CANT_BE_BLOCKED_BY_COLOR_OF_CHOICE, CANT_BE_BLOCKED_BY_COLOR_PREFIX, HEXPROOF_COLOR_OF_CHOICE, PROTECTION_COLOR_OF_CHOICE, PROTECTION_CHOSEN_COLOR, HEXPROOF_CHOSEN_COLOR } from "./text.js";
 import { isActivePlayer, areTeammates } from "./modes.js";
-import { depuis, isLegalTarget, matchesPermanent, spellEffectsOf, typeLineMatches, type Effect, type SpellEffects, type Target, type Who, type VillainWho, type VillainFacing, type DigPick } from "./effects.js";
+import { cibleRepond, depuis, isLegalTarget, matchesPermanent, spellEffectsOf, typeLineMatches, type Effect, type SpellEffects, type Target, type Who, type VillainWho, type VillainFacing, type DigPick } from "./effects.js";
 import { countValue, isSuspended, staticConditionHolds, kickConditionHolds, manaSpentCondHolds, staticsOf, staticsOfKind, cardTypeLine, isCreatureSubtype, hasCreatureType } from "./statics.js";
 import { COULEURS_EN_TOUTES_LETTRES, withEffectSource, parseTypeLine } from "./layers.js";
 import { askReplacementChoice } from "./replacement.js";
@@ -255,7 +255,13 @@ function effetALieu(c: EffectContext, effects: Effect[], at: number): boolean {
     if (is.minCounters && (back.zone !== "battlefield" || (back.counters[is.minCounters.kind] ?? 0) < is.minCounters.atLeast)) return false;
     return true;
   };
-  if (effect.ifTargetIs?.not) {
+  if (effect.ifTargetIs?.etat) {
+    const { target, etat, not } = effect.ifTargetIs;
+    if (!c.legal[target]) return false;
+    const la = card(target);
+    const est = !etat.avant && la?.zone === "battlefield" ? cibleRepond(g, etat, c.targets[target]!, caster.id, source.instanceId) : c.debut.etats?.[JSON.stringify(effect.ifTargetIs.etat) + target];
+    if (!!est === !!not) return false;
+  } else if (effect.ifTargetIs?.not) {
     const { not: _not, ...est } = effect.ifTargetIs;
     if (cibleEst(est)) return false;
   } else if (effect.ifTargetIs && !cibleEst(effect.ifTargetIs)) return false;

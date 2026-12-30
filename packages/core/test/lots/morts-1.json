@@ -1,7 +1,7 @@
 {
  "lot": "morts-1",
  "titre": "Permanents qui meurent (« … dies »), lot 1",
- "moteur": 322,
+ "moteur": 325,
  "cartes": [
   {
    "carte": {
@@ -9012,8 +9012,8 @@
            },
            "min": 4
           },
-          "condNon": true,
-          "condNote": "etait"
+          "condNote": "1:you have a full party",
+          "condNon": true
          },
          {
           "type": "counterTarget",
@@ -9027,8 +9027,7 @@
            },
            "min": 4
           },
-          "condNote": "etait",
-          "suite": true
+          "condNote": "1:you have a full party"
          }
         ],
         "unknown": []

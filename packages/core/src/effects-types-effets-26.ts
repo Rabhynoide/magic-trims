@@ -53,8 +53,6 @@ export type EffectPart26 =
   | { type: "detruireMemeCouleur" }
   /** Tectonic Instability : « tap all lands its controller controls » (le contrôleur de l'objet de l'événement). */
   | { type: "engagerChezSonControleur"; filtre: PermanentFilter }
-  /** Sawtooth Loon : « put two cards from your hand on the bottom of your library » (dans l'ordre choisi, 401.4). */
-  | { type: "mainDessous"; nombre: number }
   /** Architects of Will : « look at the top three cards of target player's library, then put them back in any order » : c'est toi qui les ranges. */
   | { type: "rangerDessus"; target: number; nombre: number }
   /** Wormfang Crab : « an opponent chooses a permanent you control other than ~ and exiles it ». */

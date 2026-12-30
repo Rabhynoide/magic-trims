@@ -1,4 +1,4 @@
-import { isCreature } from "../combat.js";
+import { creatureStats, isCreature, objectInfo } from "../combat.js";
 import type { Effect } from "../effects-types.js";
 import { matchesCardInHand, matchesPermanent } from "../effects-match.js";
 import { editCard } from "../etat-copie.js";
@@ -10,13 +10,21 @@ import { attachByEffect } from "./modifications.js";
 
 const valeur = (c: EffectContext, id: string): number => c.g.cardData[c.g.cards[id]!.cardId]?.manaValue ?? 0;
 
+/** Ceux qui ont la plus grande valeur de mana ou force de ces permanents ; tous sans précision. */
+function lesPlusGrands(c: EffectContext, ids: string[], quoi: "manaValue" | "power" | undefined): string[] {
+  if (!quoi) return ids;
+  const mesure = (id: string): number => (quoi === "power" ? creatureStats(c.g, c.g.cards[id]!).power : objectInfo(c.g, c.g.cards[id]!).manaValue);
+  const max = Math.max(...ids.map(mesure));
+  return ids.filter((id) => mesure(id) === max);
+}
+
 /** Effets de `lecteurs/attaque.ts`. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyAttaqueEffect(c: EffectContext, effect: Effect): boolean {
   const { g, caster, ability, sourceName, targets, card, self, state } = c;
   switch (effect.type) {
     case "exilerLesSiens": {
       // 101.4 : chacun choisit, puis tout est exilé en même temps.
-      const choisis = c.whoOf(effect.who).flatMap((p) => choisir(c, p.id, `${sourceName} : quel permanent exiler ?`, p.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, effect.filtre, p.id)), effect.nombre, { conseil: (id) => -valeur(c, id) }));
+      const choisis = c.whoOf(effect.who).flatMap((p) => choisir(c, p.id, `${sourceName} : quel permanent exiler ?`, lesPlusGrands(c, p.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, effect.filtre, p.id)), effect.plusGrande), effect.nombre, { conseil: (id) => -valeur(c, id) }));
       for (const id of choisis) {
         const nom = cardName(g, g.cards[id]!);
         moveCardTo(g, id, "exile", "top");
