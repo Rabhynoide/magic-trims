@@ -114,6 +114,7 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
       // Position depuis la fin : elle ne bouge pas quand d'autres phases s'ajoutent en tête ou sont consommées (voir `extraCombatOnly`).
       const seules = effect.onlyTargetsFrom !== undefined ? { ids: rangsDepuis(targets, effect.onlyTargetsFrom).flatMap((i) => (card(i)?.zone === "battlefield" ? [card(i)!.instanceId] : [])) } : effect.onlyAttackers;
       if (seules) effect.phases.forEach((p, i) => { if (p === "combat") (g.turn.extraCombatOnly ??= {})[before + effect.phases.length - 1 - i] = seules; });
+      if (effect.degage) effect.phases.forEach((p, i) => { if (p === "combat") ((g.turn.combatsDegages ??= {})[before + effect.phases.length - 1 - i] ??= []).push({ source: ability?.sourceId ?? source.instanceId, controllerId: caster.id }); });
       log(g, null, `Après cette phase : ${effect.phases.map((p) => (p === "combat" ? "une phase de combat supplémentaire" : p === "beginning" ? "une phase de début supplémentaire" : "une phase principale supplémentaire")).join(", puis ")}.`);
       break;
     }

@@ -401,6 +401,7 @@ function matchesPermanentIn(g: GameState, card: CardInstance, filter: PermanentF
   if (filter.faceDown !== undefined && !!card.faceDown !== filter.faceDown) return false;
   if (filter.damagedThisTurn && card.lastDamagedTurn !== g.turn.number) return false;
   if (filter.pasCeTour && card.enteredTurn === g.turn.number) return false;
+  if (filter.activeCeTour && !(card.activeeCeTour?.turn === g.turn.number && card.activeeCeTour.moves === (card.moves ?? 0))) return false;
   if (filter.toutesCouleurs !== undefined && (new Set(colorsOf(g, card)).size === 5) !== filter.toutesCouleurs) return false;
   if (filter.parite) {
     const { quoi, impair } = filter.parite;

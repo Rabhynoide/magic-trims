@@ -352,7 +352,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       if (effect.type === "exile" && ability && moved.zone === "exile") moved.exiledWith = ability.sourceId;
       if (effect.type === "exile" && effect.untilLeaves && moved.zone === "exile") {
         state.exiledWithSource = true;
-        const holder = ability ? g.cards[ability.sourceId] : undefined;
+        const holder = effect.jusquaCible !== undefined ? card(effect.jusquaCible) : ability ? g.cards[ability.sourceId] : undefined;
         if (!moved.isToken && holder?.zone === "battlefield") {
           moved.exiledUntilLeaves = holder.instanceId;
           log(g, null, `${name} reviendra quand ${cardName(g, holder)} quittera le champ de bataille.`);
@@ -729,7 +729,10 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         const victim = self2.controllerId;
         // Magmasaur : « sacrifice ~ and it deals damage equal to the number of +1/+1 counters on it » : dernière information connue (608.2h).
         if (ability && !ability.sourceCounters) ability.sourceCounters = { ...self2.counters };
+        const forme = isCreature(g, self2) ? sacrificedInfo(g, self2) : undefined;
         if (!sacrificePermanent(g, self2)) break;
+        // Spinal Embrace : « the sacrificed creature's toughness », lue avant le sacrifice (608.2h).
+        if (forme) state.sacrificedStats ??= forme;
         state.paid = true;
         // « If you do » (Marit Lage's Slumber) : la suite marquée `ifPaid` a lieu.
         state.optionalDone = true;
@@ -803,6 +806,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
             const entered = moveCardTo(g, id, "battlefield", "top", { controllerId: effect.yourControl ? caster.id : effect.own ? p.id : c.ownerId, ...(effect.tapped ? { tapped: true } : {}) });
             if (entered.zone === "battlefield") {
               noteObject(entered.instanceId);
+              if (effect.exileSiPart) entered.exileIfLeavesBattlefield = true;
               if (effect.counters && addCounters(g, entered, effect.counters.kind, effect.counters.n) > 0) (state.counteredThisWay ??= []).push({ id: entered.instanceId, kind: effect.counters.kind, by: entered.controllerId });
             }
           } else {

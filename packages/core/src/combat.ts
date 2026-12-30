@@ -9,6 +9,7 @@ import { battlefield } from "./statics-acces.js";
 import { BLOCKS_LANDWALK, BLOCKS_SHADOW, CANT_ATTACK_ALONE, CANT_BE_BLOCKED_BY_PLAYER_PREFIX, lireRestriction } from "./restrictions-combat.js";
 import { CANT_BE_BLOCKED_BY_COLOR_PREFIX, CANT_ATTACK, CANT_BLOCK, CANT_BLOCK_PREFIX, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_TYPE_PREFIX, CANT_BE_BLOCKED_POWER_LE_2, DETAINED } from "./text.js";
 import { areTeammates } from "./modes.js";
+import { commanderColors } from "./identite-commandant.js";
 import { memeNomQue, nomsDeCarte } from "./statics-noms.js";
 import type { CardInstance, CardInstanceId, GameState, MotCleDeBlessures, PlayerId } from "./types.js";
 
@@ -130,11 +131,11 @@ export const COMBAT_KEYWORDS = [
 const LANDWALKS: Record<string, string> = { Plainswalk: "Plains", Islandwalk: "Island", Swampwalk: "Swamp", Mountainwalk: "Mountain", Forestwalk: "Forest" };
 
 /** Les traversées qualifiées d'une créature, imprimées ou données : la qualité du terrain et son type de base s'il est dit. */
-function traverseesQualifiees(g: GameState, card: CardInstance): { qualite: "snow" | "legendary" | "nonbasic"; type?: string }[] {
+function traverseesQualifiees(g: GameState, card: CardInstance): { qualite?: "snow" | "legendary" | "nonbasic"; type?: string }[] {
   const imprimees = card.faceDown ? "" : faceOf(g, card).oracleText.replace(/\([^)]*\)/g, "").split("\n").filter((l) => !/["“:.]/.test(l)).join("\n");
   const texte = `${imprimees}\n${grantedTo(g, card).keywords.join("\n")}`;
   if (!/walk\b/i.test(texte)) return [];
-  return [...texte.matchAll(/\b(snow|legendary|nonbasic) (land|plains|island|swamp|mountain|forest)walk\b/gi)].map((m) => ({ qualite: m[1]!.toLowerCase() as "snow", ...(/^land$/i.test(m[2]!) ? {} : { type: LANDWALKS[`${m[2]!.charAt(0).toUpperCase()}${m[2]!.slice(1).toLowerCase()}walk`]! }) }));
+  return [...texte.matchAll(/\b(?:(snow|legendary|nonbasic) (land|plains|island|swamp|mountain|forest)|(desert))walk\b/gi)].map((m) => (m[3] ? { type: "Desert" } : { qualite: m[1]!.toLowerCase() as "snow", ...(/^land$/i.test(m[2]!) ? {} : { type: LANDWALKS[`${m[2]!.charAt(0).toUpperCase()}${m[2]!.slice(1).toLowerCase()}walk`]! }) }));
 }
 
 const COLOR_NAMES: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
@@ -207,6 +208,10 @@ function qualiteParticuliere(g: GameState, source: CardInstance, q: string, prot
   if ((m = /^permanents with ([a-z]+) counters on them$/.exec(q))) return source.zone === "battlefield" && (source.counters[m[1]!] ?? 0) > 0;
   if (!protege) return undefined;
   if (q === "each mana value among artifacts you control") return battlefield(g).some((c) => c.controllerId === protege.controllerId && stateOf(g, c).types.includes("Artifact") && (c.faceDown ? 0 : (g.cardData[c.cardId]?.manaValue ?? 0)) === valeur());
+  if (q === "each color that's not in your commander's color identity") {
+    const identite = commanderColors(g, protege.controllerId) as string[];
+    return colorsOf(g, source).some((couleur) => !identite.includes(couleur));
+  }
   if (q === "each color among permanents you control") return colorsOf(g, source).some((couleur) => battlefield(g).some((c) => c.controllerId === protege.controllerId && colorsOf(g, c).includes(couleur)));
   if (q === "each of the exiled card's card types") {
     const types = Object.values(g.cards).filter((c) => c.zone === "exile" && c.exiledWith === protege.instanceId).flatMap((c) => printedState(g, c).types);
@@ -396,10 +401,14 @@ export function printedRulesText(g: GameState, card: CardInstance): string {
   return card.faceDown ? "" : faceOf(g, card).oracleText;
 }
 
+/** Everlasting Torment : toutes les blessures comme si leur source avait la flétrissure (702.80). */
+export const toutFletrit = (g: GameState): boolean => battlefield(g).some((c) => staticsOfKind(g, c, "toutFletrit").length > 0);
+
 /**
  * Les mots-clés de l'objet qui changent le résultat de ses blessures. Hors du champ de bataille (sort sur la pile), seuls comptent les
  * lignes de mots-clés et ce qu'on lui a donné : la liste de Scryfall cite aussi ceux que la carte donne à d'autres.
  */
+
 export function motsClesDeBlessures(g: GameState, card: CardInstance): MotCleDeBlessures[] {
   const mots: MotCleDeBlessures[] = ["Lifelink", "Deathtouch", "Infect", "Wither"];
   if (card.zone === "battlefield") return mots.filter((m) => hasKeyword(g, card, m));
@@ -725,6 +734,9 @@ export function cantAttackPlayer(g: GameState, card: CardInstance, defenderId: P
   const defender = g.players[defenderId];
   if (!defender) return null;
   const power = creatureStats(g, card).power;
+  // Weathered Sentinels : la défense ne s'efface que contre ces joueurs, pas contre leurs planeswalkers.
+  if (staticsOfKind(g, card, "attaqueMalgreDefense").length > 0 && hasKeyword(g, card, "Defender") && !restrictionsDe(g, card).includes(CAN_ATTACK_DESPITE_DEFENDER) && (permanent || !aAttaqueAuDernierTour(g, defenderId, card.controllerId)))
+    return `La défense empêche cette créature d'attaquer ${permanent ? "les permanents de " : ""}${defender.name}.`;
   // Mogg Toady : « ~ can't attack unless you control more creatures than defending player ».
   for (const s of staticsOfKind(g, card, "restriction")) {
     if (s.kind === "restriction" && s.attack && s.unlessMoreCreatures && !controlsMoreCreatures(g, card, defenderId)) return `${defender.name} contrôle autant de créatures que toi, ou plus.`;
@@ -794,8 +806,13 @@ function monarchOf(g: GameState): PlayerId | undefined {
 
 /** Le défenseur (702.3) empêche-t-il d'attaquer ? Pas si un effet l'ignore ce tour (Krotiq Nestguard : « can attack this turn as though it didn't have defender »). */
 export function defenderBlocksAttack(g: GameState, card: CardInstance): boolean {
-  return hasKeyword(g, card, "Defender") && !restrictionsDe(g, card).includes(CAN_ATTACK_DESPITE_DEFENDER);
+  if (!hasKeyword(g, card, "Defender") || restrictionsDe(g, card).includes(CAN_ATTACK_DESPITE_DEFENDER)) return false;
+  // Weathered Sentinels : seulement ceux qui l'ont attaqué (`cantAttackPlayer` écarte les autres).
+  return !staticsOfKind(g, card, "attaqueMalgreDefense").length || !g.turnOrder.some((id) => aAttaqueAuDernierTour(g, id, card.controllerId));
 }
+
+/** Ce joueur a-t-il attaqué `victime` pendant son dernier tour ? */
+const aAttaqueAuDernierTour = (g: GameState, id: PlayerId, victime: PlayerId): boolean => !g.players[id]!.hasConceded && (g.players[id]!.attaquesDernierTour ?? []).includes(victime);
 
 /** La créature peut-elle attaquer maintenant (dégagée, sans mal d'invocation, sans défenseur) ? */
 export function canAttack(...args: Parameters<typeof canAttackIn>): ReturnType<typeof canAttackIn> {
@@ -892,9 +909,9 @@ function blockRestrictionIn(g: GameState, blocker: CardInstance, attacker: CardI
     for (const { qualite, type } of qualifiees) {
       const convient = defender.zones.battlefield.some((id) => {
         const ligne = g.cards[id]!.faceDown ? "" : faceOf(g, g.cards[id]!).typeLine;
-        return /\bLand\b/.test(ligne) && (!type || new RegExp(`\\b${type}\\b`).test(ligne)) && (qualite === "nonbasic" ? !/\bBasic\b/.test(ligne) : qualite === "snow" ? /\bSnow\b/.test(ligne) : /\bLegendary\b/.test(ligne));
+        return /\bLand\b/.test(ligne) && (!type || new RegExp(`\\b${type}\\b`).test(ligne)) && (!qualite || (qualite === "nonbasic" ? !/\bBasic\b/.test(ligne) : qualite === "snow" ? /\bSnow\b/.test(ligne) : /\bLegendary\b/.test(ligne)));
       });
-      if (convient) return `${aName} ne peut pas être bloqué(e) : ${defender.name} contrôle un terrain ${qualite === "nonbasic" ? "non de base" : qualite === "snow" ? `neigeux${type ? ` ${type}` : ""}` : "légendaire"}.`;
+      if (convient) return `${aName} ne peut pas être bloqué(e) : ${defender.name} contrôle ${!qualite ? "un désert" : `un terrain ${qualite === "nonbasic" ? "non de base" : qualite === "snow" ? `neigeux${type ? ` ${type}` : ""}` : "légendaire"}`}.`;
     }
   }
   for (const [keyword, landType] of Object.entries(LANDWALKS)) {

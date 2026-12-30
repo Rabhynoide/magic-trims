@@ -451,6 +451,7 @@ export function flushTriggers(g: GameState): boolean {
     const fired = new Set<number>();
     // Galvanic Iteration : la capacité retardée « next cast » ne dure que ce tour.
     g.delayedTriggers = g.delayedTriggers.filter((d) => (d.step !== "cast" && d.step !== "event") || (d.untilNextTurn ? !(g.turn.number > (d.turn ?? 0) && g.turn.activePlayerId === d.controllerId) : d.turn === g.turn.number) || !!d.untilTurnOf || !!d.forever);
+    g.delayedTriggers = g.delayedTriggers.filter((d) => !d.ceCombat || !!g.combat);
     g.delayedTriggers = g.delayedTriggers.filter((d) => d.ceTour === undefined || d.ceTour === g.turn.number);
     // Final Fortune : le tour supplémentaire a fini sans étape de fin (723.1) : plus rien à attendre.
     g.delayedTriggers = g.delayedTriggers.filter((d) => !d.extraTurn || d.turn === undefined || d.turn >= g.turn.number);
@@ -716,7 +717,8 @@ export function flushTriggers(g: GameState): boolean {
     if ((ev.type === "dies" || ev.type === "leaves") && ev.stats) instance.ability.eventStats = { ...ev.stats };
     // 702.110b : « the exploited creature's toughness / power ».
     if (ev.type === "exploits" && ev.victime?.stats && instance.ability) instance.ability.sacrificedStats = ev.victime.stats;
-    if (trigger.condition.on === "evenement") referentsEvenement(g, trigger.condition, ev, instance.ability, p.montant);
+    // Struggle for Project Purity : « attacks you with one or more creatures, … twice that many » : les attaquants du lot.
+    if (trigger.condition.on === "evenement") referentsEvenement(g, trigger.condition, ev, instance.ability, p.montant ?? (trigger.condition.quoi.ev === "assaut" ? p.batch?.length : undefined));
     if (trigger.effects.hote) poserHote(g, instance, instance.ability);
     // 608.2h : l'objet de l'événement tel qu'il est maintenant, pour reconnaître à la résolution s'il a changé de zone (Andúril).
     const compare = !!trigger.ifState?.evolve || !!trigger.si?.some((s) => s.de === "plusFort");

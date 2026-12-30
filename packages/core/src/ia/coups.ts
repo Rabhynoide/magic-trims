@@ -933,7 +933,8 @@ function activationVariants(ctx: Ctx, card: CardInstance): void {
         const n = cost.exileFromGraveyard.countX ? x : cost.exileFromGraveyard.count;
         const spec = { label: "", graveyard: filtreCimetiereX(cost.exileFromGraveyard.filter, x) };
         const gy = g.players[playerId]!.zones.graveyard.filter((id) => id !== card.instanceId && isLegalTarget(g, spec, { kind: "card", id }, playerId));
-        costChoices.push(subsets(gy, n, n, ctx.limit, ctx).map((exile) => ({ exile })));
+        const tas = cost.exileFromGraveyard.memeCimetiere ? g.turnOrder.map((j) => g.players[j]!.zones.graveyard.filter((id) => id !== card.instanceId && isLegalTarget(g, spec, { kind: "card", id }, playerId))) : [gy];
+        costChoices.push(tas.flatMap((cartes) => subsets(cartes, n, n, ctx.limit, ctx)).map((exile) => ({ exile })));
       }
       // Preuves (701.59) : le moins de cartes possible.
       if (cost.evidence) costChoices.push(preuvesMinimales(g, playerId, cost.evidence, card.instanceId).map((exile) => ({ exile })));

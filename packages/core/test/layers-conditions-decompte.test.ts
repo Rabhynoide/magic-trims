@@ -76,6 +76,25 @@ describe("Couches : conditions qui comptent des permanents (#848)", () => {
     expect(ms).toBeLessThan(5_000);
   });
 
+  it("le troisième artefact est la source elle-même, devenue artefact (#1207) : même réponse dans tous les ordres", () => {
+    const reconfiguration: CardData = fakeCard("Swift Reconfiguration", {
+      manaCost: "{W}", manaValue: 1, typeLine: "Enchantment — Aura",
+      oracleText: "Flash\nEnchant creature or Vehicle\nEnchanted permanent is a Vehicle artifact with crew 5 and it loses all other card types. (It's not a creature unless it's crewed.)",
+    });
+    const g = boardWith([[archangel, 1], [relique, 2], [reconfiguration, 1], [voeu, 1]]);
+    g.cards["Swift Reconfiguration-0"]!.attachedTo = "Indomitable Archangel-0";
+    const ids = ["Indomitable Archangel-0", "Relique-0", "Relique-1", "Voeu-0"];
+    const attendu = { "Indomitable Archangel-0": true, "Relique-0": true, "Relique-1": true, "Voeu-0": false };
+    const lire = (ordre: string[]) => Object.fromEntries(ordre.map((id) => [id, hasKeyword(g, g.cards[id]!, "Shroud")]));
+    for (const ordre of [ids, [...ids].reverse(), [ids[1]!, ids[0]!, ids[3]!, ids[2]!]]) {
+      expect(lire(ordre)).toEqual(attendu);
+      expect(withLayerScope(g, () => lire(ordre))).toEqual(attendu);
+      expect(withReadOnlyLayers(g, () => lire(ordre))).toEqual(attendu);
+    }
+    delete g.cards["Swift Reconfiguration-0"]!.attachedTo;
+    expect(withLayerScope(g, () => lire(ids))).toEqual({ "Indomitable Archangel-0": false, "Relique-0": false, "Relique-1": false, "Voeu-0": false });
+  });
+
   it("moteur générique : un effet « discret » ne fait attendre personne, un effet lu par un autre si (613.8a)", () => {
     interface O { flying: boolean; n: number }
     const w = new Map<string, O>([["a", { flying: false, n: 0 }]]);

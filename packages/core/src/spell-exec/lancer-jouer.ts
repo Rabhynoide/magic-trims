@@ -309,6 +309,7 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
         for (const id of exiled) moveCardTo(g, id, "library", "bottom");
         emit(g, { type: "discovered", playerId: p.id, amount: n });
         if (hit) {
+          state.decouverte = hit.instanceId;
           hit.castPermission = { free: true, turn: g.turn.number, ignoreTiming: true, reason: `découvrir ${n}` };
           g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: hit.instanceId, playerId: p.id, declined: "hand" };
           log(g, null, `${p.name} découvre ${n} : ${cardName(g, hit)} (${plural(exiled.length, "autre carte mise", "autres cartes mises")} dessous) ; à lancer sans payer son coût, sinon dans sa main.`);

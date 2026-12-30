@@ -128,7 +128,11 @@ export type ActionEnArrivant =
   /** Primal Clay, Primal Plasma, Corrupted Shapeshifter : « it becomes your choice of a 3/3 …, a 2/2 … with flying, or a 1/6 … ». */
   | { a: "forme"; formes: { power: number; toughness: number; motsCles: string[]; types: string[]; sousTypes: string[] }[] }
   /** Ixidron : « turn all other nontoken creatures face down ». */
-  | { a: "faceCachee" };
+  | { a: "faceCachee" }
+  /** Thief of Blood : tous les marqueurs de tous les permanents ; un marqueur +1/+1 pour chacun. */
+  | { a: "retirerMarqueurs" }
+  /** Phyrexian Processor : « pay any amount of life » (`CardInstance.viePayeeEnArrivant`). */
+  | { a: "payerVie" };
 
 function lireAction(l: string): ActionEnArrivant | null {
   let m: RegExpExecArray | null;

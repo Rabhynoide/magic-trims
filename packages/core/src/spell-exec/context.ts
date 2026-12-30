@@ -26,6 +26,8 @@ export interface EffectState {
   /** Conditions vérifiées une seule fois pendant cette résolution (`Effect.condNote`). */
   condNotes?: Record<string, boolean>;
   dealt: number;
+  /** La carte trouvée par `discover` dans cette résolution (Hit the Mother Lode). */
+  decouverte?: CardInstanceId;
   /** The Mighty Will Fall : l'adversaire au plus de points de vie, choisi une fois pour toute la résolution (égalité départagée par le contrôleur). */
   mostLifeOpponent?: PlayerId;
   /** Chandra, Roaring Flame : les joueurs qui ont reçu des blessures pendant cette résolution (« each player dealt damage this way »). */
@@ -390,6 +392,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         }
         if ("flipsWon" in q) return state.flipsWon ?? 0;
         if ("flipsLost" in q) return state.flipsLost ?? 0;
+        if ("viePayeeEnArrivant" in q) return ((ability ? g.cards[ability.sourceId] : undefined) ?? source).viePayeeEnArrivant ?? 0;
         if ("joueursAttaques" in q) return new Set(Object.values(g.combat?.attackers ?? {})).size;
         if ("enduranceSacrifiee" in q) return Object.values(state.moves).flat().filter((m) => m.from === "battlefield" && m.controllerId === caster.id).reduce((n, m) => n + (m.info.toughness ?? 0), 0);
         if ("mvDesCibles" in q) return debut.valeurs.reduce<number>((n, v) => n + (v ?? 0), 0);

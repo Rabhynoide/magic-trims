@@ -94,6 +94,8 @@ function decompteStatique(t: string): CountSpec | null {
  * « the number of … ». `null` si non compris.
  */
 export function quantityOf(text: string, lastTarget: number): Amount | null {
+  // Phyrexian Processor.
+  if (/^the life paid as (?:~|it) entered$/i.test(text.trim())) return { q: { viePayeeEnArrivant: true } };
   const base = quantityDeBase(text, lastTarget);
   if (base) return base;
   if (/^the difference between the powers in question$/i.test(text.trim())) return { q: { ecartForceChoisis: true } };

@@ -1,0 +1,128 @@
+/** Phrases à une seule carte des decks préconstruits, troisième partie : attaques imposées, arrivées marquées, liens entre deux objets (`lecteurs/blocs-imperatifs.ts`). */
+import { creatureStats, isCreature } from "../combat.js";
+import { matchesPermanent } from "../effects-match.js";
+import type { Effect } from "../effects-types.js";
+import { editCardOf } from "../etat-copie.js";
+import { cardName, log, moveCardTo, opponentsOf, tapCard, untap } from "../reducer.js";
+import { applySpellEffects } from "../reducer-effets.js";
+import { giveControl } from "../reducer-pile.js";
+import { askReplacementChoice } from "../replacement.js";
+import { shuffleInPlace } from "../rng.js";
+import type { CardInstance, CardInstanceId } from "../types.js";
+import { typeImprime, valeurDe } from "./blocs-imperatifs.js";
+import { choisir } from "./chapitres.js";
+import type { EffectContext } from "./context.js";
+
+export function applyBlocsImperatifsFinEffect(c: EffectContext, effect: Effect): boolean {
+  const { g, source, caster, ability, sourceName, state, targets, legal } = c;
+  const porteur = ability?.sourceId ?? source.instanceId;
+  const enJeu = (id: CardInstanceId | undefined): CardInstance | undefined => (id && g.cards[id]?.zone === "battlefield" ? g.cards[id] : undefined);
+  switch (effect.type) {
+    case "attaquerUnNouveau": {
+      const soi = enJeu(porteur);
+      if (!soi) return true;
+      // « your last combat » : la phase de combat d'avant celle-ci (506.1), même d'un tour précédent.
+      const dernier = caster.sesCombats?.[1];
+      const a = soi.attaquesAuCombat;
+      const deja = dernier && a?.turn === dernier.turn && a.combat === dernier.combat ? a.ids : [];
+      const possibles = opponentsOf(g, caster.id).map((p) => p.id).filter((id) => !deja.includes(id));
+      if (possibles.length === 0) {
+        log(g, null, `${sourceName} : aucun adversaire possible, ${cardName(g, soi)} s'engage.`);
+        tapCard(g, editCardOf(g, soi));
+        return true;
+      }
+      g.rngState = shuffleInPlace(possibles, g.rngState);
+      log(g, null, `${sourceName} : ${g.players[possibles[0]!]!.name} est choisi(e) au hasard.`);
+      (g.forcedPlayerAttacks ??= []).push({ creatureId: soi.instanceId, defender: possibles[0]!, turn: g.turn.number });
+      return true;
+    }
+    case "forcerProchainCombat": {
+      const k = legal[effect.target] ? enJeu(c.card(effect.target)?.instanceId) : undefined;
+      if (!k) return true;
+      editCardOf(g, k).prochainCombat = {};
+      log(g, null, `${cardName(g, k)} attaquera à la prochaine phase de combat de ${g.players[k.controllerId]!.name}, si elle le peut (${sourceName}).`);
+      return true;
+    }
+    case "arriveraMarquee": {
+      const k = legal[effect.target] ? c.card(effect.target) : undefined;
+      const face = k && (g.cardData[k.cardId]?.faces?.[0] ?? g.cardData[k.cardId]);
+      const convient = !!face && (new RegExp(`\\b${effect.sousType}\\b`).test(face.typeLine) || /^Changeling\b/m.test(face.oracleText ?? ""));
+      if (k && convient) {
+        const arrive = editCardOf(g, k);
+        arrive.enterExtraCounters = [...(arrive.enterExtraCounters ?? []), { kind: "+1/+1", n: effect.n }];
+      }
+      return true;
+    }
+    case "poserSelonLEvenement": {
+      const evt = ability?.eventCardId;
+      const max = evt && g.cards[evt] ? valeurDe(c, evt) : -1;
+      const main = caster.zones.hand.filter((id) => /\b(?:Artifact|Battle|Creature|Enchantment|Land|Planeswalker)\b/.test(typeImprime(c, id)) && valeurDe(c, id) <= max);
+      const [prise] = main.length === 0 ? [] : choisir(c, caster.id, `${sourceName} : quelle carte mettre sur le champ de bataille ?`, main, 1, { min: 0, secret: true, conseil: (id) => valeurDe(c, id) });
+      if (!prise) return true;
+      // « with this ability » : posé avant le déplacement, l'arrivée est regardée aussitôt.
+      editCardOf(g, g.cards[prise]!).poseePar = porteur;
+      const la = moveCardTo(g, prise, "battlefield", "top", { controllerId: caster.id });
+      if (la.zone === "battlefield") {
+        c.noteObject(la.instanceId);
+        log(g, null, `${caster.name} met ${cardName(g, la)} sur le champ de bataille (${sourceName}).`);
+      }
+      return true;
+    }
+    case "confierAuJeton": {
+      const jeton = Object.values(state.objets ?? {}).flat().map(enJeu).find((k) => !!k?.isToken);
+      const exilee = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+      if (jeton && exilee?.zone === "exile") editCardOf(g, exilee).exiledWith = jeton.instanceId;
+      return true;
+    }
+    case "rendreExilees": {
+      for (const k of Object.values(g.cards).filter((x) => x.zone === "exile" && x.exiledWith === porteur)) {
+        const la = moveCardTo(g, k.instanceId, "battlefield", "top", { controllerId: caster.id, tapped: true });
+        if (la.zone === "battlefield") log(g, null, `${cardName(g, la)} revient sur le champ de bataille, engagé(e) (${sourceName}).`);
+      }
+      return true;
+    }
+    case "exilerPosees": {
+      for (const { id, moves } of g.cards[porteur]?.putWith ?? []) {
+        const k = enJeu(id);
+        if (!k || (k.moves ?? 0) !== moves) continue;
+        log(g, null, `${cardName(g, k)} est exilé(e) (${sourceName}).`);
+        moveCardTo(g, id, "exile", "top");
+      }
+      return true;
+    }
+    case "renvoyerPuis": {
+      const possibles = g.turnOrder.flatMap((p) => g.players[p]!.zones.battlefield).filter((id) => matchesPermanent(g, g.cards[id]!, effect.filtre, caster.id));
+      const [pris] = possibles.length === 0 ? [] : choisir(c, caster.id, `${sourceName} : quel permanent renvoyer en main ?`, possibles, 1, { min: 0, arret: true });
+      if (!pris) return true;
+      const nom = cardName(g, g.cards[pris]!);
+      const la = moveCardTo(g, pris, "hand", "top");
+      log(g, null, `${caster.name} renvoie ${nom} en main (${sourceName}).`);
+      if (la.zone !== "battlefield") applySpellEffects(g, source, effect.effets, targets, legal);
+      return true;
+    }
+    case "attaquantChoisi": {
+      const p = c.eventPlayer;
+      const attaquants = Object.keys(g.combat?.attackers ?? {}).filter((id) => enJeu(id));
+      if (!p || attaquants.length === 0) return true;
+      const [pris] = choisir(c, p.id, `${sourceName} : quelle créature attaquante gagne +${effect.power}/+${effect.toughness} ?`, attaquants, 1, { conseil: (id) => creatureStats(g, g.cards[id]!).power });
+      if (!pris) return true;
+      applySpellEffects(g, source, [{ type: "pumpTarget", target: 0, power: effect.power, toughness: effect.toughness, keywords: [] }], [{ kind: "card", id: pris }], [true]);
+      log(g, null, `${p.name} choisit ${cardName(g, g.cards[pris]!)} : +${effect.power}/+${effect.toughness} jusqu'à la fin du tour (${sourceName}).`);
+      return true;
+    }
+    case "preterEquipee": {
+      const hote = enJeu(g.cards[porteur]?.attachedTo);
+      const p = c.eventPlayer;
+      if (!hote || !p || !isCreature(g, hote)) return true;
+      const oui = askReplacementChoice(caster.id, `${sourceName} : ${p.name} prend le contrôle de ${cardName(g, hote)} jusqu'à la fin du tour ?`, [{ id: "oui", label: "Oui" }, { id: "non", label: "Non" }], hote.controllerId === caster.id ? "oui" : "non") === "oui";
+      if (!oui) return true;
+      const nomHote = cardName(g, hote);
+      giveControl(g, editCardOf(g, hote), p.id, { type: "endOfTurn" }, porteur);
+      log(g, null, `${p.name} prend le contrôle de ${nomHote} jusqu'à la fin du tour (${sourceName}).`);
+      untap(g, editCardOf(g, g.cards[hote.instanceId]!));
+      return true;
+    }
+    default:
+      return false;
+  }
+}

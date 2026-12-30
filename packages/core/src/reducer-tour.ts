@@ -1,6 +1,6 @@
 import { ATTACKS_A_PLAYER, ATTACKS_EACH_COMBAT, ATTACKS_THAT_PLAYER } from "./text.js";
-import { isActivePlayer } from "./modes.js";
-import { grantedTo, goadersOf, attackTaxPerCreature, extraTurnSkippedBy, maxOneCreature, maxAttackersOnPlayer, combatDuties } from "./statics.js";
+import { areTeammates, isActivePlayer } from "./modes.js";
+import { grantedTo, goadersOf, attackTaxPerCreature, extraTurnSkippedBy, maxOneCreature, maxAttackersOnPlayer, combatDuties, staticConditionHolds, staticsOfKind } from "./statics.js";
 import { canAttack, canAttackFree, cantAttackPlayer } from "./combat.js";
 import { STEP_PHRASES, TURN_STEPS, stepIndex, type TurnStep } from "./turn.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PendingAdvance, type PlayerState } from "./types.js";
@@ -72,6 +72,15 @@ export function forcedAttackFor(g: GameState, playerId: PlayerId, creatureId?: C
   return undefined;
 }
 
+
+/** Galactus : les adversaires à égalité pour le plus de PV, ou aucun si rien ne l'oblige. */
+export function lesPlusRiches(g: GameState, c: CardInstance): PlayerId[] {
+  const oblige = isActivePlayer(g, c.controllerId) && staticsOfKind(g, c, "attaqueLePlusRiche").some((s) => s.kind === "attaqueLePlusRiche" && !(s.sauf && staticConditionHolds(g, s.sauf, c)));
+  if (!oblige) return [];
+  const foes = g.turnOrder.filter((id) => !g.players[id]!.hasConceded && id !== c.controllerId && !areTeammates(g, id, c.controllerId));
+  const max = Math.max(...foes.map((id) => g.players[id]!.life));
+  return foes.filter((id) => g.players[id]!.life === max);
+}
 
 /** Ravener : le joueur que la créature doit attaquer ce tour si elle le peut (508.1d). */
 export function forcedPlayerAttackFor(g: GameState, creatureId: CardInstanceId): PlayerId | undefined {

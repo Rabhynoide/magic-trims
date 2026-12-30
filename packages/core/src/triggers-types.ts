@@ -261,6 +261,8 @@ type TriggerConditionBase =
       ifCast?: boolean;
       /** « one or more artifacts you control enter » : une fois par action, quel que soit le nombre d'arrivées. */
       batched?: boolean;
+      /** Kotis : arrivée d'un cimetière, ou lancée d'un cimetière. */
+      duCimetiereOuLancee?: true;
       land?: boolean;
       minPower?: number;
       subtype?: string;
@@ -357,7 +359,7 @@ type TriggerConditionBase =
   /** « Whenever you discover ». */
   | { on: "discovered"; whose: Whose }
   /** Lurking Chupacabra : « Whenever a creature you control explores ». */
-  | { on: "explored"; whose: Whose }
+  | { on: "explored"; whose: Whose; /** Nicanzil : la carte explorée est (ou non) un terrain. */ terrain?: boolean }
   /** Paranormal Analyst : « Whenever you manifest dread ». */
   | { on: "manifestedDread"; whose: Whose }
   /** `enchanted` : « enchanted player's upkeep » (aura sur un joueur) ; `first` : « first upkeep each turn ». */

@@ -1,4 +1,4 @@
-import { blockMoreKeyword, CAN_BLOCK_ANY, extraBlocksOf, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CAN_ATTACK_DESPITE_DEFENDER, CANT_ATTACK, CANT_ATTACK_SOURCE_CONTROLLER, CANT_ATTACK_SOURCE_CONTROLLER_ONLY, CANT_BE_BLOCKED, CANT_BLOCK, GOADED, MUST_BE_BLOCKED, mustBeBlockedBy, mustBeBlockedBySubtype, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, keywordList, keywordReminderLines, NUMBER_WORDS } from "./text.js";
+import { blockMoreKeyword, CANT_BE_SACRIFICED, CAN_BLOCK_ANY, extraBlocksOf, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CAN_ATTACK_DESPITE_DEFENDER, CANT_ATTACK, CANT_ATTACK_SOURCE_CONTROLLER, CANT_ATTACK_SOURCE_CONTROLLER_ONLY, CANT_BE_BLOCKED, CANT_BLOCK, GOADED, MUST_BE_BLOCKED, mustBeBlockedBy, mustBeBlockedBySubtype, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, keywordList, keywordReminderLines, NUMBER_WORDS } from "./text.js";
 import { CANT_CREW, estRestriction, restrictionKeyword } from "./restrictions-combat.js";
 import { estInterditObjet, interditObjetKeyword } from "./interdits-objet.js";
 import { type BlockerMatch, type CountSpec, type PermFilter, type StaticAbility } from "./statics-types.js";
@@ -592,6 +592,17 @@ export function grant(text: string, allowLose = false, allowBase = allowLose): {
     rest = rest.slice(0, loses.index).trim();
   }
   // Vow of Duty : « gets +2/+2, has vigilance, and can't attack you or planeswalkers you control » (« you » : le contrôleur de l'Aura).
+  // Assault Suit : « …, and can't be sacrificed » ; Commander's Plate : la protection contre les couleurs hors de l'identité du commandant.
+  const intouchable = /,?(?: and)? can't be sacrificed$/i.exec(rest);
+  if (intouchable) {
+    keywords.push(CANT_BE_SACRIFICED);
+    rest = rest.slice(0, intouchable.index).trim();
+  }
+  const horsIdentite = /,?(?: and)? has (protection from each color that's not in your commander's color identity)$/i.exec(rest);
+  if (horsIdentite) {
+    keywords.push(horsIdentite[1]!.toLowerCase());
+    rest = rest.slice(0, horsIdentite.index).trim();
+  }
   const cantYou = /,?(?: and)? can't attack you or planeswalkers you control$/i.exec(rest);
   if (cantYou) {
     keywords.push(CANT_ATTACK_SOURCE_CONTROLLER);
@@ -712,7 +723,7 @@ export function grant(text: string, allowLose = false, allowBase = allowLose): {
     // Sword of Truth and Justice : « has protection from white and from blue » = deux mots-clés de protection (702.16).
     const COLOR = "white|blue|black|red|green";
     keywords = [...keywords, ...keywordList(has[1]!.replace(new RegExp(`protection from (${COLOR}) and (?:from )?(${COLOR})`, "gi"), "protection from $1, protection from $2"))];
-    if (keywords.some((k) => ![CAN_ATTACK_DESPITE_DEFENDER, CANT_BE_BLOCKED, CANT_ATTACK, CANT_BLOCK, ATTACKS_EACH_COMBAT, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, CANT_ATTACK_SOURCE_CONTROLLER, CANT_ATTACK_SOURCE_CONTROLLER_ONLY].includes(k) && !mustBeBlockedBySubtype(k) && k !== CAN_BLOCK_ANY && !extraBlocksOf(k) && !estRestriction(k) && !estInterditObjet(k) && k !== ALL_MUST_BLOCK && k !== BLOCKS_EACH_COMBAT && k !== MUST_BE_BLOCKED && k !== GOADED && !/^[a-z]+( [a-z]+)?$/.test(k) && !/^toxic \d+$/.test(k) && !/^protection from (?:white|blue|black|red|green|creatures|colorless|multicolored|monocolored|each color|the chosen color|the chosen card type|ring-bearers|everything|mana value \d+ or (?:less|greater)|each mana value among artifacts you control)$/.test(k) && !/^protection from [a-z]+s$/.test(k) && !new RegExp(`^hexproof from (?:${COLOR}|each of its colors)$`).test(k))) return null;
+    if (keywords.some((k) => ![CANT_BE_SACRIFICED, CAN_ATTACK_DESPITE_DEFENDER, CANT_BE_BLOCKED, CANT_ATTACK, CANT_BLOCK, ATTACKS_EACH_COMBAT, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, CANT_ATTACK_SOURCE_CONTROLLER, CANT_ATTACK_SOURCE_CONTROLLER_ONLY].includes(k) && !mustBeBlockedBySubtype(k) && k !== CAN_BLOCK_ANY && !extraBlocksOf(k) && !estRestriction(k) && !estInterditObjet(k) && k !== ALL_MUST_BLOCK && k !== BLOCKS_EACH_COMBAT && k !== MUST_BE_BLOCKED && k !== GOADED && !/^[a-z]+( [a-z]+)?$/.test(k) && !/^toxic \d+$/.test(k) && !/^protection from (?:white|blue|black|red|green|creatures|colorless|multicolored|monocolored|each color|the chosen color|the chosen card type|ring-bearers|everything|mana value \d+ or (?:less|greater)|each mana value among artifacts you control)$/.test(k) && !/^protection from [a-z]+s$/.test(k) && !new RegExp(`^hexproof from (?:${COLOR}|each of its colors)$`).test(k))) return null;
   }
   return { keywords, power, toughness, ...(perCount ? { perCount } : {}), ...(addTypes ? { addTypes } : {}), ...(grantText ? { grantText } : {}), ...(lose ? { lose } : {}), ...(basePT ? { basePT } : {}), ...(loseAll ? { loseAll: true as const } : {}) };
 }

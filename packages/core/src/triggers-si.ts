@@ -67,6 +67,8 @@ export type SiDeclencheur = (
   | { de: "hotePlusFort" }
   /** Tunnel Ignus : « if that player had another land enter the battlefield under their control this turn ». */
   | { de: "autreTerrain" }
+  /** Kodama : « if it wasn't put onto the battlefield with this ability ». */
+  | { de: "pasPoseParElle" }
   /** Portal Mage : « enters during the declare attackers step ». */
   | { de: "etape"; etape: string }
   /** Cemetery Protector : « if it shares a card type with the exiled card » (la carte jouée ou le sort lancé, et une carte exilée par la source, 607.2a). */
@@ -297,6 +299,7 @@ function lireSiArrivee(t: string, evenement: string, c: TriggerCondition): SiDec
   if (/^you cast (?:it|him|her|them)$/i.test(t)) return [{ de: "lance", lance: "toi" }];
   if ((m = /^it was the (second|third) spell you cast this turn$/i.exec(t))) return [{ de: "lance", lance: "toi", rang: /^second$/i.test(m[1]!) ? 2 : 3 }];
   if (/^(?:it|that creature) entered from a graveyard or you cast it from a graveyard$/i.test(t)) return [{ de: "lance", dUnCimetiere: true }];
+  if (/^it wasn't put onto the battlefield with this ability$/i.test(t)) return [{ de: "pasPoseParElle" }];
   if (/^that player had another land enter the battlefield under their control this turn$/i.test(t)) return [{ de: "autreTerrain" }];
   if (/^it's during the declare attackers step$/i.test(t)) return [{ de: "etape", etape: "declareAttackers" }];
   if (soi && (m = /^enchanted (?:creature|permanent) (?=is |has |'s )/i.exec(t))) {
@@ -577,6 +580,8 @@ function unSiTient(g: GameState, s: SiDeclencheur, ctx: ContexteSi): boolean {
       const force = creatureStats(g, hote).power;
       return !Object.values(g.cards).some((k) => k.zone === "battlefield" && matchesPermanent(g, k, { types: ["creature"], notTypes: [] }, ctx.controllerId) && creatureStats(g, k).power > force);
     }
+    case "pasPoseParElle":
+      return !ctx.event || objet?.poseePar !== ctx.sourceId;
     case "autreTerrain": {
       const terrains = g.players[(ctx.event?.type === "enters" ? ctx.event.controllerId : ctx.eventPlayerId) ?? ""]?.landsEnteredThisTurn;
       return !ctx.event || (terrains?.turn === g.turn.number && terrains.count >= 2);

@@ -1,5 +1,5 @@
 import { areTeammates } from "./modes.js";
-import { GOADED_BY } from "./text.js";
+import { CANT_BE_SACRIFICED, GOADED_BY } from "./text.js";
 import { isCreature } from "./combat.js";
 import type { CardData, CardInstance, GameState, PlayerId } from "./types.js";
 import { controls, grantedTo, playerKeywords } from "./statics-mots-cles.js";
@@ -21,9 +21,14 @@ export function opponentSacrificeBlocked(g: GameState, victimId: PlayerId, actor
   return actorId !== victimId && !areTeammates(g, actorId, victimId) && controls(g, victimId, "noOpponentSacrifice");
 }
 
+/** Assault Suit : « can't be sacrificed » : ni par un effet, ni comme coût. */
+export const insacrifiable = (g: GameState, card: CardInstance | undefined): boolean => card?.zone === "battlefield" && isCreature(g, card) && grantedTo(g, card).keywords.includes(CANT_BE_SACRIFICED);
+
 /** Les permanents que ce joueur peut sacrifier à cause d'un sort ou d'une capacité de `actorId` : aucun s'il en est protégé (Tajuru Preserver), même s'il le voudrait. */
 export function sacrifiables<T>(g: GameState, actorId: PlayerId, victimId: PlayerId, permanents: T[]): T[] {
-  return permanents.length > 0 && opponentSacrificeBlocked(g, victimId, actorId) ? [] : permanents;
+  if (permanents.length > 0 && opponentSacrificeBlocked(g, victimId, actorId)) return [];
+  // Assault Suit : un permanent qui ne peut pas être sacrifié n'est jamais proposé (701.17a, 101.3).
+  return permanents.filter((p) => !insacrifiable(g, typeof p === "string" ? g.cards[p] : (p as CardInstance)));
 }
 
 

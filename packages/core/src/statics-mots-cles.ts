@@ -37,6 +37,9 @@ export function combatDuties(g: GameState, card: CardInstance): Set<string> {
     out.add(BLOCKS_EACH_COMBAT);
   }
   for (const k of grantedTo(g, card).keywords) if (k === ALL_MUST_BLOCK || k === MUST_BE_BLOCKED || k === BLOCKS_EACH_COMBAT || k === BLOCKS_EACH_ATTACKER || k === ATTACKS_EACH_COMBAT || k === ATTACKS_A_PLAYER || mustBeBlockedBySubtype(k)) out.add(k);
+  // Trench Behemoth : cette phase de combat seulement.
+  const pris = card.prochainCombat?.pris;
+  if (pris?.turn === g.turn.number && pris.combat === g.turn.combats) out.add(ATTACKS_EACH_COMBAT);
   if (out.has(ATTACKS_A_PLAYER)) out.add(ATTACKS_EACH_COMBAT);
   return out;
 }
@@ -561,6 +564,11 @@ export function grantedRetrace(g: GameState, card: CardInstance): boolean {
     for (const st of staticsOf(g, src)) {
       if (st.kind !== "graveyardRetrace") continue;
       if (st.yourTurn && !isActivePlayer(g, card.ownerId)) continue;
+      if (st.what === "sousTypes") {
+        const texte = data?.faces?.[0]?.oracleText ?? data?.oracleText ?? "";
+        if (st.sousTypes?.some((t) => new RegExp(`\\b${t}\\b`).test(typeLine) || /^Changeling\b/m.test(texte))) return true;
+        continue;
+      }
       const land = /\bLand\b/.test(typeLine);
       const permanent = RE_TYPE_PERMANENT.test(typeLine);
       if (st.what === "permanent" ? permanent : st.what === "nonland" ? !land : permanent && !land) return true;

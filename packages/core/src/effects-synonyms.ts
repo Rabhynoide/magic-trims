@@ -451,6 +451,8 @@ export const SENTENCE_SYNONYMS: Synonym[] = [
   { id: "prendre-l-initiative-et", example: "You take the initiative, gain 3 life, draw a card, and create a Treasure token.", from: /^you take the initiative, gain (\d+) life, draw a card, and create ([^,.]+)\.?$/i, to: "You take the initiative. You gain $1 life. Draw a card. Create $2." },
   { id: "autre-que-la-creature-engagee", example: "Target creature other than the creature tapped this way gets +2/+1 until end of turn.", from: /\bother than the creature tapped this way\b/i, to: "other than enchanted creature" },
   { id: "force-et-endurance-de-base-deviennent", example: "~'s base power and toughness become 7/9.", from: /^~'s base power and toughness become (\d+\/\d+)( until end of turn)?\.?$/i, to: "~ has base power and toughness $1$2." },
+  // Shadrix Silverquill : « Target player puts a +1/+1 counter on each creature they control. »
+  { id: "joueur-cible-marqueur-sur-les-siennes", example: "Target player puts a +1/+1 counter on each creature they control.", from: /^target player puts (an? \S+ counter) on each creature they control\.?$/i, to: "Put $1 on each creature target player controls." },
 ];
 
 /** Les lignes qui remplacent `line` (une seule si aucun synonyme ne s'applique). */

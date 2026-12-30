@@ -1,3 +1,4 @@
+import { lireBlocImperatif } from "./lecteurs/blocs-imperatifs.js";
 import { corpsPeutPayer } from "./lecteurs/peut-payer.js";
 import { corpsChapitres } from "./lecteurs/chapitres.js";
 import { corpsAttaque } from "./lecteurs/attaque.js";
@@ -25,6 +26,24 @@ import { splitSentencesOutsideQuotes } from "./lecteurs/outils.js";
 import { type PermanentAbilities, type TriggeredAbility } from "./triggers-lancer.js";
 import { parseTriggerCondition, whose } from "./triggers-lecture-conditions.js";
 import { type TriggerCondition } from "./triggers-types.js";
+
+/** Un corps qui n'est lu que d'un bloc (`lecteurs/blocs-imperatifs.ts`) : ses choix sont portés par ses effets. */
+function corpsImperatif(text: string): ReturnType<typeof lireCorps> {
+  // Timothar, Baron of Bats : la carte exilée est liée au jeton, dont la capacité la rend.
+  const chauveSouris = /^you may pay (\{[^}]+\}) and exile it\. If you do, (create an? [^".]+ creature token with [a-z ]+)\. It gains (".+")\.?$/i.exec(text);
+  if (chauveSouris) {
+    const lu = parseTriggerBody(`you may pay ${chauveSouris[1]!}. If you do, exile it. ${chauveSouris[2]!} and ${chauveSouris[3]!}`);
+    return lu && lu.effects.unknown.length === 0 ? { ...lu, effects: { ...lu.effects, effects: [...lu.effects.effects, { type: "confierAuJeton" }] } } : null;
+  }
+  // Shadrix Silverquill : « you may choose two. Each mode must target a different player. • … » : les modes sont choisis à la mise en pile (603.3c), le refus à la résolution.
+  const deux = /^you may (choose (?:two|three)\. each mode must target a different player\.\s*•.+)$/is.exec(text);
+  if (deux) {
+    const lu = parseTriggerBody(deux[1]!);
+    return lu && lu.effects.unknown.length === 0 ? { ...lu, optional: true } : null;
+  }
+  const effects = lireBlocImperatif(text, "~", (t) => parseSpellEffects(t, "~"));
+  return effects && effects.unknown.length === 0 ? { effects, optional: false } : null;
+}
 
 export const cache = new Map<string, PermanentAbilities>();
 
@@ -145,7 +164,7 @@ export function parseTriggerBody(text: string): ReturnType<typeof lireCorps> {
   if (defausse) return { effects: defausse, optional: false };
   if (lu && lu.effects.unknown.length === 0) return lu;
   // Début d'entretien (lecteurs/entretien.ts) : corps réécrit, ou ce que fait « that player ».
-  return corpsEntretien(text, parseTriggerBody) ?? corpsAttaque(text, parseTriggerBody) ?? corpsCombat(text, parseTriggerBody) ?? corpsLancement(text, parseTriggerBody) ?? corpsDeCetteFacon(text, parseTriggerBody) ?? corpsArrivee(text, parseTriggerBody) ?? corpsMort(text, parseTriggerBody) ?? corpsRare(text, parseTriggerBody) ?? lu;
+  return corpsEntretien(text, parseTriggerBody) ?? corpsAttaque(text, parseTriggerBody) ?? corpsCombat(text, parseTriggerBody) ?? corpsLancement(text, parseTriggerBody) ?? corpsDeCetteFacon(text, parseTriggerBody) ?? corpsArrivee(text, parseTriggerBody) ?? corpsMort(text, parseTriggerBody) ?? corpsRare(text, parseTriggerBody) ?? corpsImperatif(text) ?? lu;
 }
 
 function lireCorps(text: string): { effects: SpellEffects; optional: boolean; payMana?: string; payMax?: Amount; payLife?: number; unless?: Unless } | null {

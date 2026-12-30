@@ -13,6 +13,7 @@ import { fixerNombresDeCibles, isLegalTarget, placerCible, rangsFiables, spellEf
 import { abilitiesOf, stackAbilityEffects, stackTrigger } from "./triggers.js";
 import { areTeammates, isActivePlayer, playersChoosingOpeningHand, teamOf, turnDriverId } from "./modes.js";
 import { freezeState } from "./etat-copie.js";
+import { lesPlusRiches } from "./reducer-tour.js";
 import { abilityEffects, attackRequirementsObeyed, bestSingleAttack, forcedAttackFor, forcedPlayerAttackFor, tryAction, tryActionThrough, handSizeDiscards, legalModes, requiredBlocks } from "./reducer.js";
 import { assignsDamageOf } from "./reducer-combat.js";
 import { payXMax } from "./reducer-effets.js";
@@ -476,7 +477,7 @@ function chooseAttacks(g: GameState, botId: PlayerId, free: FreeAttacks = choose
   }
   // Ravener : la créature attaque le joueur désigné si elle le peut.
   for (const card of attackersOf(g, botId)) {
-    const defender = forcedPlayerAttackFor(g, card.instanceId);
+    const defender = forcedPlayerAttackFor(g, card.instanceId) ?? lesPlusRiches(g, card).find((d) => !cantAttackPlayer(g, card, d) && attackTaxPerCreature(g, d) === 0);
     if (!defender || cantAttackPlayer(g, card, defender) || attackTaxPerCreature(g, defender) > 0) continue;
     const entry = { cardId: card.instanceId, defender };
     const i = chosen.findIndex((a) => a.cardId === card.instanceId);
@@ -524,7 +525,7 @@ function chooseAttacks(g: GameState, botId: PlayerId, free: FreeAttacks = choose
 function affordableAttacks(g: GameState, botId: PlayerId, attackers: { cardId: CardInstanceId; defender: PlayerId; permanent?: CardInstanceId }[]): { cardId: CardInstanceId; defender: PlayerId; permanent?: CardInstanceId }[] {
   const power = (id: CardInstanceId) => creatureStats(g, g.cards[id]!).power;
   // Les créatures obligées d'attaquer (508.1d) se retirent en dernier : retirer une créature facultative suffit d'abord.
-  const forced = (id: CardInstanceId) => goadersOf(g, g.cards[id]!).length > 0 || combatDuties(g, g.cards[id]!).has(ATTACKS_EACH_COMBAT) || !!forcedAttackFor(g, botId, id) || !!forcedPlayerAttackFor(g, id);
+  const forced = (id: CardInstanceId) => goadersOf(g, g.cards[id]!).length > 0 || combatDuties(g, g.cards[id]!).has(ATTACKS_EACH_COMBAT) || !!forcedAttackFor(g, botId, id) || !!forcedPlayerAttackFor(g, id) || lesPlusRiches(g, g.cards[id]!).length > 0;
   const kept = [...attackers].sort((a, b) => Number(forced(b.cardId)) - Number(forced(a.cardId)) || power(b.cardId) - power(a.cardId));
   // Une limite par défenseur (« une seule créature peut attaquer ce joueur ») refuse la liste : avant de retirer une créature, on
   // les répartit entre les adversaires qu'elles peuvent attaquer (un défenseur de départ différent à chaque essai).

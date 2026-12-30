@@ -370,6 +370,8 @@ export function enterAsCopyData(g: GameState, card: CardInstance, asCopy: EnterA
     const propre = g.cardData[card.cardId];
     copyDataId = copyDataWith(g, copyDataId, 0, { ...(asCopy.except ?? {}), ...(asCopy.extra?.ptDeSoi && propre?.power !== undefined ? { power: String(propre.power), toughness: String(propre.toughness ?? 0) } : {}) });
   }
+  // Vizier of Many Faces (702.128a) : le jeton d'embaumement (sans coût de mana) reste blanc, Zombie et sans coût une fois devenu la copie.
+  if (asCopy.extra?.embaume && card.isToken && !g.cardData[card.cardId]?.manaCost) copyDataId = copyDataWith(g, copyDataId, 0, { noManaCost: true, setColors: ["W"], subtypes: ["Zombie"] });
   // Undercover Operative : un marqueur de bouclier si le joueur contrôle la créature copiée ; Dominion Saboteur : les mêmes marqueurs que le permanent copié.
   if (asCopy.extra?.shieldIfControl && copied.controllerId === card.controllerId) card.enterExtraCounters = [...(card.enterExtraCounters ?? []), { kind: "shield", n: 1 }];
   if (asCopy.extra?.copyCounters && copied.zone === "battlefield") {
@@ -392,7 +394,7 @@ export function enterAsCopyData(g: GameState, card: CardInstance, asCopy: EnterA
  * la façon dont il arrive. Le sort de permanent qui se résout pose la même question dans `resolveTop` (choix `COPY_CHOICE`).
  * 616.1c : avec Essence of the Wild, il arrive de toute façon en copie d'Essence (appliquée en dernier, elle l'emporte) : pas de question.
  */
-function selfCopyEntry(g: GameState, card: CardInstance, controllerId: PlayerId): { copyDataId: string; asCopy: EnterAsCopy } | undefined {
+export function selfCopyEntry(g: GameState, card: CardInstance, controllerId: PlayerId): { copyDataId: string; asCopy: EnterAsCopy } | undefined {
   const asCopy = enterAsCopyOf(g.cardData[card.cardId], card.faceIndex);
   if (!asCopy || asCopy.graveyardPair) return undefined;
   const start = { controllerId, dataId: card.cardId, faceIndex: card.faceIndex };
@@ -1173,6 +1175,11 @@ export function moveCardTo(
       }
     }
     delete card.chosenNumbers;
+    delete card.viePayeeEnArrivant;
+    delete card.attaquesAuCombat;
+    delete card.poseePar;
+    delete card.prochainCombat;
+    delete card.activeeCeTour;
     delete card.renowned;
     // L'Anneau : un porteur qui quitte le champ de bataille n'est plus porteur (701.54c).
     for (const p of Object.values(g.players)) if (p.ring?.bearer === card.instanceId) delete p.ring.bearer;

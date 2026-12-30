@@ -75,6 +75,8 @@ export function startTurn(g: GameState, playerId: PlayerId, extra = false): void
   g.lastTurnSpells = { turn: g.turn.number, total: counts.reduce((s, c) => s + c.n, 0), max: Math.max(0, ...counts.map((c) => c.n)), byActive: counts.find((c) => c.id === previousActive)?.n ?? 0 };
   for (const p of activePlayers(g)) {
     p.lastTurnEnded = g.turn.number;
+    if (p.attackedPlayersTurn?.turn === g.turn.number && p.attackedPlayersTurn.ids.length > 0) p.attaquesDernierTour = [...p.attackedPlayersTurn.ids];
+    else delete p.attaquesDernierTour;
     // Le premier tour de la partie ne passe pas par ici.
     p.turnsBegun ??= 1;
   }
@@ -185,6 +187,12 @@ export function enterStep(g: GameState, step: TurnStep): void {
         delete g.turn.extraCombatOnly[fromEnd];
         if (Object.keys(g.turn.extraCombatOnly).length === 0) delete g.turn.extraCombatOnly;
       }
+      // Moraug : « At the beginning of that combat, untap all creatures you control » (603.7).
+      if (kind === "combat" && g.turn.combatsDegages?.[fromEnd]) {
+        for (const joueur of g.turn.combatsDegages[fromEnd]!) (g.delayedTriggers ??= []).push({ text: "At the beginning of each combat, untap all creatures you control.", sourceId: joueur.source, controllerId: joueur.controllerId, cardId: joueur.source, step: "beginCombat", playerId: g.turn.activePlayerId, ceTour: g.turn.number });
+        delete g.turn.combatsDegages[fromEnd];
+        if (Object.keys(g.turn.combatsDegages).length === 0) delete g.turn.combatsDegages;
+      }
       if (kind === "upkeep") g.turn.entretienSeul = true;
       else delete g.turn.entretienSeul;
       if (kind === "beginning") g.turn.extraBeginning = true;
@@ -208,7 +216,16 @@ export function enterStep(g: GameState, step: TurnStep): void {
   if (step === "draw" && sauteMaintenant(g, activePlayers(g).map((p) => p.id), "draw")) return sauteEtape(g, "draw");
   if (step === "beginCombat" && sauteMaintenant(g, activePlayers(g).map((p) => p.id), "combat")) return sauteEtape(g, "combat");
   if ((step === "main1" || step === "main2") && sauteMaintenant(g, activePlayers(g).map((p) => p.id), "main")) return sauteEtape(g, "main", step);
-  if (step === "beginCombat") g.turn.combats = (g.turn.combats ?? 0) + 1;
+  if (step === "beginCombat") {
+    const combat = (g.turn.combats = (g.turn.combats ?? 0) + 1);
+    for (const p of activePlayers(g)) p.sesCombats = [{ turn: g.turn.number, combat }, ...(p.sesCombats ?? [])].slice(0, 2);
+    // Trench Behemoth : l'obligation vaut pour cette phase de combat, puis disparaît.
+    for (const c of Object.values(g.cards)) {
+      if (!c.prochainCombat || c.zone !== "battlefield" || !isActivePlayer(g, c.controllerId)) continue;
+      if (c.prochainCombat.pris) delete editCardOf(g, c).prochainCombat;
+      else editCardOf(g, c).prochainCombat = { pris: { turn: g.turn.number, combat } };
+    }
+  }
   if (step === "endCombat" || step === "main2") delete g.turn.attackOnly;
   g.turn.step = step;
   // Mise hors phase : les permanents du joueur actif reviennent avant son dégagement (règle 502.1).
@@ -366,6 +383,8 @@ export function enterStep(g: GameState, step: TurnStep): void {
       for (const k of Object.keys(kept) as ManaType[]) kept[k] = Math.max(kept[k], Math.min(p.manaPool[k], p.manaCombat.mana[k]));
       p.manaCombat = { turn: g.turn.number, mana: Object.fromEntries((Object.keys(kept) as ManaType[]).map((k) => [k, Math.min(p.manaPool[k], p.manaCombat!.mana[k])])) as ManaPool };
     } else delete p.manaCombat;
+    // Leyline Tyrant : ce mana reste (106.4).
+    for (const { s } of statiquesActifs(g, p.id, "manaGarde")) kept[s.couleur] = p.manaPool[s.couleur];
     if (p.snowMana) {
       const snow = emptyPool();
       for (const k of Object.keys(snow) as ManaType[]) snow[k] = Math.min(p.snowMana[k], kept[k]);
@@ -401,6 +420,7 @@ export function enterStep(g: GameState, step: TurnStep): void {
   switch (step) {
     case "beginCombat":
       g.combat = newCombat();
+      if (g.delayedTriggers?.some((d) => d.ceCombat)) g.delayedTriggers = g.delayedTriggers.filter((d) => !d.ceCombat);
       break;
     case "declareAttackers": {
       // Aucune créature ne peut attaquer : la déclaration (vide) se fait d'office.

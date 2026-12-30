@@ -116,7 +116,7 @@ export type EffectPart4 =
   | { type: "removeCounterEach"; kind: string; filter: PermanentFilter }
   /** Thrull Parasite : « Remove a counter from target nonland permanent » (`kind` absent : n'importe quelle sorte, choisie à la résolution s'il y en a plusieurs). */
   | { type: "removeCounterTarget"; target: number; kind?: string; count: number }
-  | { type: "exileTop"; who: Who; count: Amount; faceDown?: boolean; linked?: boolean }
+  | { type: "exileTop"; who: Who; count: Amount; /** Arvinox : « the bottom card » (la carte du dessous). */ dessous?: true; faceDown?: boolean; linked?: boolean }
   /** Scarlet Witch : « you may cast a Hero or noncreature spell from among cards exiled with ~ without paying its mana cost » (`types` : l'un ou l'autre). */
   /** Alchemist's Refuge : « You may cast spells this turn as though they had flash » ; `next` : Savage Summoning, « The next creature spell you cast this turn … » (`classes` vide = tous les sorts). */
   | { type: "flashGrant"; classes: SpellClass[]; next: boolean; /** Progenitor's Icon : « The next spell of the chosen type you cast this turn » : le type de créature choisi par la source, lu à la résolution. */ chosenType?: boolean }

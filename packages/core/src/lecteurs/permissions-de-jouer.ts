@@ -71,7 +71,7 @@ function lireTerrains(texte: string): SortPermis[] | null {
   const t = texte.trim().replace(/^an? /i, "");
   if (/^lands?$/i.test(t)) return [{}];
   if (/^historic lands?$/i.test(t)) return [{ historique: true }];
-  const nom = t.replace(/s$/, "");
+  const nom = t.replace(/ lands?$/, "").replace(/(?<!Plain)s$/, "");
   return /^(?:Forest|Island|Swamp|Mountain|Cave|Gate|Desert)$/.test(nom) ? [{ sousType: nom }] : /^Plains$/.test(t) ? [{ sousType: "Plains" }] : null;
 }
 

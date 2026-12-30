@@ -3,7 +3,7 @@ import { conditionManaDepense } from "./lecteurs/mana-depense.js";
 import { rewriteLine, rewriteLineForced } from "./effects-synonyms.js";
 import { parseActivatedLine } from "./activated.js";
 import { manaOptionsDetailed } from "./mana.js";
-import { parsePermanentFilterText, selfToTilde } from "./effects.js";
+import { parsePermanentFilterText, parseSpellEffects, selfToTilde } from "./effects.js";
 import { ecrireLeDonneur, marquerLeDonneur } from "./donneur.js";
 import { COND_EXTRA, capaciteNommantLEquipement, joinModes, keywordReminderLines, stripAbilityWord, texteDeHantise } from "./text.js";
 import { squadCost, offspringCost, parseStaticLine, parseStaticPair, parseStatics, parseStaticCondition } from "./statics.js";
@@ -276,6 +276,13 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ifUntapped: false,
         optional: true,
       });
+      continue;
+    }
+    // Cadeau d'un permanent (702.174b) : une capacité d'arrivée, qui donne le cadeau promis en le lançant.
+    const cadeau = /^Gift (?:a card|a tapped Fish|a Food|a Treasure|an extra turn|an Octopus)$/i.test(line) && !/\b(?:Instant|Sorcery)\b/.test(typeLine ?? "") ? parseSpellEffects(line, cardName) : null;
+    if (cadeau) {
+      const { gift: _, ...effects } = cadeau;
+      result.triggers.push({ text: line, condition: { on: "enters", self: true, another: false, creature: false, whose: "you" }, effects, ifUntapped: false, optional: false });
       continue;
     }
     // Myriade : une copie qui attaque chacun des autres adversaires.
@@ -891,16 +898,9 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         else result.unknown.push(line);
         continue;
       }
-      // Rampaging War Mammoth : « When you cycle this card, destroy up to X target artifacts » : le X du coût de recyclage n'est pas
-      // transmis à la capacité déclenchée, le nombre de cibles ne serait pas borné : non géré plutôt que faux.
-      // (Une capacité d'arrivée garde le X du sort qui a mis le permanent sur le champ, 107.3m : Broodlord.)
-      if (condition.on === "cycled" && parsed.effects.targets.some((t) => t.maxX)) {
-        result.unknown.push(line);
-        continue;
-      }
       // Relentless Dead : « you may pay {X}. If you do, return target … with mana value X » : la cible est choisie avant que X soit payé (603.3d) ;
       // la légalité dépendrait d'un X encore inconnu : non géré plutôt que faux.
-      if ((condition.on === "cycled" || /\{X\}/.test(parsed.payMana ?? "")) && parsed.effects.targets.some((t) => t.permanent?.threshold?.amount === "X" || t.graveyard?.threshold?.amount === "X" || t.spell?.threshold?.amount === "X" || t.maxX)) {
+      if (/\{X\}/.test(parsed.payMana ?? "") && parsed.effects.targets.some((t) => t.permanent?.threshold?.amount === "X" || t.graveyard?.threshold?.amount === "X" || t.spell?.threshold?.amount === "X" || t.maxX)) {
         result.unknown.push(line);
         continue;
       }

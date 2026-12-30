@@ -31,6 +31,8 @@ export function parseConditionFait(texte: string, lire: Lire): StaticCondition |
   }
   // Blitzball : « an opponent was dealt combat damage by a legendary creature this turn ».
   if (/^an opponent was dealt combat damage by a legendary creature this turn$/i.test(t)) return { kind: "blesseParLegendaire" };
+  // Lost Monarch of Ifnir.
+  if ((m = /^a player was dealt combat damage by an? ([A-Z][a-z]+) this turn$/.exec(t))) return { kind: "blesseParLegendaire", sousType: m[1]! };
   // Idol of Oblivion : un jeton qui arrive sous votre contrôle est un jeton que vous avez créé (111.2, 701.7a).
   if (/^you(?:'ve| have)? created a token this turn$/i.test(t)) return { kind: "journal", fait: "arrive", min: 1, qui: "you", filtre: { types: [], notTypes: [], token: true } };
   // Master's Guide-Mural : « ~ or another artifact entered the battlefield under your control this turn ».
@@ -104,6 +106,7 @@ export function conditionActivationHolds(g: GameState, cond: ConditionActivation
     case "blesseParLegendaire":
       return g.turnOrder.some((id) => {
         const b = g.players[id]!.combatDamagedBy;
+        if (cond.sousType) return b?.turn === g.turn.number && b.sources.some((s) => s.subtypes.includes(cond.sousType!) || s.subtypes.includes("*"));
         return id !== moi && !areTeammates(g, id, moi) && b?.turn === g.turn.number && b.sources.some((s) => s.legendaire);
       });
     case "typesPermanentsCimetiere": {

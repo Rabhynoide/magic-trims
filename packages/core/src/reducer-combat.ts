@@ -1,3 +1,4 @@
+import { toutFletrit } from "./combat.js";
 import { plafonnerPerte, pvSousZero } from "./remplacements-actifs.js";
 import { editCard, editCardOf } from "./etat-copie.js";
 import { noteDamageStat } from "./recap.js";
@@ -517,7 +518,7 @@ function applyRoutedCombatHit(g: GameState, hit: { source: CardInstanceId; card?
     target = editCardOf(g, target);
     if (target.hasDefense) target.counters["défense"] = Math.max(0, (target.counters["défense"] ?? 0) - hit.amount);
     if (isCreature(g, target) || (!target.hasLoyalty && !target.hasDefense)) {
-      if (infect || hasKeyword(g, source, "Wither")) {
+      if (infect || hasKeyword(g, source, "Wither") || toutFletrit(g)) {
         avecPoseur(source.controllerId, () => addCounters(g, g.cards[hit.card!]!, "-1/-1", hit.amount));
       } else {
         target.damage = (target.damage ?? 0) + hit.amount;

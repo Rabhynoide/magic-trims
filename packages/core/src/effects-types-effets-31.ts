@@ -9,24 +9,52 @@ import type { Effect, PermanentFilter } from "./effects-types.js";
 export type RelationDeCible = "memeValeurQueLeCout" | "memeNomQueLeCout" | "partageUnTypeAvecLeCout" | "valeurDeLaReserve" | "possedeeParToi" | "couleurLaPlusCommune";
 
 export type EffectPart31 =
+  /** Effets sans paramètre, réunis en un seul membre : TypeScript refuse une union d'environ 1 000 membres (TS2590). */
+  | {
+      type:
+        /** Thanos : « choose odd or even. Destroy each other creature with mana value of the chosen quality » (zéro est pair). */
+        | "detruirePairOuImpair"
+        /** Skyship Weatherlight : une carte exilée avec la source, prise au hasard, va dans la main de son propriétaire. */
+        | "exileeAuHasardEnMain"
+        /** Dakra Mystic : chacun révèle le dessus de sa bibliothèque ; tu peux tout mettre au cimetière, sinon chacun pioche. */
+        | "revelerDessusDeChacun"
+        /** Credit Voucher : « shuffle any number of cards from your hand into your library, then draw that many cards ». */
+        | "melangerMainPuisPiocher"
+        /** Charmed Pendant : « for each colored mana symbol in the milled card's mana cost, add one mana of that color » (capacité de mana). */
+        | "manaDeLaCarteDuCout"
+        /** Tarnation Vista : « for each color among monocolored permanents you control, add one mana of that color » (capacité de mana). */
+        | "manaDesMonocolores"
+        /** Foraging Wickermaw : « ~ becomes that color until end of turn » : la couleur du mana que la capacité vient de produire. */
+        | "prendreCouleurDuMana"
+        /** The Celestus : « if it's night, it becomes day. Otherwise, it becomes night » (731). */
+        | "basculerJourNuit"
+        /** Northampton Farm : « return a creature card exiled with ~ to the battlefield under your control. Return each other card exiled with ~ to its owner's hand ». */
+        | "uneExileeEtLeReste"
+        /** Evershrike : « you may put an Aura card with mana value X or less from your hand onto the battlefield attached to it. If you don't, exile ~ ». */
+        | "auraDeLaMainOuExil"
+        /** Myojin of Grim Betrayal : les cartes de créature mises dans un cimetière ce tour, d'où que ce soit. */
+        | "reanimerDuTour"
+        /** Mordenkainen : « exchange your hand and library, then shuffle » (701.12). */
+        | "echangerMainEtBibliotheque"
+        /** Zareth San : « put this card from your hand onto the battlefield tapped and attacking » (508.4 : le joueur choisit ce qu'elle attaque). */
+        | "arriverDeLaMainAttaquante"
+        /** Cryptic Gateway : une carte de créature de ta main qui partage un type de créature avec chaque créature engagée pour le coût. */
+        | "poserSelonLesEngagees"
+        /** Double the number of each kind of counter you have (Aetheric Amplifier). */
+        | "doublerMesMarqueurs";
+    }
   /** Hisoka, Jester's Scepter, Holistic Wisdom, Glissa Sunseeker, Saffi : la suite n'a lieu que si la cible répond à cette relation, vérifiée à la résolution. */
   | { type: "siCible"; target: number; relation: RelationDeCible; effets: Effect[] }
-  /** Thanos : « choose odd or even. Destroy each other creature with mana value of the chosen quality » (zéro est pair). */
-  | { type: "detruirePairOuImpair" }
   /** Acorn Catapult, Arcum Dagsson, Cybernetica : le contrôleur du permanent visé (dernière information connue) ou le joueur visé fait la suite. */
   | { type: "faitParVise"; target: number; effets: Effect[] }
   /** Arcum Dagsson, Goblin Welder : « target artifact creature's controller sacrifices it » (701.21a : le contrôleur seul peut sacrifier). */
   | { type: "faireSacrifier"; target: number }
   /** Pendant of Prosperity : « ~'s owner draws a card, then that player may … ». */
   | { type: "faitParProprietaire"; effets: Effect[] }
-  /** Skyship Weatherlight : une carte exilée avec la source, prise au hasard, va dans la main de son propriétaire. */
-  | { type: "exileeAuHasardEnMain" }
   /** Angrath, Minotaur Pirate : « ~ deals damage to that player equal to their total power » : celle des créatures détruites juste avant. */
   | { type: "blesserForceDetruite"; target: number }
   /** Watchers of the Dead : « each opponent chooses two cards in their graveyard and exiles the rest ». */
   | { type: "garderAuCimetiere"; nombre: number }
-  /** Dakra Mystic : chacun révèle le dessus de sa bibliothèque ; tu peux tout mettre au cimetière, sinon chacun pioche. */
-  | { type: "revelerDessusDeChacun" }
   /** Wand of Denial. */
   | { type: "dessusPayerPourMeuler"; target: number; pv: number }
   /** Sivriss : « for each opponent, you mill a card, then return that card from your graveyard to your hand unless that player pays 3 life ». */
@@ -35,18 +63,10 @@ export type EffectPart31 =
   | { type: "dessusExilAuHasard"; regarder: number; exiler: number }
   /** Phyrexian Grimoire : « target opponent chooses one of the top two cards of your graveyard. Exile that card and put the other one into your hand » (404.2). */
   | { type: "dessusDuCimetiereAuChoix"; target: number }
-  /** Credit Voucher : « shuffle any number of cards from your hand into your library, then draw that many cards ». */
-  | { type: "melangerMainPuisPiocher" }
   /** Rakdos Augermage : chacun révèle sa main et défausse la carte que l'autre choisit. */
   | { type: "defausseCroisee"; target: number }
-  /** Charmed Pendant : « for each colored mana symbol in the milled card's mana cost, add one mana of that color » (capacité de mana). */
-  | { type: "manaDeLaCarteDuCout" }
-  /** Tarnation Vista : « for each color among monocolored permanents you control, add one mana of that color » (capacité de mana). */
-  | { type: "manaDesMonocolores" }
   /** Soldevi Adnate : « add an amount of {B} equal to the sacrificed creature's mana value » (capacité de mana). */
   | { type: "manaValeurSacrifiee"; couleur: string }
-  /** Foraging Wickermaw : « ~ becomes that color until end of turn » : la couleur du mana que la capacité vient de produire. */
-  | { type: "prendreCouleurDuMana" }
   /** Sage of Hours : « for each five counters removed this way, take an extra turn after this one ». */
   | { type: "tourParPaquet"; de: number }
   /** Ashling the Pilgrim : « remove all +1/+1 counters from ~, and it deals that much damage to each creature and each player ». */
@@ -59,28 +79,20 @@ export type EffectPart31 =
   | { type: "marquerPuisSi"; marquer: Effect[]; marqueur: string; seuil: number; effets: Effect[] }
   /** Portent Tracker : « if an opponent protects it, remove a defense counter from it. Otherwise, put a defense counter on it ». */
   | { type: "defenseSelonProtecteur"; target: number }
-  /** The Celestus : « if it's night, it becomes day. Otherwise, it becomes night » (731). */
-  | { type: "basculerJourNuit" }
   /** Jhoira of the Ghitu : N marqueurs de temps sur la carte exilée pour le coût, qui gagne la suspension si elle ne l'a pas (702.62). */
   | { type: "suspendreLaCarteDuCout"; nombre: number }
   /** Zimone and Dina : « if [condition], repeat this process once » : la condition est vérifiée après la première fois. */
   | { type: "repeterSiCondition"; cond: StaticCondition; effets: Effect[] }
-  /** Northampton Farm : « return a creature card exiled with ~ to the battlefield under your control. Return each other card exiled with ~ to its owner's hand ». */
-  | { type: "uneExileeEtLeReste" }
   /** Sequestered Stash : « you may put an artifact card from your graveyard on top of your library ». */
   | { type: "duCimetiereSurLeDessus"; filtre: PermanentFilter }
   /** Linessa, Teferi : ce joueur renvoie en main un de ses permanents par filtre, l'un après l'autre. */
   | { type: "renvoyerLesSiens"; target: number; filtres: PermanentFilter[] }
   /** Teferi, Temporal Pilgrim : « then they shuffle each nonland permanent they control into its owner's library ». */
   | { type: "melangerLesSiens"; target: number; filtre: PermanentFilter }
-  /** Evershrike : « you may put an Aura card with mana value X or less from your hand onto the battlefield attached to it. If you don't, exile ~ ». */
-  | { type: "auraDeLaMainOuExil" }
   /** Tariel : « choose a creature card at random from target opponent's graveyard. Put that card onto the battlefield under your control ». */
   | { type: "auHasardDuCimetiere"; target: number; filtre: PermanentFilter }
   /** Rakdos Riteknife : ce joueur sacrifie autant de permanents de son choix que la source avait de marqueurs (608.2h). */
   | { type: "sacrifierParMarqueur"; target: number; marqueur: string }
-  /** Myojin of Grim Betrayal : les cartes de créature mises dans un cimetière ce tour, d'où que ce soit. */
-  | { type: "reanimerDuTour" }
   /** Animation Module, Dathon : « choose a counter on target permanent or player. Give that permanent or player another counter of that kind ». */
   | { type: "encoreUnMarqueur"; target: number }
   /** Resourceful Defense, Black Panther : des marqueurs passent d'une cible à l'autre (122.5) ; `tous` d'une sorte, sinon au choix ; `ensuite` : si au moins un est passé, le nombre est « that much ». */
@@ -89,14 +101,6 @@ export type EffectPart31 =
   | { type: "attacherUnEquipement"; a: "source" | "cree" }
   /** Outpace Oblivion : « ~ deals 2 damage to each player who doesn't have max speed ». */
   | { type: "blesserSansVitesseMax"; nombre: number }
-  /** Mordenkainen : « exchange your hand and library, then shuffle » (701.12). */
-  | { type: "echangerMainEtBibliotheque" }
-  /** Zareth San : « put this card from your hand onto the battlefield tapped and attacking » (508.4 : le joueur choisit ce qu'elle attaque). */
-  | { type: "arriverDeLaMainAttaquante" }
-  /** Cryptic Gateway : une carte de créature de ta main qui partage un type de créature avec chaque créature engagée pour le coût. */
-  | { type: "poserSelonLesEngagees" }
-  /** Double the number of each kind of counter you have (Aetheric Amplifier). */
-  | { type: "doublerMesMarqueurs" }
   /** Alluring Siren : « target creature an opponent controls attacks you this turn if able » (508.1d). */
   | { type: "obligerAAttaquerToi"; target: number }
   /** Stormscale Anarch, Storm Elemental : ce qui se passe si la carte donnée pour le coût répond au filtre, et sinon. */

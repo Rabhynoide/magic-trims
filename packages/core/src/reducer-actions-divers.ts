@@ -1,3 +1,4 @@
+import { lancerLeDePlanaire } from "./de-planaire.js";
 import { resoudreTypes } from "./effects-match.js";
 import { flipCoin } from "./pile-ou-face.js";
 import { verserMana } from "./mana-verse.js";
@@ -640,22 +641,7 @@ export const actions_divers: { [T in "revealCards" | "nextStep" | "passTurn" | "
     const cost = g.turn.planarDieRolls;
     if (cost > 0) payMana(g, actor, `{${cost}}`, 0, 0, undefined, "lancer le dé planaire");
     g.turn.planarDieRolls += 1;
-    const r = nextRandom(g.rngState);
-    g.rngState = r.state;
-    // Dé planaire : une face planeswalk, une face chaos, quatre faces vierges.
-    const face = Math.floor(r.value * 6);
-    // 706.7 : « whenever a player rolls one or more dice » se déclenche aussi (les effets qui lisent un nombre, comme « ignore the lowest roll », l'ignorent).
-    annoncerDes(g, actor, [undefined]);
-    const costText = cost > 0 ? ` (coût : {${cost}})` : "";
-    if (face === 0) {
-      log(g, actor.id, `${actor.name} lance le dé planaire${costText} : planeswalk !`);
-      declencherTransplanation(g, actor);
-    } else if (face === 1) {
-      const plane = g.plane[0];
-      log(g, actor.id, `${actor.name} lance le dé planaire${costText} : chaos${plane ? ` (${cardName(g, g.cards[plane]!)})` : ""} !`);
-    } else {
-      log(g, actor.id, `${actor.name} lance le dé planaire${costText} : rien.`);
-    }
+    lancerLeDePlanaire(g, actor, cost > 0 ? ` (coût : {${cost}})` : "");
   },
 
   rollDie(g, actor, { sides }) {
