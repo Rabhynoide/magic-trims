@@ -34,7 +34,7 @@ import { finishRestart } from "./reducer-restart.js";
 export { commanderColors, controlsCommander, turnFaceUpByEffect, grantKeywords, loseKeywordsUntil, grantAbilityText, addDelayedAction, modalAtStack, exilePermissionHolds, copySpellOnStack, roomBase, changeDoor, unlockCost, meldInto } from "./reducer-sorts.js";
 export { suggestPayment, giveControl } from "./reducer-pile.js";
 export { payLife, energyToPay, gainEnergy, playerCounterCount, spendEnergy, secretNumberKey, sacrificePermanent, tapCard, untap, pairedPartner, phaseOut, noteAttached, releasePhased, COMBAT_STEPS, exchangeRelationHolds } from "./reducer-permanents.js";
-export { faceTypeLine, cardManaOptions, currentTypeLine, RESPONSE_STEPS, priorityStopsOf, wantsToRespond } from "./reducer-mana.js";
+export { faceTypeLine, flashTapNeeded, cardManaOptions, currentTypeLine, RESPONSE_STEPS, priorityStopsOf, wantsToRespond } from "./reducer-mana.js";
 export { forcedAttackFor, forcedPlayerAttackFor, bestSingleAttack, attackRequirementsObeyed } from "./reducer-tour.js";
 export { removeAttacker } from "./reducer-combat.js";
 export { gameLosers, leaveGame } from "./reducer-joueurs.js";

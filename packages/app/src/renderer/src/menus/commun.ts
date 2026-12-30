@@ -154,6 +154,7 @@ export function costLabel(cost: ActivationCost): string {
     cost.revealSelf ? "la révéler de ta main" : "",
     cost.sacrifice ? `${cost.sacrificeReturn ? "renvoyer en main" : cost.sacrificeExile ? "exiler" : "sacrifier"} ${cost.sacrificeAny ? "un ou plusieurs" : cost.sacrificeX ? "X ×" : (cost.sacrificeCount ?? 1) > 1 ? `${cost.sacrificeCount} ×` : "un(e)"} ${permanentLabel(cost.sacrifice).replace(/ que tu contrôles$/, "")}${cost.sacrificeEnsemble ? ` (${libelleEnsemble(cost.sacrificeEnsemble)})` : ""}` : "",
     cost.exileToGraveyard ? "mettre une carte d'un adversaire en exil dans son cimetière" : "",
+    cost.lieeAuCimetiere ? "mettre une carte exilée avec cette source dans son cimetière" : "",
     cost.exileFromGraveyard ? `${cost.exileFromGraveyard.sousBibliotheque ? "mettre sous ta bibliothèque" : "exiler"} ${cost.exileFromGraveyard.countX ? "X" : cost.exileFromGraveyard.count} × ${graveyardLabel(cost.exileFromGraveyard.filter)}` : "",
     cost.crew !== undefined ? `engager des créatures de force totale ${cost.crew}` : "",
     cost.blight ? `mettre ${cost.blight > 1 ? `${cost.blight} marqueurs` : "un marqueur"} -1/-1 sur une créature que tu contrôles` : "",

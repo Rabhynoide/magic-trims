@@ -1,6 +1,6 @@
 # État du moteur et des chantiers
 
-Dernière mise à jour : 2026-12-30. **30 113 cartes Commander « full »** (moteur 334).
+Dernière mise à jour : 2026-12-30. **30 121 cartes Commander « full »** (moteur 335).
 
 **Règle de mise à jour : une PR ajoute UNE ligne (≤ 300 caractères) au tableau ci-dessous** (date, lot, moteur, PR, total « Commander full » avant → après, reste éventuel) et remplace le total ci-dessus ; le détail va dans la PR et `changelog.d/`, pas ici. Au-delà d'une douzaine de lignes, supprimer les plus anciennes (les PR les gardent).
 
@@ -8,6 +8,7 @@ Dernière mise à jour : 2026-12-30. **30 113 cartes Commander « full »** (mot
 
 | Date | Lot | Moteur | Total full | Reste notable |
 |---|---|---|---|---|
+| 30/12 | Cartes seules des préconstruits, lot « simples 3 » : Shelob, Ethereal Forager, Ion Storm, Path of the Pyromancer, Saheeli the Gifted, Tegwyll's Scouring, Varchild (+ Jester's Scepter) | 335 | 30 113 → 30 121 (+8) | Grishnákh, Illusionist's Gambit, Abandoned Sarcophagus, Archangel of Strife (fil Opus) |
 | 30/12 | Cartes seules des préconstruits, lot « délicates 2 » (PR 1215) : attaques et blocages choisis par un autre joueur, Dune Chanter, Chorus of the Conclave, Havengul Lich ; 6 préconstruits à 100 % ; 20 déclencheurs « a Shrine / Gate you control enters » corrigés | 334 | 30 106 → 30 113 (+7) | |
 | 30/12 | Cartes seules des préconstruits, lot « simples » : 14 des 20 cartes (Grothama, Bell Borca, Nacatl War-Pride, Sliver Gravemother, Throne of Eldraine…) | 333 | 30 090 → 30 106 (+16) | |
 | 30/12 | Cartes délicates seules manquantes d'un préconstruit (PR 1213) : Nihiloor, Elrond, Troi, Infinite Reflection, Tahngarth, Finale of Promise, Wayta ; 7 préconstruits à 100 % | 332 | 30 083 → 30 090 (+7) | |

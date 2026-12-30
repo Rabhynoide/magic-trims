@@ -1,4 +1,5 @@
-import { activationRestriction, activationsRestreintes, grantedTo } from "./statics.js";
+import type { PermanentFilter } from "./effects-types.js";
+import { activationRestriction, activationsRestreintes, flashAllowed, grantedTo, selfFlashCost } from "./statics.js";
 import { CANT_ACTIVATE, DETAINED } from "./text.js";
 import { objetInterdit } from "./interdits-objet.js";
 import { secondDamageStepNext } from "./reducer-combat.js";
@@ -333,6 +334,19 @@ export function sorceryTimingNow(g: GameState, actor: PlayerState): boolean {
   } catch {
     return false;
   }
+}
+
+
+/**
+ * Tegwyll's Scouring : les créatures à engager pour lancer ce sort maintenant comme s'il avait le flash, ou `null` s'il n'y en a pas à
+ * engager (vitesse de rituel, autre source de flash, ou sort sans cette clause).
+ */
+export function flashTapNeeded(g: GameState, playerId: PlayerId, card: CardInstance, faceIndex: number): { filter: PermanentFilter; count: number } | null {
+  const engager = selfFlashCost(g, playerId, card, faceIndex, 0)?.engager;
+  const data = g.cardData[card.cardId];
+  if (!engager || !data || sorceryTimingNow(g, g.players[playerId]!)) return null;
+  if (flashAllowed(g, playerId, { typeLine: data.faces?.[faceIndex]?.typeLine ?? data.typeLine, colors: data.colors, oracleText: data.faces?.[faceIndex]?.oracleText ?? data.oracleText })) return null;
+  return engager;
 }
 
 

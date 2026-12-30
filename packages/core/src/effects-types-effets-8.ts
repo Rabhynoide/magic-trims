@@ -285,7 +285,7 @@ export type EffectPart8 =
   /** TARDIS : « the next spell you cast this turn has cascade » (capacité retardée « quand tu lances ton prochain sort », comme une cascade). */
   | { type: "nextSpellCascade"; /** Bigger on the Inside : « The next spell they cast this turn has cascade » : le joueur visé (n° de cible). */ player?: number }
   /** « The next spell you cast this turn has improvise » (Archway of Innovation), « can't be countered » (Mistrise Village). */
-  | { type: "nextSpellGrant"; grant: "Improvise" | "Can't be countered" | "Storm" | "Cascade" | "Convoke"; /** Dark Apostle : « the next noncreature spell ». */ notTypes?: string[]; /** Storm, Force of Nature : « the next instant or sorcery spell » : un sort de l'un de ces types. */ types?: string[] }
+  | { type: "nextSpellGrant"; grant: "Improvise" | "Can't be countered" | /** Saheeli, the Gifted (702.41a). */ "Affinity for artifacts" | "Storm" | "Cascade" | "Convoke"; /** Dark Apostle : « the next noncreature spell ». */ notTypes?: string[]; /** Storm, Force of Nature : « the next instant or sorcery spell » : un sort de l'un de ces types. */ types?: string[] }
   /** Glimpse of Nature : « Whenever you cast a creature spell this turn, draw a card » (capacité retardée qui se répète jusqu'à la fin du tour). */
   /** `once` : « When you next cast … this turn » (Yuna, Grand Summoner) : une seule fois, au lieu de chaque sort du tour. */
   | { type: "castTriggerThisTurn"; types: string[]; text: string; once?: boolean; /** Narset Transcendent : « from your hand » : seulement un sort lancé depuis la main. */ fromHand?: boolean }

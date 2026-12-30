@@ -25,6 +25,7 @@ import { coutEnX } from "../activated.js";
 import { activeTurnControl } from "../clock.js";
 import { blockLimit, blockersOf, canAttackFree, canBlockFree, cantBlock, creatureStats, isCreature } from "../combat.js";
 import { attackersBlockedBy } from "../reducer-combat.js";
+import { flashTapNeeded } from "../reducer-mana.js";
 import { coutSupplementaireEnX, fixerNombresDeCibles, isLegalTarget, matchesCardInHand, spellEffectsOf, type Target } from "../effects.js";
 import { flattenModes, kickerEffects, modesAtCast, modesDuLanceur, modesMax } from "../effects-match.js";
 import { apresSaut, expandTargetSpecs, placerCible, type AdditionalCost, type TargetSpec } from "../effects-types.js";
@@ -773,6 +774,13 @@ function costVariants(ctx: Ctx, card: CardInstance, effects: ReturnType<typeof s
     for (const altPay of paiementsAltPay(g, playerId, card, motCle.parts, ctx.limit)) costVariants(ctx, card, effects, { ...action, altPay });
     return;
   }
+  // Tegwyll's Scouring hors vitesse de rituel : engager les créatures volantes qui donnent le flash (les premières qui conviennent).
+  const flash = flashTapNeeded(g, playerId, card, action.face ?? card.faceIndex ?? 0);
+  if (flash && !action.flashTap) {
+    const flashTap = mine.filter((id) => !g.cards[id]!.tapped && matchesPermanent(g, g.cards[id]!, { ...flash.filter, controller: "you" }, playerId)).slice(0, flash.count);
+    if (flashTap.length === flash.count) costVariants(ctx, card, effects, { ...action, flashTap });
+    return;
+  }
   // Sephara : coût alternatif « engager N créatures dégagées » : les N premières qui conviennent (pas toutes les combinaisons).
   if (action.alternative && effects?.alternativeTap) {
     const { filter, count } = effects.alternativeTap;
@@ -950,6 +958,11 @@ function activationVariants(ctx: Ctx, card: CardInstance): void {
         const ex = Object.values(g.cards).filter((c) => c.zone === "exile" && isLegalTarget(g, spec, { kind: "card", id: c.instanceId }, playerId)).map((c) => c.instanceId);
         costChoices.push(ex.slice(0, 4).map((id) => ({ exile: [id] })));
       }
+      if (cost.lieeAuCimetiere) {
+        const spec = { label: "", exiledWithSource: { faceCachee: true as const, ...(cost.lieeAuCimetiere.types.length > 0 ? { types: cost.lieeAuCimetiere.types } : {}) } };
+        const ex = Object.values(g.cards).filter((c) => c.zone === "exile" && isLegalTarget(g, spec, { kind: "card", id: c.instanceId }, playerId, card.instanceId)).map((c) => c.instanceId);
+        costChoices.push(ex.slice(0, 4).map((id) => ({ exile: [id] })));
+      }
       if (cost.tapOthers) {
         const { filter } = cost.tapOthers;
         const count = cost.tapOthers.countX ? x : cost.tapOthers.count;
@@ -958,11 +971,11 @@ function activationVariants(ctx: Ctx, card: CardInstance): void {
       }
       // Tekuthal, O'aka : les marqueurs à retirer, un élément par marqueur ; les combinaisons identiques (même permanent, même sorte) ne comptent qu'une fois.
       if (cost.removeCountersAmong) {
-        const { filter, kind, other, single, soi } = cost.removeCountersAmong;
+        const { filter, kind, kinds, other, single, soi } = cost.removeCountersAmong;
         const count = cost.removeCountersAmong.countX ? x : cost.removeCountersAmong.count;
         const pool = mine
           .filter((id) => (!soi || id === card.instanceId) && !(other && id === card.instanceId) && matchesPermanent(g, g.cards[id]!, filter, playerId))
-          .flatMap((id) => Object.entries(g.cards[id]!.counters).filter(([k, n]) => n > 0 && (!kind || k === kind)).flatMap(([k, n]) => Array.from({ length: Math.min(n, count) }, () => ({ id, kind: k }))));
+          .flatMap((id) => Object.entries(g.cards[id]!.counters).filter(([k, n]) => n > 0 && (!kind || k === kind) && (!kinds || kinds.includes(k))).flatMap(([k, n]) => Array.from({ length: Math.min(n, count) }, () => ({ id, kind: k }))));
         const seen = new Set<string>();
         const picks: { id: CardInstanceId; kind: string }[][] = [];
         for (const set of subsets(pool, count, count, ctx.limit * 4, ctx)) {

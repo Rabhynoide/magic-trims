@@ -1,7 +1,7 @@
 import { de } from "../francais";
 import { type AltKeyword, type AltKeywordCost, type CardView, type GameView, type Target } from "@magic-trims/core";
 import { ALT_KEYWORD_FR, ALT_KEYWORDS, altKeywordCosts, altKeywordError, altKeywordFromGraveyard } from "@magic-trims/core";
-import { coutsDeLaPermission, colorsOfCost, manaValueOfCost, modesSelonCout, optionalCostOf, areTeammates, coutSupplementaireEnX, flashbackCompose, type AdditionalCost, printedAlternativeLine, CHOOSABLE_CARD_TYPES, CREATURE_TYPES, kickerEffects, formatMana, hasX, parseSpellEffects, auraTarget, evokeOptions, chooseTypeOf, chooseOptionsOf, entersUntappedChoice, entersTappedForRad, grantedAltCosts, raccordPossible, spliceCost, libelleRaccord, aftermathFace, kickerInfo, parsePermanentFilterText, printedAdditionalCost, flashbackCost, grantedFlashbackCost, grantedRetrace, harmonizeCost, graveyardCounterCost, disturbCost, escapeGranted, escapeCost, keywordAltCost, warpCost, warpFromGraveyard, mutateTarget, casualtyPower, hasReadAhead, grantedSpellKeywords, morphInfo, flattenModes, giftEffects, modesAtCast, modesMax, mostCommonCreatureType, stateFromView, suggestPayment, sagaChapters, permanentLabel, libelleAltPart, altPartChoix, type AltPart, TERRAINS_DE_BASE_FR, type GameAction, type ManaSource } from "@magic-trims/core";
+import { coutsDeLaPermission, colorsOfCost, manaValueOfCost, modesSelonCout, optionalCostOf, areTeammates, coutSupplementaireEnX, flashbackCompose, type AdditionalCost, printedAlternativeLine, flashTapNeeded, CHOOSABLE_CARD_TYPES, CREATURE_TYPES, kickerEffects, formatMana, hasX, parseSpellEffects, auraTarget, evokeOptions, chooseTypeOf, chooseOptionsOf, entersUntappedChoice, entersTappedForRad, grantedAltCosts, raccordPossible, spliceCost, libelleRaccord, aftermathFace, kickerInfo, parsePermanentFilterText, printedAdditionalCost, flashbackCost, grantedFlashbackCost, grantedRetrace, harmonizeCost, graveyardCounterCost, disturbCost, escapeGranted, escapeCost, keywordAltCost, warpCost, warpFromGraveyard, mutateTarget, casualtyPower, hasReadAhead, grantedSpellKeywords, morphInfo, flattenModes, giftEffects, modesAtCast, modesMax, mostCommonCreatureType, stateFromView, suggestPayment, sagaChapters, permanentLabel, libelleAltPart, altPartChoix, type AltPart, TERRAINS_DE_BASE_FR, type GameAction, type ManaSource } from "@magic-trims/core";
 import { cardData, cardManaOptions, cardName, manaPickOptions } from "../cards";
 import { storage } from "../storage";
 import { ui, type MenuItem } from "../ui-store";
@@ -593,6 +593,15 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
             if (!chosen) return;
             targets = chosen;
           }
+          // Tegwyll's Scouring hors vitesse de rituel : les créatures volantes à engager pour le lancer comme s'il avait le flash.
+          const etatFlash = stateFromView(view);
+          const flash = etatFlash.cards[id] ? flashTapNeeded(etatFlash, view.viewerId, etatFlash.cards[id]!, face.face ?? 0) : null;
+          let flashTap: string[] | undefined;
+          if (flash) {
+            const chosen = await ui.chooseCards(cardName(view, card), id, { label: `${permanentLabel(flash.filter)} dégagée(s) à engager (flash)`, permanent: { ...flash.filter, controller: "you", state: "untapped" }, choice: true }, flash.count, flash.count);
+            if (!chosen) return;
+            flashTap = chosen;
+          }
           const castAction: GameAction = {
             type: "castSpell",
             cardId: id,
@@ -603,6 +612,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
             ...(tapCost ? { tapCost } : {}),
             ...(extraCosts.length > 0 ? { extraCosts } : {}),
             ...(altTap.length > 0 ? { altTap } : {}),
+            ...(flashTap ? { flashTap } : {}),
             ...(altPay.length + splicePay.length > 0 ? { altPay: [...altPay, ...splicePay] } : {}),
             ...(escalateTap.length > 0 ? { escalateTap } : {}),
             ...(alternative ? { alternative } : {}),

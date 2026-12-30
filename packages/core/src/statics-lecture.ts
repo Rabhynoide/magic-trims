@@ -118,6 +118,11 @@ export function parseStaticPair(line: string): StaticAbility[] | null {
   const traversees = parseTraverseeParType(l);
   if (traversees) return traversees;
   let m: RegExpExecArray | null;
+  // Varchild : « Survivors your opponents control can't block, and they can't attack you or planeswalkers you control. » : deux statiques.
+  if ((m = /^(.+?) can't block, and they can't attack you or planeswalkers you control$/i.exec(l))) {
+    const deux = [parseStaticLine(`${m[1]!} can't block`), parseStaticLine(`${m[1]!} can't attack you or planeswalkers you control`)];
+    if (deux.every((s): s is StaticAbility => !!s)) return deux;
+  }
   // Thryx, Cunning Nightbonder : « Spells … you cast … cost {1} less to cast and can't be countered ».
   if ((m = /^(.*\bspells\b.*) (cost \{\d+\} less to cast) and (can't be countered)$/i.exec(l))) {
     const deux = [parseStaticLine(`${m[1]!} ${m[2]!}`), parseStaticLine(`${m[1]!} ${m[3]!}`)];
@@ -910,6 +915,10 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if ((m = /^you may cast (?:~|this spell) as though it had flash if you pay ((?:\{[^}]+\})+) more to cast it$/i.exec(l))) return { kind: "selfFlash", extraCost: m[1]! };
   if (/^you may cast (?:~|this spell) as though it had flash if it's cast using teamwork$/i.test(l)) return { kind: "selfFlash", ifExtra: true };
   if (/^you may cast (?:~|this spell) as though it had flash$/i.test(l)) return { kind: "selfFlash" };
+  if ((m = /^you may cast (?:~|this spell) as though it had flash by tapping (\w+) untapped creatures you control with flying in addition to paying its other costs$/i.exec(l)) && NUMBER_WORDS[m[1]!.toLowerCase()] !== undefined) {
+    const filter = parsePermanentFilter("creature you control with flying");
+    return filter ? { kind: "selfFlash", engager: { filter, count: NUMBER_WORDS[m[1]!.toLowerCase()]! } } : null;
+  }
   if (/^you may cast (?:~|this spell) as though it had flash\. if you cast it any time a sorcery couldn't have been cast, the controller of the permanent it becomes sacrifices it at the beginning of the next cleanup step$/i.test(l)) return { kind: "selfFlash", sacrificeOffTiming: true };
   if ((m = /^you may cast (?:~|this spell) as though it had flash if x is (\w+) or less$/i.exec(l)) && (NUMBER_WORDS[m[1]!.toLowerCase()] !== undefined || /^\d+$/.test(m[1]!))) {
     return { kind: "selfFlash", maxX: NUMBER_WORDS[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10) };
@@ -1671,6 +1680,11 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if (/^(?:~|this creature) can't attack a player it has already attacked this turn$/i.test(l)) return { kind: "cantAttackAgain" };
   if ((m = /^creatures named ([A-Z][\w' ,-]+) can't attack you or planeswalkers you control$/.exec(l.replace(/^Creatures/, "creatures")))) return { kind: "cantAttackYouNamed", name: m[1]! };
   if ((m = /^creatures with (flying|trample|menace|haste|deathtouch|reach) can't attack you or planeswalkers you control$/i.exec(l))) return { kind: "cantAttackYouWith", keyword: m[1]!.toLowerCase() };
+  // Varchild : « Survivors your opponents control can't attack you or planeswalkers you control » (on n'attaque de toute façon pas son coéquipier ni soi-même).
+  if ((m = /^([a-z]+s) your opponents control can't attack you or planeswalkers you control$/i.exec(l))) {
+    const filter = parsePermanentSubject(`${m[1]!} your opponents control`);
+    return filter?.subtype ? { kind: "cantAttackYou", maxPower: CANT_ATTACK_YOU_ANY, filter: { types: filter.types, subtype: filter.subtype, whose: "all" }, planeswalkers: true } : null;
+  }
   // Bow to My Command : le joueur choisi en mettant la machination en marche (607.2d).
   if (/^creatures the chosen player controls can't attack you or planeswalkers you control$/i.test(l)) return { kind: "cantAttackYou", maxPower: CANT_ATTACK_YOU_ANY, chosenPlayer: true };
   // Eriette of the Charmed Apple : « Each creature that's enchanted by an Aura you control can't attack you or planeswalkers you control ».
