@@ -13,8 +13,8 @@ permissions:
 jobs:
   # Les tests du moteur tournent en 4 parties parallèles (vitest --shard) : la
   # suite (~31 000 tests) dépassait parfois la limite de 20 min en trois parties.
-  # Les autres paquets, courts, tournent en entier dans la partie 1 (vitest
-  # refuse de couper en 4 un paquet de 3 fichiers de test).
+  # Les autres paquets, courts, restent coupés en 3 (vitest refuse de couper en
+  # 4 un paquet de 3 fichiers de test).
   tests-parties:
     name: tests (partie ${{ matrix.partie }}/4)
     runs-on: ubuntu-latest
@@ -78,8 +78,8 @@ jobs:
       - run: npm run test -w packages/core -- --shard=${{ matrix.partie }}/4
         if: steps.portee.outputs.complet == 'true'
       - name: Tests des autres paquets
-        if: steps.portee.outputs.complet == 'true' && matrix.partie == 1
-        run: npm run test -w packages/app -w packages/central -w packages/host -w packages/serveur
+        if: steps.portee.outputs.complet == 'true' && matrix.partie <= 3
+        run: npm run test -w packages/app -w packages/central -w packages/host -w packages/serveur -- --shard=${{ matrix.partie }}/3
       # Contrôle de ENGINE_VERSION (doit rester lisible : la release la lit).
       - name: ENGINE_VERSION lisible
         if: steps.portee.outputs.complet == 'true' && matrix.partie == 1
