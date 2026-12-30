@@ -345,7 +345,7 @@ function parseActivationCost(text: string): ActivationCost | null {
       cost.sacrificeCount = { one: 1, two: 2, three: 3, four: 4, five: 5 }[m[1]!.toLowerCase()]!;
     }
     // Food Chain : « Exile a creature you control » : comme un sacrifice, mais le permanent choisi est exilé (`sacrificeExile`).
-    else if ((m = /^exile (a|an|another) (.+?) you control$/i.exec(part)) && !/\bcards?\b/i.test(m[2]!)) {
+    else if ((m = /^exile (a|an|another) (.+?) you control(?: face up)?$/i.exec(part)) && !/\bcards?\b/i.test(m[2]!)) {
       const filter = parsePermanentFilterText(`${m[2]!} you control`) ?? null;
       if (!filter) return null;
       cost.sacrificeExile = true;
@@ -1164,6 +1164,8 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
     const relu = parseSpellEffects(corps.replace(/^(?:It|He|She) /, "~ "), "~");
     if (relu.unknown.length === 0) effects = relu;
   }
+  // Primordial Mist : « Exile a face-down permanent you control face up: You may play that card this turn. » (la carte exilée en coût).
+  if (cost.sacrificeExile && cost.sacrifice?.faceDown && /^you may play that card this turn\.?$/i.test(body.trim())) effects = { targets: [], effects: [{ type: "playExiledThisTurn", costExiled: true }], unknown: [] };
   if (effects.unknown.length > 0) effects = relireSurLHote(corps, (texte) => ({ effects: parseSpellEffects(texte, "~") }))?.effects ?? effects;
   // The Guardian of Forever : « Sacrifice another nontoken creature: Return that card … » : une capacité activée n'a pas de carte d'événement (la carte sacrifiée n'est pas suivie).
   if (effects.effects.some((e) => e.type === "eventCardToHandAtEnd" && e.toBattlefield)) {

@@ -17,6 +17,29 @@ import { parseSpellEffects } from "../effects.js";
 
 /** Combat, exil, mise hors phase, contrôle, renvoi en main : morsure et combat, blocage forcé, exil multiple, mise hors phase, prise de contrôle, destruction et renvoi de groupes ou de cibles. */
 export function lireCombatControle(c: Lecture): boolean {
+  // Explosion of Riches : « Whenever a card is drawn this way, ~ deals 5 damage to target opponent chosen at random from among your opponents. »
+  {
+    const tire = /^whenever a card is drawn this way, (.+ target opponent) chosen at random(?: from among your opponents)?$/i.exec(c.s);
+    if (tire) {
+      const lu = c.readAlone(tire[1]!);
+      if (lu && lu.targets.length === 1) {
+        c.result.effects.push({ type: "reflexive", parCartePiochee: true, effects: { effects: lu.effects, targets: [{ ...lu.targets[0]!, random: true }], unknown: [] } });
+        return true;
+      }
+    }
+  }
+  if (/^each player draws cards equal to the amount of damage dealt to ~ this turn by sources they controlled$/i.test(c.s)) {
+    c.result.effects.push({ type: "drawPerDamage" });
+    return true;
+  }
+  // Grothama, All-Devouring : la créature qui a la capacité se bat avec celui qui la donne (marque `‹id|nom›`, `donneur.ts`).
+  {
+    const donne = /^(you may )?have (?:it|~) fight ‹(?:([^|›]*)\|[^›]*)?›$/i.exec(c.s) ?? /^()(?:it|~) fights ‹(?:([^|›]*)\|[^›]*)?›$/i.exec(c.s);
+    if (donne) {
+      c.result.effects.push({ type: "fightGiver", donneur: donne[2] ?? "", ...(donne[1] ? { may: true } : {}) });
+      return true;
+    }
+  }
   // Time Bends to My Will : « Take an extra turn after this one. Skip the untap step of that turn. » ;
   // All in Good Time : « … Schemes can't be set in motion that turn. » (701.32) : règles propres au tour supplémentaire créé juste avant.
   {

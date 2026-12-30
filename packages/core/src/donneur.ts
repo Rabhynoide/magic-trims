@@ -18,6 +18,9 @@ export const nommeLeDonneur = (texte: string): boolean => RE_MARQUE.test(texte);
 
 /** « Equipped creature has "{T}, Sacrifice Blazing Torch: …" » : le nom de la carte, dans une capacité activée entre guillemets, devient la marque. */
 export function marquerLeDonneur(ligne: string, cardName: string): string {
+  // Grothama, All-Devouring : « Other creatures have "Whenever this creature attacks, you may have it fight Grothama, All-Devouring." » : la capacité
+  // donnée nomme celui qui la donne (201.5a).
+  if (cardName && /^Other creatures have "Whenever this creature attacks, you may have it fight /i.test(ligne)) return ligne.split(cardName).join(MARQUE);
   if (!cardName || !/^(?:Equipped|Enchanted) [a-z]+ .*"/.test(ligne)) return ligne;
   const noms = [cardName, cardName.split(",")[0]!].filter((n) => n.length > 2);
   return ligne.replace(/"([^"]+)"/g, (tout, cite: string) => {

@@ -12,6 +12,7 @@
 import { parsePermanentFilter, permanentLabel, quantiteDeSeuil } from "../effects-filters.js";
 import { offsetTargets } from "../effects-match.js";
 import type { Effect, TargetSpec } from "../effects-types.js";
+import { parseGraveyardTarget } from "../effects-types-filtres.js";
 import { parseSpellEffects } from "../effects.js";
 import { quantityOf } from "../effects-variable.js";
 import { NUMBER_WORDS } from "../text.js";
@@ -152,7 +153,20 @@ function vise(e: Effect): boolean {
 }
 
 /** `dernier` : en dernier recours, « up to three target … » aussi (les lecteurs habituels en font autant d'emplacements facultatifs, que les phrases suivantes connaissent). */
+/** Geth's Summons : « For each opponent who has three or more poison counters as you cast ~, put up to one target creature card from that player's graveyard … » : une cible par adversaire empoisonné. */
+function lireCorrompu(c: Lecture, s: string): boolean {
+  const m = /^(?:Corrupted — )?For each opponent who has (\w+) or more poison counters as you cast ~, put up to one target creature card from that player's graveyard onto the battlefield under your control$/i.exec(s);
+  const min = m && NUMBER_WORDS[m[1]!.toLowerCase()];
+  if (!min) return false;
+  const graveyard = parseGraveyardTarget("target creature card from an opponent's graveyard");
+  if (!graveyard) return false;
+  c.result.effects.push({ type: "reanimateTargets", first: c.result.targets.length });
+  c.result.targets.push({ label: "carte de créature du cimetière d'un adversaire empoisonné", graveyard: { ...graveyard, ownerPoison: min }, upTo: true, perOpponent: true });
+  return true;
+}
+
 export function lireCiblesEnNombre(c: Lecture, dernier = false): boolean {
+  if (lireCorrompu(c, c.s)) return true;
   if (lirePourChaqueAdversaire(c) || lireSuiteDesCibles(c)) return true;
   const { result, readAlone } = c;
   // Cauldron of Souls : « Choose any number of target creatures. Each of those creatures gains persist … » : la phrase ne fait que désigner les cibles, la suivante agit sur chacune.

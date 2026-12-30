@@ -236,6 +236,8 @@ export const CANT_ACTIVATE_NONMANA = "can't activate non-mana abilities";
  */
 export const ALL_MUST_BLOCK = "all creatures able to block this creature do so";
 export const MUST_BE_BLOCKED = "must be blocked if able";
+/** Nacatl War-Pride : exactement un bloqueur, si c'est possible (509.1c). */
+export const MUST_BE_BLOCKED_BY_ONE = "must be blocked by exactly one creature if able";
 /** Ace's Baseball Bat : « must be blocked by a Dalek if able » (509.1c) : au moins un bloqueur de ce type de créature. */
 export const mustBeBlockedBy = (subtype: string) => `must be blocked by ${subtype} if able`;
 /** Le type de créature d'une obligation « must be blocked by a … if able », ou `null`. */

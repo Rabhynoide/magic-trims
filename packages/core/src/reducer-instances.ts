@@ -22,7 +22,7 @@ import { copiable, enterCopyData, marqueursArrivee } from "./reducer-marqueurs.j
 
 export function shuffleLibrary(g: GameState, player: PlayerState): void {
   shuffleZone(g, player.zones.library);
-  emit(g, { type: "action", action: "melange", playerId: player.id, amount: 1 });
+  emit(g, { type: "action", action: "melange", playerId: player.id, amount: 1, ...(V.countersActor ? { cause: V.countersActor } : {}) });
 }
 
 

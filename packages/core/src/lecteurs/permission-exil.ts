@@ -278,6 +278,15 @@ export function lirePermissionExil(c: Lecture): boolean {
   const last = result.effects.at(-1);
   let m: RegExpExecArray | null;
 
+  // Durnan of the Yawning Portal : « For as long as that card remains exiled, you may cast it. That spell has undaunted. »
+  if (last?.type === "topRest" && /^for as long as that card remains exiled, you may cast it$/i.test(s)) {
+    c.result.effects.push({ type: "playExiledFree", lands: false, paid: true });
+    return true;
+  }
+  if (last?.type === "playExiledFree" && /^that spell has undaunted$/i.test(s)) {
+    last.undaunted = true;
+    return true;
+  }
   // Les suites d'une permission.
   if (last?.type === "permissionExil" || last?.type === "playExiledThisTurn" || last?.type === "playExiledFree") {
     if (/^(?:mana of any type can be spent|you may spend mana as though it were mana of any color) to cast (?:spells this way|a spell this way|those spells|that spell|them|it)$/i.test(s)) {

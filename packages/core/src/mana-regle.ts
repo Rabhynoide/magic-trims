@@ -29,6 +29,8 @@ export interface CoutPaye {
   presager?: boolean;
   /** Texte de la capacité activée (« Spend only black mana on X »). */
   texteCapacite?: string;
+  /** Couleur choisie par la source de la capacité (« Spend only mana of the chosen color to activate this ability »). */
+  couleurChoisie?: string;
 }
 
 /** Une sorte de sort que le mana peut payer ; toutes les conditions présentes doivent tenir. */
@@ -89,6 +91,8 @@ function lireSort(texte: string): { sort: SortPayable; fr: string } | null {
   if (/^(?:a )?kicked spells?$/i.test(t)) return { sort: { kicke: true }, fr: "sorts kickés" };
   if (/^(?:a )?multicolored spells?$/i.test(t)) return { sort: { couleurs: "plusieurs" }, fr: "sorts multicolores" };
   if (/^(?:a )?monocolored spells?$/i.test(t)) return { sort: { couleurs: "une" }, fr: "sorts monocolores" };
+  // Throne of Eldraine : la couleur choisie par la source est connue à l'activation (`spell-exec/mana.ts`).
+  if (/^(?:a )?monocolored spells? of that color$/i.test(t)) return { sort: { couleurs: "une", couleur: "chosen" }, fr: "sorts monocolores de la couleur choisie" };
   if ((m = /^(?:a )?monocolored spells? of the color ([WUBRG])$/i.exec(t))) return { sort: { couleurs: "une", couleur: m[1]!.toUpperCase() }, fr: `sorts monocolores ${COULEURS_FR[m[1]!.toUpperCase()]!}` };
   if (/^a spell that's one or more colors without \{X\} in its mana cost$/i.test(t)) return { sort: { couleurs: "uneOuPlus", x: false }, fr: "sorts colorés sans {X}" };
   if ((m = /^(.*?spells?) from your (graveyard|hand)$/i.exec(t))) {

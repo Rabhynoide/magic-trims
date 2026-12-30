@@ -1,8 +1,9 @@
 import { spellClassMatches } from "./statics-filtres.js";
 import { areTeammates, isActivePlayer } from "./modes.js";
+import { hasCreatureType, typeLineHasCreatureType } from "./statics-couts.js";
 import { characteristicsBeforePT, withReadOnlyLayers } from "./layers.js";
 import { MAX_HAND_SIZE } from "./turn.js";
-import { COND_EXTRA, BLOCKS_EACH_ATTACKER, ALL_MUST_BLOCK, ATTACKS_A_PLAYER, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, mustBeBlockedBySubtype, NUMBER_WORDS, selfToTilde } from "./text.js";
+import { COND_EXTRA, BLOCKS_EACH_ATTACKER, ALL_MUST_BLOCK, ATTACKS_A_PLAYER, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, MUST_BE_BLOCKED_BY_ONE, mustBeBlockedBySubtype, NUMBER_WORDS, selfToTilde } from "./text.js";
 import { isCreature } from "./combat.js";
 import { RE_TYPE_PERMANENT } from "./motifs-types.js";
 import type { CardData, CardInstance, GameState, PlayerId } from "./types.js";
@@ -36,7 +37,7 @@ export function combatDuties(g: GameState, card: CardInstance): Set<string> {
     out.add(ATTACKS_EACH_COMBAT);
     out.add(BLOCKS_EACH_COMBAT);
   }
-  for (const k of grantedTo(g, card).keywords) if (k === ALL_MUST_BLOCK || k === MUST_BE_BLOCKED || k === BLOCKS_EACH_COMBAT || k === BLOCKS_EACH_ATTACKER || k === ATTACKS_EACH_COMBAT || k === ATTACKS_A_PLAYER || mustBeBlockedBySubtype(k)) out.add(k);
+  for (const k of grantedTo(g, card).keywords) if (k === ALL_MUST_BLOCK || k === MUST_BE_BLOCKED || k === MUST_BE_BLOCKED_BY_ONE || k === BLOCKS_EACH_COMBAT || k === BLOCKS_EACH_ATTACKER || k === ATTACKS_EACH_COMBAT || k === ATTACKS_A_PLAYER || mustBeBlockedBySubtype(k)) out.add(k);
   // Trench Behemoth : cette phase de combat seulement.
   const pris = card.prochainCombat?.pris;
   if (pris?.turn === g.turn.number && pris.combat === g.turn.combats) out.add(ATTACKS_EACH_COMBAT);
@@ -190,7 +191,7 @@ export function legendRuleApplies(g: GameState, card: CardInstance): boolean {
   if (battlefield(g).some((c) => staticsOfKind(g, c, "noLegendRule").some((s) => s.kind === "noLegendRule" && s.tous))) return false;
   for (const id of g.players[card.controllerId]!.zones.battlefield) {
     for (const s of staticsOfKind(g, g.cards[id]!, "noLegendRule")) {
-      if (s.kind === "noLegendRule" && (!s.tokensOnly || card.isToken) && (!s.creaturesOnly || isCreature(g, card))) return false;
+      if (s.kind === "noLegendRule" && (!s.tokensOnly || card.isToken) && (!s.creaturesOnly || isCreature(g, card)) && (!s.subtype || hasCreatureType(g, card, s.subtype))) return false;
     }
   }
   return true;
@@ -493,6 +494,12 @@ export function graveyardGrantedAbilities(g: GameState, card: CardInstance): str
     for (const st of staticsOf(g, g.cards[id]!)) {
       if (st.kind !== "graveyardScavenge" || !st.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(typeLine))) continue;
       const text = `Scavenge ${cost}`;
+      if (!out.includes(text)) out.push(text);
+    }
+    for (const st of staticsOf(g, g.cards[id]!)) {
+      if (st.kind !== "graveyardEncore" || !/\bCreature\b/i.test(typeLine) || !typeLineHasCreatureType(typeLine, face?.oracleText ?? "", st.subtype)) continue;
+      const mv = [...cost.matchAll(/\{([^}]+)\}/g)].reduce((n, [, x]) => n + (/^\d+$/.test(x!) ? parseInt(x!, 10) : /^[XYZ]$/.test(x!) ? 0 : /^2\//.test(x!) ? 2 : 1), 0);
+      const text = `Encore {${mv}}`;
       if (!out.includes(text)) out.push(text);
     }
   }

@@ -302,6 +302,8 @@ function infliger(g: GameState, sourceName: string, t: Target, raw: number, from
     else card.damage = (card.damage ?? 0) + amount;
     if (from.sourceId && !card.damagedBy?.includes(from.sourceId)) (card.damagedBy ??= []).push(from.sourceId);
     if (!card.blesseePar?.includes(from.controllerId)) card.blesseePar = [...(card.blesseePar ?? []), from.controllerId];
+    const recues = card.blessuresRecues?.turn === g.turn.number ? card.blessuresRecues.par : {};
+    card.blessuresRecues = { turn: g.turn.number, par: { ...recues, [from.controllerId]: (recues[from.controllerId] ?? 0) + amount } };
   }
   const partner = pairedPartner(g, card);
   emit(g, { type: "damaged", cardId: card.instanceId, sourceControllerId: from.controllerId, amount, ...(partner ? { pairedWith: partner.instanceId } : {}), first: card.lastDamagedTurn !== g.turn.number, ...(from.combat ? { combat: true } : {}), ...(!card.faceDown ? { was: { controllerId: card.controllerId, dataId: card.cardId, faceIndex: card.faceIndex } } : {}) });

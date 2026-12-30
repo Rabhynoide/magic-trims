@@ -44,6 +44,8 @@ export interface GraveyardFilter {
   putThisTurn?: boolean;
   /** Moira, Urborg Haunt : « that was put there from the battlefield this turn » (la carte est morte ou a été sacrifiée ce tour-ci). */
   fromBattlefieldThisTurn?: boolean;
+  /** Geth's Summons : le propriétaire du cimetière a au moins ce nombre de marqueurs poison. */
+  ownerPoison?: number;
   /** Ghost of Ramirez DePietro : « that was discarded or put there from a library this turn ». */
   discardedOrMilledThisTurn?: boolean;
   /** The Master, Transcendent : « that was milled this turn » (meulée ce tour-ci, 701.17). */

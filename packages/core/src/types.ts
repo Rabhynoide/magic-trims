@@ -389,6 +389,8 @@ export interface CardInstance {
   damagedBy?: CardInstanceId[];
   /** Les joueurs qui contrôlaient les sources de ces blessures (« dealt damage this turn by a source you controlled », Etching of Kumano). */
   blesseePar?: PlayerId[];
+  /** Les blessures reçues au tour `turn`, par joueur qui contrôlait la source (Grothama). */
+  blessuresRecues?: { turn: number; par: Record<PlayerId, number> };
   /** Numéro du dernier tour où ce permanent a subi des blessures (Hercules : « for the first time each turn »). */
   lastDamagedTurn?: number;
   /** Spiny Starfish : combien de fois ce permanent s'est régénéré ce tour (701.19). */
@@ -417,6 +419,8 @@ export interface CardInstance {
   damageDealtTurn?: { turn: number; moves: number; amount: number };
   /** Numéro du tour où la carte est arrivée dans un cimetière (Night Nurse : « put there from anywhere this turn »). */
   graveyardTurn?: number;
+  /** Bell Borca : la plus grande valeur de mana notée pour ce permanent, et le tour de la note. */
+  notedMv?: { turn: number; max: number };
   /** Maralen : « cards exiled with ~ this turn » : le tour où la carte a été exilée. */
   exileTurn?: number;
   /** Ghost of Ramirez DePietro : « discarded or put there from a library this turn » : d'où et quand la carte est arrivée au cimetière. */
@@ -677,6 +681,8 @@ export interface CardInstance {
     when?: { cond: StaticCondition; sourceId: CardInstanceId };
     /** Elite Spellbinder : « A spell cast this way costs {2} more to cast » (négatif : de moins). */
     costMore?: number;
+    /** Durnan of the Yawning Portal : « That spell has undaunted » (702.125 : {1} de moins par adversaire, compté au lancement). */
+    undaunted?: boolean;
     /** Lightstall Inquisitor : « Each land played this way enters tapped » (les terrains seulement). */
     landsTapped?: boolean;
     /** Copie d'une carte proposée pendant une résolution (707.12) : elle cesse d'exister si elle n'est pas lancée (704.5e). */
@@ -921,6 +927,8 @@ export type MotCleDeBlessures = "Lifelink" | "Deathtouch" | "Infect" | "Wither";
 
 /** Caractéristiques d'un permanent au moment où il a quitté le champ de bataille (608.2h, 113.7a). */
 export interface LastKnown {
+  /** Grothama : les blessures qu'il a reçues ce tour, par joueur qui contrôlait la source. */
+  blessuresRecues?: Record<PlayerId, number>;
   moves: number;
   typeLine: string;
   colors: string[];
