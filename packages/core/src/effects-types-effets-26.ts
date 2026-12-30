@@ -54,7 +54,7 @@ export type EffectPart26 =
   /** Tectonic Instability : « tap all lands its controller controls » (le contrôleur de l'objet de l'événement). */
   | { type: "engagerChezSonControleur"; filtre: PermanentFilter }
   /** Architects of Will : « look at the top three cards of target player's library, then put them back in any order » : c'est toi qui les ranges. */
-  | { type: "rangerDessus"; target: number; nombre: number }
+  | { type: "rangerDessus"; /** Absent : ta propre bibliothèque. */ target?: number; nombre: number; /** Ransack : chacune dessus ou dessous. */ ouDessous?: true }
   /** Wormfang Crab : « an opponent chooses a permanent you control other than ~ and exiles it ». */
   | { type: "adversaireExileUnDesTiens" }
   /** Charismatic Conqueror : « they may tap that permanent. If they don't, … » (`ifPaid`) : le contrôleur de l'objet de l'événement décide. */

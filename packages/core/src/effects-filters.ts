@@ -243,7 +243,7 @@ function parsePermanentFilterCore(text: string): PermanentFilter | null {
   // « non-Elf creature », « non-Elf creatures you control », « non-Aura enchantment » (Zur), « non-Equipment artifact » : un sous-type exclu ;
   // The Caves of Androzani, City of Death : « non-Saga permanent », « non-Saga token you control ».
   // Battle at the Helvault : « non-Saga, nonland permanent ».
-  const nonSub = /^[Nn]on-?([A-Z][a-z]+),? ((?:non[a-z]+ )?(?:creatures?|enchantments?|artifacts?|permanents?|tokens?))( you control| an opponent controls| your opponents control| you don't control)?$/.exec(text.trim());
+  const nonSub = /^[Nn]on-?([A-Z][a-z]+),? ((?:non[a-z]+ )?(?:creatures?|enchantments?|artifacts?|lands?|permanents?|tokens?))( you control| an opponent controls| your opponents control| you don't control)?$/.exec(text.trim());
   if (nonSub && !/^(Artifact|Battle|Creature|Enchantment|Land|Planeswalker|Legendary|Basic|Token)$/.test(nonSub[1]!)) {
     const base = parsePermanentFilter(`${nonSub[2]!.replace(/s$/, "")}${nonSub[3] ?? ""}`);
     return base ? { ...base, notSubtype: nonSub[1]! } : null;
@@ -510,7 +510,7 @@ function parsePermanentFilterCore(text: string): PermanentFilter | null {
 }
 
 /** Mots-clés lisibles dans « with … » (en minuscules). */
-const FILTER_KEYWORDS = "flying|reach|trample|haste|vigilance|deathtouch|lifelink|menace|first strike|double strike|hexproof|indestructible|defender|infect|wither|shroud|fear|intimidate|skulk|shadow";
+const FILTER_KEYWORDS = "flying|reach|trample|haste|vigilance|deathtouch|lifelink|menace|first strike|double strike|hexproof|indestructible|defender|infect|wither|shroud|fear|intimidate|skulk|shadow|horsemanship";
 
 /**
  * Lecture d'un filtre de permanent. `parsePermanentFilterCore` lit les formes déjà connues ; ce qui lui échappe passe par
@@ -545,6 +545,22 @@ function parDescription(t: string): PermanentFilter | null {
   if ((m = /^attacking, blocking, or tapped (.+)$/i.exec(t))) {
     const inner = parsePermanentFilter(m[1]!);
     return inner && !inner.anyOf && !inner.state ? { ...inner, anyOf: [{ types: [], notTypes: [], state: "attackingOrBlocking" }, { types: [], notTypes: [], state: "tapped" }] } : null;
+  }
+  // Let the Galaxy Burn, Iridian Maelstrom.
+  if ((m = /^(.+?) that didn't enter this turn$/i.exec(t))) return avec(m[1]!, { pasCeTour: true });
+  if ((m = /^(.+?) that isn't all colors$/i.exec(t))) return avec(m[1]!, { toutesCouleurs: false });
+  if ((m = /^(.+?) with an (odd|even) (mana value|power)$/i.exec(t))) return avec(m[1]!, { parite: { quoi: /^p/i.test(m[3]!) ? "power" : "manaValue", impair: /^odd$/i.test(m[2]!) } });
+  // Slash the Ranks ; Flame Sweep.
+  if ((m = /^(.+?) except for commanders$/i.exec(t))) return avec(m[1]!, { commander: false });
+  // Hour of Devastation : « non-Bolas planeswalker » ; Back in Town (700.12).
+  if ((m = /^non-([A-Z][a-z]+) (planeswalkers?)$/.exec(t))) return avec(m[2]!, { notSubtype: m[1]! });
+  if ((m = /^outlaw (creatures?(?: .+)?)$/i.exec(t))) return avec(m[1]!, { anySubtype: ["Assassin", "Mercenary", "Pirate", "Rogue", "Warlock"] });
+  // Glistening Deluge.
+  if ((m = new RegExp(`^(${NOM_DE_COULEUR}) and/or (${NOM_DE_COULEUR}) (.+)$`, "i").exec(t))) return avec(m[3]!, { colors: couleurs(`${m[1]!} or ${m[2]!}`) });
+  // Radiant Purge, Thraben Exorcism : deux ou trois descriptions sans rapport.
+  if (/ or /.test(t) && !/\b(?:with|that|controls?|among|other|than|equal|less|greater)\b/i.test(t) && (m = /^((?:multicolored|colorless|monocolored|nonland|tapped|untapped|attacking|blocking) [a-z]+) or ((?:multicolored|colorless|monocolored|nonland|tapped|untapped|attacking|blocking) [a-z]+)$/i.exec(t))) {
+    const [a, b] = [m[1]!, m[2]!].map((x) => parsePermanentFilter(x));
+    return a && b ? { types: [], notTypes: [], anyOf: [a, b] } : null;
   }
   // Alarum, Uneasy Partings.
   if ((m = /^nonattacking (.+)$/i.exec(t))) return avec(m[1]!, { state: "notAttacking" });

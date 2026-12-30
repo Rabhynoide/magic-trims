@@ -80,6 +80,8 @@ export interface TargetSpec {
   shareCreatureType?: boolean;
   /** Run Away Together : « two target creatures controlled by different players » : contrôleurs deux à deux différents (601.2c), revérifiés à la résolution (608.2b). */
   differentControllers?: boolean;
+  /** Mutiny, Breaking of the Fellowship : « another target creature that player controls » : un seul contrôleur pour toutes ces cibles. */
+  memeControleurs?: true;
   /** Balor : « Each mode must target a different player » : les joueurs visés par les modes choisis sont deux à deux différents (700.2). */
   differentPlayers?: boolean;
   /** « up to one target » : la cible peut être omise. */

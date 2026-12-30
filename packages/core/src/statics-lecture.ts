@@ -1972,6 +1972,19 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   }
   // Cactarantula, Avatar of Will : « This spell costs {1} less to cast if you control a Desert. », « If an opponent has no cards in hand, this spell costs {6} less to cast. »
   // Mage Duel, Moonrager's Slash, Closing Statement, Gwaihir : « ~ costs {2} less to cast if / as long as … », « … during your turn / your end step » ; Johann's Stopgap : « if it's bargained ».
+  // Brush Off, Even the Score, Discontinuity : plusieurs symboles d'un coup (« {1}{U} less ») : le générique, puis les couleurs (118.7).
+  if ((m = /^(?:~|this spell) costs ((?:\{(?:\d+|[WUBRG])\}){2,}) less to cast (?:if (.+)|(during your turn))$/i.exec(l)) || (m = /^((?:during your turn)), (?:~|this spell) costs ((?:\{(?:\d+|[WUBRG])\})+) less to cast$/i.exec(l))) {
+    const tete = /^during/i.test(m[1]!);
+    const symboles = tete ? m[2]! : m[1]!;
+    const when = parseStaticCondition(tete || m[3] ? "it's your turn" : m[2]!);
+    const couleurs = symboles.replace(/\{\d+\}/g, "");
+    return when ? { kind: "selfCost", amount: parseInt(/\{(\d+)\}/.exec(symboles)?.[1] ?? "0", 10), ...(couleurs ? { colored: couleurs } : {}), when } : null;
+  }
+  // Hurkyl's Final Meditation.
+  if ((m = /^during turns other than yours, (?:~|this spell) costs \{(\d+)\} more to cast$/i.exec(l))) {
+    const when = parseStaticCondition("it's not your turn");
+    return when ? { kind: "selfCost", amount: -parseInt(m[1]!, 10), when } : null;
+  }
   {
     const sc = /^(?:~|this spell|it also) costs \{(\d+|[WUBRG])\} (less|more)(?: to cast)? (?:(?:if|as long as) (.+)|during (your turn|your end step))$/i.exec(l) ?? /^(?:if|as long as) (.+), (?:~|this spell) costs \{(\d+|[WUBRG])\} (less|more) to cast$/i.exec(l);
     if (sc) {

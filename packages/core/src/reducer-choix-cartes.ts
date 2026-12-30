@@ -54,6 +54,16 @@ const AVEC_CHOIX = new Set<Effect["type"]>([
   "twoPiles", "unattachChosenEquipment", "untapChosen", "untapPaying", "venture", "villainousChoice", "vote",
 ]);
 
+/** L'étape de choix d'un effet qui n'est pas exécuté directement par l'objet sur la pile (`faireCommeJoueur`) : le choix est rendu dans `c.card.cardChoice`. */
+export function etapeDeChoix(c: ContexteChoix, index: number): boolean {
+  if (!demandeChoix(c.effects, index)) return false;
+  for (const etape of ETAPES) {
+    const r = etape(c, c.effects[index]!, index);
+    if (r !== undefined) return r;
+  }
+  return false;
+}
+
 /** L'effet demande-t-il (peut-être) un choix au milieu de la résolution ? */
 function demandeChoix(effects: Effect[], index: number): boolean {
   const e = effects[index]!;

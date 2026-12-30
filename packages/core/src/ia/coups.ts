@@ -23,7 +23,7 @@ import { activeTurnControl } from "../clock.js";
 import { blockLimit, blockersOf, canAttack, canAttackFree, canBlock, canBlockFree, cantBlock, creatureStats, isCreature } from "../combat.js";
 import { attackersBlockedBy } from "../reducer-combat.js";
 import { coutSupplementaireEnX, fixerNombresDeCibles, isLegalTarget, matchesCardInHand, spellEffectsOf, type Target } from "../effects.js";
-import { flattenModes, kickerEffects, modesAtCast, modesMax } from "../effects-match.js";
+import { flattenModes, kickerEffects, modesAtCast, modesDuLanceur, modesMax } from "../effects-match.js";
 import { apresSaut, expandTargetSpecs, placerCible, type AdditionalCost, type TargetSpec } from "../effects-types.js";
 import { filtreCimetiereX, matchesPermanent } from "../effects-match.js";
 import { freezeState } from "../etat-copie.js";
@@ -263,6 +263,7 @@ function targetSequences(ctx: Ctx, specs: TargetSpec[], casterId: PlayerId, sour
       // Emplacements « distincts » issus d'un même mot « target » (Aether Gale : « six target nonland permanents », 115.3) : jamais deux fois le même objet.
       if (!spec.repeatable && picked.some((p, j) => p.kind === t.kind && p.id === t.id && (specs[rangs[j]!] === spec || (spec.distinct && specs[rangs[j]!]!.distinct && specKey(specs[rangs[j]!]!) === specKey(spec))))) continue;
       if (spec.differentControllers && picked.some((p, j) => specs[rangs[j]!]!.differentControllers && g.cards[p.id]?.controllerId === g.cards[t.id]?.controllerId)) continue;
+      if (spec.memeControleurs && picked.some((p, j) => specs[rangs[j]!]!.memeControleurs && g.cards[p.id]?.controllerId !== g.cards[t.id]?.controllerId)) continue;
       picked.push(placerCible(specs, i, picked.length, t));
       rangs.push(i);
       const go = rec(i + 1);
@@ -711,7 +712,7 @@ function castVariants(ctx: Ctx, card: CardInstance): void {
       const modeLists: (number[] | undefined)[] = [undefined];
       if (spec && modesAtCast(effects)) {
         modeLists.length = 0;
-        const max = modesMax(spec, controlsCommander(g, playerId), kick.kicked);
+        const max = modesMax(modesDuLanceur(g, spec, card, playerId), controlsCommander(g, playerId), kick.kicked);
         modeLists.push(...subsets(spec.list.map((_, i) => i), Math.max(1, spec.min), max, ctx.limit, ctx).filter((l) => !spec.entwine || l.length <= spec.max || l.length === spec.list.length));
       }
       for (const modes of modeLists) {

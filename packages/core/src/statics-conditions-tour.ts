@@ -91,7 +91,7 @@ export function parseConditionTour(t: string, lire: Lire): StaticCondition | nul
   // Pièges (Baloth Cage Trap, Whiplash Trap, Lavaball Trap, Permafrost Trap) : « an opponent had an artifact / two or more creatures / a green creature enter the battlefield under their control this turn ».
   if ((m = re(`an opponent had ${Q} (.+?) enter(?: the battlefield)? under their control this turn`).exec(t))) return journal("arrive", m[1]!, m[2]!, { qui: "opponent" });
   // Runeflare Trap, Needlebite Trap, Ravenous Trap : ce que les adversaires ont fait ce tour.
-  if ((m = /^an opponent drew (\w+) or more cards this turn$/i.exec(t)) && nombre(m[1]!) !== undefined) return { kind: "player", whose: "opponent", stat: "drawnThisTurn", min: nombre(m[1]!)! };
+  if ((m = /^an opponent (?:drew|has drawn) (\w+) or more cards this turn$/i.exec(t)) && nombre(m[1]!) !== undefined) return { kind: "player", whose: "opponent", stat: "drawnThisTurn", min: nombre(m[1]!)! };
   if (/^an opponent gained life this turn$/i.test(t)) return { kind: "player", whose: "opponent", stat: "lifeGainedThisTurn", min: 1 };
   if ((m = /^an opponent had (\w+) or more cards put into their graveyard from anywhere this turn$/i.exec(t)) && nombre(m[1]!) !== undefined) return { kind: "player", whose: "opponent", stat: "cardsToGraveyardThisTurn", min: nombre(m[1]!)! };
   // Archive Trap : « an opponent searched their library this turn ».

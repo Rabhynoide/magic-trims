@@ -1,7 +1,7 @@
 {
  "lot": "arrivee-3",
  "titre": "Capacités d'arrivée, lot 1 (partie 3)",
- "moteur": 324,
+ "moteur": 328,
  "cartes": [
   {
    "carte": {
@@ -1269,8 +1269,7 @@
             "notTypes": [],
             "controller": "opponent"
            }
-          ],
-          "suite": true
+          ]
          }
         ],
         "unknown": []
@@ -2007,15 +2006,29 @@
           "count": 3
          },
          {
-          "type": "duCimetiere",
+          "type": "peut"
+         },
+         {
+          "type": "choisirEnCible",
+          "target": 40,
+          "zone": "graveyard",
           "filtre": {
+           "types": [],
+           "notTypes": []
+          },
+          "carte": {
            "types": [
             "land"
            ],
-           "notTypes": []
+           "whose": "you"
           },
-          "vers": "dessus",
-          "facultatif": true
+          "ifPaid": true
+         },
+         {
+          "type": "fromGraveyard",
+          "target": 40,
+          "to": "libraryTop",
+          "ifPaid": true
          }
         ],
         "unknown": []

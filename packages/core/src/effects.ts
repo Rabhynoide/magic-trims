@@ -53,7 +53,7 @@ export { libelleAltPart, altPartChoix } from "./cout-alternatif-libelles.js";
 export type { AltPart } from "./effects-types-sorts.js";
 export { filtreAttacheASource, parsePermanentFilterText, permanentLabel, typeLineMatches } from "./effects-filters.js";
 export { coutSupplementaireEnX, overloadCost, overloadedText, parseCopyExcept, parseToken } from "./effects-helpers.js";
-export { cibleRepond, printedAlternativeLine, duplicateTargetError, targetSetError, legaliteDesCibles, flattenModes, giftEffects, kickerEffects, type KickState, isLegalTarget, filtreCimetiereX, resoudreTypes, matchesPermanent, matchesCardInHand, modesAtCast, modesCost, modesMax, modesSelonCout, modesTargeted, permanentMatches, etatDeCombat, resolveAmount, spellEffectsOf, spellMatches, thresholdValue, withThresholdBounds } from "./effects-match.js";
+export { cibleRepond, printedAlternativeLine, duplicateTargetError, targetSetError, legaliteDesCibles, flattenModes, giftEffects, kickerEffects, type KickState, isLegalTarget, filtreCimetiereX, resoudreTypes, matchesPermanent, matchesCardInHand, modesAtCast, modesCost, modesDuLanceur, modesMax, modesSelonCout, modesTargeted, permanentMatches, etatDeCombat, resolveAmount, spellEffectsOf, spellMatches, thresholdValue, withThresholdBounds } from "./effects-match.js";
 export type { PermanentFacts } from "./effects-match.js";
 export { KEYWORD_HELP, knownKeyword, abilityReport, auraTarget, cardSupport, optionalCostOf, printedAdditionalCost, printedOptionalCost } from "./effects-support.js";
 export type { AbilityReportItem, CardSupport, SupportCardData } from "./effects-support.js";
@@ -79,7 +79,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   // Paiements proposés à la résolution et leurs suites, sur plusieurs phrases (lecteurs/peut-payer.ts).
   if ((options.relecture ?? 0) >= 3) return lu;
   const relire = (texte: string) => parseSpellEffects(texte, cardName, { ...options, relecture: (options.relecture ?? 0) + 1 });
-  return relireEntier(oracleText, relire) ?? lireSelonCondition(oracleText, relire) ?? relireChapitre(oracleText, relire) ?? relireTirages(oracleText, cardName, relire) ?? relireNoms(oracleText, cardName, relire) ?? relireFacultatives(oracleText, cardName, relire) ?? relireDefausse(oracleText, cardName, relire) ?? relireCouleurs(oracleText, relire) ?? relireCombat(oracleText, relire) ?? relireDeCetteFacon(oracleText, relire) ?? relireActivee(oracleText, relire) ?? relireArrivee(oracleText, relire) ?? (options.relecture ? null : relireSort(oracleText, cardName, lu, (texte) => parseSpellEffects(texte, cardName, { ...options, relecture: 2 }))) ?? lu;
+  return relireEntier(oracleText, relire) ?? lireSelonCondition(oracleText, relire) ?? relireChapitre(oracleText, relire) ?? relireTirages(oracleText, cardName, relire) ?? relireNoms(oracleText, cardName, relire) ?? relireFacultatives(oracleText, cardName, relire) ?? relireDefausse(oracleText, cardName, relire) ?? relireCouleurs(oracleText, relire) ?? relireCombat(oracleText, relire) ?? relireDeCetteFacon(oracleText, relire) ?? relireActivee(oracleText, relire) ?? relireArrivee(oracleText, relire) ?? (options.relecture ? null : relireSort(oracleText, cardName, lu, (texte) => parseSpellEffects(texte, cardName, { ...options, relecture: 2 }), options.alternative !== undefined)) ?? lu;
 }
 
 type OptionsLecture = { alternative?: boolean; /** Brique « dessus de la bibliothèque » en premier (voir `parseSpellEffects`) ; `false` : jamais, même en relecture. */ dessus?: boolean; relecture?: number };
@@ -127,6 +127,24 @@ function lireTexte(oracleText: string, cardName: string, options: { alternative?
     const rest = oracleText.split("\n").filter((l) => !/^awaken \d/i.test(l.trim())).join("\n");
     const text = options.alternative ? `${rest}\nPut ${awaken[1]} +1/+1 counters on target land you control. That land becomes a 0/0 Elemental creature with haste.` : rest;
     return { ...parseSpellEffects(text, cardName), alternativeCost: awaken[2]!, awaken: parseInt(awaken[1]!, 10) };
+  }
+  // Flame of Anor, See Double : « Choose one. If [condition], you may choose two instead. »
+  const plusSi = /^((?:.*\n)?Choose one)\. (?:[A-Z][A-Za-z ]*(?: \d+)? — )?If ([^.•\n]+), you may choose (both|two|three|one or more|any number) instead\.\s*(?=•)/i.exec(oracleText);
+  const condPlus = plusSi && !/control a commander/i.test(plusSi[2]!) ? parseStaticCondition(plusSi[2]!.replace(/ as you cast (?:this spell|~)$/i, "")) : null;
+  if (plusSi && condPlus) {
+    const parsed = parseSpellEffects(`${plusSi[1]!} —\n${oracleText.slice(plusSi[0].length)}`, cardName, options);
+    if (parsed.modes) parsed.modes.maxSi = { cond: condPlus, max: /^two$/i.test(plusSi[3]!) ? 2 : /^three$/i.test(plusSi[3]!) ? 3 : parsed.modes.list.length };
+    return parsed;
+  }
+  // Paliers (702.183a) : « Tiered » : un seul mode, choisi en lançant le sort, dont le coût s'ajoute (601.2b).
+  const paliers = /^Tiered(?: \([^)]*\))?\n(?=•)/m.exec(oracleText);
+  if (paliers) {
+    const parsed = parseSpellEffects(`${oracleText.slice(0, paliers.index)}Choose one —\n${oracleText.slice(paliers.index + paliers[0].length).replace(/^(• [^—\n]+ — )(?:\{[^}]+\})+ — /gm, "$1")}`, cardName, options);
+    const couts = [...oracleText.matchAll(/^• [^—\n]+ — ((?:\{[^}]+\})+) — /gm)].map((m) => m[1]!);
+    if (parsed.modes?.list.length === couts.length) {
+      parsed.modes.list.forEach((mode, i) => Object.assign(mode, { cost: couts[i]!, label: mode.label.replace(" — ", ` — ${couts[i]!} — `) }));
+      return parsed;
+    }
   }
   // Spree (Trash the Town) : « Spree » puis une ligne par mode, « + {2} — effet ». Au moins un mode, chacun ajoute son coût.
   const lines = oracleText.replace(/\([^)]*\)/g, "").split("\n").map((l) => l.trim()).filter(Boolean);
