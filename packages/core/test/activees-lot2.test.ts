@@ -314,6 +314,14 @@ describe("Capacités activées, lot 2 : permanents", () => {
     g = active(g, id);
     expect(aMot(g, id, "double strike")).toBe(false);
   });
+  it("Rakdos Riteknife : un permanent sacrifié par marqueur sang", () => {
+    let [g, id] = avec("Rakdos Riteknife");
+    for (let i = 0; i < 3; i++) [g] = pose(g, creature(`Ours ${i}`), "p2");
+    g = structuredClone(g);
+    g.cards[id]!.counters.blood = 2;
+    g = active(g, id, 0, { targets: surJoueur("p2") });
+    expect(enJeu(g, "p2")).toHaveLength(1);
+  });
   it("Radiant : seule une créature avec le vol paie le coût", () => {
     let [g, id] = avec("Radiant, Serra Archangel");
     let sol: string, vol: string;

@@ -6,7 +6,7 @@ import { counterLabel } from "./counters.js";
 import { nextRandom } from "./rng.js";
 import { isActivePlayer } from "./modes.js";
 import { formatMana, parseManaCost } from "./mana.js";
-import { thresholdValue, isLegalTarget, targetSetError, specAt, cibleDuMot, rangCible, rangerCibles, rangsValides, matchesPermanent, type AdditionalCost, spellEffectsOf, flattenModes, kickerEffects, type KickState, modesAtCast, modesCost, modesSelonCout, modesTargeted, auraTarget, permanentLabel, printedAdditionalCost, printedOptionalCost } from "./effects.js";
+import { thresholdValue, isLegalTarget, targetSetError, specAt, cibleDuMot, rangCible, rangerCibles, rangsValides, matchesPermanent, type AdditionalCost, spellEffectsOf, flattenModes, kickerEffects, type KickState, modesAtCast, modesCost, modesDuLanceur, modesSelonCout, modesTargeted, auraTarget, permanentLabel, printedAdditionalCost, printedOptionalCost } from "./effects.js";
 import { parsePermanentFilter } from "./effects-filters.js";
 import { colorsOfCost, manaValueOfCost, sagaChapters } from "./triggers.js";
 import { coutSupplementaireEnX } from "./effects-helpers.js";
@@ -31,9 +31,10 @@ import { emit, samePriorityUnit } from "./reducer-instances.js";
 import { offerIgnoreMostPermanents, checkChosenType, lifeLocked, erreurCibleParJoueur, payLifeCost, requiredTargets, sacrificeCost, spendEnergy, tapCard } from "./reducer-permanents.js";
 import { verifierCoutAlternatif, payerCoutAlternatif } from "./reducer-cout-alternatif.js";
 import { ALT_KEYWORD_FR, altKeywordCosts, altKeywordError, altKeywordFromGraveyard, isAltKeyword } from "./statics-cout-mot-cle.js";
+import { NOTE_AU_LANCEMENT } from "./effects-types-effets-30.js";
 import type { AltPart } from "./effects-types-sorts.js";
 import { altPartChoix } from "./cout-alternatif-libelles.js";
-import { spliceCost } from "./raccord.js";
+import { raccordPossible, spliceCost } from "./raccord.js";
 import { noteManaSpentCasting, payMana, spellsCastThisTurn } from "./reducer-pile.js";
 
 export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
@@ -194,12 +195,12 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     const spliceCosts: string[] = [];
     const spliceParts: AltPart[] = [];
     if (splice && splice.length > 0) {
-      if (!/\bArcane\b/.test(typeLine)) throw new ActionError("Le raccord ne se fait que sur un sort Arcane.");
       if (new Set(splice).size !== splice.length) throw new ActionError("Chaque carte ne se raccorde qu'une fois (702.47b).");
       const spliced = splice.map((id) => {
         const c = getCard(g, id);
         const cost = spliceCost(g.cardData[c.cardId]);
-        if (c.zone !== "hand" || c.ownerId !== actor.id || c.instanceId === card.instanceId || !cost) throw new ActionError("Raccord : choisis des cartes de ta main avec « Splice onto Arcane ».");
+        if (c.zone !== "hand" || c.ownerId !== actor.id || c.instanceId === card.instanceId || !cost) throw new ActionError("Raccord : choisis des cartes de ta main avec le raccord (« Splice »).");
+        if (!raccordPossible(cost, typeLine)) throw new ActionError(cost.toutSort ? "Ce raccord ne se fait que sur un éphémère ou un rituel." : "Le raccord ne se fait que sur un sort Arcane.");
         spliceCosts.push(cost.mana);
         spliceParts.push(...cost.parts);
         return c;
@@ -237,8 +238,8 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     // Modes avec des cibles (Ashling's Command), un coût (Spree) ou un commandant (Akroma's Will) : choisis en lançant le sort,
     // leurs cibles s'ajoutent à celles du sort. Sans choix envoyé, un sort comme Akroma's Will les choisit à la résolution.
     const withCommander = controlsCommander(g, actor.id);
-    const spec = parsedEffects?.modes && modesSelonCout(parsedEffects.modes, !!kickState.extraPaid);
-    const atCast = !!spec && (modesTargeted(parsedEffects) || spec.list.some((m) => m.cost) || !!parsedEffects?.escalate || !!spec.entwine || !!spec.allIfExtra || (modesAtCast(parsedEffects) && modes !== undefined));
+    const spec = parsedEffects?.modes && modesSelonCout(modesDuLanceur(g, parsedEffects.modes, card, actor.id), !!kickState.extraPaid);
+    const atCast = !!spec && (modesTargeted(parsedEffects) || spec.list.some((m) => m.cost) || !!parsedEffects?.escalate || !!spec.entwine || !!spec.allIfExtra || !!parsedEffects?.modes?.maxSi || (modesAtCast(parsedEffects) && modes !== undefined));
     const earlyModes = atCast ? checkModes(spec!, modes ?? [], withCommander, xValue, kickState.kicked) : undefined;
     const effects = parsedEffects && earlyModes ? kickerEffects(flattenModes(parsedEffects, earlyModes), kickState) : parsedEffects;
     if (alternative && !effects?.alternativeCost) throw new ActionError("Ce sort n'a pas de coût alternatif.");
@@ -1101,6 +1102,8 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     if (permission?.entersTapped) cast.entersTappedOnce = true;
     if (gyCast?.escapeN) cast.escaped = true;
     if (spec?.maxWithCommander !== undefined && withCommander) cast.castWithCommander = true;
+    // « If you controlled a Faerie as you cast this spell » (601.2i) : la réponse est donnée maintenant, et gardée jusqu'à la résolution.
+    for (const e of effects?.effects ?? []) if (e.ifCond && e.condNote?.startsWith(NOTE_AU_LANCEMENT)) (cast.condLancement ??= {})[e.condNote] = staticConditionHolds(g, e.ifCond, { ...cast, controllerId: actor.id });
     if (earlyModes) {
       cast.modes = { chosen: earlyModes };
       // « Whenever you face a dilemma » : choisir un ou plusieurs modes d'un sort ou d'une capacité.

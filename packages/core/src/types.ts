@@ -538,6 +538,8 @@ export interface CardInstance {
   /** Sort ou capacité modale sur la pile : les modes choisis (absents tant que le contrôleur n'a pas choisi). */
   /** `atStack` : capacité déclenchée dont les modes sont choisis en la mettant sur la pile (700.2b). */
   modes?: { chosen?: number[]; atStack?: boolean };
+  /** Steer Clear : les conditions « as you cast this spell » (`Effect.condNote`), telles qu'elles étaient en lançant le sort. */
+  condLancement?: Record<string, boolean>;
   /** Akroma's Will : son lanceur contrôlait un commandant en le lançant. */
   castWithCommander?: boolean;
   /** Commandant que son propriétaire a laissé au cimetière ou en exil (903.9a) : on ne le redemande pas. */

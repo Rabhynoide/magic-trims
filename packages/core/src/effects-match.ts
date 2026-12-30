@@ -5,7 +5,7 @@ import { symbolesDepenses } from "./mana.js";
 import { RE_CHANGELIN } from "./motifs-phrases.js";
 /** Filtres de sorts et de permanents, cibles légales, modes et valeur des quantités. */
 import { basePT, withReadOnlyLayers } from "./layers.js";
-import { type CombatKeyword, colorsOf, creatureStats, hasKeyword, objectInfo, playerProtectedFrom, protectedFromObject, protegeParTalisman } from "./combat.js";
+import { type CombatKeyword, colorsOf, creatureStats, isCreature, hasKeyword, objectInfo, playerProtectedFrom, protectedFromObject, protegeParTalisman } from "./combat.js";
 import { CARD_TYPES, COLORS, parsePermanentFilter } from "./effects-filters.js";
 import { parseAdditionalCost, parseCopyExcept } from "./effects-helpers.js";
 import { type Amount, type FilterThreshold, type GraveyardFilter, type PermanentFilter, type PlayerCount, type Quantity, type SpellEffects, type SpellFilter, type Target, type TargetSpec, cibleAuRang, rangCible, rangsFiables, specAt } from "./effects-types.js";
@@ -19,6 +19,7 @@ import { memeNomQue, nomsDeCarte, nomsExilesPar } from "./statics-noms.js";
 import { type FiltreSource, lireInterditObjet, objetInterdit } from "./interdits-objet.js";
 import { cardTypeLine, goadersOf, grantedTo, installFilterHooks, isCreatureSubtype, isSuspended, isModified, graveyardsUntargetable, playerHasHexproof, playerHasShroud, stateOf, typesDeCreatureImprimes, typeLineHasCreatureType } from "./statics.js";
 import { OPPONENT_UNTARGETABLE } from "./text.js";
+import { staticConditionHolds } from "./statics-conditions.js";
 import { countValue, partagentUnType, typesDeCreature } from "./statics-comptage.js";
 import type { CardData, CardInstance, GameState, PlayerId } from "./types.js";
 import { lireCouts } from "./lecteurs/a-moins-que.js";
@@ -399,6 +400,20 @@ function matchesPermanentIn(g: GameState, card: CardInstance, filter: PermanentF
   if (filter.nomSansJeton && g.players[casterId]!.zones.battlefield.some((id) => g.cards[id]!.isToken && nom(card, st) !== undefined && nom(g.cards[id]!, stateOf(g, g.cards[id]!)) === nom(card, st))) return false;
   if (filter.faceDown !== undefined && !!card.faceDown !== filter.faceDown) return false;
   if (filter.damagedThisTurn && card.lastDamagedTurn !== g.turn.number) return false;
+  if (filter.pasCeTour && card.enteredTurn === g.turn.number) return false;
+  if (filter.toutesCouleurs !== undefined && (new Set(colorsOf(g, card)).size === 5) !== filter.toutesCouleurs) return false;
+  if (filter.parite) {
+    const { quoi, impair } = filter.parite;
+    if (quoi === "power" && !isCreature(g, card)) return false;
+    const v = quoi === "power" ? creatureStats(g, card).power : objectInfo(g, card).manaValue;
+    if ((Math.abs(v) % 2 === 1) !== impair) return false;
+  }
+  if (filter.extreme) {
+    const { quoi, sens } = filter.extreme;
+    if (!isCreature(g, card)) return false;
+    const valeurs = Object.values(g.cards).filter((o) => o.zone === "battlefield" && isCreature(g, o)).map((o) => creatureStats(g, o)[quoi]);
+    if (creatureStats(g, card)[quoi] !== (sens === "max" ? Math.max(...valeurs) : Math.min(...valeurs))) return false;
+  }
   if (filter.aBlesseCeTour && !(card.damageDealtTurn?.turn === g.turn.number && card.damageDealtTurn.moves === (card.moves ?? 0) && card.damageDealtTurn.amount > 0)) return false;
   if (filter.controllerCombatDamagedBy) {
     const hurt = g.players[card.controllerId]?.combatDamagedBy;
@@ -650,6 +665,8 @@ export function targetSetError(g: GameState, specs: TargetSpec[], targets: Targe
   if (new Set(noms).size < noms.length) return "Les cartes visées doivent avoir des noms différents.";
   const controleurs = targets.flatMap((t, i) => (specOf(i)?.differentControllers && t.kind === "card" && g.cards[t.id] ? [g.cards[t.id]!.controllerId] : []));
   if (new Set(controleurs).size < controleurs.length) return "Les cibles doivent être contrôlées par des joueurs différents.";
+  const uns = targets.flatMap((t, i) => (specOf(i)?.memeControleurs && t.kind === "card" && g.cards[t.id] ? [g.cards[t.id]!.controllerId] : []));
+  if (new Set(uns).size > 1) return "Les cibles doivent être contrôlées par le même joueur.";
   const joueurs = targets.flatMap((t, i) => (specOf(i)?.differentPlayers && t.kind === "player" ? [t.id] : []));
   if (new Set(joueurs).size < joueurs.length) return "Chaque mode doit viser un joueur différent.";
   // Un même type commun à toutes les cibles (un permanent : ses types actuels ; une carte : ses types imprimés).
@@ -1024,8 +1041,17 @@ export function modesSelonCout(modes: NonNullable<SpellEffects["modes"]>, extraP
   return modes.allIfExtra && extraPaid ? { ...modes, min: modes.list.length, max: modes.list.length } : modes;
 }
 
+/** « If you control a Wizard as you cast this spell, you may choose two instead » (601.2b) : la condition est vérifiée pour ce lanceur, en lançant le sort. */
+export function modesDuLanceur(g: GameState, modes: NonNullable<SpellEffects["modes"]>, sort: CardInstance, lanceur: PlayerId): NonNullable<SpellEffects["modes"]> {
+  if (!modes.maxSi) return modes;
+  const { maxSi, ...autres } = modes;
+  return staticConditionHolds(g, maxSi.cond, { ...sort, controllerId: lanceur }) ? { ...autres, max: maxSi.max } : autres;
+}
+
 /** Le nombre maximal de modes, selon que le lanceur contrôle un commandant. */
 export function modesMax(modes: NonNullable<SpellEffects["modes"]>, controlsCommander: boolean, kicked = false): number {
+  // Sans la partie (l'interface), le plus grand nombre possible : le moteur vérifie la condition (`modesDuLanceur`).
+  if (modes.maxSi) return modes.maxSi.max;
   if (modes.entwine || (kicked && modes.maxIfKicked)) return modes.list.length;
   return controlsCommander && modes.maxWithCommander ? modes.maxWithCommander : modes.max;
 }
@@ -1040,7 +1066,7 @@ export function modesTargeted(effects: SpellEffects | null | undefined): boolean
  */
 export function modesAtCast(effects: SpellEffects | null | undefined): boolean {
   const modes = effects?.modes;
-  return !!modes && (modesTargeted(effects) || modes.maxWithCommander !== undefined || modes.list.some((m) => m.cost) || !!effects?.escalate || !!modes.entwine);
+  return !!modes && (modesTargeted(effects) || modes.maxWithCommander !== undefined || !!modes.maxSi || modes.list.some((m) => m.cost) || !!effects?.escalate || !!modes.entwine);
 }
 
 /** Le coût supplémentaire des modes choisis (Spree), « {2}{1} ». */
@@ -1052,10 +1078,10 @@ export function modesCost(effects: SpellEffects | null | undefined, chosen: numb
 }
 
 /** Les clés qui portent un numéro de cible, quantités comprises (Balor : « the number of cards in their hand » d'un second mode vise bien le joueur de ce mode). */
-const TARGET_KEYS = ["target", "player", "permanent", "a", "b", "controllerOf", "first", "from", "to", "targetsFrom", "onlyTargetsFrom", "creature", "source", "ownerOf", "handOf", "libraryOf", "exileOf", "manaValueOf", "chosenTypeOf", "countersAmongOf", "couleursDe", "of", "ofTarget"];
+const TARGET_KEYS = ["target", "player", "permanent", "a", "b", "controllerOf", "first", "from", "to", "targetsFrom", "onlyTargetsFrom", "creature", "source", "ownerOf", "handOf", "libraryOf", "exileOf", "manaValueOf", "chosenTypeOf", "countersAmongOf", "couleursDe", "of", "ofTarget", "parmi", "proprietaireDe"];
 
 /** Change les numéros de cible d'un effet par `f`. */
-function mapTargets<T>(value: T, f: (i: number) => number): T {
+export function mapTargets<T>(value: T, f: (i: number) => number): T {
   if (!value || typeof value !== "object") return value;
   const copy: Record<string, unknown> = { ...(value as Record<string, unknown>) };
   for (const [k, v] of Object.entries(copy)) {

@@ -123,7 +123,11 @@ export function playerKeywords(g: GameState, playerId: PlayerId): string[] {
 
 /** Un permanent de ce joueur a-t-il cet effet ? */
 export function controls(g: GameState, playerId: PlayerId, kind: StaticAbility["kind"]): boolean {
-  return withReadOnlyLayers(g, () => g.players[playerId]!.zones.battlefield.some((id) => staticsOfKind(g, g.cards[id]!, kind).length > 0));
+  return withReadOnlyLayers(g, () => {
+    const p = g.players[playerId]!;
+    // Un emblème, ou la règle d'un sort pour ce tour (Gilded Light), compte comme un permanent de ce joueur.
+    return p.zones.battlefield.some((id) => staticsOfKind(g, g.cards[id]!, kind).length > 0) || (p.zones.command.length > 0 && emblems(g).some((c) => c.controllerId === playerId && staticsOfOrEmblem(g, c).some((s) => s.kind === kind)));
+  });
 }
 
 

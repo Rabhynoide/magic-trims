@@ -1,7 +1,7 @@
 import { de } from "../francais";
 import { type AltKeyword, type AltKeywordCost, type CardView, type GameView, type Target } from "@magic-trims/core";
 import { ALT_KEYWORD_FR, ALT_KEYWORDS, altKeywordCosts, altKeywordError, altKeywordFromGraveyard } from "@magic-trims/core";
-import { coutsDeLaPermission, colorsOfCost, manaValueOfCost, modesSelonCout, optionalCostOf, areTeammates, coutSupplementaireEnX, flashbackCompose, type AdditionalCost, printedAlternativeLine, CHOOSABLE_CARD_TYPES, CREATURE_TYPES, kickerEffects, formatMana, hasX, parseSpellEffects, auraTarget, evokeOptions, chooseTypeOf, chooseOptionsOf, entersUntappedChoice, entersTappedForRad, grantedAltCosts, spliceCost, libelleRaccord, aftermathFace, kickerInfo, parsePermanentFilterText, printedAdditionalCost, flashbackCost, grantedFlashbackCost, grantedRetrace, harmonizeCost, graveyardCounterCost, disturbCost, escapeGranted, escapeCost, keywordAltCost, warpCost, warpFromGraveyard, mutateTarget, casualtyPower, hasReadAhead, grantedSpellKeywords, morphInfo, flattenModes, giftEffects, modesAtCast, modesMax, mostCommonCreatureType, stateFromView, suggestPayment, sagaChapters, permanentLabel, libelleAltPart, altPartChoix, type AltPart, TERRAINS_DE_BASE_FR, type GameAction, type ManaSource } from "@magic-trims/core";
+import { coutsDeLaPermission, colorsOfCost, manaValueOfCost, modesSelonCout, optionalCostOf, areTeammates, coutSupplementaireEnX, flashbackCompose, type AdditionalCost, printedAlternativeLine, CHOOSABLE_CARD_TYPES, CREATURE_TYPES, kickerEffects, formatMana, hasX, parseSpellEffects, auraTarget, evokeOptions, chooseTypeOf, chooseOptionsOf, entersUntappedChoice, entersTappedForRad, grantedAltCosts, raccordPossible, spliceCost, libelleRaccord, aftermathFace, kickerInfo, parsePermanentFilterText, printedAdditionalCost, flashbackCost, grantedFlashbackCost, grantedRetrace, harmonizeCost, graveyardCounterCost, disturbCost, escapeGranted, escapeCost, keywordAltCost, warpCost, warpFromGraveyard, mutateTarget, casualtyPower, hasReadAhead, grantedSpellKeywords, morphInfo, flattenModes, giftEffects, modesAtCast, modesMax, mostCommonCreatureType, stateFromView, suggestPayment, sagaChapters, permanentLabel, libelleAltPart, altPartChoix, type AltPart, TERRAINS_DE_BASE_FR, type GameAction, type ManaSource } from "@magic-trims/core";
 import { cardData, cardManaOptions, cardName, manaPickOptions } from "../cards";
 import { storage } from "../storage";
 import { ui, type MenuItem } from "../ui-store";
@@ -296,12 +296,12 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
           let spellText = f.fuse
             ? faces!.map((h) => (h.oracleText ?? "").split("\n").filter((l) => !/^Fuse\b/i.test(l)).join("\n").replaceAll(h.name, data.name)).join("\n")
             : (faceData?.oracleText ?? data.oracleText);
-          if (/\bArcane\b/.test(f.typeLine)) {
+          if (/\b(?:Arcane|Instant|Sorcery)\b/.test(f.typeLine)) {
             const hand = view.players[view.viewerId]?.zones.hand ?? [];
             for (const c of hand) {
               const d = c.instanceId && c.instanceId !== id ? cardData(view, c) : undefined;
               const cost = spliceCost(d);
-              if (!d || !cost || !c.instanceId) continue;
+              if (!d || !cost || !c.instanceId || !raccordPossible(cost, f.typeLine)) continue;
               if (!confirm(`Raccorder ${cardName(view, c)} (${libelleRaccord(cost)}) à ${f.name} ?`)) continue;
               for (const part of cost.parts) {
                 const n = altPartChoix(part);
@@ -311,7 +311,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
                 splicePay.push(...chosen);
               }
               splice.push(c.instanceId);
-              spellText += "\n" + d.oracleText.split("\n").filter((l) => !/^Splice onto Arcane\b/i.test(l)).join("\n").replaceAll(d.name, f.oracleName);
+              spellText += "\n" + d.oracleText.split("\n").filter((l) => !/^Splice onto \w/i.test(l)).join("\n").replaceAll(d.name, f.oracleName);
             }
           }
           const parsed =

@@ -63,6 +63,20 @@ export function parseConditionEnPlus(texte: string, lire: Lire): StaticCondition
   let m: RegExpExecArray | null;
   const n = (w: string): number | undefined => numberOf(w);
 
+  // --- Un adversaire comparé à toi (Timely Reinforcements, Teachings of the Archaics) ---
+  const compare =
+    (m = /^you have less life than an opponent$/i.exec(t))
+      ? "opponents who have more life than you"
+      : (m = /^you control fewer (.+?) than an opponent$/i.exec(t))
+        ? `opponents who control more ${m[1]!} than you`
+        : (m = /^an opponent has (at least \w+ )?more cards in hand than you$/i.exec(t))
+          ? `opponents who have ${m[1] ?? ""}more cards in hand than you`
+          : null;
+  if (compare) {
+    const count = parseCount(compare);
+    return count && { kind: "count", count, min: 1 };
+  }
+
   // --- Marqueurs ---
   if (!/^there are no /i.test(t) && ((m = new RegExp(`^${SOI} has ${Q} (?:([^ ]+) )?counters? on ${SOI}$`, "i").exec(t)) || (m = new RegExp(`^there (?:is|are) ${Q} (?:([^ ]+) )?counters? on ${SOI}$`, "i").exec(t)))) {
     const b = bornes(m[1]!);

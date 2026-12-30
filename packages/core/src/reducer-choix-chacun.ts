@@ -10,6 +10,7 @@ import { cardName, drawFirstCount, log, plural } from "./reducer-divers.js";
 import { opponentsOf } from "./reducer-degats.js";
 import { addRevealed } from "./reducer-instances.js";
 import { RE_SUFFIXE_QUE_TU_CONTROLES } from "./motifs-phrases.js";
+import { makeEffectContext } from "./spell-exec/context.js";
 import { type ContexteChoix } from "./reducer-choix-cartes.js";
 
 /**
@@ -17,7 +18,7 @@ import { type ContexteChoix } from "./reducer-choix-cartes.js";
  * Rend true si un choix est demandé (la résolution attend), false pour passer à l'effet suivant, undefined pour l'étape suivante.
  */
 export function choixChacun(c: ContexteChoix, effect: Effect, index: number): boolean | undefined {
-  const { g, card, targets, legal, controller } = c;
+  const { g, card, effects, targets, legal, controller } = c;
   // Grave Sifter : chaque joueur, dans l'ordre APNAP (101.4), choisit un type de créature puis des cartes de ce type dans son cimetière.
   if (effect.type === "eachChooseTypeReturn") {
     if (card.choices?.[index]) return false;
@@ -89,7 +90,7 @@ export function choixChacun(c: ContexteChoix, effect: Effect, index: number): bo
         const top = Math.max(0, ...p.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, effect.greatestMv!, p.id)).map(mv));
         options = options.filter((id) => mv(id) === top);
       }
-      const count = effect.fraction ? (effect.roundDown ? Math.floor(options.length / effect.fraction) : Math.ceil(options.length / effect.fraction)) : effect.countEvent ? Math.max(0, card.ability?.eventAmount ?? 0) : effect.countX ? (card.xValue ?? 0) : effect.count;
+      const count = effect.nombre !== undefined ? Math.max(0, makeEffectContext(g, card, effects, targets, legal).amountOf(effect.nombre)) : effect.fraction ? (effect.roundDown ? Math.floor(options.length / effect.fraction) : Math.ceil(options.length / effect.fraction)) : effect.countEvent ? Math.max(0, card.ability?.eventAmount ?? 0) : effect.countX ? (card.xValue ?? 0) : effect.count;
       if (count <= 0) {
         card.choices = { ...(card.choices ?? {}), [key]: [] };
         continue;

@@ -385,6 +385,13 @@ export interface PermanentFilter {
   damagedThisTurn?: boolean;
   /** Avenging Arrow, Restore the Peace : « that dealt damage this turn » : ce permanent a infligé des blessures ce tour, à n'importe quoi. */
   aBlesseCeTour?: true;
+  /** Topple, Wretched Banquet : « with the greatest power among creatures on the battlefield » (à égalité, toutes conviennent). */
+  extreme?: { quoi: "power" | "toughness"; sens: "max" | "min" };
+  /** Embrasement : « that didn't enter this turn », « that isn't all colors », « that was activated this turn » (planeswalker). */
+  pasCeTour?: true;
+  toutesCouleurs?: boolean;
+  /** Extinction Event, Desecrate Reality : « with an odd mana value » (zéro est pair, 107.1). */
+  parite?: { quoi: "manaValue" | "power"; impair: boolean };
   /** Admiral Beckett Brass : « controlled by a player who was dealt combat damage by three or more Pirates this turn » (`PlayerState.combatDamagedBy`). */
   controllerCombatDamagedBy?: { subtype: string; min: number };
   /** Joyful Stormsculptor : « each battle they protect » : une bataille dont le protecteur est un adversaire (310.8). */

@@ -513,6 +513,8 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         if ("eventSpell" in q) {
           // Dovescape, Pure Reflection : le sort peut avoir été lancé par n'importe quel joueur.
           const record = ability?.eventCardId ? [caster, ...Object.values(g.players)].flatMap((p) => p.castHistory?.spells ?? []).find((r) => r.cardId === ability.eventCardId) : undefined;
+          // Induce Paranoia : un sort n'a pas d'événement, « the spell » est celui qu'il vise.
+          if (!ability && q.eventSpell === "manaValue") return manaValueAtStart[targets.findIndex((t) => t.kind === "card")] ?? 0;
           if (!record) return 0;
           if (q.eventSpell === "kicks") return (ability?.eventCardId ? g.cards[ability.eventCardId] : undefined)?.kickCount ?? (g.cards[ability?.eventCardId ?? ""]?.kicked ? 1 : 0);
           if (q.eventSpell === "colorsSpent") return record.colorsSpent ?? 0;

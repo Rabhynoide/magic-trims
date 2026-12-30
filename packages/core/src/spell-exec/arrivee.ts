@@ -236,10 +236,17 @@ export function applyArriveeEffect(c: EffectContext, effect: Effect): boolean {
       return true;
     }
     case "rangerDessus": {
-      const p = joueurCible(effect.target);
-      const dessus = p?.zones.library.slice(0, effect.nombre) ?? [];
+      const p = effect.target === undefined ? caster : joueurCible(effect.target);
+      let dessus = p?.zones.library.slice(0, effect.nombre) ?? [];
       if (!p || dessus.length === 0) return true;
       for (const id of dessus) addRevealed(g, g.cards[id]!, [caster.id]);
+      if (effect.ouDessous) {
+        const dessous = choisir(c, caster.id, `${sourceName} : quelles cartes mettre au-dessous de la bibliothèque de ${p.name} ?`, dessus, dessus.length, { min: 0, secret: true, conseil: (x) => (p.id === caster.id ? -1 : 1) * valeur(c, x) });
+        const biblio = g.players[p.id]!.zones.library;
+        const reste = biblio.filter((x) => !dessous.includes(x));
+        biblio.splice(0, biblio.length, ...reste, ...(dessous.length > 1 ? askOrderByChoice(g, caster.id, dessous, `${sourceName} : dessous de la bibliothèque de ${p.name}`) : dessous));
+        dessus = dessus.filter((x) => !dessous.includes(x));
+      }
       const ordre = askOrderByChoice(g, caster.id, dessus, `${sourceName} : bibliothèque de ${p.name}`);
       const lib = g.players[p.id]!.zones.library;
       lib.splice(0, dessus.length, ...ordre);

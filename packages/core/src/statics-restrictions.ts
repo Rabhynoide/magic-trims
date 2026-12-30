@@ -357,6 +357,9 @@ export const doubleLesMorts = (texte: string): boolean => /^if a creature dying 
 /** Cloudsteel Kirin : la capacité donnée à la créature équipée. */
 export const protegeLaPartie = (texte: string): boolean => /^you can't lose the game and your opponents can't win the game\.?$/i.test(texte);
 
+/** Angel's Grace : la règle d'un sort pour ce tour (un objet de la zone de commandement) protège la partie comme Platinum Angel. */
+const parUnEmbleme = (g: GameState, playerId: PlayerId, quoi: "lose" | "opponentsCantWin"): boolean => emblems(g).some((c) => c.controllerId === playerId && staticsOfOrEmblem(g, c).some((s) => s.kind === "gameShield" && s[quoi]));
+
 /** 104.3b : ce joueur ne peut pas perdre la partie (Platinum Angel, Herald of Eternal Dawn, ou un effet du tour : Everybody Lives!). La concession reste toujours possible (104.3a). */
 export function cantLoseGame(g: GameState, playerId: PlayerId): boolean {
   const p = g.players[playerId];
@@ -364,7 +367,7 @@ export function cantLoseGame(g: GameState, playerId: PlayerId): boolean {
   if (p.cantLoseGameTurn === g.turn.number) return true;
   // Abyssal Persecutor : ses adversaires ne peuvent pas perdre.
   if (battlefield(g).some((c) => c.controllerId !== playerId && !areTeammates(g, c.controllerId, playerId) && staticsOfKind(g, c, "gameShield").some((s) => s.persecuteur))) return true;
-  return p.zones.battlefield.some((id) => staticsOfKind(g, g.cards[id]!, "gameShield").some((s) => s.lose)) || donneParUnAttache(g, playerId, protegeLaPartie);
+  return p.zones.battlefield.some((id) => staticsOfKind(g, g.cards[id]!, "gameShield").some((s) => s.lose)) || parUnEmbleme(g, playerId, "lose") || donneParUnAttache(g, playerId, protegeLaPartie);
 }
 
 
@@ -373,7 +376,7 @@ export function cantWinGame(g: GameState, playerId: PlayerId): boolean {
   if (g.players[playerId]?.cantWinGameTurn === g.turn.number) return true;
   if (g.players[playerId]?.zones.battlefield.some((id) => staticsOfKind(g, g.cards[id]!, "gameShield").some((s) => s.persecuteur))) return true;
   return g.turnOrder.some((id) => id !== playerId && !g.players[id]!.hasConceded && !areTeammates(g, id, playerId)
-    && (g.players[id]!.zones.battlefield.some((cid) => staticsOfKind(g, g.cards[cid]!, "gameShield").some((s) => s.opponentsCantWin)) || donneParUnAttache(g, id, protegeLaPartie)));
+    && (g.players[id]!.zones.battlefield.some((cid) => staticsOfKind(g, g.cards[cid]!, "gameShield").some((s) => s.opponentsCantWin)) || parUnEmbleme(g, id, "opponentsCantWin") || donneParUnAttache(g, id, protegeLaPartie)));
 }
 
 

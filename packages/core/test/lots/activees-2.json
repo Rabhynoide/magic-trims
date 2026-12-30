@@ -1,7 +1,7 @@
 {
  "lot": "activees-2",
  "titre": "Capacités activées, lot 2",
- "moteur": 329,
+ "moteur": 330,
  "cartes": [
   {
    "carte": {
@@ -8291,9 +8291,21 @@
         ],
         "effects": [
          {
-          "type": "sacrifierParMarqueur",
-          "target": 0,
-          "marqueur": "blood"
+          "type": "sacrificeMany",
+          "who": {
+           "target": 0
+          },
+          "count": 1,
+          "filter": {
+           "types": [],
+           "notTypes": [],
+           "controller": "you"
+          },
+          "nombre": {
+           "q": {
+            "counters": "blood"
+           }
+          }
          }
         ],
         "unknown": []
@@ -8798,13 +8810,29 @@
           "count": 5
          },
          {
-          "type": "duCimetiereSurLeDessus",
+          "type": "peut"
+         },
+         {
+          "type": "choisirEnCible",
+          "target": 40,
+          "zone": "graveyard",
           "filtre": {
+           "types": [],
+           "notTypes": []
+          },
+          "carte": {
            "types": [
             "artifact"
            ],
-           "notTypes": []
-          }
+           "whose": "you"
+          },
+          "ifPaid": true
+         },
+         {
+          "type": "fromGraveyard",
+          "target": 40,
+          "to": "libraryTop",
+          "ifPaid": true
          }
         ],
         "unknown": []

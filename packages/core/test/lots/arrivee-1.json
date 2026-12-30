@@ -1,7 +1,7 @@
 {
  "lot": "arrivee-1",
  "titre": "Capacités d'arrivée, lot 1 (partie 1)",
- "moteur": 324,
+ "moteur": 328,
  "cartes": [
   {
    "carte": {
@@ -5553,17 +5553,22 @@
         ],
         "effects": [
          {
-          "type": "chacunChoisitLeSien",
-          "who": {
+          "type": "choisirEnCible",
+          "target": 40,
+          "qui": {
            "target": 0
           },
+          "zone": "battlefield",
           "filtre": {
            "types": [
             "creature"
            ],
            "notTypes": []
-          },
-          "detruire": true
+          }
+         },
+         {
+          "type": "destroy",
+          "target": 40
          }
         ],
         "unknown": []

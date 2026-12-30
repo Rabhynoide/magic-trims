@@ -473,6 +473,7 @@ export function copySpellOnStack(g: GameState, spell: CardInstance, controllerId
   if (spell.xValue !== undefined) copy.xValue = spell.xValue;
   if (spell.modes) copy.modes = structuredClone(spell.modes);
   if (spell.castWithCommander) copy.castWithCommander = true;
+  if (spell.condLancement) copy.condLancement = { ...spell.condLancement };
   // 707.10 : la copie reprend le cadeau promis (coût supplémentaire payé).
   if (spell.giftTo) copy.giftTo = spell.giftTo;
   if (spell.extraPaid) copy.extraPaid = true;
@@ -525,7 +526,7 @@ export function splicedData(g: GameState, dataId: string, faceIndex: number, spl
   const id = `splice:${dataId}@${faceIndex}+${spliced.join("+")}`;
   if (g.cardData[id]) return id;
   const data = g.cardData[dataId]!;
-  const texts = spliced.map((s) => (g.cardData[s]?.oracleText ?? "").split("\n").filter((l) => !/^Splice onto Arcane\b/i.test(l)).join("\n").replaceAll(g.cardData[s]?.name ?? "\u0000", data.name));
+  const texts = spliced.map((s) => (g.cardData[s]?.oracleText ?? "").split("\n").filter((l) => !/^Splice onto \w/i.test(l)).join("\n").replaceAll(g.cardData[s]?.name ?? "\u0000", data.name));
   const base = data.faces?.[faceIndex]?.oracleText ?? data.oracleText;
   g.cardData[id] = { ...data, id, oracleText: [base, ...texts].join("\n"), faces: undefined };
   return id;
