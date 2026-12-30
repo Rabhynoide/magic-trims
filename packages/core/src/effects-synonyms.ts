@@ -125,6 +125,13 @@ export const LINE_SYNONYMS: Synonym[] = [
     force: true,
   },
   {
+    id: "valeur-au-plus-leur-force-totale",
+    example: "Whenever one or more Phyrexians you control attack, return target artifact card from your graveyard to the battlefield if its mana value is less than or equal to their total power.",
+    from: /^((?:[^,—"]+ — )?Whenever one or more ([^,"]+) you control attack, [^"]*if its mana value is less than or equal to )their total power\b/i,
+    to: "$1the total power of attacking $2 you control",
+    force: true,
+  },
+  {
     id: "force-totale-des-attaquants-que-tu-declares",
     example: "Whenever you attack with one or more Wraiths, exile the top X cards of your library, where X is their total power. You may play those cards this turn.",
     from: /^((?:[^,—"]+ — )?Whenever you attack with one or more ([^,"]+), [^"]*where X is )their total power\b/i,

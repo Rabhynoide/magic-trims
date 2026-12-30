@@ -228,6 +228,13 @@ function coutAPayer(g: GameState, actor: PlayerState, costText: string, x: numbe
     extraGeneric += surX;
     x = 0;
   }
+  // Throne of Eldraine : « Spend only mana of the chosen color to activate this ability » : tout le générique se paie avec cette couleur.
+  if (/\bSpend only mana of the chosen color to activate this ability\b/i.test(spell?.texteCapacite ?? "")) {
+    if (!spell?.couleurChoisie) throw new ActionError("Aucune couleur choisie : cette capacité ne peut pas être payée.");
+    const generique = Math.max(0, cost.reduce((n, s) => n + (s.kind === "generic" ? s.amount : 0), 0) + extraGeneric);
+    cost = [...cost.filter((s) => s.kind !== "generic"), ...Array.from({ length: generique }, () => ({ kind: "color" as const, mana: spell.couleurChoisie as ManaType }))];
+    extraGeneric = 0;
+  }
   const libres = statiquesActifs(g, actor.id, "depenseLibre").map((a) => a.s).filter((st) => !st.regle || (!!spell && regleTient(st.regle, spell)));
   if (libres.length === 0) return { cost, x, extraGeneric };
   const elargir = (options: ManaType[]): ManaType[] => {

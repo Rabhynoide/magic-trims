@@ -209,6 +209,17 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       });
       continue;
     }
+    // Plumb the Forbidden : « When you do, copy this spell for each creature sacrificed this way » (603.12).
+    if (/^as an additional cost to cast (?:~|this spell), you may sacrifice one or more creatures\. when you do, copy (?:~|this spell) for each creature sacrificed this way\.?$/i.test(line)) {
+      result.triggers.push({
+        text: line,
+        condition: { on: "cast", whose: "you", types: [], notTypes: [], self: true, paid: "replicate" },
+        effects: { targets: [], effects: [{ type: "copySpell", perReplicate: true }], unknown: [] },
+        ifUntapped: false,
+        optional: false,
+      });
+      continue;
+    }
     // Cascade (une fois par mot) : se déclenche quand on lance le sort.
     if (/^cascade(?:, cascade)*$/i.test(line)) {
       for (const _ of line.split(",")) {

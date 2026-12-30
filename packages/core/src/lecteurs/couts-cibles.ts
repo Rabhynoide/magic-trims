@@ -61,6 +61,13 @@ export function lireCoutsCibles(c: Lecture): boolean {
     result.payLifeX = true;
     return true;
   }
+  // Plumb the Forbidden : « you may sacrifice one or more creatures. When you do, copy this spell for each creature sacrificed this way. »
+  // (le déclenchement et les copies : `triggers-permanents.ts`, qui lit la même ligne).
+  if (/^as an additional cost to cast ~, you may sacrifice one or more creatures$/i.test(s)) {
+    (result.additionalCosts ??= []).push({ kind: "sacrificeMany", count: "any", filter: { types: ["creature"], notTypes: [], controller: "you" }, copies: true });
+    return true;
+  }
+  if (/^when you do, copy ~ for each creature sacrificed this way$/i.test(s) && result.additionalCosts?.some((x) => x.kind === "sacrificeMany" && x.copies)) return true;
   // Coût supplémentaire facultatif (601.2b) : « As an additional cost to cast this spell, you may blight 1 » ; Collaboration : « Teamwork 3 ».
   if ((m = /^as an additional cost to cast ~, you may (.+)$/i.exec(s)) || (m = /^(teamwork \d+)$/i.exec(s))) {
     const auChoix = parseAdditionalCost(m[1]!);

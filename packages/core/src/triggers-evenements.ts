@@ -119,7 +119,7 @@ export type Evenement =
   | { ev: "piloteOuSelle"; phasePrincipale?: true }
   /** Captain America : « a creature you control becomes tapped for the first time each turn ». */
   | { ev: "premierEngagement"; objet: Objet }
-  | { ev: "action"; action: ActionSimple; par?: Whose; soi?: true; /** « equipped creature … ». */ attache?: true; premier?: true };
+  | { ev: "action"; action: ActionSimple; par?: Whose; soi?: true; /** Widespread Panic : la cause est le joueur concerné lui-même. */ parSoiMeme?: true; /** « equipped creature … ». */ attache?: true; premier?: true };
 
 type Condition = Extract<TriggerCondition, { on: "evenement" }>;
 const evt = (quoi: Evenement, plus: ConditionPieces = {}): TriggerCondition => ({ on: "evenement", quoi, ...plus });
@@ -507,6 +507,7 @@ const ACTIONS: [RegExp, Extract<Evenement, { ev: "action" }>][] = [
   [/^you pay life$/i, { ev: "action", action: "pvPayes", par: "you" }],
   [/^an opponent shuffles their library$/i, { ev: "action", action: "melange", par: "opponent" }],
   [/^a spell or ability causes a player to shuffle their library$/i, { ev: "action", action: "melange", par: "any" }],
+  [/^a spell or ability causes its controller to shuffle their library$/i, { ev: "action", action: "melange", par: "any", parSoiMeme: true }],
   [/^a creature you control fights$/i, { ev: "action", action: "bat", par: "you" }],
   [/^~ fights$/i, { ev: "action", action: "bat", soi: true }],
   [/^~ mentors a creature$/i, { ev: "action", action: "mentore", soi: true }],
@@ -672,6 +673,7 @@ export function evenementTient(g: GameState, c: Condition, event: TriggerEvent, 
       if (q.action === "contre" && q.soi) return !!event.cardId && event.lanceur === moi;
       if (q.soi && event.cardId !== source.instanceId) return false;
       if (q.attache && (!event.cardId || event.cardId !== g.cards[source.instanceId]?.attachedTo)) return false;
+      if (q.parSoiMeme && event.cause !== event.playerId) return false;
       return !q.par || joueurOk(g, q.par, moi, event.playerId);
   }
 }

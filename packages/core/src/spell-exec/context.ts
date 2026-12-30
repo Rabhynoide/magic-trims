@@ -42,6 +42,8 @@ export interface EffectState {
   drewThisWay?: PlayerId[];
   /** Nyssa of Traken : le nombre de permanents sacrifiés par « sacrifice any number of … ». */
   sacrificedCount?: number;
+  /** Cartes piochées par les effets « pioche » de cette résolution (Explosion of Riches). */
+  cartesPiochees?: number;
   /** « If you can't », « each player who can't », « for each opponent who can't » : les joueurs qui n'ont pas pu faire la dernière action demandée (sacrifier, se défausser, payer…). */
   impossible?: PlayerId[];
   /** Entrapment Maneuver : « that creature's toughness » après « sacrifices an attacking creature » (dernière créature sacrifiée par l'effet). */

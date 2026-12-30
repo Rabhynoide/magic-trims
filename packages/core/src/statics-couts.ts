@@ -109,6 +109,7 @@ export function costReductions(g: GameState, playerId: PlayerId, spell: { /** La
           const filtre = s.targetsFilter;
           if (!(spell.targets ?? []).some((t) => t.kind === "card" && !!g.cards[t.id] && g.cards[t.id]!.zone === "battlefield" && matchesPermanent(g, g.cards[t.id]!, filtre, pid))) continue;
         }
+        const fois = s.parCible && s.targetsFilter ? new Set((spell.targets ?? []).flatMap((t) => (t.kind === "card" && g.cards[t.id]?.zone === "battlefield" && matchesPermanent(g, g.cards[t.id]!, s.targetsFilter!, pid) ? [t.id] : []))).size : 1;
         if (s.targetsSource && !(spell.targets ?? []).some((t) => t.kind === "card" && t.id === source.instanceId)) continue;
         if (s.colors.length > 0 && !s.colors.some((c) => spell.colors.includes(c))) continue;
         if (s.colorless && spell.colors.length > 0) continue;
@@ -131,7 +132,7 @@ export function costReductions(g: GameState, playerId: PlayerId, spell: { /** La
           generic += s.amount * lost;
           continue;
         }
-        generic += s.perCounter ? s.amount * (source.counters[s.perCounter] ?? 0) : s.per ? s.amount * countValue(g, s.per, source) : s.parNomAuCimetiere ? s.amount * (g.players[playerId]?.zones.graveyard ?? []).filter((id) => id !== spell.id && nomsDeCarte(g, g.cards[id]).some((n) => memeNomQue(n, nomDuSort(g, spell)))).length : s.amount;
+        generic += s.perCounter ? s.amount * (source.counters[s.perCounter] ?? 0) : s.per ? s.amount * countValue(g, s.per, source) : s.parNomAuCimetiere ? s.amount * (g.players[playerId]?.zones.graveyard ?? []).filter((id) => id !== spell.id && nomsDeCarte(g, g.cards[id]).some((n) => memeNomQue(n, nomDuSort(g, spell)))).length : s.amount * fois;
         if (s.extraColored) extra += s.extraColored;
         if (s.extraLife) life += s.extraLife;
         if (s.colored) colored.push(...[...s.colored.matchAll(/\{([WUBRG])\}/g)].map((x) => ({ color: x[1]!, toGeneric: !!s.coloredToGeneric })));

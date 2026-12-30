@@ -454,6 +454,8 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
         .filter((id) => spec.types.every((t) => new RegExp(`\\b${t}\\b`, "i").test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? ""))).length;
     case "opponentsHandAtLeast":
       return g.turnOrder.filter((id) => id !== me.id && !g.players[id]!.hasConceded && !areTeammates(g, id, me.id) && g.players[id]!.zones.hand.length >= spec.min).length;
+    case "notedExileMv":
+      return source.zone === "battlefield" && source.notedMv?.turn === g.turn.number ? source.notedMv.max : 0;
     case "graveyardTypes": {
       const types = new Set<string>();
       const whose = spec.all ? g.turnOrder : spec.opponents ? g.turnOrder.filter((pid) => pid !== me.id && !areTeammates(g, pid, me.id)) : [me.id];

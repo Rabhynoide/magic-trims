@@ -989,14 +989,24 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       if (mv > 0) changeLife(g, caster.id, -mv);
       break;
     }
+    case "drawPerDamage": {
+      // Grothama : chaque joueur pioche autant que les blessures faites à la source ce tour par ses sources (dernière information connue, 608.2h).
+      const recues = self?.zone === "battlefield" ? (self.blessuresRecues?.turn === g.turn.number ? self.blessuresRecues.par : {}) : (self?.lastKnown?.blessuresRecues ?? {});
+      for (const pid of [g.turn.activePlayerId, ...g.turnOrder.filter((x) => x !== g.turn.activePlayerId)]) {
+        const p = g.players[pid]!;
+        if (!p.hasConceded && (recues[pid] ?? 0) > 0) drawCards(g, p, recues[pid]!);
+      }
+      break;
+    }
+    case "fightGiver":
     case "fight":
     case "fightSelf": {
-      const a = effect.type === "fightSelf" ? (effect.event ? (ability?.eventCardId ? g.cards[ability.eventCardId] : undefined) : effect.attached ? g.cards[(self?.zone === "battlefield" ? self.attachedTo : self?.lastKnown?.attachedTo) ?? ""] : self) : legal[effect.a] ? card(effect.a) : undefined;
-      const b = legal[effect.b] ? card(effect.b) : undefined;
+      const a = effect.type === "fightGiver" ? self : effect.type === "fightSelf" ? (effect.event ? (ability?.eventCardId ? g.cards[ability.eventCardId] : undefined) : effect.attached ? g.cards[(self?.zone === "battlefield" ? self.attachedTo : self?.lastKnown?.attachedTo) ?? ""] : self) : legal[effect.a] ? card(effect.a) : undefined;
+      const b = effect.type === "fightGiver" ? g.cards[effect.donneur] : legal[effect.b] ? card(effect.b) : undefined;
       if (!a || !b || a.zone !== "battlefield" || b.zone !== "battlefield" || !isCreature(g, a) || !isCreature(g, b)) break;
       const pa = Math.max(0, creatureStats(g, a).power);
       const pb = Math.max(0, creatureStats(g, b).power);
-      if (effect.type === "fight" && effect.may && askReplacementChoice(caster.id, `${sourceName} : faire se battre ${cardName(g, a)} et ${cardName(g, b)} ?`, [{ id: "yes", label: "Se battre" }, { id: "no", label: "Ne pas se battre" }], "yes") !== "yes") break;
+      if ((effect.type === "fight" || effect.type === "fightGiver") && effect.may && askReplacementChoice(caster.id, `${sourceName} : faire se battre ${cardName(g, a)} et ${cardName(g, b)} ?`, [{ id: "yes", label: "Se battre" }, { id: "no", label: "Ne pas se battre" }], "yes") !== "yes") break;
       log(g, null, `${cardName(g, a)} et ${cardName(g, b)} se battent.`);
       (state.battus ??= []).push(a.instanceId, b.instanceId);
       for (const k of [a, b]) emit(g, { type: "action", action: "bat", playerId: k.controllerId, cardId: k.instanceId });

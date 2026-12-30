@@ -4,7 +4,7 @@ import { RE_CHANGELIN } from "./motifs-phrases.js";
 import { editCardOf, liveCard } from "./etat-copie.js";
 import { counterLabel } from "./counters.js";
 import { nextRandom } from "./rng.js";
-import { isActivePlayer } from "./modes.js";
+import { isActivePlayer, comptesDeJoueurs } from "./modes.js";
 import { formatMana, parseManaCost } from "./mana.js";
 import { thresholdValue, isLegalTarget, targetSetError, specAt, cibleDuMot, rangCible, rangerCibles, rangsValides, matchesPermanent, type AdditionalCost, spellEffectsOf, flattenModes, kickerEffects, type KickState, modesAtCast, modesCost, modesDuLanceur, modesSelonCout, modesTargeted, auraTarget, permanentLabel, printedAdditionalCost, printedOptionalCost } from "./effects.js";
 import { parsePermanentFilter } from "./effects-filters.js";
@@ -528,7 +528,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       }
     }
     const emergeReduction = castAlt === "emerge" && sacrificed && !sacrificed.faceDown ? (g.cardData[sacrificed.cardId]?.manaValue ?? 0) : 0;
-    let reduction = reductions.generic + selfReduction + emergeReduction + offeringGeneric;
+    let reduction = reductions.generic + selfReduction + emergeReduction + offeringGeneric + (permission?.undaunted ? comptesDeJoueurs(g, actor.id).adversaires : 0);
     // Morophon : retire du coût le mana coloré indiqué (une fois chaque symbole).
     // Spree : le coût supplémentaire de chaque mode choisi.
     let paidCost = costText + selfFlashExtra + modesCost(parsedEffects, earlyModes) + spliceCosts.join("") + striveExtraCost(g, card, faceIndex, chosen.length);
@@ -1156,6 +1156,8 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     if (casualtyVictim) cast.casualtyPaid = true;
     if (conspired.length > 0) cast.conspirePaid = true;
     if (kicks > 0 && printedKicker?.replicate) cast.replicatePaid = kicks;
+    const copiees = extraPlan.reduce((n, p) => n + (p.cost.kind === "sacrificeMany" && p.cost.copies ? p.cards.length : 0), 0);
+    if (copiees > 0) cast.replicatePaid = copiees;
   }
 };
 

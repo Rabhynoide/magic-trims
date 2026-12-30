@@ -148,6 +148,10 @@ export type EffectPart8 =
   | { type: "copyTarget"; target: number; /** Echoing Assault : « tapped and attacking that player » (le joueur de l'événement, sans choix). */ contreLui?: true; /** Hazel, Krothuss : « If that token is a Squirrel, instead create two … » : un autre nombre si le modèle a l'un de ces sous-types. */ siSousType?: { sousTypes: string[]; nombre: number }; /** « That token gains haste until end of turn ». */ gainsHaste?: boolean; /** Elminster's Simulacrum : « for each opponent, … a copy of up to one target … » : toutes les cibles à partir de `target`. */ each?: boolean; except?: CopyExcept; /** Rite of Replication kické : « five of those tokens » ; « create X tokens that are copies of target … » : X. */ count?: Amount; /** Satya : « create a tapped and attacking token that's a copy of … » (508.4 : sans être déclaré attaquant). */ attacking?: boolean; /** Romana II : « create a tapped token that's a copy of … ». */ tapped?: boolean }
   /** Council of Reeds : « create a token that's a copy of ~ » (copie de la source, même si elle a quitté le champ de bataille : dernières informations connues, 608.2h). */
   | { type: "copySelf"; haste?: boolean; except?: CopyExcept; /** Escouade (702.157a) : « for each time its squad cost was paid ». */ count?: Amount }
+  /** Grothama : « each player draws cards equal to the amount of damage dealt to Grothama this turn by sources they controlled ». */
+  | { type: "drawPerDamage" }
+  /** Grothama : « have it fight [celui qui donne la capacité] » : la source de la capacité et cet objet (701.14). */
+  | { type: "fightGiver"; donneur: string; may?: true }
   /** « It fights target creature » : chacune inflige à l'autre des blessures égales à sa force. */
   | { type: "fight"; a: number; b: number; /** T'Pring : « you may have the chosen creatures fight each other » (choix à la résolution). */ may?: true }
   /** Ezuri's Predation : « Each of those tokens fights a different one of those creatures » : chaque jeton créé par l'effet précédent affronte une créature différente du groupe `filter` (choisie par le lanceur à la résolution). */
