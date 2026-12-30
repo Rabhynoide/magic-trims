@@ -1089,6 +1089,8 @@ export function mapTargets<T>(value: T, f: (i: number) => number): T {
     // Un numéro négatif désigne la source, pas une cible (`moveAllCounters.from`).
     if (TARGET_KEYS.includes(k) && typeof v === "number") copy[k] = v < 0 ? v : f(v);
     else if ((k === "targets" || k === "controllersOf") && Array.isArray(v) && v.every((i) => typeof i === "number")) copy[k] = v.map(f);
+    // « … if it has the same name as that card » : la suite emploie les mêmes cibles.
+    else if (k === "effets" && copy.type === "siCible") copy[k] = (v as unknown[]).map((e) => mapTargets(e, f));
     else if (v && typeof v === "object" && !Array.isArray(v) && k !== "filter" && k !== "token") copy[k] = mapTargets(v, f);
   }
   return copy as T;

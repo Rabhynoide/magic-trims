@@ -586,7 +586,8 @@
           "tapped": false
          },
          {
-          "type": "equiperLesJetons"
+          "type": "attacherUnEquipement",
+          "a": "cree"
          }
         ],
         "unknown": []

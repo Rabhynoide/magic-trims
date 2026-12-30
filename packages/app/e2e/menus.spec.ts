@@ -1059,6 +1059,7 @@ test("fin de partie : le récapitulatif dit qui a éliminé qui, les blessures, 
 });
 
 test("salon : table « préconstruit aléatoire pour tous », tranche choisie avant le tirage", async () => {
+  test.setTimeout(120_000);
   const deck = fakeDeck("Perso");
   appli = await lancerAccueil({
     "magic-trims.decks": [{ id: "deck-perso", name: "Mon deck", text: "", deck, importedAt: 0 }],
@@ -1078,7 +1079,8 @@ test("salon : table « préconstruit aléatoire pour tous », tranche choisie av
   // Les decks d'avant ne comptent plus : il faut tirer.
   await expect(page.getByTestId("mon-deck-tire")).toContainText("tirés au sort");
   const possibles = page.getByTestId("decks-possibles");
-  await expect(possibles).toHaveAttribute("data-nombre", /^[1-9]\d*$/, { timeout: 20_000 });
+  // L'analyse de tous les préconstruits prend de 13 à 20 s sur les machines de la CI : 20 s ne laissait aucune marge.
+  await expect(possibles).toHaveAttribute("data-nombre", /^[1-9]\d*$/, { timeout: 60_000 });
   await expect(page.getByRole("button", { name: "Lancer la partie" })).toBeDisabled();
   // Hors ligne, pas de Scryfall : chaque préconstruit possible a déjà sa copie dans « Mes decks » (petit deck de la tranche 2).
   const ids = ((await possibles.getAttribute("data-candidats")) ?? "").split("\n").filter(Boolean);

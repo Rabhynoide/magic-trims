@@ -943,7 +943,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
   // Effets stockés par les sorts et capacités résolus (611.2) : couche 6.
   for (const e of storedEffectsOn(g, self)) {
     if (e.mod.kind === "keywords") out.push({ id: e.id, layer: 6, timestamp: e.timestamp, affects: () => target, donne: e.mod.keywords, apply: addKeywords(e.mod.keywords) });
-    else if (e.mod.kind === "loseKeywords") out.push({ id: e.id, layer: 6, timestamp: e.timestamp, affects: () => target, apply: loseKeywords(e.mod.keywords) });
+    else if (e.mod.kind === "loseKeywords") out.push({ id: e.id, layer: 6, timestamp: e.timestamp, affects: () => target, apply: ((perdus: string[], interdits?: true) => (o: CardState) => loseKeywords(perdus)({ ...o, ...(interdits ? { forbid: [...(o.forbid ?? []), ...lower(perdus)] } : {}) }))(e.mod.keywords, e.mod.interdits) });
     else if (e.mod.kind === "addSubtypes") {
       const add = e.mod.subtypes;
       const replace = !!e.mod.replaceCreatureTypes;

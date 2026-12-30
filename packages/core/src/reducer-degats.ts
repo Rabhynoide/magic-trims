@@ -18,6 +18,7 @@ import { applyArriveeEffect } from "./spell-exec/arrivee.js";
 import { applyBlessuresDeCombatEffect } from "./spell-exec/blessures-de-combat.js";
 import { applyDeCetteFaconEffect, suiteDeRegeneration } from "./spell-exec/de-cette-facon.js";
 import { applyActiveesEffect } from "./spell-exec/activees.js";
+import { applyActiveesSuiteEffect } from "./spell-exec/activees-suite.js";
 import { applyMortsEffect } from "./spell-exec/morts.js";
 import { applySortsSuiteEffect } from "./spell-exec/sorts-suite.js";
 import { applyBlocsImperatifsEffect } from "./spell-exec/blocs-imperatifs.js";
@@ -708,7 +709,7 @@ export function createRoleTokens(g: GameState, owner: PlayerState, role: string,
 
 
 /** Les familles d'effets, essayées dans l'ordre ; chacune ignore les effets qui ne sont pas les siens. */
-export const EFFECT_FAMILIES: ((c: EffectContext, effect: Effect) => boolean)[] = [applyBlocsImperatifsEffect, applyBlocsImperatifsSuiteEffect, applyBlocsImperatifsFinEffect, applyLancementEffect, applyEphemeresEffect, applySortsSuiteEffect, applyArriveeEffect, applyEffetsIsoles, applyEquipementEffect, applyCiblesFacultativesEffect, applyNomsEffect, applyDesEtPiecesEffect, applyChapitresEffect, applyTypesCreatureEffect, applyDevientCopieEffect, applyRetraitMarqueursEffect, applyEnPlusEffect, applySuitesDObjetEffect, applyVotesDesSallesEffect, applyChoixTableEffect, applyDessusEffect, applyFouilleEffect, applyRetraitEffect, applyBibliothequeEffect, applyLancerJouerEffect, applyCopiesEffect, applyJetonsCopiesEffect, applyJetonsMarqueursEffect, applyManaEffect, applyBlessuresVieEffect, applyModificationsEffect, applyTourCombatEffect, applyRemplacementsEffect, applyPeutPayerEffect, applyDefausseEffect, applyEntretienEffect, applyCouleursEffect, applyAttaqueEffect, applyActiveesEffect, applyMortsEffect, applyRaresEffect, applyBlessuresDeCombatEffect, applyDeCetteFaconEffect];
+export const EFFECT_FAMILIES: ((c: EffectContext, effect: Effect) => boolean)[] = [applyBlocsImperatifsEffect, applyBlocsImperatifsSuiteEffect, applyBlocsImperatifsFinEffect, applyLancementEffect, applyEphemeresEffect, applySortsSuiteEffect, applyArriveeEffect, applyEffetsIsoles, applyEquipementEffect, applyCiblesFacultativesEffect, applyNomsEffect, applyDesEtPiecesEffect, applyChapitresEffect, applyTypesCreatureEffect, applyDevientCopieEffect, applyRetraitMarqueursEffect, applyEnPlusEffect, applySuitesDObjetEffect, applyVotesDesSallesEffect, applyChoixTableEffect, applyDessusEffect, applyFouilleEffect, applyRetraitEffect, applyBibliothequeEffect, applyLancerJouerEffect, applyCopiesEffect, applyJetonsCopiesEffect, applyJetonsMarqueursEffect, applyManaEffect, applyBlessuresVieEffect, applyModificationsEffect, applyTourCombatEffect, applyRemplacementsEffect, applyPeutPayerEffect, applyDefausseEffect, applyEntretienEffect, applyCouleursEffect, applyAttaqueEffect, applyActiveesEffect, applyActiveesSuiteEffect, applyMortsEffect, applyRaresEffect, applyBlessuresDeCombatEffect, applyDeCetteFaconEffect];
 
 
 /** Undead Alchemist (614.1a) : le joueur meule `n` cartes à la place des blessures (701.17a), au moment de l'événement remplacé. */
