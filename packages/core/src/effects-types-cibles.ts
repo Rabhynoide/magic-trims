@@ -24,6 +24,8 @@ export interface TargetSpec {
   spell?: SpellFilter;
   /** Un joueur peut être choisi. */
   player?: boolean;
+  /** Splinter : « you and another target player » : un autre joueur que le lanceur. */
+  autreQueToi?: true;
   /** Seulement un adversaire du lanceur. */
   opponent?: boolean;
   /** Un choix (sacrifice…) et non une cible : le linceul et la défense talismanique ne comptent pas. */

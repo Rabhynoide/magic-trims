@@ -37,8 +37,10 @@ describe("Blessures réparties : lecture", () => {
     const r = parseSpellEffects(CARDS["Fire Covenant"]!.oracleText, "Fire Covenant");
     expect(r.targets).toMatchObject([{ anyNumber: true, repeatable: true }]);
   });
-  it("une répartition qui ne correspond pas au nombre de cibles reste non lue", () => {
-    expect(parseSpellEffects("~ deals 4 damage divided as you choose among one or two targets.", "X").unknown).toHaveLength(1);
+  it("moins de cibles permises que de blessures : au plus deux cibles différentes", () => {
+    const lu = parseSpellEffects("~ deals 4 damage divided as you choose among one or two targets.", "X");
+    expect(lu.unknown).toHaveLength(0);
+    expect(lu.targets[0]).toMatchObject({ max: 4, repeatable: true, maxDistinct: 2 });
   });
   it("Arc Lightning est « full »", () => {
     expect(cardSupport({ name: "Arc Lightning", ...CARDS["Arc Lightning"]! }).level).toBe("full");

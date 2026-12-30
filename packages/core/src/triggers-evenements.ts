@@ -157,6 +157,11 @@ export function lireEvenement(t: string, lire: (t: string) => TriggerCondition |
     const etat = parseStaticCondition(t);
     if (etat?.kind === "count" || (etat?.kind === "not" && etat.cond.kind === "count")) return { on: "stateHolds", condition: etat };
   }
+  // Lurking Jackals, Opal Avenger, Veiled Crocodile, Hidden Predators, Phyrexian Devourer : l'état d'un joueur, ou la force de la source.
+  if (/^(?:you have|an opponent has) \d+ or less life$|^a player has no cards in hand$|^an opponent controls an? .+ with power \d+ or greater$|^~'s power is \d+ or greater$/i.test(t)) {
+    const etat = parseStaticCondition(t);
+    if (etat) return { on: "stateHolds", condition: etat };
+  }
   // Erayo, Soratami Ascendant : « Whenever the fourth spell of a turn is cast » (tous joueurs confondus).
   // Nullstone Gargoyle : « the first noncreature spell of a turn is cast ».
   if ((m = /^the first (noncreature|creature|artifact|instant|sorcery) spell of a turn is cast$/i.exec(t))) {
@@ -359,6 +364,11 @@ function lireActivation(t: string): TriggerCondition | null {
     if (/^ability of a source with the chosen name$/i.test(quoi)) return evt({ ev: "active", par, nomChoisi: true });
     if (/^ability that isn't a mana ability$/i.test(quoi)) return evt({ ev: "active", par });
     if (/^ability that targets a creature or player$/i.test(quoi)) return evt({ ev: "active", par, cible: { creature: true, joueur: true } });
+    // Elrond, Ceaseless Searblades.
+    if ((n = /^ability of an? (creature|[A-Z][a-z]+)$/.exec(quoi))) {
+      const source = parsePermanentFilter(n[1]!);
+      return source ? evt({ ev: "active", par, source }) : null;
+    }
     if ((n = /^ability of an? (.+?)(?: on the battlefield| that isn't a mana ability)$/i.exec(quoi))) {
       const source = parsePermanentFilter(n[1]!);
       return source && !needsBattlefield(source) && !source.controller ? evt({ ev: "active", par, source }) : null;
@@ -368,10 +378,15 @@ function lireActivation(t: string): TriggerCondition | null {
 }
 
 function lireAttache(t: string): TriggerCondition | null {
-  const m = /^(an? .+?) becomes attached to (~|an? .+)$/i.exec(t);
+  const m = /^(~|an? .+?) becomes attached to (~|an? .+)$/i.exec(t);
   if (!m) return null;
   const aura = /^an? Aura( you control)?$/i.exec(m[1]!);
   const hote = objet(m[2]!);
+  // Enormous Energy Blade : la source, posée sur une créature.
+  if (m[1] === "~") {
+    const soi = objet("~");
+    return soi && hote && !hote.pluriel && m[2] !== "~" ? evt({ ev: "attache", aura: soi, hote }) : null;
+  }
   if (!aura || !hote || hote.pluriel) return null;
   return evt({ ev: "attache", aura: { filter: { types: [], notTypes: [], subtype: "Aura", ...(aura[1] ? { controller: "you" } : {}) } }, hote });
 }

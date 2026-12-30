@@ -4,7 +4,7 @@ import type { Effect, PermanentFilter } from "./effects-types.js";
 /** Capacités activées et de loyauté : lecture `lecteurs/activees.ts`, exécution `spell-exec/activees.ts`. */
 export type EffectPart25 =
   /** Asmodeus, Bag of Holding, Cold Storage, Endless Sands, Synod Sanctum : « return all cards / each creature card exiled with ~ … » ; `tien` : sous le contrôle de celui qui l'exécute. */
-  | { type: "exileesReviennent"; vers: "hand" | "battlefield"; tien?: true; filtre?: PermanentFilter; /** « … and you lose that much life ». */ perte?: true }
+  | { type: "exileesReviennent"; vers: "hand" | "battlefield"; tien?: true; /** The Spot : seulement si la carte de l'événement vient d'aller dans une bibliothèque. */ siRangee?: true; /** Realm Razer : « … tapped ». */ engagees?: true; filtre?: PermanentFilter; /** « … and you lose that much life ». */ perte?: true }
   /** Balan : « attach all Equipment you control to ~ » (301.5). */
   | { type: "attacherMesEquipements" }
   /** Evra, Tree of Redemption, Tree of Perdition : « exchange your life total with ~'s toughness » (701.12, 119.7) : le total de points de vie du joueur et la force ou l'endurance de la source. */

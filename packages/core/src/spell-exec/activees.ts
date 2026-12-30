@@ -22,11 +22,12 @@ export function applyActiveesEffect(c: EffectContext, effect: Effect): boolean {
   const ligneDeTypes = (k: CardInstance): string => g.cardData[k.cardId]?.faces?.[0]?.typeLine ?? g.cardData[k.cardId]?.typeLine ?? "";
   switch (effect.type) {
     case "exileesReviennent": {
+      if (effect.siRangee && !(ability?.eventCardId && g.cards[ability.eventCardId]?.zone === "library")) return true;
       const cartes = Object.values(g.cards).filter((k) => k.zone === "exile" && k.exiledWith === sourceId && !k.isToken && (!effect.filtre || matchesCardInHand(g, k, effect.filtre, caster.id)));
       for (const k of cartes) {
         // Une carte qui n'est pas un permanent reste en exil (307.4).
         if (effect.vers === "battlefield" && /\b(?:Instant|Sorcery)\b/.test(ligneDeTypes(k))) continue;
-        const retour = moveCardTo(g, k.instanceId, effect.vers, "top", effect.vers === "battlefield" ? { controllerId: effect.tien ? caster.id : k.ownerId } : undefined);
+        const retour = moveCardTo(g, k.instanceId, effect.vers, "top", effect.vers === "battlefield" ? { controllerId: effect.tien ? caster.id : k.ownerId, ...(effect.engagees ? { tapped: true } : {}) } : undefined);
         log(g, null, `${cardName(g, retour)} revient ${effect.vers === "hand" ? "dans la main de son propriétaire" : `sur le champ de bataille sous le contrôle de ${effect.tien ? caster.name : "son propriétaire"}`}.`);
       }
       if (effect.perte && cartes.length > 0) {

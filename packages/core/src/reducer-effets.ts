@@ -211,6 +211,7 @@ function effetALieu(c: EffectContext, effects: Effect[], at: number): boolean {
     const est = (!nbCouleurs || siennes().length >= nbCouleurs) && (!sousType || new RegExp(`\\b${sousType}\\b`).test(ligne)) && (!couleurs || siennes().some((k) => couleurs.includes(k)));
     if (est === !!not) return false;
   }
+  if (effect.ifEtait && !!source.ability?.eventEtait?.[JSON.stringify(effect.ifEtait.filtre)] === !!effect.ifEtait.non) return false;
   if (effect.ifDesignation) {
     const d = effect.ifDesignation;
     const has = hasDesignation(g, caster, d.which);
@@ -221,6 +222,7 @@ function effetALieu(c: EffectContext, effects: Effect[], at: number): boolean {
   if (effect.saufDetacheDe && c.ability?.detacheDe?.includes(effect.saufDetacheDe)) return false;
   const cibleEst = (is: NonNullable<Effect["ifTargetIs"]>): boolean => {
     if (is.blesse && c.state.dealt <= 0) return false;
+    if (is.toi) return !!c.legal[is.target] && c.targets[is.target]?.kind === "player" && (c.targets[is.target] as { id: string }).id === caster.id;
     if (is.joueur) return !!c.legal[is.target] && c.targets[is.target]?.kind === "player";
     if (is.sansManaDepense) {
       const t = c.targets[is.target];

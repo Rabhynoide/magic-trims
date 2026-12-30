@@ -13,6 +13,7 @@ import { creatureStats } from "./combat.js";
 import { reecrireLigneAttaque } from "./lecteurs/attaque.js";
 import { reecrireLigneCombat } from "./lecteurs/blessures-de-combat.js";
 import { reecrireLigneLancement } from "./lecteurs/lancement.js";
+import { reecrireLigneMort } from "./lecteurs/morts.js";
 import { conditionSurObjet, reecrireLigneArrivee } from "./lecteurs/arrivee.js";
 import { reecrireLigneEntretien } from "./lecteurs/entretien.js";
 import { parseStaticCondition, staticConditionHolds, type StaticCondition } from "./statics.js";
@@ -31,9 +32,22 @@ export type SiDeclencheur = (
   | { de: "joueur" | "defenseur" | "equipe"; cond: StaticCondition }
   /** L'objet de l'événement (sa dernière information connue s'il est parti, 603.10a) : « if it was a Human », « if its power was 3 or greater ». */
   | { de: "objet"; filtre: PermanentFilter; non?: true; /** Sigil Captain : un état qui peut changer, revérifié à la résolution (603.4) tant que l'objet est là. */ revoir?: true }
+  /** Mongrel Pack : « when ~ dies during combat » (506.1) : pendant la phase de combat. */
+  | { de: "combat" }
+  /** Zuberas : « if 4 or more damage was dealt to it this turn » ; Wave of Rats : « if it dealt combat damage to a player this turn » (l'objet de l'événement, avant de partir). */
+  | { de: "blessuresRecues"; min: number }
+  | { de: "aBlesseUnJoueur" }
+  /** Urza's Miter : « if it wasn't sacrificed » ; Taeko : « leaves the battlefield, if it didn't die » (700.4). */
+  | { de: "pasSacrifie" | "pasMort" }
+  /** Dawn Evangel : « if an Aura you controlled was attached to it ». */
+  | { de: "monAuraAttachee" }
+  /** Gandalf, Galadriel, Faramir : « Whenever the Ring tempts you, if you chose a creature other than ~ as your Ring-bearer » (701.54). */
+  | { de: "autrePorteur" }
+  /** Verity Circle, Rhoda : « becomes tapped, if it isn't being declared as an attacker » (508.1f). */
+  | { de: "pasEnAttaquant" }
   /** « if it was equipped », « if it had no time counters on it » (la créature qui part). */
   | { de: "attache"; type: "Aura" | "Equipment" }
-  | { de: "sansMarqueur"; marqueur?: string }
+  | { de: "sansMarqueur"; marqueur?: string; /** Donatello : « if it had counters on it ». */ non?: true }
   /** Éminence (207.2c, 113.6b) : « if ~ is in the command zone or on the battlefield » ; la capacité fonctionne aussi depuis la zone de commandement. */
   | { de: "zone"; zones: ("command" | "battlefield")[] }
   /** Suppressor Skyguard : « if that player has another opponent who isn't being attacked » (508.1b : un planeswalker ou une bataille attaqués ne comptent pas). */
@@ -72,7 +86,7 @@ const NOMBRES: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, fiv
 export function relireDeclencheur(tilde: string, lire: Lire): TriggeredAbility[] | null {
   const m = /^(When|Whenever|At) (.+)$/s.exec(tilde);
   if (!m) return null;
-  const reecrite = reecrireLigneArrivee(reecrireLigneLancement(reecrireLigneCombat(reecrireLigneAttaque(reecrireLigneEntretien(tilde)))));
+  const reecrite = reecrireLigneMort(reecrireLigneArrivee(reecrireLigneLancement(reecrireLigneCombat(reecrireLigneAttaque(reecrireLigneEntretien(tilde))))));
   if (reecrite !== tilde) return lireLigne(reecrite, lire);
   const mot = m[1]!;
   const suite = m[2]!;
@@ -82,7 +96,7 @@ export function relireDeclencheur(tilde: string, lire: Lire): TriggeredAbility[]
   // Mary Read and Anne Bonny : « Whenever you discard an Island, Pirate, or Vehicle card » : une énumération, dont la virgule ne finit pas l'événement.
   const liste = /^((?:you|an opponent|a player) discards? an? )([A-Z][a-z]+), ([A-Z][a-z]+), or ([A-Z][a-z]+ card, .+)$/s.exec(suite);
   if (liste) return lireLigne(`${mot} ${liste[1]!}${liste[2]!} or ${liste[3]!} or ${liste[4]!}`, lire);
-  return relireSi(mot, suite, lire) ?? relireTantQue(mot, suite, lire) ?? relireDeuxEvenements(mot, suite, lire);
+  return relireSi(mot, suite, lire) ?? relireTantQue(mot, suite, lire) ?? relireDeuxEvenements(mot, suite, lire) ?? relireListeEvenements(mot, suite, lire);
 }
 
 /** Les déclencheurs d'une ligne, si elle ne contient que cela et que tout est lu. */
@@ -232,6 +246,15 @@ function relireDeuxEvenements(mot: string, suite: string, lire: Lire): Triggered
   return null;
 }
 
+/** Syr Konrad : « Whenever another creature dies, or a creature card …, or a creature card …, ~ deals 1 damage … » : chaque événement est lu seul, pour une même capacité. */
+function relireListeEvenements(mot: string, suite: string, lire: Lire): TriggeredAbility[] | null {
+  const m = /^([^,."]+), or ([^,."]+), or ([^,."]+), (.+)$/s.exec(suite);
+  if (!m) return null;
+  const lus = [m[1]!, m[2]!, m[3]!].map((e) => lireLigne(`${mot} ${e}, ${m[4]!}`, lire));
+  if (lus.some((x) => x?.length !== 1 || x[0]!.oncePerTurn || x[0]!.onceIfDone || x[0]!.fromGraveyard || x[0]!.exiledOnly)) return null;
+  return lus.flatMap((x) => x!).map((t) => ({ ...t, variante: true as const }));
+}
+
 /** Une capacité, deux événements : `variante` marque les deux lectures (603.2c : un événement qui correspond aux deux ne la déclenche qu'une fois). */
 function lireDeux(a: string, b: string, lire: Lire): TriggeredAbility[] | null {
   const x = lireLigne(a, lire);
@@ -333,6 +356,13 @@ export function lireSi(texte: string, evenement: string, c: TriggerCondition): S
     return cond ? [{ de: "etat", cond }] : null;
   }
   if (PARTI.has(c.on)) {
+    if (/^it's combat$/i.test(t)) return [{ de: "combat" }];
+    if ((m = /^(\d+) or more damage was dealt to it this turn$/i.exec(t))) return [{ de: "blessuresRecues", min: parseInt(m[1]!, 10) }];
+    if (/^it dealt combat damage to a player this turn$/i.test(t)) return [{ de: "aBlesseUnJoueur" }];
+    if (/^it wasn't sacrificed$/i.test(t)) return [{ de: "pasSacrifie" }];
+    if (c.on === "leaves" && /^it didn't die$/i.test(t)) return [{ de: "pasMort" }];
+    if (c.on === "dies" && /^an Aura you controlled was attached to it$/i.test(t)) return [{ de: "monAuraAttachee" }];
+    if (/^it had (?:one or more )?counters on it$/i.test(t)) return [{ de: "sansMarqueur", non: true }];
     if ((m = /^(?:it|that creature|that permanent)(?: (was|wasn't|is|isn't)|('s)( not)?) (an? )?(.+)$/i.exec(t))) {
       const negatif = /n't$/i.test(m[1] ?? "") || !!m[3];
       if (/^equipped$/i.test(m[5]!) && !negatif && c.on === "dies") return [{ de: "attache", type: "Equipment" }];
@@ -386,6 +416,8 @@ export function lireSi(texte: string, evenement: string, c: TriggerCondition): S
     if (/^life was paid to activate it$/i.test(t)) return [{ de: "activee", vie: true }];
     if (/^one or more permanents were sacrificed to activate it$/i.test(t)) return [{ de: "activee", sacrifie: true }];
   }
+  if (c.on === "ringTempted" && /^you chose a creature other than (?:~|[A-Z][\w-]+) as your Ring-bearer$/i.test(t)) return [{ de: "autrePorteur" }];
+  if (c.on === "tapped" && /^it isn't being declared as an attacker$/i.test(t)) return [{ de: "pasEnAttaquant" }];
   // --- L'état de la partie ---
   // Damia, Kozilek : « if you have fewer than seven cards in hand ».
   if ((m = /^you have fewer than (\w+) cards in hand$/i.exec(t))) {
@@ -495,8 +527,29 @@ function unSiTient(g: GameState, s: SiDeclencheur, ctx: ContexteSi): boolean {
       if (!ctx.event) return true;
       if (ctx.event.type !== "dies" && ctx.event.type !== "leaves") return false;
       const n = ctx.event.counters ?? {};
-      return s.marqueur ? (n[s.marqueur] ?? 0) <= 0 : !Object.values(n).some((x) => x > 0);
+      return (s.marqueur ? (n[s.marqueur] ?? 0) <= 0 : !Object.values(n).some((x) => x > 0)) !== !!s.non;
     }
+    case "combat":
+      return !ctx.event || ["beginCombat", "declareAttackers", "declareBlockers", "combatDamage", "endCombat"].includes(g.turn.step);
+    case "blessuresRecues":
+    case "aBlesseUnJoueur": {
+      if (!ctx.event) return true;
+      // Le journal du tour distingue les objets successifs d'une même carte (400.7) : avant de partir, elle avait un déplacement de moins.
+      const objetAvant = (objet?.lastKnown?.moves ?? (objet?.moves ?? 1) - 1);
+      const faits = g.journalTour?.turn === g.turn.number ? g.journalTour.faits.filter((f) => f.k === "blesse") : [];
+      if (s.de === "aBlesseUnJoueur") return faits.some((f) => f.id === ctx.eventCardId && f.objet === objetAvant && f.genre === "combat" && !f.face);
+      return faits.filter((f) => f.face?.id === ctx.eventCardId && f.face?.objet === objetAvant).reduce((n, f) => n + (f.montant ?? 0), 0) >= s.min;
+    }
+    case "pasSacrifie":
+      return !ctx.event || ((ctx.event.type === "dies" || ctx.event.type === "leaves") && !ctx.event.sacrifie);
+    case "pasMort":
+      return !ctx.event || (ctx.event.type === "leaves" && !(ctx.event.to === "graveyard" && !!ctx.event.creature));
+    case "monAuraAttachee":
+      return !ctx.event || (ctx.event.type === "dies" && !!ctx.event.auraControllers?.includes(ctx.controllerId));
+    case "autrePorteur":
+      return !ctx.event || (ctx.event.type === "ringTempted" && !!ctx.event.bearer && ctx.event.bearer !== ctx.sourceId);
+    case "pasEnAttaquant":
+      return !ctx.event || (ctx.event.type === "tapped" && !ctx.event.enAttaquant);
     case "typeDeLExilee": {
       const types = (k: CardInstance | undefined): string[] => {
         const d = k && g.cardData[k.cardId];

@@ -113,6 +113,7 @@ export function parseConditionEnPlus(texte: string, lire: Lire): StaticCondition
   if ((m = /^there are (\w+) or more card types among cards exiled with ~$/i.exec(t)) && n(m[1]!) !== undefined) return { kind: "typesExiles", min: n(m[1]!)! };
 
   // --- La source ---
+  if ((m = /^~'s power is exactly (\d+)$/i.exec(t))) return { kind: "selfPower", min: parseInt(m[1]!, 10), max: parseInt(m[1]!, 10) };
   if ((m = /^~'s power is (even|odd)$/i.exec(t))) return { kind: "forceParite", paire: /^even$/i.test(m[1]!) };
   if ((m = /^(?:~|it) has mana value (\d+) or (less|greater)$/i.exec(t)))
     return { kind: "soiValeurDeMana", ...(/less/i.test(m[2]!) ? { max: parseInt(m[1]!, 10) } : { min: parseInt(m[1]!, 10) }) };

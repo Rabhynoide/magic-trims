@@ -190,7 +190,7 @@ export type EffectPart9 =
    * Swift Warkite, Hellkite Courser, Emperor of Bones, Command Beacon : une carte de ces zones, choisie sans cibler à la résolution (608.2d), va sur le champ de bataille
    * ou en main. `commandant` : un commandant dont on est le propriétaire (903.3) ; `toutes` : toutes les cartes qui conviennent, sans choix.
    */
-  | { type: "deplacerCarte"; zones: ("hand" | "graveyard" | "command" | "exiledWith")[]; filter?: PermanentFilter; commandant?: true; to: "battlefield" | "hand"; facultatif?: true; toutes?: true; finalite?: true }
+  | { type: "deplacerCarte"; /** Dread Tiller : « … tapped ». */ engagee?: true; zones: ("hand" | "graveyard" | "command" | "exiledWith")[]; filter?: PermanentFilter; commandant?: true; to: "battlefield" | "hand"; facultatif?: true; toutes?: true; finalite?: true }
   /** Skirk Alarmist : « Turn target face-down creature you control face up » (701.40g). */
   | { type: "retournerCible"; target: number }
   /** Vexing Shusher : « Target spell can't be countered ». */

@@ -58,7 +58,7 @@ export function applySuitesDObjetEffect(c: EffectContext, effect: Effect): boole
   }
   for (const id of choisies) {
     const nom = cardName(g, g.cards[id]!);
-    const la = moveCardTo(g, id, effect.to, "top", effect.to === "battlefield" ? { controllerId: caster.id } : {});
+    const la = moveCardTo(g, id, effect.to, "top", effect.to === "battlefield" ? { controllerId: caster.id, ...(effect.engagee ? { tapped: true } : {}) } : {});
     if (effect.finalite && la.zone === "battlefield") setCounter(g, la, FINALITY, (la.counters[FINALITY] ?? 0) + 1);
     log(g, null, effect.to === "hand" ? `${caster.name} met ${nom} dans sa main.` : `${caster.name} met ${nom} sur le champ de bataille${effect.finalite ? " avec un marqueur de finalité" : ""}.`);
   }
