@@ -692,7 +692,7 @@ describe("Combat", () => {
     for (const x of [a, b]) g.cards[x]!.tapped = false;
     g = etape(g, "beginCombat", { cible: () => surCarte(c), cartes: (o) => [a, b].filter((x) => o.includes(x)), choix: (_q, o) => o.find((x) => x.id === a)?.id ?? o.find((x) => x.id === b)?.id });
     expect([stats(g, c), aMot(g, c, "Trample")]).toEqual(["4/4", true]);
-    expect(JSON.stringify([g.cards[c], g.goads ?? null])).toMatch(/goad/i);
+    expect(g.cards[c]!.goadedBy).toEqual(["p1"]);
     expect(g.players.p1!.zones.battlefield.filter((x) => g.cards[x]!.tapped)).toHaveLength(2);
   });
 });
