@@ -41,6 +41,8 @@ function namesToTilde(oracleText: string, cardName: string): string {
     text = text.replace(new RegExp(`named (?:[A-Z][\\w'-]* (?:(?:of|the|and) )*)+${esc}`, "g"), (whole) => `\u0000${kept.push(whole) - 1}\u0000`);
     // Tuktuk the Explorer : « create Tuktuk the Returned, a legendary … token » : un autre nom qui commence pareil.
     text = text.replace(new RegExp(`(?<=\\bcreate )${esc} the [A-Z][\\w'-]*(?=, )`, "gi"), (whole) => `\u0000${kept.push(whole) - 1}\u0000`);
+    // Galactus, Devourer of Worlds : « a creature named Silver Surfer, Galactus's Herald » : le nom de la carte dans la fin d'un autre nom.
+    text = text.replace(new RegExp(`named [A-Z][\\w'-]*(?: [A-Z][\\w'-]*)*, ${esc}'s [A-Z][\\w'-]*`, "g"), (whole) => `\u0000${kept.push(whole) - 1}\u0000`);
     // Koma, Cosmos Serpent : « token named Koma's Coil » : le nom de la carte au début d'un nom plus long.
     text = text.replace(new RegExp(`(?:named|name is) ${esc}(?:'s)?(?: [A-Z][\\w'-]*)+`, "g"), (whole) => `\u0000${kept.push(whole) - 1}\u0000`);
   }
@@ -221,6 +223,8 @@ export const CANT_ATTACK_PLAYER = "cant attack player ";
 /** Fealty to the Realm : « Enchanted creature … can't attack you » (le joueur seul, pas ses planeswalkers) : remplacé par `CANT_ATTACK_ONLY_PLAYER + joueur` par les couches. */
 export const CANT_ATTACK_SOURCE_CONTROLLER_ONLY = "cant attack source controller only";
 export const CANT_ATTACK_ONLY_PLAYER = "cant attack only player ";
+/** Assault Suit : « Equipped creature … can't be sacrificed » (701.17a) : ni comme coût, ni par un effet. */
+export const CANT_BE_SACRIFICED = "cant be sacrificed";
 /** « Enchanted creature … its activated abilities can't be activated » (Gelid Shackles) : aucune capacité activée, de mana comprises. */
 export const CANT_ACTIVATE = "can't activate abilities";
 /** « … unless they're mana abilities » (Faith's Fetters, Lawmage's Binding) : les capacités de mana restent possibles. */

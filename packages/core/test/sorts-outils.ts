@@ -10,8 +10,10 @@ import lot2 from "./lots/ephemeres-rituels-2.json" with { type: "json" };
 import lot3 from "./lots/ephemeres-rituels-3.json" with { type: "json" };
 import lot4 from "./lots/ephemeres-rituels-4.json" with { type: "json" };
 import lot5 from "./lots/ephemeres-rituels-5.json" with { type: "json" };
+import decks1 from "./lots/decks-restantes-1.json" with { type: "json" };
+import decks2 from "./lots/decks-restantes-2.json" with { type: "json" };
 
-const LOTS = [lot1, lot2, lot3, lot4, lot5];
+const LOTS = [lot1, lot2, lot3, lot4, lot5, decks1, decks2];
 export const vraie = (nom: string): CardData => {
   const c = (LOTS as unknown as { cartes: { carte: CardData }[] }[]).flatMap((l) => l.cartes).find((x) => x.carte.name.split(" // ")[0] === nom);
   if (!c) throw new Error(`Carte absente : ${nom}`);

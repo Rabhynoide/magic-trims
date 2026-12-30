@@ -64,7 +64,7 @@ export interface ActivationCost {
   /** Des cartes de son cimetière à exiler (Kethis : « Exile two legendary cards from your graveyard »), choisies à l'activation. */
   /** Void Attendant : « Put a card an opponent owns from exile into that player's graveyard » (la carte est choisie à l'activation, `exile` de l'action). */
   exileToGraveyard?: boolean;
-  exileFromGraveyard?: { count: number; filter: GraveyardFilter; /** Battlefield Scrounger : ces cartes vont au-dessous de la bibliothèque, pas en exil. */ sousBibliotheque?: true; /** Ludevic : « Exile X creature cards from your graveyard » (autant que le X payé). */ countX?: boolean; /** Corpseweft : « Exile one or more … » : au moins une carte (Painbringer : « any number of », zéro permis). */ min1?: boolean };
+  exileFromGraveyard?: { count: number; filter: GraveyardFilter; /** Night Soil : « from a single graveyard ». */ memeCimetiere?: true; /** Battlefield Scrounger : ces cartes vont au-dessous de la bibliothèque, pas en exil. */ sousBibliotheque?: true; /** Ludevic : « Exile X creature cards from your graveyard » (autant que le X payé). */ countX?: boolean; /** Corpseweft : « Exile one or more … » : au moins une carte (Painbringer : « any number of », zéro permis). */ min1?: boolean };
   /** Ludevic : « X can't be 0. » */
   xMin?: number;
   /** Elite Arcanist : « X is the mana value of the exiled card » (la carte liée à la source), Voodoo Doll : « X is the number of pin counters on ~ » : X n'est pas choisi, le texte le fixe (107.3). */
@@ -157,7 +157,7 @@ export interface ActivationCost {
   /** Station : engager une seule autre créature (sa force donne les marqueurs de charge). */
   station?: boolean;
   /** « This ability costs {1} less to activate for each legendary creature you control » (Otawara). */
-  reduction?: { amount: number; per?: PermanentFilter; /** Mariposa Military Base : « for each rad counter you have » (marqueurs du joueur). */ perPlayerCounter?: string; /** Exploding Barrel : « for each pressure counter on this artifact », Pteramander : « for each instant and sorcery card in your graveyard » (décompte de statique, la source pour référence). */ count?: CountSpec; /** Loreseeker's Stone : « This ability costs {1} more to activate for each card in your hand » : le coût augmente (601.2f). */ more?: boolean; /** Esquire of the King : « costs {2} less to activate if you control a legendary creature » : une seule fois, si la condition tient (lue du côté de la source). */ cond?: StaticCondition };
+  reduction?: { amount: number; /** Belt of Giant Strength : « where X is the power of the creature it targets » (601.2f : la cible est déjà choisie). */ forceDeLaCible?: true; per?: PermanentFilter; /** Mariposa Military Base : « for each rad counter you have » (marqueurs du joueur). */ perPlayerCounter?: string; /** Exploding Barrel : « for each pressure counter on this artifact », Pteramander : « for each instant and sorcery card in your graveyard » (décompte de statique, la source pour référence). */ count?: CountSpec; /** Loreseeker's Stone : « This ability costs {1} more to activate for each card in your hand » : le coût augmente (601.2f). */ more?: boolean; /** Esquire of the King : « costs {2} less to activate if you control a legendary creature » : une seule fois, si la condition tient (lue du côté de la source). */ cond?: StaticCondition };
   /** Arm-Mounted Anchor : « This ability costs {2} less to activate if you have one or fewer cards in hand. » */
   handReduction?: { amount: number; maxCards: number };
 }
@@ -377,6 +377,10 @@ function parseActivationCost(text: string): ActivationCost | null {
       const count = m[1] ? (words[m[1].toLowerCase()] ?? parseInt(m[1], 10)) : 1;
       const filter: GraveyardFilter = { types: m[3] ? m[3].trim().toLowerCase().split(" or ") : [], whose: "you", ...(m[2] ? { legendary: true } : {}) };
       cost.exileFromGraveyard = { count, filter };
+    }
+    // Night Soil : le cimetière de n'importe quel joueur, le même pour toutes.
+    else if ((m = /^exile (two|three|four) ((?:creature|artifact|enchantment|land|instant|sorcery) )?cards from a single graveyard$/i.exec(part))) {
+      cost.exileFromGraveyard = { count: NUMBER_WORDS[m[1]!.toLowerCase()]!, filter: { types: m[2] ? [m[2].trim().toLowerCase()] : [], whose: "any" }, memeCimetiere: true };
     }
     // « Exile an Elf card from your graveyard » (Scarred Vinebreeder), « exile two creature cards from your graveyard » (Skywarp Skaab) : tout filtre de carte de cimetière lu par `parseGraveyardTarget`.
     else if ((m = /^exile (a|an|one|two|three|four|five|six|seven|eight|\d+|another) (?:other )?(.+?) cards?( with mana value X)? from your graveyard$/i.exec(part)) && parseGraveyardTarget(`target ${m[2]!.replace(/^(?:a|an) /i, "")} card${m[3] ?? ""} from your graveyard`)) {
@@ -638,7 +642,7 @@ export function resolutionCostOf(text: string): ResolutionCost | null {
       out.tapOthers = c.tapOthers;
     }
     if (c.exileFromGraveyard) {
-      if (out.exileFromGraveyard) return null;
+      if (out.exileFromGraveyard || c.exileFromGraveyard.memeCimetiere) return null;
       out.exileFromGraveyard = { filter: c.exileFromGraveyard.filter, count: c.exileFromGraveyard.count, ...(c.exileFromGraveyard.sousBibliotheque ? { sousBibliotheque: true as const } : {}) };
     }
     if (c.discardCards) {
@@ -1170,6 +1174,8 @@ function craftMaterials(text: string): NonNullable<ActivationCost["craft"]> | nu
 
 function equipFilter(text: string): PermanentFilter | null {
   const t = text.trim();
+  // Commander's Plate, Unstable Molecule Suit.
+  if (/^commander$/i.test(t)) return { types: ["creature"], notTypes: [], controller: "you", commander: true };
   const words = t.replace(/,? or /g, ",").split(/,\s*/).map((w) => w.trim()).filter(Boolean);
   if (words.length > 0 && words.every((w) => /^[A-Z][a-z]+(?:-[a-z]+)?$/.test(w)) && !/^(Legendary|Creature|Artifact)$/.test(words[0]!)) {
     return words.length === 1
@@ -1202,6 +1208,7 @@ export function lireModifCoutSoi(body: string): { reduction: NonNullable<Activat
     return cond && fixe !== null ? { reduction: { amount: fixe, cond, ...more }, corps } : undefined;
   }
   if (mot === "where x is") {
+    if (fixe === null && q && /^the power of the creature it targets$/i.test(q)) return { reduction: { amount: 1, forceDeLaCible: true, ...more }, corps };
     const count = q ? parseXValue(q) ?? parseCount(q) : null;
     return count && fixe === null ? { reduction: { amount: 1, count, ...more }, corps } : undefined;
   }

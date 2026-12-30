@@ -463,6 +463,8 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
       }
       return types.size;
     }
+    case "foisAttaque":
+      return source.attackedPlayers?.turn === g.turn.number ? source.attackedPlayers.ids.length : 0;
     case "manaValue":
       // Un jeton (sans coût de mana) vaut 0, comme une carte double se compte par sa face visible.
       return permanentsMatching(g, spec.filter, source).reduce((sum, c) => sum + (c.isToken ? 0 : (g.cardData[c.cardId]?.manaValue ?? 0)), 0);

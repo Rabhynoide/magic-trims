@@ -15,7 +15,7 @@ import { assertStackEmpty, emit } from "./reducer-instances.js";
 import { getCard, getPlayer } from "./reducer-zones.js";
 import { cardName, log, names } from "./reducer-divers.js";
 import { assignsDamageOf, bloquerLaBande, formerLesBandes, proposedSplit, continueCombatDamage, damageSplitError, defendingSide, markBlocksDeclared, pendingBlockers, permanentDefender } from "./reducer-combat.js";
-import { attackDutyBreach, attackRequirementsObeyed, bestSingleAttack, forcedAttackFor, forcedPlayerAttackFor, goadViolationUnavoidable } from "./reducer-tour.js";
+import { attackDutyBreach, attackRequirementsObeyed, bestSingleAttack, forcedAttackFor, forcedPlayerAttackFor, goadViolationUnavoidable, lesPlusRiches } from "./reducer-tour.js";
 import { payMana } from "./reducer-pile.js";
 import { payLife, tapCard } from "./reducer-permanents.js";
 import { blockRequirementsOf, planBlockRequirements, requirementObeyed } from "./reducer-cibles.js";
@@ -127,6 +127,15 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
         if (goaders.includes(defender) && declared && !declared.permanent && !goaders.includes(declared.defender)) continue;
         throw new ActionError(`${cardName(g, c)} doit attaquer ${getPlayer(g, defender).name} si elle le peut.`);
       }
+      // Galactus (508.1d) : l'un des adversaires qui ont le plus de PV, parmi ceux qu'il peut attaquer sans taxe.
+      for (const id of actor.zones.battlefield) {
+        const c = g.cards[id]!;
+        const vises = lesPlusRiches(g, c).filter((d) => !cantAttackPlayer(g, c, d) && attackTaxPerCreature(g, d) === 0);
+        if (vises.length === 0 || !canAttackFree(g, c) || attackers.some((a) => a.cardId === id && !a.permanent && vises.includes(a.defender))) continue;
+        if (forcedPlayerAttackFor(g, id) || forcedAttackFor(g, actor.id, id) || goadersOf(g, c).length > 0) continue;
+        if (maxOneCreature(g, true) && attackers.length > 0) continue;
+        throw new ActionError(`${cardName(g, c)} doit attaquer ${names(vises.map((d) => g.players[d]!))} si elle le peut.`);
+      }
       // Nahiri (508.1d) : « attacks a player each combat if able » : pas un planeswalker ni une bataille, si un joueur peut être attaqué sans taxe.
       for (const a of attackers) {
         const c = g.cards[a.cardId]!;
@@ -229,6 +238,9 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
       const firstAttack = card.attackedTurn !== g.turn.number;
       card.attackedTurn = g.turn.number;
       card.attackedPlayers = { turn: g.turn.number, ids: [...(card.attackedPlayers?.turn === g.turn.number ? card.attackedPlayers.ids : []), defender] };
+      const combat_ = g.turn.combats ?? 0;
+      const memeCombat = card.attaquesAuCombat?.turn === g.turn.number && card.attaquesAuCombat.combat === combat_;
+      if (!permanent) card.attaquesAuCombat = { turn: g.turn.number, combat: combat_, ids: [...(memeCombat ? card.attaquesAuCombat!.ids : []), defender] };
       if (!hasKeyword(g, card, "Vigilance")) tapCard(g, card, false, true);
       emit(g, { type: "attacks", cardId, ...(firstAttack ? { first: true } : {}) });
       // Épuiser (701.43a, 508.1g) : coût facultatif d'attaque ; la créature ne se dégage pas lors de la prochaine étape de dégagement

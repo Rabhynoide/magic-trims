@@ -212,6 +212,8 @@ export type StaticAbility =
   | { kind: "joueurProtege"; contre: "adversaires" | "typeChoisi" }
   /** Burakos, Party Leader : « ~ is also a Cleric, Rogue, Warrior, and Wizard » : ajoutés à la ligne de type dans toutes les zones (`RE_TYPES_AUSSI`, 604.3). */
   | { kind: "typesAussi" }
+  /** Ichor Elixir : « If you would roll one or more planar dice, instead roll that many planar dice plus one and ignore one » (`de-planaire.ts`). */
+  | { kind: "dePlanaireEnPlus" }
   /** « You have no maximum hand size. » */
   | { kind: "noMaxHandSize" }
   /** Library of Leng : une carte défaussée par un effet (pas un coût) peut aller sur le dessus de la bibliothèque au lieu du cimetière. */
@@ -615,7 +617,7 @@ export type StaticAbility =
    *  Return the Past : « During your turn, … » (`yourTurn`). Rétrospective (702.34a) donnée aux cartes du cimetière du contrôleur (`grantedFlashbackCost`). */
   | { kind: "graveyardFlashback"; types: string[]; yourTurn?: boolean }
   /** Six : « During your turn, nonland permanent cards in your graveyard have retrace » (702.81). */
-  | { kind: "graveyardRetrace"; what: "nonland permanent" | "permanent" | "nonland"; yourTurn?: boolean }
+  | { kind: "graveyardRetrace"; what: "nonland permanent" | "permanent" | "nonland" | "sousTypes"; /** Deeproot Historian : « Merfolk and Druid cards ». */ sousTypes?: string[]; yourTurn?: boolean }
   /** Aminatou, Veil Piercer : « Each enchantment card in your hand has miracle. Its miracle cost is equal to its mana cost reduced by {4}. » */
   | { kind: "grantMiracle"; type: string; reduce: number }
   /** Ezio Auditore : « Assassin spells you cast have freerunning {B}{B} » ; Green Goblin : « Each nonland card in your graveyard has mayhem » (`cost` absent : son coût de mana). Lu par `altKeywordCosts`. */
@@ -769,7 +771,16 @@ export type StaticAbility =
   /** Academy Manufactor : « If you would create a Clue, Food, or Treasure token, instead create one of each. » */
   | { kind: "tokenUnDeChaque"; noms: string[] }
   /** Parallel Lives, Doubling Season : « it creates twice that many of those tokens instead » (616). */
-  | { kind: "tokenDouble"; /** Ojer Taq : « three times that many ». */ fois?: number; /** Seulement les jetons de créature. */ of?: "creature" }
+  | { kind: "manaGarde"; /** Leyline Tyrant : « You don't lose unspent red mana as steps and phases end » (106.4). */ couleur: "W" | "U" | "B" | "R" | "G" }
+  /** Galactus : attaque à chaque combat un des adversaires qui ont le plus de PV, `sauf` si cette condition tient (508.1d). */
+  | { kind: "attaqueLePlusRiche"; sauf?: StaticCondition }
+  /** Duplicant : force, endurance et types de créature de la dernière carte de créature exilée avec lui ; il garde aussi ce type. */
+  | { kind: "empreinteCreature"; garde: string }
+  /** Everlasting Torment : « All damage is dealt as though its source had wither » (702.80). */
+  | { kind: "toutFletrit" }
+  /** Weathered Sentinels : peut attaquer, malgré la défense, les joueurs qui ont attaqué son contrôleur pendant leur dernier tour. */
+  | { kind: "attaqueMalgreDefense" }
+  | { kind: "tokenDouble"; /** Primal Vigor : les jetons de tous les joueurs. */ tousJoueurs?: true; /** Ojer Taq : « three times that many ». */ fois?: number; /** Seulement les jetons de créature. */ of?: "creature" }
   /**
    * Worldwalker Helm, Stridehangar Automaton, Xorn : « If you would create one or more <genre> tokens, instead create those tokens plus an additional
    * <jeton> » (614.1a). `of` : le genre des jetons créés qui déclenche l'effet (`artifact`, `creature`, ou un nom de jeton prédéfini : « Treasure ») ;
@@ -792,7 +803,7 @@ export type StaticAbility =
    * Hardened Scales (« that many plus one »), Corpsejack Menace, Doubling Season (« twice that many ») : les marqueurs mis
    * sur un permanent que vous contrôlez (`plusOne` : +1 ; sinon ×2). `counter` : seulement cette sorte ; `creature` : seulement une créature.
    */
-  | { kind: "counterModify"; /** Doubling Season : « if an effect would put … » : ni les coûts de loyauté, ni le marqueur de savoir de chaque tour. */ effectOnly?: true; counter?: string; creature: boolean; plusOne: boolean; /** Ozolith : « an artifact or creature you control » : l'un de ces types. */ anyTypes?: string[]; /** Benevolent Hydra : « another creature you control » : pas la source. */ other?: boolean }
+  | { kind: "counterModify"; /** Primal Vigor : les permanents de tous les joueurs. */ tousJoueurs?: true; /** Doubling Season : « if an effect would put … » : ni les coûts de loyauté, ni le marqueur de savoir de chaque tour. */ effectOnly?: true; counter?: string; creature: boolean; plusOne: boolean; /** Ozolith : « an artifact or creature you control » : l'un de ces types. */ anyTypes?: string[]; /** Benevolent Hydra : « another creature you control » : pas la source. */ other?: boolean }
   /**
    * Vorinclex, Monstrous Raider : « If you would put one or more counters on a permanent or player, put twice that many … instead » (`actor` « you », `half` faux) ;
    * « If an opponent would put …, they put half that many … instead, rounded down » (`actor` « opponents », `half`). Remplacement selon le joueur qui met
@@ -881,7 +892,7 @@ export type StaticAbility =
   /** Idris : « ~ has all activated and triggered abilities of the exiled card and gets +X/+X, where X is the exiled card's mana value » (couches 6 et 7c). */
   /** Cairn Wanderer, Rayami, Eater of Virtue, Escaped Shapeshifter : « As long as a … card with flying …, ~ has flying. The same is true for … » : les mots-clés imprimés de ces cartes (ceux, actuels, des créatures adverses). `hote` : donnés à la créature équipée. */
   | { kind: "motsClesDe"; de: { zone: "exileAvecElle" | "cimetieres" | "exil" | "adversaires"; marqueur?: string }; motsCles: string[]; hote?: true }
-  | { kind: "imprintAbilities"; /** Necrotic Ooze, Trazyn, Skill Borrower : les capacités activées des cartes d'un cimetière ou du dessus de la bibliothèque. */ activees?: { zone: "cimetieres" | "tonCimetiere" | "dessus"; type?: string }; when?: StaticCondition; ptMv?: boolean; /** Nicol Bolas, Dragon-God : « ~ has all loyalty abilities of all other planeswalkers on the battlefield » (couche 6) au lieu de celles de la carte exilée. */ loyaltyOfOthers?: boolean }
+  | { kind: "imprintAbilities"; /** Necrotic Ooze, Trazyn, Skill Borrower : les capacités activées des cartes d'un cimetière ou du dessus de la bibliothèque. */ activees?: { zone: "cimetieres" | "tonCimetiere" | "dessus" | "exileAvecElle"; type?: string }; /** Steward of the Harvest : données à toutes tes créatures, pas à la source. */ tesCreatures?: true; when?: StaticCondition; ptMv?: boolean; /** Nicol Bolas, Dragon-God : « ~ has all loyalty abilities of all other planeswalkers on the battlefield » (couche 6) au lieu de celles de la carte exilée. */ loyaltyOfOthers?: boolean }
   /** Psychic Paper : « As this Equipment becomes attached to a creature, choose a creature card name and a creature type. » */
   | { kind: "chooseNameTypeOnAttach" }
   /** Runed Halo : « You have protection from the chosen card name » (702.16 : ni ciblé, ni blessé, ni enchanté par un objet de ce nom). */
@@ -943,7 +954,7 @@ export type StaticAbility =
    * `filter` : ce qui peut être copié (Phyrexian Metamorph : « any artifact or creature on the battlefield », Copy Artifact, Vesuva), évalué pour le contrôleur de la source ;
    * `except` : « except it's a Pirate in addition to its other types and it has "…" » ; `tapped` : « enter tapped as a copy » (Vesuva).
    */
-  | { kind: "enterAsCopy"; yours: boolean; keepOthers: boolean; /** Cursed Mirror : « As ~ enters, you may have it become a copy of … until end of turn » : redevient elle-même au nettoyage (514.2). */ untilEndOfTurn?: boolean; opponents?: boolean; vehicleCrew?: number; filter?: PermanentFilter; except?: CopyExcept; tapped?: boolean; /** The Master, Formed Anew : « a creature card in exile with a takeover counter on it » (une carte exilée, pas un permanent). */ exileCounter?: string; /** Body Double : « any creature card in a graveyard » (`own` : « your graveyard » ; `mortCeTour` : « put there from the battlefield this turn »). */ cimetiere?: { type: string; own?: true; mortCeTour?: true }; /** The Mimeoplasm : « you may exile two creature cards from graveyards. If you do, it enters as a copy of one of those cards with … +1/+1 counters … equal to the power of the other card ». */ graveyardPair?: boolean; /** Protean Raider : « Raid — If you attacked this turn, you may have ~ enter as a copy of … » : sans cette condition, aucun choix de copie. */ when?: StaticCondition; /** Superior Spider-Man : « When you do, exile that card » (la carte copiée, exilée une fois la copie faite). */ exileCopied?: true; /** Undercover Operative (marqueur de bouclier si on contrôle la créature copiée), Dominion Saboteur (les mêmes marqueurs que le permanent copié), Hulking Metamorph (sa propre force et endurance imprimées). */ extra?: { shieldIfControl?: true; copyCounters?: true; ptDeSoi?: true } }
+  | { kind: "enterAsCopy"; yours: boolean; keepOthers: boolean; /** Cursed Mirror : « As ~ enters, you may have it become a copy of … until end of turn » : redevient elle-même au nettoyage (514.2). */ untilEndOfTurn?: boolean; opponents?: boolean; vehicleCrew?: number; filter?: PermanentFilter; except?: CopyExcept; tapped?: boolean; /** The Master, Formed Anew : « a creature card in exile with a takeover counter on it » (une carte exilée, pas un permanent). */ exileCounter?: string; /** Body Double : « any creature card in a graveyard » (`own` : « your graveyard » ; `mortCeTour` : « put there from the battlefield this turn »). */ cimetiere?: { type: string; own?: true; mortCeTour?: true }; /** The Mimeoplasm : « you may exile two creature cards from graveyards. If you do, it enters as a copy of one of those cards with … +1/+1 counters … equal to the power of the other card ». */ graveyardPair?: boolean; /** Protean Raider : « Raid — If you attacked this turn, you may have ~ enter as a copy of … » : sans cette condition, aucun choix de copie. */ when?: StaticCondition; /** Superior Spider-Man : « When you do, exile that card » (la carte copiée, exilée une fois la copie faite). */ exileCopied?: true; /** Undercover Operative (marqueur de bouclier si on contrôle la créature copiée), Dominion Saboteur (les mêmes marqueurs que le permanent copié), Hulking Metamorph (sa propre force et endurance imprimées). */ extra?: { /** Vizier of Many Faces : « except if ~ was embalmed, the token has no mana cost, it's white, and it's a Zombie in addition to its other types ». */ embaume?: true; shieldIfControl?: true; copyCounters?: true; ptDeSoi?: true } }
   /**
    * Essence of the Wild : « Creatures you control enter as a copy of this creature » ; Infinite Reflection : « Nontoken creatures you
    * control enter as a copy of enchanted creature » (614.1c, appliqué en premier parmi les remplacements d'arrivée hors contrôle : 616.1c).
@@ -1199,6 +1210,8 @@ export type CountSpec =
   | { kind: "memeNom"; filter: PermFilter }
   /** Coat of Arms : « for each other creature on the battlefield that shares a creature type with it » (« it » : la créature touchée ; évalué dans la couche 7c). */
   | { kind: "partageurs"; filter: PermFilter }
+  /** Moraug : « for each time it has attacked this turn » (par créature). */
+  | { kind: "foisAttaque" }
   /** Diligent Zookeeper : « for each of its creature types, to a maximum of 10 » (ceux de la créature touchée). */
   | { kind: "typesDeLObjet"; max: number }
   /** Chroma : « red mana symbols in the mana costs of permanents you control » (sans ce qui ne modifie que la dévotion). */
@@ -1409,6 +1422,8 @@ export type ConditionEntretien =
   | { kind: "sansBlessureDepuis" }
   /** « more lands than each other player ». */
   | { kind: "seulEnTete"; filtre: PermanentFilter }
+  /** Avenge : « a player attacked you during their last turn » (`PlayerState.attaquesDernierTour`). */
+  | { kind: "attaqueDernierTour" }
   /** « ~ is prepared ». */
   | { kind: "preparee" }
   /** Abzan Beastmaster : aucune créature n'a plus d'endurance que l'une des vôtres. */
@@ -1431,7 +1446,7 @@ export type ConditionActivation =
   /** Arcum's Sleigh : « defending player controls a snow land » (802.2a) ; Groundling Pouncer : « an opponent controls a creature with flying » ; `aucun` : « controls no … ». */
   | { kind: "autreControle"; qui: "defenseur" | "adversaire"; filtre: PermanentFilter; aucun?: true }
   /** Blitzball : « an opponent was dealt combat damage by a legendary creature this turn ». */
-  | { kind: "blesseParLegendaire" }
+  | { kind: "blesseParLegendaire"; /** Lost Monarch : « a player was dealt combat damage by a Zombie this turn » (n'importe quel joueur, une source de ce sous-type). */ sousType?: string }
   /** Matzalantli : « four or more permanent types among cards in your graveyard » (110.4). */
   | { kind: "typesPermanentsCimetiere"; min: number }
   /** Nemesis Phoenix : « you're attacking two or more opponents ». */

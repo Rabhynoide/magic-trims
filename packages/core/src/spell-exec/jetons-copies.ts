@@ -1,4 +1,5 @@
 import { addCounters, copiable, copyDataWith, copyTokenKind, copyTokenReplacement, arriverAttaquante, cardName, emitEnters, grantAbilityText, log, newInstance, tokenCount } from "../reducer.js";
+import { selfCopyEntry } from "../reducer-zones.js";
 import { addContinuousEffect } from "../layers.js";
 import { matchesPermanent } from "../effects-match.js";
 import { askReplacementChoice } from "../replacement.js";
@@ -43,6 +44,17 @@ export function creerJetonsCopies(c: EffectContext, valeurs: ValeursCopie, o: Op
     const jeton = newInstance(g, sub ?? copyId, createur.id, "battlefield");
     jeton.faceIndex = sub || copyId !== valeurs.dataId ? 0 : valeurs.faceIndex;
     jeton.isToken = true;
+    // 707.5 : le jeton copie d'une carte qui arrive « en copie de » (Vizier of Many Faces embaumé, une copie de Clone) pose la même question à son arrivée.
+    const copie = selfCopyEntry(g, jeton, createur.id);
+    if (copie) {
+      jeton.copyBaseId = jeton.cardId;
+      jeton.cardId = copie.copyDataId;
+      jeton.faceIndex = 0;
+      if (copie.asCopy.tapped) jeton.tapped = true;
+      if (copie.asCopy.untilEndOfTurn) jeton.tempCopyRevert = jeton.copyBaseId;
+    }
+    const enPlus = jeton.enterExtraCounters;
+    delete jeton.enterExtraCounters;
     jeton.summoningSick = true;
     jeton.createdBy = ability?.sourceId ?? c.source.instanceId;
     if (o.attaque || o.tapped) jeton.tapped = true;
@@ -55,6 +67,7 @@ export function creerJetonsCopies(c: EffectContext, valeurs: ValeursCopie, o: Op
     // 508.4 : « tapped and attacking » : il attaque sans avoir été déclaré attaquant, donc sans déclencheur « attacks ».
     const attaque = !!o.attaque && arriverAttaquante(g, jeton, ability?.sourceId ?? self?.instanceId, typeof o.attaque === "object" ? { joueur: o.attaque.joueur } : {});
     if (marqueurPlus) addCounters(g, jeton, marqueurPlus, 1);
+    for (const m of enPlus ?? []) if (!m.ifType || new RegExp(`\\b${m.ifType}\\b`).test(g.cardData[jeton.cardId]?.typeLine ?? "")) addCounters(g, jeton, m.kind, m.n);
     noteObject(jeton.instanceId);
     emitEnters(g, jeton);
     log(g, null, `${createur.name} crée un jeton copie de ${cardName(g, jeton)}${attaque ? ", engagé et attaquant" : ""}.`);

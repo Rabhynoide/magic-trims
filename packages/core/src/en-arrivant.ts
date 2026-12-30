@@ -9,7 +9,8 @@ import { cardName, log, plural, setDayNight } from "./reducer-divers.js";
 import { opponentsOf } from "./reducer-degats.js";
 import { announceReveal } from "./reducer-instances.js";
 import { currentTypeLine } from "./reducer-mana.js";
-import { sacrificePermanent } from "./reducer-permanents.js";
+import { removeCounters } from "./reducer-marqueurs.js";
+import { payLife, sacrificePermanent } from "./reducer-permanents.js";
 import { discardCards, millTop, moveCardTo } from "./reducer-zones.js";
 import { applySpellEffects } from "./reducer-effets.js";
 import { askReplacementChoice } from "./replacement.js";
@@ -149,6 +150,30 @@ export function enArrivant(g: GameState, card: CardInstance, action: ActionEnArr
         if (f.types.length > 0) addContinuousEffect(g, { layer: 4, ...effet, mod: { kind: "addCardTypes", types: f.types } });
         if (f.sousTypes.length > 0) addContinuousEffect(g, { layer: 4, ...effet, mod: { kind: "addSubtypes", subtypes: f.sousTypes } });
         log(g, who, `${nom} arrive en ${libelle(f)}.`);
+      };
+    }
+    case "retirerMarqueurs": {
+      let n = 0;
+      for (const id of g.turnOrder.flatMap((j) => [...g.players[j]!.zones.battlefield])) {
+        if (id === card.instanceId) continue;
+        for (const [kind, k] of Object.entries(g.cards[id]!.counters)) {
+          if (k <= 0) continue;
+          removeCounters(g, editCardOf(g, g.cards[id]!), kind, k);
+          n += k;
+        }
+      }
+      if (n > 0) log(g, who, `${nom} retire ${plural(n, "marqueur")} de tous les permanents.`);
+      marqueurs("+1/+1", n);
+      return undefined;
+    }
+    case "payerVie": {
+      const max = Math.max(0, p.life);
+      const conseil = String(Math.min(5, Math.max(0, max - 10)));
+      const n = parseInt(askReplacementChoice(who, `${nom} : combien de PV payer ?`, Array.from({ length: max + 1 }, (_, i) => ({ id: String(i), label: `${i} PV` })), conseil), 10);
+      if (n > 0) payLife(g, p, n);
+      log(g, who, `${p.name} paie ${n} PV (${nom}).`);
+      return (arrive) => {
+        editCardOf(g, arrive).viePayeeEnArrivant = n;
       };
     }
     case "faceCachee":

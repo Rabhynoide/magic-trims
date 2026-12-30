@@ -47,7 +47,7 @@ export type EffectPart2 =
   /** `untilLeaves` : « until ~ leaves the battlefield » (Mysterious Limousine) : la carte revient quand la source part. */
   | { type: "moveCounterSelfToTarget"; kind: string; target: number; /** Tester of the Tangential : « move X +1/+1 counters » (au plus ceux qu'il porte). */ nombre?: Amount }
   | { type: "sacrificeOrDamage"; target: number; damage: number }
-  | { type: "exile"; target: number; /** Stalking Leonin : « if it's controlled by the chosen player » (l'adversaire choisi en secret par la source). */ ifSecretPlayer?: boolean; returnAtEnd?: boolean; untilMonarch?: boolean; untilLeaves?: boolean; withSource?: boolean }
+  | { type: "exile"; target: number; /** Calix : « until target enchantment you control leaves the battlefield » (avec `untilLeaves` : ce permanent visé, pas la source). */ jusquaCible?: number; /** Stalking Leonin : « if it's controlled by the chosen player » (l'adversaire choisi en secret par la source). */ ifSecretPlayer?: boolean; returnAtEnd?: boolean; untilMonarch?: boolean; untilLeaves?: boolean; withSource?: boolean }
   /**
    * Prévention de blessures jusqu'à la fin du tour (615) : « Prevent all combat damage that would be dealt this turn » (Darkness),
    * « … to you [and planeswalkers you control] this turn » (Take the Bait), « … by non-Elf creatures » (Galadhrim Ambush), « … by creatures your opponents control ».

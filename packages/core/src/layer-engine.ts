@@ -220,13 +220,14 @@ function untouched<S>(world: World<S>, effects: LayerEffect<S>[], locked: Map<st
 }
 
 /** Applique les effets des couches `layers`, dans l'ordre, au monde `current` (déjà copié) ; `locked` est complété. */
-function runLayers<S>(current: Map<string, S>, effects: LayerEffect<S>[], locked: Map<string, string[]>, layers: readonly Layer[], focus?: LayerFocus): Map<string, S> {
+function runLayers<S>(current: Map<string, S>, effects: LayerEffect<S>[], locked: Map<string, string[]>, layers: readonly Layer[], focus?: LayerFocus, avantCouche6?: (world: ReadonlyMap<string, S>) => void): Map<string, S> {
   let skipped: Set<LayerEffect<S>> | undefined;
   // Couche 7 sans effet qui lise la force ou l'endurance : aucune dépendance possible (voir `untouched`), l'ordre est
   // celui de l'horodatage (613.7) et `nextEffect` n'a pas à essayer chaque paire d'effets (des dizaines de seigneurs
   // « Other … creatures you control get +1/+1 » à évaluer pour chacun de cent jetons : #848).
   let timestampOnly = false;
   for (const layer of layers) {
+    if (layer === 6) avantCouche6?.(current);
     if (focus && !skipped && typeof layer !== "number") {
       skipped = untouched(current, effects, locked, focus);
       // Lu après `untouched`, qui a demandé à chaque effet de la couche 7 ce qu'il touche (de quoi savoir s'il lit la force).
@@ -256,9 +257,9 @@ function runLayers<S>(current: Map<string, S>, effects: LayerEffect<S>[], locked
   return current;
 }
 
-/** Calcule le monde après tous les effets, couche par couche. */
-export function evaluateLayers<S>(world: World<S>, effects: LayerEffect<S>[], focus?: LayerFocus): Map<string, S> {
-  return runLayers(new Map(world), effects, new Map(), LAYER_ORDER, focus);
+/** Calcule le monde après tous les effets, couche par couche. `avantCouche6` reçoit le monde après les couches 1 à 5. */
+export function evaluateLayers<S>(world: World<S>, effects: LayerEffect<S>[], focus?: LayerFocus, avantCouche6?: (world: World<S>) => void): Map<string, S> {
+  return runLayers(new Map(world), effects, new Map(), LAYER_ORDER, focus, avantCouche6);
 }
 
 /** Le monde après les couches 1 à 6, et les ensembles fixés (613.6) : de quoi finir plus tard par la couche 7 (`finishLayers`). */
@@ -275,9 +276,9 @@ const PT_LAYERS = LAYER_ORDER.filter((l) => typeof l !== "number");
  * `finishLayers` avec les mêmes effets donne ensuite exactement le résultat de `evaluateLayers` avec tous les effets :
  * les couches 1 à 6 se déroulent de la même façon (mêmes effets dans le même ordre par couche, rien d'autre n'est lu).
  */
-export function evaluateLayersUpTo6<S>(world: World<S>, effects: LayerEffect<S>[]): LayerProgress<S> {
+export function evaluateLayersUpTo6<S>(world: World<S>, effects: LayerEffect<S>[], avantCouche6?: (world: World<S>) => void): LayerProgress<S> {
   const locked = new Map<string, string[]>();
-  return { world: runLayers(new Map(world), effects, locked, NUMBERED_LAYERS), locked };
+  return { world: runLayers(new Map(world), effects, locked, NUMBERED_LAYERS, undefined, avantCouche6), locked };
 }
 
 /** Finit une évaluation commencée par `evaluateLayersUpTo6` (couches 7a à 7d), sans modifier `progress`. */

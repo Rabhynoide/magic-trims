@@ -20,6 +20,8 @@ export function parseConditionEntretien(texte: string, lire: Lire): StaticCondit
   let m: RegExpExecArray | null;
   // Marchesa, Resolute Monarch.
   if (/^you haven't been dealt combat damage since your last turn$/i.test(t)) return { kind: "sansBlessureDepuis" };
+  // Avenge.
+  if (/^a player attacked you during their last turn$/i.test(t)) return { kind: "attaqueDernierTour" };
   if ((m = /^(.+) last turn$/i.exec(t))) {
     const cond = lire(`${m[1]!} this turn`);
     return cond && { kind: "tourPrecedent", cond };
@@ -96,6 +98,8 @@ export function conditionEntretienHolds(g: GameState, cond: ConditionEntretien, 
       const avant = auTourPrecedent(g);
       return !!avant && staticConditionHolds(avant, cond.cond, source);
     }
+    case "attaqueDernierTour":
+      return g.turnOrder.some((id) => id !== moi && (g.players[id]!.attaquesDernierTour ?? []).includes(moi));
     case "sansBlessureDepuis":
       return (p.combatSubiTour ?? 0) <= dernier;
     case "seulEnTete": {

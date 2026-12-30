@@ -246,7 +246,12 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^(you|an opponent|a player) commits? a crime$/i.exec(t))) return { on: "crime", whose: m[1]!.toLowerCase() === "you" ? "you" : m[1]!.toLowerCase() === "a player" ? "any" : "opponent" };
   if ((m = /^a creature (you control|an opponent controls) connives$/i.exec(t))) return { on: "connived", whose: m[1]!.toLowerCase() === "you control" ? "you" : "opponent" };
   if ((m = /^(you|a player|an opponent) discovers?$/i.exec(t))) return { on: "discovered", whose: whose(m[1]!)! };
-  if ((m = /^a creature (you control|an opponent controls) explores$/i.exec(t))) return { on: "explored", whose: m[1]!.toLowerCase() === "you control" ? "you" : "opponent" };
+  if ((m = /^a creature (you control|an opponent controls) explores(?: a (non)?land card)?$/i.exec(t))) return { on: "explored", whose: m[1]!.toLowerCase() === "you control" ? "you" : "opponent", ...(/ card$/i.test(t) ? { terrain: !m[2] } : {}) };
+  // Kotis (réécrit par `reecrireLigneRare`).
+  if ((m = /^(.+? enter) depuis un cimetiere$/i.exec(t))) {
+    const base = parseTriggerCondition(m[1]!);
+    return base?.on === "enters" ? { ...base, duCimetiereOuLancee: true } : null;
+  }
   if ((m = /^(you|a player|an opponent) manifests? dread$/i.exec(t))) return { on: "manifestedDread", whose: whose(m[1]!)! };
   if ((m = /^(you|a player|an opponent) collects? evidence$/i.exec(t))) return { on: "evidenceCollected", whose: whose(m[1]!)! };
   if ((m = /^(you|a player|an opponent) investigates?$/i.exec(t))) return { on: "investigated", whose: whose(m[1]!)! };

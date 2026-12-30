@@ -16,7 +16,7 @@ Gravité : **G** = peut fausser une partie réelle ; **d** = détail (cas rare o
 | 6 | Mécaniques à moitié lues (Anneau, hors de la partie, relance…) | 7 | d | M | 4 |
 | 7 | Mana, coûts, réserve | 9 | d | S | 4 |
 | 8 | Interface et face cachée | 4 | d | S | 5 |
-| 9 | Divers (cartes isolées) | 24 | d | S | 5 |
+| 9 | Divers (cartes isolées) | 30 | d | S | 5 |
 
 Ordre conseillé : 1, puis 2 et 4 (même mécanisme : moment de la résolution), puis 3 par morceaux, le reste à la demande. Aucune de ces familles ne bloque un deck « full ».
 
@@ -127,6 +127,12 @@ Faits (PR 928) : objets désignés par l'effet précédent (« dealt damage this
 - 106 / 401 : voir `regles.md` pour les affichages liés.
 
 ## 9. Divers (cartes isolées, d, S)
+- Hit the Mother Lode (701.57, PR 1211) : les Trésors sont créés avant que la carte découverte soit lancée ou mise en main (attendu : après). d, S.
+- Commander's Plate (903.4, PR 1211) : l'identité lue est celle du commandant du contrôleur de la créature équipée (attendu : celui de l'Équipement ; même joueur presque toujours). d, S.
+- Firemane Commando, Mirkwood Trapper (603.4, PR 1211) : « attacked you / aren't attacking you » est jugé à la déclaration, pas revérifié à la résolution. d, S.
+- Shriekwood Devourer (608.2h, PR 1211) : « those creatures » = les attaquantes encore en combat à la résolution (attendu : celles de la déclaration). d, S.
+- Shadrix Silverquill (603.3c, PR 1211) : les deux modes sont annoncés, le refus « you may » se fait à la résolution (attendu : à la mise en pile). d, S.
+- 707.5 copie d'une carte « enter as a copy » : le jeton pose la question à son arrivée par `jetons-copies.ts` (PR 1211) ; les copies créées ailleurs (`copies.ts` myriade, populate…) arrivent encore telles quelles. d, S.
 - Planar Nexus (604.3, PR 1195) : « is every nonbasic land type » ne vaut que sur le champ de bataille (attendu : dans toutes les zones, par exemple pour une recherche de carte Porte). d, S.
 - « End the turn » (724.1f, PR 1163) : après l'effet, le joueur actif passe lui-même le nettoyage (attendu : le tour suivant commence seul si rien ne s'est déclenché). d, S.
 - « Return ~ and another target creature to their owners' hands » (Coastal Wizard, Lady Sun ; PR 1163) : les deux permanents partent l'un après l'autre dans la même résolution (attendu : en même temps). d, S.

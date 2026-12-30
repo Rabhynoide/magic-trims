@@ -28,13 +28,15 @@ export interface Assaut {
    * Ce qui est attaqué. « attacks a player » : le joueur lui-même, ni ses planeswalkers ni ses batailles (508.3e) ;
    * `joueurOuPw` : « a player or planeswalker », une fois par joueur ou planeswalker attaqué.
    */
-  cible?: "joueur" | "adversaire" | "enchante" | "joueurOuPw" | "tonPw";
+  cible?: /** « attacks you » : toi, pas tes planeswalkers. */ "toi" | "joueur" | "adversaire" | "enchante" | "joueurOuPw" | "tonPw";
   /** Une fois pour toute la déclaration, même si plusieurs joueurs sont attaqués (« one or more of your opponents »). */
   ensemble?: true;
   /** « attacks a player alone » : seule créature déclarée attaquante (506.5). */
   seule?: true;
   /** « all non-Wall creatures you control attack ». */
   toutes?: PermanentFilter;
+  /** Firemane Commando, Mirkwood Trapper : aucune de ces créatures n'attaque le contrôleur de la capacité. */
+  pasToi?: true;
   /** « ~ and another creature attack different players ». */
   differents?: true;
 }
@@ -54,12 +56,14 @@ export function lotsDAssaut(g: GameState, q: Assaut, event: Declaration, source:
     switch (q.cible) {
       case undefined: return true;
       case "joueur": return !objet(id);
+      case "toi": return !objet(id) && joueur === moi;
       case "adversaire": return !objet(id) && adverse(joueur);
       case "enchante": return !objet(id) && joueur === enchante;
       case "joueurOuPw": return !objet(id) || estPw(objet(id));
       case "tonPw": return joueur === moi && estPw(objet(id));
     }
   };
+  if (q.pasToi && Object.entries(event.attackers).some(([id, joueur]) => joueur === moi && !objet(id))) return [];
   if (q.differents) {
     const mien = event.attackers[source.instanceId];
     const autre = Object.entries(event.attackers).some(([id, joueur]) => id !== source.instanceId && !objet(id) && joueur !== mien);
@@ -74,7 +78,7 @@ export function lotsDAssaut(g: GameState, q: Assaut, event: Declaration, source:
   const lots = new Map<string, Lot>();
   for (const [id, joueur] of Object.entries(event.attackers)) {
     if (!vise(id, joueur) || !convient(id)) continue;
-    const cle = !q.cible || q.ensemble ? "" : (objet(id) ?? joueur);
+    const cle = !q.cible || q.ensemble || q.cible === "toi" ? "" : (objet(id) ?? joueur);
     // « that player » : le joueur attaqué ; pour tes planeswalkers, c'est l'attaquant (celui de l'événement).
     const lot = lots.get(cle) ?? { ids: [], ...(cle && q.cible !== "tonPw" ? { joueur } : {}) };
     lot.ids.push(id);
@@ -98,6 +102,11 @@ function filtre(texte: string): PermanentFilter | null {
 
 export function lireAssaut(t: string): Assaut | null {
   let m: RegExpExecArray | null;
+  if ((m = /^(.+) and none of them attack you$/i.exec(t))) {
+    const base = lireAssaut(m[1]!);
+    return base && { ...base, pasToi: true };
+  }
+  if ((m = /^(a player|an opponent) attacks you with (\w+) or more creatures$/i.exec(t)) && NUMBER_WORDS[m[2]!.toLowerCase()]) return { ev: "assaut", qui: QUI[m[1]!.toLowerCase()]!, min: nombre(m[2]!), cible: "toi" };
   // Frenzied Gorespawn, Garruk ; Whirlwind : « one or more creatures you control that entered this turn attack a player ».
   if ((m = /^(one|two|three|four|five) or more (.+?) attack( a player| one of your opponents)?$/i.exec(t))) {
     const f = filtre(m[2]!);

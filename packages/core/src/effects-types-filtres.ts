@@ -389,6 +389,8 @@ export interface PermanentFilter {
   extreme?: { quoi: "power" | "toughness"; sens: "max" | "min" };
   /** Embrasement : « that didn't enter this turn », « that isn't all colors », « that was activated this turn » (planeswalker). */
   pasCeTour?: true;
+  /** Cut Short : une capacité de ce permanent a été activée ce tour (`CardInstance.activeeCeTour`). */
+  activeCeTour?: true;
   toutesCouleurs?: boolean;
   /** Extinction Event, Desecrate Reality : « with an odd mana value » (zéro est pair, 107.1). */
   parite?: { quoi: "manaValue" | "power"; impair: boolean };

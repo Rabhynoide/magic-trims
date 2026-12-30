@@ -136,9 +136,9 @@ describe("Pest Infestation : « up to X target » et « twice X » jetons", () =
     expect(g.cards[l2]!.zone).toBe("graveyard");
   });
 
-  it("« When you cycle …, destroy up to X target … » reste non géré (X du recyclage non transmis)", () => {
+  it("« When you cycle …, destroy up to X target … » : le X du recyclage est transmis (jeu : decks-restantes.test.ts)", () => {
     const mammoth = fakeCard("Rampaging War Mammoth", { typeLine: "Creature — Elephant", manaCost: "{5}{R}", power: "9", toughness: "7", oracleText: "Trample\nCycling {X}{2}{R} ({X}{2}{R}, Discard this card: Draw a card.)\nWhen you cycle this card, destroy up to X target artifacts." });
-    expect(cardSupport(mammoth).unknown).toEqual(["When you cycle this card, destroy up to X target artifacts."]);
+    expect(cardSupport(mammoth).level).toBe("full");
   });
 });
 

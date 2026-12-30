@@ -1,14 +1,14 @@
+import { commanderColors } from "./identite-commandant.js";
 import { objetInterdit } from "./interdits-objet.js";
 import { grantedTo, motCleDeSortControle } from "./statics.js";
-import { editCard, editCardOf, memoEtatGele } from "./etat-copie.js";
+import { editCard, editCardOf } from "./etat-copie.js";
 import { askReplacementChoice } from "./replacement.js";
 import { counterLabel } from "./counters.js";
 import { nextRandom } from "./rng.js";
-import { type ManaType } from "./mana.js";
 import { spellEffectsOf, modesMax, type Effect, type SpellEffects, type Target, type CopyExcept } from "./effects.js";
 import { colorsOfCost, manaValueOfCost } from "./triggers.js";
 import { staticConditionHolds, unlockReduction, suspendInfo, hasSuspend, kickerInfo, prototypeInfo } from "./statics.js";
-import { addContinuousEffect, memoInScope, nextTimestamp } from "./layers.js";
+import { addContinuousEffect, nextTimestamp } from "./layers.js";
 import { HIDDEN_ORDERED_ZONES, type CardData, type CardInstance, type CardInstanceId, type CastRecord, type EffectDuration, type GameState, type PlayerId, type Zone } from "./types.js";
 import { ActionError } from "./reducer-types.js";
 import { cardName, log, plural, zoneTo } from "./reducer-divers.js";
@@ -21,6 +21,8 @@ import { emitTargeted } from "./reducer-cibles.js";
 import { RE_EPHEMERE_RITUEL } from "./motifs-types.js";
 import { isMeldPair } from "./meld.js";
 import { V } from "./reducer-variables.js";
+
+export { commanderColors };
 
 /** Les modes choisis, triés, s'ils respectent « Choose two — » et compagnie. */
 export function checkModes(spec: NonNullable<SpellEffects["modes"]>, modes: number[], withCommander: boolean, x = 0, kicked = false): number[] {
@@ -47,22 +49,6 @@ export function checkModes(spec: NonNullable<SpellEffects["modes"]>, modes: numb
 /** Nombre de couleurs dans l'identité de couleur des commandants de ce joueur (903.4), où qu'ils soient. */
 export function commanderColorCount(g: GameState, playerId: PlayerId): number {
   return commanderColors(g, playerId).length;
-}
-
-
-/** Les couleurs de l'identité des commandants de ce joueur (903.4), dans l'ordre WUBRG. */
-export function commanderColors(g: GameState, playerId: PlayerId): ManaType[] {
-  // Lue pour chaque source de mana : un seul parcours des cartes par état gelé ou par portée des couches (#670).
-  return memoEtatGele(g, `couleurs-commandant:${playerId}`, () => memoInScope(g, `couleurs-commandant:${playerId}`, () => {
-    const colors = new Set<string>();
-    for (const c of Object.values(g.cards)) {
-      if (!c.isCommander || c.ownerId !== playerId) continue;
-      // 903.4 : l'identité est celle de la carte, même copiée, mutée ou assemblée avec une autre.
-      const ids = c.merged ? c.merged.filter((m) => m.isCommander).map((m) => m.cardId) : [c.copyBaseId ?? c.cardId];
-      for (const id of ids) for (const color of g.cardData[id]?.colorIdentity ?? []) colors.add(color);
-    }
-    return (["W", "U", "B", "R", "G"] as const).filter((m) => colors.has(m));
-  }));
 }
 
 

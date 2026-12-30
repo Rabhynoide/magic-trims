@@ -307,7 +307,7 @@ export const KEYWORD_COUNTERS = new Set(["flying", "first strike", "double strik
 
 /** Ces statiques jouent dans les couches 3 à 7 (une source qui en porte entre dans le monde). */
 function isLayerStatic(s: StaticAbility): boolean {
-  return s.kind === "anthem" || s.kind === "attached" || s.kind === "layered" || s.kind === "becomes" || s.kind === "monstrousKeywords" || s.kind === "ptEquals" || s.kind === "selfPump" || s.kind === "conditionalSelf" || s.kind === "imprintAbilities" || s.kind === "motsClesDe";
+  return s.kind === "anthem" || s.kind === "attached" || s.kind === "layered" || s.kind === "becomes" || s.kind === "monstrousKeywords" || s.kind === "ptEquals" || s.kind === "selfPump" || s.kind === "conditionalSelf" || s.kind === "imprintAbilities" || s.kind === "motsClesDe" || s.kind === "empreinteCreature";
 }
 
 const BASIC_LAND_TYPES = ["Plains", "Island", "Swamp", "Mountain", "Forest"];
@@ -377,10 +377,10 @@ function empruntees(g: GameState, src: CardInstance, loyaltyOfOthers: boolean): 
 }
 
 /** Necrotic Ooze, Trazyn, Skill Borrower : les capacités activées (602.1) des cartes d'un cimetière, ou de la carte du dessus de la bibliothèque. */
-function capacitesActiveesDe(g: GameState, src: CardInstance, de: { zone: "cimetieres" | "tonCimetiere" | "dessus"; type?: string }): string[] {
+function capacitesActiveesDe(g: GameState, src: CardInstance, de: { zone: "cimetieres" | "tonCimetiere" | "dessus" | "exileAvecElle"; type?: string }): string[] {
   const own = g.cardData[src.cardId]?.name ?? "~";
   const moi = g.players[src.controllerId]!;
-  const ids = de.zone === "dessus" ? moi.zones.library.slice(0, 1) : de.zone === "tonCimetiere" ? moi.zones.graveyard : g.turnOrder.flatMap((p) => g.players[p]!.zones.graveyard);
+  const ids = de.zone === "exileAvecElle" ? Object.values(g.cards).filter((c) => c.zone === "exile" && c.exiledWith === src.instanceId && !c.faceDown).map((c) => c.instanceId) : de.zone === "dessus" ? moi.zones.library.slice(0, 1) : de.zone === "tonCimetiere" ? moi.zones.graveyard : g.turnOrder.flatMap((p) => g.players[p]!.zones.graveyard);
   return ids.flatMap((id) => {
     const data = g.cardData[g.cards[id]!.cardId];
     if (!data) return [];
@@ -465,6 +465,10 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
   };
   /** Les décomptes propres à la créature touchée : ses types, les autres créatures qui en partagent un avec elle (types après la couche 4). */
   const parObjet = (spec: CountSpec, o: CardState, oid: string, src: CardInstance): number | undefined => {
+    if (spec.kind === "foisAttaque") {
+      const vu = g.cards[oid]?.attackedPlayers;
+      return vu?.turn === g.turn.number ? vu.ids.length : 0;
+    }
     if (spec.kind !== "partageurs" && spec.kind !== "typesDeLObjet") return undefined;
     const siens = typesDeCreatureDe(o);
     if (spec.kind === "typesDeLObjet") return siens.includes("*") ? spec.max : Math.min(spec.max, siens.length);
@@ -650,7 +654,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
         if (s.when && !holds(s.when, src)) return;
         const { activees } = s;
         const { lines, mv: x } = memoPartie(w, `imprint:${src.instanceId}:${i}`, () => (activees ? { lines: capacitesActiveesDe(g, src, activees), mv: 0 } : empruntees(g, src, !!s.loyaltyOfOthers)));
-        if (lines.length > 0) out.push({ id: `${id}:text`, group, layer: 6, timestamp, exists, affects: () => [src.instanceId], donne: [], apply: (o) => ({ ...o, abilities: [...o.abilities, ...lines.filter((t) => !o.abilities.includes(t))] }) });
+        if (lines.length > 0) out.push({ id: `${id}:text`, group, layer: 6, timestamp, exists, affects: (w) => (s.tesCreatures ? sources.filter((c) => c.zone === "battlefield" && c.controllerId === src.controllerId && w.get(c.instanceId)?.types.includes("Creature")).map((c) => c.instanceId) : [src.instanceId]), donne: [], apply: (o) => ({ ...o, abilities: [...o.abilities, ...lines.filter((t) => !o.abilities.includes(t))] }) });
         if (s.ptMv) {
           if (x > 0) out.push({ id: `${id}:pt`, group, layer: "7c", timestamp, exists, affects: () => [src.instanceId], apply: addPt(x, x) });
         }
@@ -787,6 +791,15 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
           if (s.power !== "") out.push({ id: `${id}:base`, group, layer: "7b", timestamp, exists, affects: () => target, apply: (o) => ({ ...o, power: toNumber(s.power), toughness: toNumber(s.toughness) }) });
         }
         if (s.name) out.push({ id: `${id}:name`, group, layer: 3, timestamp, exists, affects: () => target, apply: (o) => ({ ...o, name: s.name }) });
+      } else if (s.kind === "empreinteCreature") {
+        // Duplicant (607.2a) : la dernière carte de créature exilée avec lui, face avant.
+        const exilee = src.instanceId !== self ? undefined : Object.values(g.cards).filter((c) => c.zone === "exile" && c.exiledWith === src.instanceId && !c.faceDown && /\bCreature\b/.test(g.cardData[c.cardId]?.faces?.[0]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? "")).sort((a, b) => stamp(b) - stamp(a))[0];
+        const face = exilee && (g.cardData[exilee.cardId]!.faces?.[0] ?? g.cardData[exilee.cardId]!);
+        if (face) {
+          const siens = (face.typeLine.split("—")[1] ?? "").trim().split(/\s+/).filter((t) => t && isCreatureSubtype(t));
+          out.push({ id: `${id}:types`, group, layer: 4, timestamp, exists, affects: () => target, apply: (o) => ({ ...o, subtypes: [...new Set([...o.subtypes.filter((t) => !isCreatureSubtype(t)), ...siens, s.garde])] }) });
+          out.push({ id: `${id}:base`, group, layer: "7b", timestamp, exists, affects: () => target, apply: (o) => ({ ...o, power: toNumber(face.power ?? "0"), toughness: toNumber(face.toughness ?? "0") }) });
+        }
       } else if (s.kind === "monstrousKeywords") {
         if (src.instanceId === self && src.monstrous) out.push({ id: `${id}:kw`, group, layer: 6, timestamp, exists, affects: () => target, donne: s.keywords, apply: addKeywords(sourceKeywords(s.keywords, src)) });
       } else if (s.kind === "ptEquals") {
@@ -1025,6 +1038,12 @@ interface LayerWorld {
   partage: Map<string, unknown>;
   /** Décomptes de permanents en cours d'évaluation (`compterPermanents`), oubliés au début de chaque évaluation externe. */
   tallies: Map<PermFilter, Map<string, Tally>>;
+  /**
+   * L'état après les couches 1 à 5 des permanents dont le type, le nom ou la couleur n'est pas celui imprimé. Un permanent
+   * « en cours » (`evaluating`) dont on redemande les caractéristiques est vu ainsi, et non à l'état imprimé : une condition
+   * de la couche 6 ou 7 (« as long as you control three or more artifacts ») le compte avec ses types définitifs (613.1, #1207).
+   */
+  formes: Map<string, CardState>;
 }
 
 /** Un calcul qui ne lit que la partie (jamais les couches), gardé le temps du monde. */
@@ -1162,7 +1181,7 @@ const worldFor = (g: GameState): LayerWorld => {
   if (evaluating.size > 0 && active !== null && active.g === g) return active;
   const cache = readOnlyFor(g);
   const base = cache ? (cache.base ??= buildWorld(g, false)) : null;
-  const w: LayerWorld = base ? { g, sources: base.sources, sourceIds: base.sourceIds, anySource: base.anySource, printed: base.printed, nested: new Map(), counts: new Map(), partage: base.partage, tallies: new Map() } : buildWorld(g, false);
+  const w: LayerWorld = base ? { g, sources: base.sources, sourceIds: base.sourceIds, anySource: base.anySource, printed: base.printed, nested: new Map(), counts: new Map(), partage: base.partage, tallies: new Map(), formes: new Map() } : buildWorld(g, false);
   if (evaluating.size === 0) active = w;
   return w;
 };
@@ -1187,7 +1206,7 @@ function buildWorld(g: GameState, keepResults: boolean): LayerWorld {
     if (other.zone !== "battlefield" && other.zone !== "command" || other.faceDown) continue;
     if (hasLayerStatic(rawStaticsOf(g, other)) || (other.zone === "battlefield" && seigneursDonnes(g, other).length > 0)) sources.push(other);
   }
-  return { g, sources, sourceIds: new Set(sources.map((c) => c.instanceId)), anySource: sources.length > 0, printed: new Map(), nested: new Map(), counts: new Map(), partage: new Map(), tallies: new Map(), ...(keepResults ? { results: new Map() } : {}) };
+  return { g, sources, sourceIds: new Set(sources.map((c) => c.instanceId)), anySource: sources.length > 0, printed: new Map(), nested: new Map(), counts: new Map(), partage: new Map(), tallies: new Map(), formes: new Map(), ...(keepResults ? { results: new Map() } : {}) };
 }
 
 /**
@@ -1260,6 +1279,10 @@ function layerActive(w: LayerWorld, card: CardInstance): boolean {
   return w.anySource;
 }
 
+const memeListe = (a: readonly string[], b: readonly string[]): boolean => a === b || (a.length === b.length && a.every((x) => b.includes(x)));
+/** Mêmes types, nom et couleurs (ce que les couches 1 à 5 changent et que les décomptes lisent) ? */
+const memeForme = (a: CardState, b: CardState): boolean => a === b || (a.name === b.name && !a.allCreatureTypes === !b.allCreatureTypes && memeListe(a.types, b.types) && memeListe(a.subtypes, b.subtypes) && memeListe(a.supertypes, b.supertypes) && memeListe(a.colors, b.colors));
+
 /**
  * Les caractéristiques d'un permanent après toutes les couches. Hors du champ de bataille, ce sont les valeurs
  * imprimées. Fonction pure.
@@ -1269,7 +1292,8 @@ function evaluateCard(g: GameState, card: CardInstance, printed?: CardState, upT
   const cache = inScope ? null : readOnlyFor(g);
   // Pendant une évaluation, l'état imprimé se garde avec son monde (redemandé pour chaque permanent « en cours » qu'un décompte lit).
   const base = printed ?? (inScope ? printedIn(scope!, card) : evaluating.size > 0 && active !== null && active.g === g ? printedIn(active, card) : cache && evaluating.size === 0 ? printedIn((cache.base ??= buildWorld(g, false)), card) : printedState(g, card));
-  if (card.zone !== "battlefield" || evaluating.has(card.instanceId)) return base;
+  if (card.zone !== "battlefield") return base;
+  if (evaluating.has(card.instanceId)) return printed ? base : ((inScope ? scope : active !== null && active.g === g ? active : null)?.formes.get(card.instanceId) ?? base);
   const w = worldFor(g);
   if (!layerActive(w, card)) return base;
   // Lecture seule : le résultat d'une évaluation externe déjà faite, pour les mêmes valeurs imprimées imposées.
@@ -1323,16 +1347,26 @@ function evaluateCard(g: GameState, card: CardInstance, printed?: CardState, upT
       const readsPT = { value: false };
       const conditions: ConditionMemo = new Map();
       const effects = layerEffects(g, card, sources, w, readsPT, conditions);
+      // Couches 1 à 5 finies : si l'objet n'a plus ses types imprimés, ce qui a été compté en le voyant à l'état imprimé est à refaire.
+      const avantCouche6 = (monde: ReadonlyMap<string, CardState>): void => {
+        const forme = monde.get(card.instanceId);
+        if (!forme || w.formes.has(card.instanceId) || memeForme(forme, base)) return;
+        w.formes.set(card.instanceId, forme);
+        w.nested.clear();
+        w.counts.clear();
+        w.tallies.clear();
+        conditions.clear();
+      };
       if (!w.sourceIds.has(card.instanceId) && untouchedByAll(world, effects, card.instanceId)) {
         // Aucun effet ne touche ce permanent dans le monde de départ : aucun ne le touchera ensuite (voir `untouchedByAll`),
         // ses caractéristiques restent les imprimées. Évite de refaire tout le calcul des dépendances entre les effets des
         // sources pour chacun des centaines de jetons qu'un décompte parcourt (Trésors et Jodah : #670).
         result = base;
       } else if (upToAbilities) {
-        const progress = evaluateLayersUpTo6(world, effects);
+        const progress = evaluateLayersUpTo6(world, effects, avantCouche6);
         result = progress.world.get(card.instanceId) ?? base;
         startedIn?.set(card, { progress, effects, readsPT, conditions });
-      } else result = evaluateLayers(world, effects, { id: card.instanceId, ptOnly: () => !readsPT.value }).get(card.instanceId) ?? base;
+      } else result = evaluateLayers(world, effects, { id: card.instanceId, ptOnly: () => !readsPT.value }, avantCouche6).get(card.instanceId) ?? base;
     }
     if (cacheable) w.nested.set(nestedKey, result);
     if (resultKey !== undefined) results!.set(resultKey, result);

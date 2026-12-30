@@ -25,6 +25,13 @@ const appliquer = (texte: string, liste: Reecriture[]): string => liste.reduce((
 // --- La ligne du déclencheur -----------------------------------------------------------------------
 
 const LIGNES: Reecriture[] = [
+  // Firemane Commando ; Mirkwood Trapper : un fait de la déclaration des attaquants, qui ne change plus.
+  [/^(Whenever another player attacks with (?:one|two|three) or more creatures), (.+?) if none of those creatures attacked you\.?$/i, "$1 and none of them attack you, $2."],
+  [/^(Whenever a player attacks), if they aren't attacking you, /i, "$1 with one or more creatures and none of them attack you, "],
+  // Diabolic Servitude.
+  [/^(When )the (creature put onto the battlefield with ~ dies, )/i, "$1a $2"],
+  // Kotis, Sibsig Champion.
+  [/^(Whenever one or more [^,]+? enter), if one or more of them entered from a graveyard or was cast from a graveyard, /i, "$1 depuis un cimetiere, "],
   // Kitt Kanto : « that creature » est la cible de la capacité réflexive.
   [/\bWhen you do, target creature that player controls (gets \S+ and gains [a-z ]+ until end of turn)\. Goad that creature\.?$/i, "When you do, goad target creature that player controls. It $1."],
   // Venomous Fangs, Mammoth Harness, Venom : l'autre créature est celle de l'événement.

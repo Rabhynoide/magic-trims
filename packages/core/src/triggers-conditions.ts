@@ -72,6 +72,7 @@ export function conditionMatches(
     case "enters":
       if (c.on !== "enters") return false;
       if (c.fromGraveyard && event.fromZone !== "graveyard") return false;
+      if (c.duCimetiereOuLancee && event.fromZone !== "graveyard" && !(event.cast && g.cards[event.cardId]?.castFromGraveyard)) return false;
       if (c.fromExile && event.fromZone !== "exile") return false;
       if (c.pasDeLaMain && !event.fromZone) return false;
       if (c.pasDepuis && event.fromZone && c.pasDepuis.some((z) => z === event.fromZone)) return false;
@@ -603,7 +604,7 @@ export function conditionMatches(
       if (c.max !== undefined && (event.amount === undefined || event.amount > c.max)) return false;
       return whoseMatches(g, c.whose, source.controllerId, event.playerId);
     case "explored":
-      if (c.on !== "explored") return false;
+      if (c.on !== "explored" || (c.terrain !== undefined && c.terrain !== event.land)) return false;
       return whoseMatches(g, c.whose, source.controllerId, event.controllerId);
     case "manifestedDread":
       return c.on === "manifestedDread" && whoseMatches(g, c.whose, source.controllerId, event.playerId);

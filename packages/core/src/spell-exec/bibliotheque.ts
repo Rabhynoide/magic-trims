@@ -1168,7 +1168,9 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
           c_noteObject(entered.instanceId);
           // My Undead Horde Awakens : « a creature put onto the battlefield with this scheme » est relue par une autre capacité de la source (607.2).
           const holder = ability ? g.cards[ability.sourceId] : undefined;
-          if (holder && /\bput onto the battlefield with this scheme\b/i.test(g.cardData[holder.cardId]?.oracleText ?? "")) editCardOf(g, holder).putWith = [...(holder.putWith ?? []), { id: entered.instanceId, moves: entered.moves ?? 0 }];
+          const avecElle = holder && /\bput onto the battlefield with this (scheme|enchantment)\b/i.exec(g.cardData[holder.cardId]?.oracleText ?? "")?.[1];
+          // Diabolic Servitude : revenu en jeu, l'enchantement est un nouvel objet (400.7), il ne suit que sa dernière créature.
+          if (holder && avecElle) editCardOf(g, holder).putWith = [...(/^scheme$/i.test(avecElle) ? (holder.putWith ?? []) : []), { id: entered.instanceId, moves: entered.moves ?? 0 }];
           if (effect.haste) addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [entered.instanceId], mod: { kind: "keywords", keywords: ["haste"] } });
           if (effect.exileIfLeaves) entered.exileIfLeavesBattlefield = true;
           // The Master, Transcendent : « It's a green Mutant with base power and toughness 3/3 » (couches 4, 5 et 7b, 613.1).
@@ -1957,7 +1959,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       for (const p of whoOf(effect.who)) {
         const n = amountOf(effect.count);
         for (let i = 0; i < n && p.zones.library.length > 0; i++) {
-          const c = moveCardTo(g, p.zones.library[0]!, "exile", "top", effect.faceDown && p.id !== caster.id ? { faceDown: true } : {});
+          const c = moveCardTo(g, effect.dessous ? p.zones.library.at(-1)! : p.zones.library[0]!, "exile", "top", effect.faceDown && p.id !== caster.id ? { faceDown: true } : {});
           // 406.6, 607.2a : une carte exilée par une capacité d'un permanent lui est liée (« cards exiled with ~ », Tibalt).
           if (effect.linked) c.exiledWith = ability?.sourceId ?? source.instanceId;
           else if (ability && c.zone === "exile") c.exiledWith = ability.sourceId;

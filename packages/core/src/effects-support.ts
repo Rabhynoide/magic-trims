@@ -282,7 +282,7 @@ function faceSupport(typeLine: string, oracleText: string, name: string): { know
     // Stonecoil Serpent : « protection from multicolored » (702.16, `protectedFromObject`).
     // Needlebug : « protection from artifacts » ; « everything », « creatures », « colorless »… : lus par `protectedFromObject` (combat.ts).
     const isProtection = (p: string) => /^protection from (?:white|blue|black|red|green|each opponent|opponents|multicolored|monocolored|artifacts|artifact creatures|creatures|everything|colorless|all colors|each color|auras|equipment|instants|sorceries|enchantments|planeswalkers)(?:,? and from (?:white|blue|black|red|green|each opponent|opponents|artifacts|creatures))*$/.test(p);
-    if (parts.every((p) => HANDLED_KEYWORDS.has(p) || /^(?:snow|legendary|nonbasic) (?:land|plains|island|swamp|mountain|forest)walk$/.test(p) || isProtection(p) || protectionFromCreatureType(p) || RE_PROTECTION_PARTICULIERE.test(p) || parseWard(p) || /^dredge \d+$/.test(p) || (parts.length > 1 && /^(?:and )?(?:annihilator|toxic) \d+$/.test(p)))) {
+    if (parts.every((p) => HANDLED_KEYWORDS.has(p) || /^(?:snow|legendary|nonbasic) (?:land|plains|island|swamp|mountain|forest)walk$/.test(p) || p === "desertwalk" || isProtection(p) || protectionFromCreatureType(p) || RE_PROTECTION_PARTICULIERE.test(p) || parseWard(p) || /^dredge \d+$/.test(p) || (parts.length > 1 && /^(?:and )?(?:annihilator|toxic) \d+$/.test(p)))) {
       known++;
       continue;
     }
@@ -375,6 +375,7 @@ export const KEYWORD_HELP: Record<string, { name: string; help: string }> = {
   indestructible: { name: "Indestructible", help: "Ni « détruire » ni les blessures mortelles ne la détruisent." },
   hexproof: { name: "Défense talismanique", help: "Les adversaires ne peuvent pas la cibler." },
   shroud: { name: "Linceul", help: "Personne ne peut la cibler." },
+  "protection from each color that's not in your commander's color identity": { name: "Protection contre les autres couleurs", help: "Ni ciblée, ni bloquée, ni blessée par une source d'une couleur absente de l'identité de couleur de ton commandant." },
   "protection from each color": { name: "Protection contre chaque couleur", help: "Ni ciblée, ni bloquée, ni blessée par une source de couleur." },
   [HEXPROOF_COLOR_OF_CHOICE]: { name: "Défense talismanique contre la couleur de ton choix", help: "La couleur est choisie à la résolution ; les sources adverses de cette couleur ne peuvent pas la cibler." },
   [CANT_BE_BLOCKED_BY_COLOR_OF_CHOICE]: { name: "Ne peut pas être bloquée par la couleur de ton choix", help: "La couleur est choisie à la résolution ; les créatures de cette couleur ne peuvent pas la bloquer." },
@@ -395,6 +396,7 @@ export const KEYWORD_HELP: Record<string, { name: string; help: string }> = {
   islandwalk: { name: "Traversée des îles", help: "Imblocable tant que le joueur défenseur contrôle une Île." },
   swampwalk: { name: "Traversée des marais", help: "Imblocable tant que le joueur défenseur contrôle un Marais." },
   mountainwalk: { name: "Traversée des montagnes", help: "Imblocable tant que le joueur défenseur contrôle une Montagne." },
+  desertwalk: { name: "Traversée des déserts", help: "Imblocable tant que le joueur défenseur contrôle un Désert." },
   forestwalk: { name: "Traversée des forêts", help: "Imblocable tant que le joueur défenseur contrôle une Forêt." },
   spree: { name: "Spree", help: "En lançant le sort, tu choisis un ou plusieurs modes et paies le coût en plus de chacun." },
   "read ahead": { name: "Lecture anticipée", help: "En lançant la saga, tu choisis le chapitre de départ ; les chapitres sautés ne se déclenchent pas." },
@@ -516,7 +518,7 @@ function protectionsSeparees(line: string): string {
 }
 
 /** Les qualités lues par `qualiteParticuliere` (combat.ts). */
-const RE_PROTECTION_PARTICULIERE = /^protection from (?:mana value \d+ or (?:less|greater)|lands|snow|legendary creatures|(?:non-)?[a-z]+ creatures|ring-bearers|permanents with [a-z]+ counters on them|arcane)$/;
+const RE_PROTECTION_PARTICULIERE = /^protection from (?:mana value \d+ or (?:less|greater)|lands|snow|legendary creatures|(?:non-)?[a-z]+ creatures|ring-bearers|permanents with [a-z]+ counters on them|arcane|each color that's not in your commander's color identity)$/;
 
 /** Yawgmoth, Thran Physician : « Protection from Humans » : un type de créature au pluriel (702.16, lu par `protectedFromObject`). */
 function protectionFromCreatureType(p: string): boolean {

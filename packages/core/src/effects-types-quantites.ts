@@ -103,6 +103,8 @@ export type Quantity =
   | { flipsLost: true }
   /** Iron Mastiff : « for each player being attacked » (508.1). */
   | { joueursAttaques: true }
+  /** Phyrexian Processor : « the life paid as ~ entered ». */
+  | { viePayeeEnArrivant: true }
   /** Danse Macabre : « the toughness of the creature you sacrificed this way » (608.2h ; 0 si aucune). */
   | { enduranceSacrifiee: true }
   /** Gale's Redirection, Song of Inspiration : « that spell's mana value », « the total mana value of those cards » : les cibles, telles qu'au début de la résolution. */

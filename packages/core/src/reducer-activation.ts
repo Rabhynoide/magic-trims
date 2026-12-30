@@ -214,6 +214,7 @@ export function activateAbility(
     const ids = [...new Set(exileIds)];
     if (ids.length !== count || ids.length !== exileIds.length) throw new ActionError(`Choisis ${count} ${count > 1 ? label : graveyardLabel(filter)} à exiler.`);
     toExile = ids.map((id) => getCard(g, id));
+    if (cost.exileFromGraveyard.memeCimetiere && new Set(toExile.map((c) => c.ownerId)).size > 1) throw new ActionError("Ces cartes doivent venir du même cimetière.");
     if (toExile.some((c) => c.instanceId === card.instanceId || !isLegalTarget(g, spec, { kind: "card", id: c.instanceId }, actor.id))) {
       throw new ActionError(`Il faut exiler ${count} ${count > 1 ? label : graveyardLabel(filter)}.`);
     }
@@ -413,7 +414,7 @@ export function activateAbility(
   const abilityReduction = !ability.mana && !ability.speciale ? abilityCostReduction(g, actor.id, asSpell.typeLine) : 0;
   // Otawara, Baru, Esquire of the King : la modification du coût de la capacité elle-même ; une augmentation (Loreseeker's Stone) passe par la taxe (601.2f : avant les réductions).
   const soi = cost.reduction;
-  const soiN = !soi ? 0 : soi.cond ? (staticConditionHolds(g, soi.cond, card, targets) ? 1 : 0) : soi.perPlayerCounter ? (actor.counters[soi.perPlayerCounter] ?? 0) : soi.count ? countValue(g, soi.count, card) : soi.per ? actor.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, soi.per!, actor.id)).length : 1;
+  const soiN = !soi ? 0 : soi.forceDeLaCible ? forceVisee(g, targets) : soi.cond ? (staticConditionHolds(g, soi.cond, card, targets) ? 1 : 0) : soi.perPlayerCounter ? (actor.counters[soi.perPlayerCounter] ?? 0) : soi.count ? countValue(g, soi.count, card) : soi.per ? actor.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, soi.per!, actor.id)).length : 1;
   const soiTax = soi?.more ? soi.amount * soiN : 0;
   const reducedMana = soi && !soi.more ? reduceGenericCost(cost.mana, soi.amount * soiN) : cost.mana;
   const handReduced = cost.handReduction && actor.zones.hand.length <= cost.handReduction.maxCards ? reduceGenericCost(reducedMana, cost.handReduction.amount) : reducedMana;
@@ -499,6 +500,7 @@ export function activateAbility(
     }
     actor.loyaltyActivated = { turn: g.turn.number, count: (actor.loyaltyActivated?.turn === g.turn.number ? actor.loyaltyActivated.count : 0) + 1 };
   }
+  card.activeeCeTour = { turn: g.turn.number, moves: card.moves ?? 0 };
   if (cost.removeCounter) removeCounters(g, card, cost.removeCounter.kind, cost.removeCounter.any || cost.removeCounter.all ? xPaid : cost.removeCounter.count);
   for (const [id, per] of removedAmong) for (const [kind, n] of per) removeCounters(g, g.cards[id]!, kind, n);
   card = editCard(g, cardId);
@@ -750,6 +752,13 @@ export function activateAbility(
 
 
 /** Le terrain a-t-il un type de terrain non de base (Desert, Gate, Locus, Urza's… : 205.3i) ? */
+/** Belt of Giant Strength : la force de la créature visée (0 si elle est absente ou négative). */
+function forceVisee(g: GameState, targets: readonly Target[] | undefined): number {
+  const t = targets?.find((x) => x.kind === "card");
+  const c = t ? g.cards[t.id] : undefined;
+  return c ? Math.max(0, creatureStats(g, c).power) : 0;
+}
+
 function hasNonbasicLandType(typeLine: string): boolean {
   if (!/\bLand\b/.test(typeLine)) return false;
   return (typeLine.split("—")[1] ?? "").trim().split(/\s+/).filter((w) => w && !/^(?:Plains|Island|Swamp|Mountain|Forest)$/.test(w)).length > 0;

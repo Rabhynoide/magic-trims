@@ -209,7 +209,8 @@ export function counterCount(g: GameState, card: CardInstance, kind: string, n: 
   const owner = g.players[card.controllerId];
   if (!owner) return n;
   const effects: Replacement<{ n: number }>[] = [];
-  for (const id of owner.zones.battlefield) {
+  const autres = statiquesActifs(g, undefined, "counterModify").filter((x) => x.s.tousJoueurs && x.controllerId !== owner.id).map((x) => x.source.instanceId);
+  for (const id of [...owner.zones.battlefield, ...autres]) {
     if (id === V.arrivee && id === card.instanceId) continue;
     const source = g.cards[id]!;
     staticsOf(g, source).forEach((s, i) => {
@@ -284,7 +285,8 @@ export function tokenCount(g: GameState, playerId: PlayerId, n: number, kind?: T
   const originalIs = (of: string) => (of === "any" ? true : of === "creature" ? !!kind?.creature : of === "artifact" ? !!kind?.artifact : kind?.name === of);
   /** Rangés par nom : deux ordres qui donnent les mêmes jetons ne sont pas un choix à poser (616.1). */
   const range = (extras: ExtraTokens[]) => extras.sort((a, b) => a.token.localeCompare(b.token));
-  for (const { s, id, nom } of statiquesActifs(g, playerId, "tokenDouble", "tokenExtra", "tokenUnDeChaque")) {
+  const partout = statiquesActifs(g, undefined, "tokenDouble").filter((x) => x.s.tousJoueurs && x.controllerId !== playerId);
+  for (const { s, id, nom } of [...statiquesActifs(g, playerId, "tokenDouble", "tokenExtra", "tokenUnDeChaque"), ...partout]) {
     const touches = (e: TokenEvent, of: string) => (originalIs(of) ? e.n : 0) + e.extras.reduce((a, x) => a + (extraIs(x, of) ? x.n : 0), 0);
     if (s.kind === "tokenDouble") {
       const of = s.of ?? "any";

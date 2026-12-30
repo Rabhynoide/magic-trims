@@ -4,7 +4,7 @@ import { lifeSharers, areTeammates } from "./modes.js";
 import { isLegalTarget, rangCible, specAt, type Amount, type ExchangeRelation, type Target, type TargetSpec } from "./effects.js";
 import { type TriggerEvent } from "./triggers.js";
 import { objetInterdit } from "./interdits-objet.js";
-import { controls, mostPermanentsBan, opponentSacrificeBlocked, costPaymentBarred, counterRemovalLocked, playersCantGetCounters, entersTappedStatic, entersUntappedChoice, grantedTo, staticsOf, staticsOfKind, typeLineHasCreatureType } from "./statics.js";
+import { controls, mostPermanentsBan, insacrifiable, opponentSacrificeBlocked, costPaymentBarred, counterRemovalLocked, playersCantGetCounters, entersTappedStatic, entersUntappedChoice, grantedTo, staticsOf, staticsOfKind, typeLineHasCreatureType } from "./statics.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
 import { creatureStats, isCreature } from "./combat.js";
 import { staticConditionHolds } from "./statics-conditions.js";
@@ -231,6 +231,11 @@ export function offerIgnoreMostPermanents(g: GameState, playerId: PlayerId, what
  * `cout` : coût d'un sort lancé ou d'une capacité activée, qu'aucun de ces effets n'empêche, même payé pendant la résolution d'un adversaire.
  */
 export function sacrificePermanent(g: GameState, card: CardInstance, cout = false): boolean {
+  if (insacrifiable(g, card)) {
+    if (cout) throw new ActionError(`${cardName(g, card)} ne peut pas être sacrifié(e).`);
+    log(g, null, `${cardName(g, card)} n'est pas sacrifié(e) : un effet l'interdit.`);
+    return false;
+  }
   if (!cout && tokenShielded(g, card)) return false;
   // Tajuru Preserver : le sort ou la capacité en cours de résolution (`countersActor`) appartient à un adversaire du joueur protégé.
   if (!cout && V.countersActor && card.zone === "battlefield" && opponentSacrificeBlocked(g, card.controllerId, V.countersActor)) {
