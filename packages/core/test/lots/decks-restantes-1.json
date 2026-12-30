@@ -1,7 +1,7 @@
 {
  "lot": "decks-restantes-1",
  "titre": "Cartes restantes des decks, lot 1",
- "moteur": 331,
+ "moteur": 334,
  "cartes": [
   {
    "carte": {
@@ -2979,7 +2979,7 @@
         "on": "enters",
         "self": false,
         "another": false,
-        "creature": true,
+        "creature": false,
         "subtype": "Desert",
         "whose": "you"
        },

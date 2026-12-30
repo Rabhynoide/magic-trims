@@ -1,7 +1,7 @@
 {
  "lot": "votes-des-salles-1",
  "titre": "Votes d'objets et de joueurs, plusieurs dés, portes de Salle",
- "moteur": 217,
+ "moteur": 334,
  "cartes": [
   {
    "carte": {
@@ -3242,7 +3242,7 @@
         "on": "enters",
         "self": false,
         "another": true,
-        "creature": true,
+        "creature": false,
         "subtype": "Shrine",
         "whose": "you"
        },

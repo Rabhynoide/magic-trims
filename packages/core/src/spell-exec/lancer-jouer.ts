@@ -3,6 +3,7 @@ import { RE_TYPE_PERMANENT } from "../motifs-types.js";
 import { editCard, editCardOf } from "../etat-copie.js";
 import { depuis, rangsDepuis, type Effect, graveyardLabel, isLegalTarget, matchesPermanent, typeLineMatches } from "../effects.js";
 import { spellEffectsOf } from "../effects-match.js";
+import { mouvementsDe } from "../reducer-sorts.js";
 import { askReplacementChoice } from "../replacement.js";
 import { counterLabel } from "../counters.js";
 import { ATTACKS_THAT_PLAYER } from "../text.js";
@@ -570,7 +571,8 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
         playerId: caster.id,
         ...(until || effect.duration === "forever" ? {} : { turn: g.turn.number }),
         ...(effect.duration === "forever" ? { forever: true } : {}),
-        ...(t ? { onlyCard: true } : {}),
+        // 400.7 : pour « when you cast it », la carte et la source doivent être restées les mêmes objets jusqu'au lancement.
+        ...(t ? { onlyCard: true, mouvements: mouvementsDe(g, [t.id, ability?.sourceId ?? source.instanceId]) } : {}),
         ...(effect.once ? {} : { repeat: true }),
       });
       break;

@@ -1208,6 +1208,8 @@ export function moveCardTo(
     delete card.bloqueTour;
     delete card.bloqueeTour;
   }
+  // Un sort contrecarré ne garde pas les marqueurs avec lesquels il serait arrivé (400.7).
+  if (from === "stack" && to !== "battlefield" && to !== "stack") delete card.enterExtraCounters;
   if (from === "stack" && to !== "stack") (delete card.exileOnResolveWith, delete card.exileOnResolveRetour, delete card.exileOnResolvePuis);
   if ((from === "exile" || from === "graveyard") && to !== from) {
     delete card.castPermission;

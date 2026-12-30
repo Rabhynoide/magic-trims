@@ -174,7 +174,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
     case "animate": {
       const couleursDuSort = effect.protectionDesCouleursDuSort ? (Object.values(g.players).flatMap((p) => p.castHistory?.spells ?? []).find((r) => r.cardId === ability?.eventCardId)?.colors ?? []) : [];
       const motsCles = [...effect.keywords, ...couleursDuSort.map((k) => `protection from ${({ W: "white", U: "blue", B: "black", R: "red", G: "green" } as Record<string, string>)[k]!}`)];
-      const cards = effect.self ? [self] : effect.target !== undefined ? (effect.each ? rangsDepuis(targets, effect.target!).map((i) => card(i)) : [card(effect.target)]) : allMatching(effect.filter!);
+      const cards = effect.self ? [self] : effect.event ? [g.cards[ability?.eventCardId ?? ""]] : effect.target !== undefined ? (effect.each ? rangsDepuis(targets, effect.target!).map((i) => card(i)) : [card(effect.target)]) : allMatching(effect.filter!);
       for (let c of cards) {
         if (!c || c.zone !== "battlefield" || c.faceDown) continue;
         const vehicle = /\bVehicle\b/.test(currentTypeLine(g, c));

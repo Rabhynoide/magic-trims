@@ -1,7 +1,7 @@
 import { NUMBER_WORDS } from "./text.js";
 import { goadersOf, cardTypeLine, hasCreatureType, sharesCreatureType, isModified, staticConditionHolds, typeLineHasCreatureType } from "./statics.js";
 import { colorsOf, creatureStats, hasKeyword, isCreature } from "./combat.js";
-import { basePT } from "./layers.js";
+import { basePT, ligneHorsChamp } from "./layers.js";
 import { areTeammates, isActivePlayer, teamOf } from "./modes.js";
 import { matchesPermanent } from "./effects-match.js";
 import { evenementTient } from "./triggers-evenements.js";
@@ -426,8 +426,7 @@ export function conditionMatches(
       if (c.fromHandOrLibrary && event.from !== "hand" && event.from !== "library") return false;
       if (c.cardSubtype) {
         const card = g.cards[event.cardId];
-        const data = card && g.cardData[card.cardId];
-        const tl = data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "";
+        const tl = card ? ligneHorsChamp(g, card) : "";
         if (!new RegExp(`\\b${c.cardSubtype}\\b`).test(tl.split("—")[1] ?? "")) return false;
       }
       if (c.cardType) {

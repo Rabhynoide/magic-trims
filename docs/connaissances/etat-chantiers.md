@@ -1,6 +1,6 @@
 # État du moteur et des chantiers
 
-Dernière mise à jour : 2026-12-30. **30 106 cartes Commander « full »** (moteur 333).
+Dernière mise à jour : 2026-12-30. **30 113 cartes Commander « full »** (moteur 334).
 
 **Règle de mise à jour : une PR ajoute UNE ligne (≤ 300 caractères) au tableau ci-dessous** (date, lot, moteur, PR, total « Commander full » avant → après, reste éventuel) et remplace le total ci-dessus ; le détail va dans la PR et `changelog.d/`, pas ici. Au-delà d'une douzaine de lignes, supprimer les plus anciennes (les PR les gardent).
 
@@ -8,7 +8,8 @@ Dernière mise à jour : 2026-12-30. **30 106 cartes Commander « full »** (mot
 
 | Date | Lot | Moteur | Total full | Reste notable |
 |---|---|---|---|---|
-| 30/12 | Cartes seules des préconstruits, lot « simples » : 14 des 20 cartes (Grothama, Bell Borca, Nacatl War-Pride, Sliver Gravemother, Throne of Eldraine…) | 333 | 30 090 → 30 106 (+16) | Pour Opus : Master Warcraft, Berserker's Frenzy, Brutal Hordechief, Dune Chanter, Chorus of the Conclave, Havengul Lich |
+| 30/12 | Cartes seules des préconstruits, lot « délicates 2 » (PR 1215) : attaques et blocages choisis par un autre joueur, Dune Chanter, Chorus of the Conclave, Havengul Lich ; 6 préconstruits à 100 % ; 20 déclencheurs « a Shrine / Gate you control enters » corrigés | 334 | 30 106 → 30 113 (+7) | |
+| 30/12 | Cartes seules des préconstruits, lot « simples » : 14 des 20 cartes (Grothama, Bell Borca, Nacatl War-Pride, Sliver Gravemother, Throne of Eldraine…) | 333 | 30 090 → 30 106 (+16) | |
 | 30/12 | Cartes délicates seules manquantes d'un préconstruit (PR 1213) : Nihiloor, Elrond, Troi, Infinite Reflection, Tahngarth, Finale of Promise, Wayta ; 7 préconstruits à 100 % | 332 | 30 083 → 30 090 (+7) | |
 | 30/12 | Cartes restantes des decks, lot 1 (PR 1211) : 103 des 135 cartes non gérées des decks du dépôt, lues par blocs de phrases ; cadeau sur un permanent, dé planaire ; bug #1207 (couches) | 331 | 29 968 → 30 083 (+115) | 32 cartes des decks, voir la file (x) |
 | 30/12 | Capacités activées et de loyauté, lot 2 (PR 1210) : carte donnée pour le coût (`coutCartes`), « Only your opponents may activate », carte de valeur X à défausser, emblèmes qui laissent jouer du cimetière | 330 | 29 856 → 29 968 (+112) | ~250 isolées, voir la file (r) |
@@ -19,9 +20,6 @@ Dernière mise à jour : 2026-12-30. **30 106 cartes Commander « full »** (mot
 | 30/12 | « … dies / leaves the battlefield », lot 1 (PR 1204) : ce que l'objet était, Auras et cartes qui reviennent autrement, blessures reçues, déclencheurs d'état, seuils sur la créature morte | 325 | 29 253 → 29 364 (+111) | ~150 isolées, voir la file (u) |
 | 30/12 | Éphémères et rituels, lot 1 (PR 1203) : phrases sur la cible (« If that creature was … »), « instead » et « you may … instead », objets attachés à la cible, main vers la bibliothèque, réductions selon la cible | 324 | 29 031 → 29 253 (+222) | ~770 sorts, voir la file (t) |
 | 29/12 | Capacités d'arrivée « enters », lot 1 (PR 1202) : comment l'objet est arrivé, « Otherwise » et « instead », « As ~ enters, … », marqueurs selon l'arrivant, joueur qui accepte, attaque redirigée | 323 | 28 831 → 29 031 (+200) | ~230 isolées, voir la file (s) |
-| 29/12 | Capacités activées et de loyauté, lot 1 (PR 1201) : corps redits (`REECRITURES`), animations, choix à la résolution, cibles au choix d'un adversaire, règle d'un tour, « another X or a Y » en coût | 322 | 28 608 → 28 831 (+223) | ~290 isolées, voir la file (r) |
-| 29/12 | « … this way », lot 1 (PR 1200) : morts ou blessées ainsi, sorts et capacités contrecarrés, permissions « if you cast a spell this way », première carte piochée révélée, processus répétés, réflexes sur la carte déplacée | 321 | 28 508 → 28 608 (+100) | ~180 isolées, voir la file (q) |
-| 29/12 | « Whenever … casts a spell », lot 1 (PR 1199) : filtres du sort (force, symboles, couleurs, rang du tour), mots-clés donnés au sort, exil en se résolvant, enchantements endormis, « choose up to one » sans mode | 320 | 28 405 → 28 508 (+103) | ~45 isolées, voir la file (p) |
 
 Les lots plus anciens, et les restes détaillés par famille (lettres (a) à (w) des colonnes « Reste notable »), sont dans [`archives/etat-chantiers-au-2026-12-30.md`](archives/etat-chantiers-au-2026-12-30.md) puis [`archives/reprises-2026-12-08-a-19.md`](archives/reprises-2026-12-08-a-19.md).
 

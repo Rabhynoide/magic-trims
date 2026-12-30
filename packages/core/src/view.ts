@@ -1,4 +1,5 @@
 import { characteristics, withLayerScope } from "./layers.js";
+import { blocagesDelegues } from "./combat-choisi.js";
 import { cardEffects, type CardEffectInfo } from "./card-effects.js";
 import { keywordBadges, type KeywordBadge } from "./keyword-badges.js";
 
@@ -115,6 +116,8 @@ export interface GameView {
   };
   /** Déclaration des attaquants du joueur qui regarde : par défenseur, le nombre de symboles phyrexians de la taxe d'attaque par créature (Norn's Annex : {W/P}, 107.4f). */
   attackTaxPhyrexian?: Record<PlayerId, number>;
+  /** Master Warcraft, Brutal Hordechief : défenseur → le joueur qui déclare ses bloqueurs à sa place. */
+  blocagesDelegues?: Record<PlayerId, PlayerId>;
   /** Variante Planechase. */
   planarDeck: CardView[];
   plane: CardView[];
@@ -293,6 +296,8 @@ function buildView(g: GameState, viewerId: PlayerId): GameView {
     }
     if (Object.keys(tax).length > 0) view.attackTaxPhyrexian = tax;
   }
+  const delegues = blocagesDelegues(g);
+  if (delegues) view.blocagesDelegues = delegues;
   if (g.initiative) view.initiative = g.initiative;
   if (g.dayNight) view.dayNight = g.dayNight;
   // 603.3 : l'ordre se choisit après le lancer en attente (#626).

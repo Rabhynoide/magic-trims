@@ -35,6 +35,25 @@ function suite(...lus: (SpellEffects | null)[]): SpellEffects | null {
 const cimetiereDe = (nom: string): TargetSpec["graveyard"] => parseGraveyardTarget(`target ${nom} from a graveyard`) ?? undefined;
 
 const BLOCS: [RegExp, (m: RegExpExecArray, lire: Lu) => SpellEffects | null][] = [
+  // Master Warcraft, Berserker's Frenzy, Odric.
+  [/^(You choose which creatures attack this turn\.\s+)?You choose which creatures block this (turn|combat) and how those creatures block\.$/i, (m) => bloc([{ type: "choisirLesCombats", ...(m[1] ? { attaques: true as const } : {}), blocages: "tous", ...(m[2]!.toLowerCase() === "combat" ? { ceCombat: true as const } : {}) }])],
+  // Brutal Hordechief.
+  [/^Creatures your opponents control block this turn if able, and you choose how those creatures block\.$/i, () => bloc([{ type: "choisirLesCombats", blocages: "adversaires", obliges: true }])],
+  // Berserker's Frenzy.
+  [/^Choose any number of creatures\. They block this turn if able\.$/i, () => bloc([{ type: "obligerABloquer" }])],
+  // Berserker's Frenzy : un seul des deux dés compte (706.6), puis la table des résultats (706.3a).
+  [/^Roll two d(\d+) and ignore the lower roll\.\s+(\d+)—(\d+) \| (.+?)\s+(\d+)—(\d+) \| (.+)$/is, (m, lire) => {
+    const [bas, haut] = [lireOuBloc(m[4]!, lire), lireOuBloc(m[7]!, lire)];
+    if (!bas || !haut || bas.targets.length + haut.targets.length > 0) return null;
+    const si = (lu: SpellEffects, min: string, max: string): Effect[] => lu.effects.map((e) => ({ ...e, ifRoll: { min: parseInt(min, 10), max: parseInt(max, 10) } }));
+    return bloc([{ type: "rollDie", sides: parseInt(m[1]!, 10), count: 2, garder: "max" }, ...si(bas, m[2]!, m[3]!), ...si(haut, m[5]!, m[6]!)]);
+  }],
+  // Havengul Lich : autorisation pour ce tour (307.1 : le moment ne change pas), puis capacité retardée liée à cette carte (603.7c).
+  [/^You may cast target creature card in a graveyard this turn\. When you cast it this turn, (~ gains all activated abilities of that card until end of turn\.)$/i, (m) => {
+    const graveyard = cimetiereDe("creature card");
+    return graveyard ? bloc([{ type: "castFromGraveyardTurn", target: 0 }, { type: "delayedTrigger", text: `When you cast a spell, ${m[1]!}`, once: true, target: 0 }], [{ label: "carte de créature d'un cimetière", graveyard }]) : null;
+  }],
+  [/^~ gains all activated abilities of that card until end of turn\.$/i, () => bloc([{ type: "gagnerActiveesDeLEvenement" }])],
   // --- Même sens, dit autrement ---
   // Genesis Wave.
   [/^(Reveal the top X cards of your library\. You may put any number of .+? onto the battlefield)\. Then put all cards revealed this way that weren't put onto the battlefield into your graveyard\.$/i, (m, lire) => lire(`${m[1]!}. Put the rest into your graveyard.`)],
@@ -278,6 +297,18 @@ const retarde = (texte: string): SpellEffects => bloc({ type: "quandBlesseCeComb
 /** Sans le nom de la capacité ou le mot d'ambiance (207.2c, 207.2d) : « Corrupted — … », « Praesidium Protectiva — … ». */
 const sansMot = (t: string): string => t.replace(/^(?!Strive|Gift|Visit|Boast)[A-Z][A-Za-z' -]{2,30} — (?=[A-Za-z])/, "");
 
+function unBloc(corps: string, lire: Lu): SpellEffects | null {
+  for (const [re, faire] of BLOCS) {
+    const m = re.exec(corps);
+    const lu = m && faire(m, lire);
+    if (lu) return lu;
+  }
+  return null;
+}
+
+/** Un morceau de texte (issue d'une table de dés) : une lecture connue, sinon l'une de ces phrases. */
+const lireOuBloc = (texte: string, lire: Lu): SpellEffects | null => lire(texte) ?? unBloc(texte, lire);
+
 /** Le texte entier d'un sort ou d'une capacité, quand il est l'une de ces phrases ; `null` sinon. */
 export function lireBlocImperatif(oracleText: string, cardName: string, relire: Lire): SpellEffects | null {
   if (/•/.test(oracleText)) return null;
@@ -286,14 +317,7 @@ export function lireBlocImperatif(oracleText: string, cardName: string, relire: 
     const lu = relire(t);
     return lu.unknown.length === 0 && !lu.modes && lu.effects.length > 0 ? structuredClone(lu) : null;
   };
-  const essayer = (corps: string): SpellEffects | null => {
-    for (const [re, faire] of BLOCS) {
-      const m = re.exec(corps);
-      const lu = m && faire(m, lire);
-      if (lu) return lu;
-    }
-    return null;
-  };
+  const essayer = (corps: string): SpellEffects | null => unBloc(corps, lire);
   const entier = essayer(sansMot(texte));
   if (entier || !/\n/.test(texte)) return entier;
   // Les lignes de mots-clés et de coût (« Flashback {5}{U} », « Convoke », « Strive — … ») se lisent à part et gardent leur sens ; le corps est la suite des autres.

@@ -10,6 +10,7 @@ import type { RegleMana } from "./mana-regle.js";
 import type { GameAction } from "./actions.js";
 import type { InterdictionEnCours } from "./interdictions.js";
 import type { CombatState } from "./combat.js";
+import type { ChoixDuCombat } from "./combat-choisi.js";
 import type { Effect, PermanentFilter, PreventPart, SpellEffects, Target } from "./effects.js";
 import type { TriggerEvent } from "./triggers.js";
 import type { CountSpec, GraveyardReplace, SpellClass, StaticCondition } from "./statics.js";
@@ -1720,6 +1721,8 @@ export interface GameState {
    * Gideon Jura : « During target opponent's next turn, creatures that player controls attack Gideon Jura if able » (508.1d) : pendant le
    * prochain tour de `playerId` (`turn`, fixé quand ce tour commence), ses créatures qui le peuvent attaquent `permanentId`.
    */
+  /** Master Warcraft, Berserker's Frenzy, Brutal Hordechief : qui choisit les attaquants et les blocages à la place des autres (`combat-choisi.ts`). */
+  choixDuCombat?: ChoixDuCombat[];
   /** Ravener : « target creature attacks target opponent this turn if able » (508.1d : attaquer ce joueur, ce tour). */
   forcedPlayerAttacks?: {
     creatureId: CardInstanceId;

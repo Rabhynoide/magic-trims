@@ -1,0 +1,505 @@
+{
+ "lot": "precons-delicates-2",
+ "titre": "Cartes délicates seules des préconstruits, lot 2 (PR 1215)",
+ "moteur": 334,
+ "cartes": [
+  {
+   "carte": {
+    "id": "36b50ed5-321f-4840-82d7-54fec200984d",
+    "oracleId": "5cd51d39-aebc-4367-9157-da70b8d9b1a3",
+    "name": "Berserker's Frenzy",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "typeLine": "Instant",
+    "oracleText": "Cast this spell only before combat or during combat before blockers are declared.\nRoll two d20 and ignore the lower roll.\n1—14 | Choose any number of creatures. They block this turn if able.\n15—20 | You choose which creatures block this turn and how those creatures block.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "afc",
+    "collectorNumber": "29",
+    "artist": "Caio Monteiro",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "rollDie",
+       "sides": 20,
+       "count": 2,
+       "garder": "max"
+      },
+      {
+       "type": "obligerABloquer",
+       "ifRoll": {
+        "min": 1,
+        "max": 14
+       }
+      },
+      {
+       "type": "choisirLesCombats",
+       "blocages": "tous",
+       "ifRoll": {
+        "min": 15,
+        "max": 20
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "dfa94402-1613-4e65-8470-a05bf4bbb8a8",
+    "oracleId": "e70cac5e-674e-4df7-94c7-77f8801e3941",
+    "name": "Brutal Hordechief",
+    "manaCost": "{3}{B}",
+    "manaValue": 4,
+    "typeLine": "Creature — Orc Warrior",
+    "oracleText": "Whenever a creature you control attacks, defending player loses 1 life and you gain 1 life.\n{3}{R/W}{R/W}: Creatures your opponents control block this turn if able, and you choose how those creatures block.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B",
+     "R",
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "c16",
+    "collectorNumber": "108",
+    "artist": "Tyler Jacobson",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever a creature you control attacks, defending player loses 1 life and you gain 1 life.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false,
+        "anyCreature": true,
+        "yours": {}
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "life",
+          "who": "defending",
+          "amount": -1
+         },
+         {
+          "type": "life",
+          "who": "you",
+          "amount": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "{3}{R/W}{R/W}: Creatures your opponents control block this turn if able, and you choose how those creatures block.",
+       "costText": "{3}{R/W}{R/W}",
+       "cost": {
+        "mana": "{3}{R/W}{R/W}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "choisirLesCombats",
+          "blocages": "adversaires",
+          "obliges": true
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "f6cde2c4-f53d-4b44-b83b-37b12e00c835",
+    "oracleId": "e4e6ffab-3f0c-43f8-b1c3-b59c7fcb095d",
+    "name": "Chorus of the Conclave",
+    "manaCost": "{4}{G}{G}{W}{W}",
+    "manaValue": 8,
+    "typeLine": "Legendary Creature — Dryad",
+    "oracleText": "Forestwalk (This creature can't be blocked as long as defending player controls a Forest.)\nAs an additional cost to cast creature spells, you may pay any amount of mana. If you do, that creature enters with that many additional +1/+1 counters on it.",
+    "colors": [
+     "G",
+     "W"
+    ],
+    "colorIdentity": [
+     "G",
+     "W"
+    ],
+    "keywords": [
+     "Landwalk",
+     "Forestwalk"
+    ],
+    "commanderLegality": "legal",
+    "set": "cmd",
+    "collectorNumber": "189",
+    "artist": "Brian Despain",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "8"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "manaEnPlusCreature"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "cbed084b-c0bc-4c05-9a89-ce4630f0897c",
+    "oracleId": "7811b50d-af76-43cd-8753-43cf65fbefa3",
+    "name": "Dune Chanter",
+    "manaCost": "{2}{G}",
+    "manaValue": 3,
+    "typeLine": "Creature — Plant Druid",
+    "oracleText": "Reach\nLands you control and land cards you own that aren't on the battlefield are Deserts in addition to their other types.\nLands you control have \"{T}: Add one mana of any color.\"\n{T}: Mill two cards. You gain 1 life for each land card milled this way.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Reach",
+     "Mill"
+    ],
+    "commanderLegality": "legal",
+    "set": "otc",
+    "collectorNumber": "31",
+    "artist": "Dmitry Burmak",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{T}: Mill two cards. You gain 1 life for each land card milled this way.",
+       "costText": "{T}",
+       "cost": {
+        "mana": "",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "mill",
+          "who": "you",
+          "count": 2
+         },
+         {
+          "type": "life",
+          "who": "you",
+          "amount": {
+           "q": {
+            "thisWay": {
+             "from": "library",
+             "to": "graveyard",
+             "types": [
+              "Land"
+             ]
+            }
+           },
+           "times": 1
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "layered",
+       "filters": [
+        {
+         "types": [
+          "land"
+         ],
+         "whose": "you"
+        }
+       ],
+       "addSubtypes": [
+        "Desert"
+       ],
+       "cartesDeTerrainAussi": true
+      },
+      {
+       "kind": "anthem",
+       "filters": [
+        {
+         "types": [
+          "land"
+         ],
+         "whose": "you"
+        }
+       ],
+       "keywords": [],
+       "power": 0,
+       "toughness": 0,
+       "grantText": [
+        "{T}: Add one mana of any color."
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "ecbeb845-a7b7-4020-b28a-61f83e78dcc2",
+    "oracleId": "1fb02bad-0d1f-437f-a269-f51cc19b280f",
+    "name": "Havengul Lich",
+    "manaCost": "{3}{U}{B}",
+    "manaValue": 5,
+    "typeLine": "Creature — Zombie Wizard",
+    "oracleText": "{1}: You may cast target creature card in a graveyard this turn. When you cast it this turn, this creature gains all activated abilities of that card until end of turn.",
+    "colors": [
+     "B",
+     "U"
+    ],
+    "colorIdentity": [
+     "B",
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "c17",
+    "collectorNumber": "173",
+    "artist": "James Ryman",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{1}: You may cast target creature card in a graveyard this turn. When you cast it this turn, this creature gains all activated abilities of that card until end of turn.",
+       "costText": "{1}",
+       "cost": {
+        "mana": "{1}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "carte de créature d'un cimetière",
+          "graveyard": {
+           "types": [
+            "creature"
+           ],
+           "whose": "any"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "castFromGraveyardTurn",
+          "target": 0
+         },
+         {
+          "type": "delayedTrigger",
+          "text": "When you cast a spell, ~ gains all activated abilities of that card until end of turn.",
+          "once": true,
+          "target": 0
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "a95749cf-dd12-4bca-a74d-01301b9b76df",
+    "oracleId": "f9bca7af-29b6-46ba-b847-56715d09d1da",
+    "name": "Master Warcraft",
+    "manaCost": "{2}{R/W}{R/W}",
+    "manaValue": 4,
+    "typeLine": "Instant",
+    "oracleText": "Cast this spell only before attackers are declared.\nYou choose which creatures attack this turn.\nYou choose which creatures block this turn and how those creatures block.",
+    "colors": [
+     "R",
+     "W"
+    ],
+    "colorIdentity": [
+     "R",
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "cmr",
+    "collectorNumber": "447",
+    "artist": "Zoltan Boros & Gabor Szikszai",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "choisirLesCombats",
+       "attaques": true,
+       "blocages": "tous"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "13bfcec9-a789-41f1-aa3d-4e4cdd7555b2",
+    "oracleId": "ade898df-14a5-460b-94f6-1f3f74d3ff95",
+    "name": "Odric, Master Tactician",
+    "manaCost": "{2}{W}{W}",
+    "manaValue": 4,
+    "typeLine": "Legendary Creature — Human Soldier",
+    "oracleText": "First strike (This creature deals combat damage before creatures without first strike.)\nWhenever Odric and at least three other creatures attack, you choose which creatures block this combat and how those creatures block.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "First strike"
+    ],
+    "commanderLegality": "legal",
+    "set": "cmm",
+    "collectorNumber": "46",
+    "artist": "Michael Komarck",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever Odric and at least three other creatures attack, you choose which creatures block this combat and how those creatures block.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false,
+        "withOthers": 3
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "choisirLesCombats",
+          "blocages": "tous",
+          "ceCombat": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  }
+ ]
+}

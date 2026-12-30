@@ -59,6 +59,10 @@ export interface CombatState {
   blockers: Record<CardInstanceId, CardInstanceId[]>;
   /** Attaquants bloqués au moment de la déclaration (restent bloqués même si le bloqueur disparaît). */
   blocked: CardInstanceId[];
+  /** Master Warcraft : le groupe d'attaquants choisi par un autre joueur que le joueur actif ; `refus` : celles dont le joueur actif n'a pas voulu payer le coût d'attaque (508.1d). */
+  attaqueChoisie?: { par: PlayerId; ids: CardInstanceId[]; refus?: CardInstanceId[] };
+  /** Brutal Hordechief : créatures dont le contrôleur n'a pas voulu payer le coût de blocage choisi par un autre joueur (509.1c). */
+  blocagesRefuses?: CardInstanceId[];
   /** Joueurs attaqués qui ont déclaré leurs bloqueurs (même aucun). */
   blocksDeclared: PlayerId[];
 }
@@ -539,6 +543,7 @@ export function restrictionsDeGroupe(g: GameState, card: CardInstance, attaquant
 
 /** « This creature can't block. » */
 export function cantBlock(g: GameState, card: CardInstance): boolean {
+  if (g.combat?.blocagesRefuses?.includes(card.instanceId)) return true;
   return hasRestriction(g, card, "block") || restrictionsDe(g, card).some((k) => k === DETAINED || k === CANT_BLOCK) || !!card.suspected;
 }
 

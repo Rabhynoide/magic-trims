@@ -4,7 +4,7 @@ import { lireFormeEnPlus } from "./forme-en-plus.js";
 import { symbolesDepenses } from "./mana.js";
 import { RE_CHANGELIN } from "./motifs-phrases.js";
 /** Filtres de sorts et de permanents, cibles légales, modes et valeur des quantités. */
-import { basePT, withReadOnlyLayers } from "./layers.js";
+import { basePT, ligneHorsChamp, withReadOnlyLayers } from "./layers.js";
 import { type CombatKeyword, colorsOf, creatureStats, isCreature, hasKeyword, objectInfo, playerProtectedFrom, protectedFromObject, protegeParTalisman } from "./combat.js";
 import { CARD_TYPES, COLORS, parsePermanentFilter } from "./effects-filters.js";
 import { parseAdditionalCost, parseCopyExcept } from "./effects-helpers.js";
@@ -941,7 +941,7 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
     // « another » : pas la carte dont vient la capacité.
     if (f.another && sourceId && g.cards[sourceId]?.ability?.sourceId === card.instanceId) return false;
     const data = g.cardData[card.cardId];
-    const typeLine = (data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "").toLowerCase();
+    const typeLine = ligneHorsChamp(g, card).toLowerCase();
     if (f.types.length > 0 && !f.types.some((t) => new RegExp(`\\b${t}\\b`).test(typeLine))) return false;
     if (f.alsoTypes?.some((t) => !new RegExp(`\\b${t}\\b`).test(typeLine))) return false;
     // « Dragon creature card or Ugin planeswalker card », « Plant, Treefolk, or land card » : l'une des descriptions.

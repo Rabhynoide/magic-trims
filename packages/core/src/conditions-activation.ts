@@ -3,6 +3,7 @@
  * aux autres conditions (`parseConditionFait`) ; celles qui regardent les caractéristiques de la source (« if ~ is blue ») restent réservées aux
  * capacités activées : un effet statique de la source dépendrait de lui-même.
  */
+import { ligneHorsChamp } from "./layers.js";
 import { areTeammates } from "./modes.js";
 import type { CardInstance, GameState, PlayerId } from "./types.js";
 import { filterHooks, type ConditionActivation, type StaticCondition } from "./statics-types.js";
@@ -121,7 +122,7 @@ export function conditionActivationHolds(g: GameState, cond: ConditionActivation
     case "sousTypeEtCimetiere": {
       const p = g.players[moi]!;
       const filtre = filtreDe(`${cond.subtype}`);
-      const carte = (id: string) => new RegExp(`\\b${cond.subtype}\\b`).test((g.cardData[g.cards[id]!.cardId]?.typeLine ?? "").split("—")[1] ?? "");
+      const carte = (id: string) => new RegExp(`\\b${cond.subtype}\\b`).test(ligneHorsChamp(g, g.cards[id]!).split("—")[1] ?? "");
       const enJeu = filtre ? p.zones.battlefield.filter((id) => !(cond.autre && id === source.instanceId) && filterHooks.match?.(g, g.cards[id]!, filtre, moi)).length : 0;
       return enJeu + p.zones.graveyard.filter(carte).length >= cond.min;
     }

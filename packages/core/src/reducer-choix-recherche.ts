@@ -1,3 +1,4 @@
+import { ligneHorsChamp } from "./layers.js";
 import { matchesCardInHand, type Effect, typeLineMatches } from "./effects.js";
 import { fouillable, looksAtTop, playsTopRevealed, searchHijacker, typeLineHasCreatureType } from "./statics.js";
 import { type CardInstanceId, type GameState, type PlayerState } from "./types.js";
@@ -22,8 +23,7 @@ export function choixRecherche(c: ContexteChoix, effect: Effect, index: number):
   const { g, card, targets, legal, controller } = c;
   if (effect.type !== "search" && effect.type !== "chooseDiscard") return false;
   const typeOk = (id: CardInstanceId, types: string[]) => {
-    const data = g.cardData[g.cards[id]!.cardId];
-    const typeLine = (data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "").toLowerCase();
+    const typeLine = ligneHorsChamp(g, g.cards[id]!).toLowerCase();
     // « artifact creature », « rebel permanent » : chaque mot d'une entrée doit convenir (`typeLineMatches`) ; les entrées sont des « ou ».
     return typeLineMatches(typeLine, types);
   };

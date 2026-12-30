@@ -7,6 +7,8 @@
  * Il n'applique pas les effets des cartes (le moteur ne les connaît pas
  * encore) : il lance donc surtout des permanents.
  */
+import { blocageAFaire } from "./combat-choisi.js";
+import { attaqueImposee } from "./reducer-attaque-choisie.js";
 import type { GameAction } from "./actions.js";
 import { blockLimit, canAttack, canAttackFree, canBlockFree as canBlockAttacker, cantAttackPlayer, cantBlock, creatureStats, hasKeyword, isCreature, maxBlockersOf, minBlockersOf } from "./combat.js";
 import { fixerNombresDeCibles, isLegalTarget, placerCible, rangsFiables, spellEffectsOf, type Target } from "./effects.js";
@@ -523,6 +525,12 @@ function chooseAttacks(g: GameState, botId: PlayerId, free: FreeAttacks = choose
  */
 function affordableAttacks(g: GameState, botId: PlayerId, attackers: { cardId: CardInstanceId; defender: PlayerId; permanent?: CardInstanceId }[]): { cardId: CardInstanceId; defender: PlayerId; permanent?: CardInstanceId }[] {
   const power = (id: CardInstanceId) => creatureStats(g, g.cards[id]!).power;
+  // Master Warcraft : le groupe est choisi par un autre ; le bot garde ses cibles pour ces créatures si le moteur l'accepte.
+  const imposee = attaqueImposee(g, g.players[botId]!);
+  if (imposee) {
+    const voulue = imposee.map((a) => attackers.find((x) => x.cardId === a.cardId) ?? a);
+    return accepted(g, botId, { type: "declareAttackers", attackers: voulue }) ? voulue : imposee;
+  }
   // Les créatures obligées d'attaquer (508.1d) se retirent en dernier : retirer une créature facultative suffit d'abord.
   const forced = (id: CardInstanceId) => goadersOf(g, g.cards[id]!).length > 0 || combatDuties(g, g.cards[id]!).has(ATTACKS_EACH_COMBAT) || !!forcedAttackFor(g, botId, id) || !!forcedPlayerAttackFor(g, id) || lesPlusRiches(g, g.cards[id]!).length > 0;
   const kept = [...attackers].sort((a, b) => Number(forced(b.cardId)) - Number(forced(a.cardId)) || power(b.cardId) - power(a.cardId));
@@ -637,11 +645,7 @@ function defendingSide(g: GameState, playerId: PlayerId): PlayerId[] {
 }
 
 export function mustDeclareBlockers(g: GameState, botId: PlayerId): boolean {
-  const combat = g.combat;
-  if (!combat || g.turn.step !== "declareBlockers" || combat.blocksDeclared.includes(botId)) return false;
-  return Object.entries(combat.attackers).some(
-    ([id, defender]) => g.cards[id]?.zone === "battlefield" && defendingSide(g, defender).includes(botId),
-  );
+  return blocageAFaire(g, botId) !== undefined;
 }
 
 /** La répartition des blessures que ce joueur doit faire maintenant (510.1c-d), telle que le moteur la propose. */
@@ -668,6 +672,9 @@ export function waitingForBlockers(g: GameState): boolean {
 
 /** Le blocage du bot, accepté par le moteur ; `worth` : il échange aussi une créature contre un attaquant qui vaut au moins autant. */
 export function blockWith(g: GameState, botId: PlayerId, worth?: (c: CardInstance) => number): GameAction {
+  // Choisir pour un autre (Master Warcraft, Brutal Hordechief) : seulement les blocages obligatoires.
+  const pour = blocageAFaire(g, botId);
+  if (pour !== undefined && pour !== botId) return { type: "declareBlockers", pour, blocks: requiredBlocks(g, pour).blocks };
   const blocks = chooseBlocks(g, botId, worth);
   const wanted: GameAction = { type: "declareBlockers", blocks };
   return blocks.length === 0 || accepted(g, botId, wanted) ? wanted : { type: "declareBlockers", blocks: [] };

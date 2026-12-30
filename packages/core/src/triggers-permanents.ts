@@ -909,6 +909,10 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         else result.unknown.push(line);
         continue;
       }
+      // Kolodin : « Whenever a Vehicle you control enters, it becomes an artifact creature … » : « it » est l'objet arrivé, pas la source.
+      if (/^it becomes\b/i.test(body) && conditions?.every((c) => c.on === "enters" && !c.self)) {
+        parsed.effects.effects = parsed.effects.effects.map((e) => (e.type === "animate" && e.self ? { ...e, self: undefined, event: true } : e));
+      }
       // Relentless Dead : « you may pay {X}. If you do, return target … with mana value X » : la cible est choisie avant que X soit payé (603.3d) ;
       // la légalité dépendrait d'un X encore inconnu : non géré plutôt que faux.
       if (/\{X\}/.test(parsed.payMana ?? "") && parsed.effects.targets.some((t) => t.permanent?.threshold?.amount === "X" || t.graveyard?.threshold?.amount === "X" || t.spell?.threshold?.amount === "X" || t.maxX)) {

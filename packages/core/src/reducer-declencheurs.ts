@@ -475,7 +475,8 @@ export function flushTriggers(g: GameState): boolean {
         const trigger = parsePermanentAbilities(d.text, src ? (g.cardData[src.cardId]?.name ?? "?") : "?").triggers[0];
         if (!src || !trigger) return;
         const owner = { instanceId: d.sourceId, controllerId: d.controllerId };
-        const hits = events.filter((e) => (!d.onlyCard || ("cardId" in e && (d.cardIds ? d.cardIds.includes(e.cardId as string) : e.cardId === d.cardId))) && (!d.onlyPlayer || ("playerId" in e && e.playerId === d.onlyPlayer)) && conditionMatches(g, trigger.condition, e, owner));
+        const memeObjet = (id: CardInstanceId) => (d.mouvements?.[id] ?? 0) + (id === d.cardId ? 1 : 0) === (g.cards[id]?.moves ?? 0);
+        const hits = events.filter((e) => (e.type !== "cast" || !d.mouvements || Object.keys(d.mouvements).every(memeObjet)) && (!d.onlyCard || ("cardId" in e && (d.cardIds ? d.cardIds.includes(e.cardId as string) : e.cardId === d.cardId))) && (!d.onlyPlayer || ("playerId" in e && e.playerId === d.onlyPlayer)) && conditionMatches(g, trigger.condition, e, owner));
         if (hits.length === 0) return;
         if (!d.repeat) fired.add(i);
         for (const e of d.repeat ? hits : hits.slice(0, 1)) pending.push({ source: src, dataId: src.cardId, faceIndex: src.faceIndex, index: GRANTED_KEY, controllerId: d.controllerId, event: e, trigger, grantedText: d.text });

@@ -7,6 +7,9 @@
  * la plus neutre (passer la priorité, ne pas attaquer ni bloquer, garder sa
  * main…), jamais une action qui révélerait ou ferait gagner quoi que ce soit.
  */
+import { blocageAFaire } from "./combat-choisi.js";
+import { attaqueImposee } from "./reducer-attaque-choisie.js";
+import { requiredBlocks } from "./reducer-cibles.js";
 import type { GameAction } from "./actions.js";
 import { lancerObligatoire } from "./ia/coups.js";
 import { damageToAssign, defaultNameType, waitingForDamage, mustDeclareBlockers, stackDecision, waitingForBlockers } from "./bot.js";
@@ -118,7 +121,11 @@ function ownTimeoutAction(g: GameState, playerId: PlayerId): GameAction | null {
     return holds ? { type: "passPriority" } : null;
   }
 
-  if (mustDeclareBlockers(g, playerId)) return { type: "declareBlockers", blocks: [] };
+  if (mustDeclareBlockers(g, playerId)) {
+    // Les blocages obligatoires (509.1c) : une déclaration vide serait refusée.
+    const pour = blocageAFaire(g, playerId)!;
+    return { type: "declareBlockers", blocks: requiredBlocks(g, pour).blocks, ...(pour !== playerId ? { pour } : {}) };
+  }
   // 510.1c-d : la répartition des blessures attendue de ce joueur : à défaut de réponse, celle que le moteur propose.
   const aRepartir = g.turn.step === "combatDamage" ? damageToAssign(g, playerId) : undefined;
   if (aRepartir) return aRepartir;
@@ -134,7 +141,7 @@ function ownTimeoutAction(g: GameState, playerId: PlayerId): GameAction | null {
   if (g.turn.step === "declareBlockers" && waitingForBlockers(g)) return null;
 
   if (g.turn.step === "declareAttackers" && g.combat && !g.combat.attackersDeclared) {
-    return { type: "declareAttackers", attackers: [] };
+    return { type: "declareAttackers", attackers: attaqueImposee(g, me) ?? [] };
   }
   if (g.turn.step === "cleanup") {
     const excess = handSizeDiscards(g, playerId);

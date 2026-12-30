@@ -1,7 +1,7 @@
 {
  "lot": "arrivee-3",
  "titre": "Capacités d'arrivée, lot 1 (partie 3)",
- "moteur": 328,
+ "moteur": 334,
  "cartes": [
   {
    "carte": {
@@ -3021,7 +3021,7 @@
         "on": "enters",
         "self": false,
         "another": false,
-        "creature": true,
+        "creature": false,
         "subtype": "Vehicle",
         "whose": "you"
        },

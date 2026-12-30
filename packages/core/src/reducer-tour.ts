@@ -4,7 +4,8 @@ import { grantedTo, goadersOf, attackTaxPerCreature, extraTurnSkippedBy, maxOneC
 import { canAttackFree, cantAttackPlayer } from "./combat.js";
 import { STEP_PHRASES, TURN_STEPS, stepIndex, type TurnStep } from "./turn.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PendingAdvance, type PlayerState } from "./types.js";
-import { pendingBlockers, permanentDefender, pruneDamagePending, secondDamageStepNext } from "./reducer-combat.js";
+import { attaquantDu } from "./reducer-attaque-choisie.js";
+import { declarantsAttendus, pendingBlockers, permanentDefender, pruneDamagePending, secondDamageStepNext } from "./reducer-combat.js";
 import { ActionError } from "./reducer-types.js";
 import { cardName, handSizeDiscards, log, names } from "./reducer-divers.js";
 import { openResponseWindow } from "./reducer-mana.js";
@@ -191,12 +192,18 @@ export function advanceTurn(g: GameState, actor: PlayerState, request: PendingAd
         log(g, actor.id, `${actor.name} passe à ${STEP_PHRASES[g.turn.step]}.`);
         return;
       }
+      const due = attaquantDu(g);
+      if (due) {
+        if (first) throw new ActionError(`${g.players[g.combat.attaqueChoisie!.par]!.name} a choisi les attaquants, dont ${cardName(g, due)} : déclarez-les.`);
+        log(g, actor.id, `${actor.name} passe à ${STEP_PHRASES[g.turn.step]}.`);
+        return;
+      }
       // 508.8 : quitter l'étape sans rien déclarer vaut une déclaration vide ; sans attaquant, ni bloqueurs ni blessures.
       g.combat.attackersDeclared = true;
       if (noAttack(g)) log(g, actor.id, `${g.players[g.turn.activePlayerId]!.name} n'attaque pas.`);
     }
     if (g.turn.step === "declareBlockers" && pendingBlockers(g).length > 0) {
-      if (first) throw new ActionError(`En attente des bloqueurs de ${names(pendingBlockers(g))}.`);
+      if (first) throw new ActionError(`En attente des bloqueurs de ${names(declarantsAttendus(g))}.`);
       log(g, actor.id, `${actor.name} passe à ${STEP_PHRASES[g.turn.step]}.`);
       logWaitingBlockers(g);
       return;
@@ -337,7 +344,7 @@ function advanceTo(g: GameState, target: TurnStep): TurnStep {
   while (g.turn.step !== target) {
     if (g.turn.step === "declareBlockers" && pendingBlockers(g).length > 0) {
       if (start === "declareBlockers") {
-        throw new ActionError(`En attente des bloqueurs de ${names(pendingBlockers(g))}.`);
+        throw new ActionError(`En attente des bloqueurs de ${names(declarantsAttendus(g))}.`);
       }
       break;
     }
@@ -388,5 +395,5 @@ function noAttack(g: GameState): boolean {
 
 
 function logWaitingBlockers(g: GameState): void {
-  log(g, null, `En attente des bloqueurs de ${names(pendingBlockers(g))}.`);
+  log(g, null, `En attente des bloqueurs de ${names(declarantsAttendus(g))}.`);
 }

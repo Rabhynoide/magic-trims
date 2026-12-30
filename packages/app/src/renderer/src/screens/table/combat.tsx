@@ -7,10 +7,12 @@ import { cardName } from "../../cards";
 import { session } from "../../session";
 import { Question, RANG } from "./dock";
 import { Compteur } from "./panneaux";
-import { act, opponents, attackableCards, pendingBlockers, sameSide, findCard } from "./utils";
+import { act, opponents, attackableCards, blocageAMoi, declarantDe, pendingBlockers, sameSide, findCard } from "./utils";
 
 export interface CombatUi {
   mode: "attack" | "block" | null;
+  /** Le défenseur dont je choisis les bloqueurs : moi, ou un autre joueur si un effet me donne ce choix. */
+  defenseur: string;
   target: string | null;
   setTarget: (key: string) => void;
   attackPlan: Record<string, string>;
@@ -33,10 +35,12 @@ function blockLimitOf(view: GameView, id: string): number {
 export function useCombatUi(view: GameView, isActive: boolean): CombatUi {
   const me = view.viewerId;
   const combat = view.combat;
+  const aBloquer = blocageAMoi(view);
+  const defenseur = aBloquer ?? me;
   const mode: CombatUi["mode"] =
     combat && view.turn.step === "declareAttackers" && !combat.attackersDeclared && isActive
       ? "attack"
-      : pendingBlockers(view).includes(me)
+      : aBloquer
         ? "block"
         : null;
   const [target, setTarget] = useState<string | null>(null);
@@ -48,7 +52,7 @@ export function useCombatUi(view: GameView, isActive: boolean): CombatUi {
     setBlockPlan({});
     setBlocker(null);
   };
-  useEffect(clear, [view.turn.number, view.turn.step]);
+  useEffect(clear, [view.turn.number, view.turn.step, defenseur]);
   const foes = opponents(view);
   const walkers = mode === "attack" ? attackableCards(view) : [];
   const currentTarget = target && (foes.includes(target) || walkers.some((w) => w.key === target)) ? target : (foes[0] ?? null);
@@ -93,7 +97,7 @@ export function useCombatUi(view: GameView, isActive: boolean): CombatUi {
         });
     }
     if (mode === "block") {
-      if (card.controllerId === me && !card.tapped) {
+      if (card.controllerId === defenseur && !card.tapped) {
         props.selected = blocker === id;
         props.onSelect = () => {
           // Une créature qui peut encore bloquer reste choisie : un nouveau clic la libère sans toucher à ce qui est prévu.
@@ -105,10 +109,10 @@ export function useCombatUi(view: GameView, isActive: boolean): CombatUi {
             });
           } else setBlocker((b) => (b === id ? null : id));
         };
-      } else if (combat?.attackers[id] && sameSide(view, combat.attackers[id], me)) {
-        // Seuls les attaquants qui visent mon camp peuvent être bloqués par moi.
+      } else if (combat?.attackers[id] && sameSide(view, combat.attackers[id], defenseur)) {
+        // Seuls les attaquants qui visent son camp peuvent être bloqués par ce défenseur.
         props.onSelect = () => {
-          if (!blocker) return session.toast("Choisis d'abord une de tes créatures, puis l'attaquant à bloquer.", "info");
+          if (!blocker) return session.toast(`Choisis d'abord une ${defenseur === me ? "de tes créatures" : `créature ${de(view.players[defenseur]!.name)}`}, puis l'attaquant à bloquer.`, "info");
           const planned = blockPlan[blocker] ?? [];
           const next = planned.includes(id) ? planned.filter((a) => a !== id) : [...planned, id];
           setBlockPlan(({ [blocker]: _old, ...plan }) => (next.length > 0 ? { ...plan, [blocker]: next } : plan));
@@ -121,6 +125,7 @@ export function useCombatUi(view: GameView, isActive: boolean): CombatUi {
 
   return {
     mode,
+    defenseur,
     target: currentTarget,
     setTarget,
     attackPlan,
@@ -210,6 +215,11 @@ export function CombatPanel(props: { view: GameView; isActive: boolean; combat: 
             );
           })}
         </span>
+        {combat?.attaqueChoisie && (
+          <p>
+            {view.players[combat.attaqueChoisie.par]!.name} a choisi tes attaquants : {combat.attaqueChoisie.ids.map(name).join(", ")}. Choisis qui chacun attaque.
+          </p>
+        )}
         <p>
           {opponents(view).length > 1 || attackableCards(view).length > 0
             ? `Clique sur tes créatures pour qu'elles attaquent ${ui.target ? (ui.target.startsWith("perm:") ? attackableCards(view).find((w) => w.key === ui.target)?.name : view.players[ui.target]!.name) : "la cible choisie"}.`
@@ -268,24 +278,26 @@ export function CombatPanel(props: { view: GameView; isActive: boolean; combat: 
   }
   if (ui.mode === "block") {
     const planned = Object.entries(ui.blockPlan).flatMap(([b, list]) => list.map((a) => [b, a] as const));
+    const autre = ui.defenseur !== view.viewerId ? view.players[ui.defenseur]!.name : null;
+    const pour = autre ? { pour: ui.defenseur } : {};
     const more = ui.blocker ? blockLimitOf(view, ui.blocker) - (ui.blockPlan[ui.blocker]?.length ?? 0) : 0;
     return (
       <Question
-        titre="Blocage"
+        titre={autre ? `Tu choisis les blocages ${de(autre)}` : "Blocage"}
         testid="combat"
         pied={{
           rang: RANG.combat,
           ok:
             planned.length > 0
-              ? { label: `Bloquer (${planned.length})`, onClick: () => void act({ type: "declareBlockers", blocks: planned.map(([cardId, attackerId]) => ({ cardId, attackerId })) }), title: "Déclare les blocages prévus (1 ou Entrée)" }
-              : { label: "Pas de blocage", onClick: () => void act({ type: "declareBlockers", blocks: [] }), title: "Aucune créature ne bloque (1 ou Entrée)" },
+              ? { label: `Bloquer (${planned.length})`, onClick: () => void act({ type: "declareBlockers", blocks: planned.map(([cardId, attackerId]) => ({ cardId, attackerId })), ...pour }), title: "Déclare les blocages prévus (1 ou Entrée)" }
+              : { label: "Pas de blocage", onClick: () => void act({ type: "declareBlockers", blocks: [], ...pour }), title: "Aucune créature ne bloque (1 ou Entrée)" },
           annuler: { label: "Tout retirer", disabled: planned.length === 0 && !ui.blocker, onClick: ui.clear },
         }}
       >
         <p>
           {ui.blocker
             ? `Clique sur l'attaquant que ${name(ui.blocker)} doit bloquer.${more > 1 || ui.blockPlan[ui.blocker] ? ` Elle peut en bloquer encore ${more} ; reclique sur elle quand tu as fini.` : ""}`
-            : "Clique sur une de tes créatures, puis sur l'attaquant à bloquer."}
+            : `Clique sur une ${autre ? `créature ${de(autre)}` : "de tes créatures"}, puis sur l'attaquant à bloquer.`}
         </p>
         {planned.map(([b, a]) => (
           <div key={`${b}>${a}`} className="dock-ligne" data-testid="blocage-prevu">
@@ -304,7 +316,7 @@ export function CombatPanel(props: { view: GameView; isActive: boolean; combat: 
   if (combat && waiting.length > 0) {
     return (
       <Question calme titre="Combat">
-        <p>En attente des bloqueurs {de(waiting.map((id) => view.players[id]!.name).join(", "))}.</p>
+        <p>En attente des bloqueurs {de([...new Set(waiting.map((id) => declarantDe(view, id)))].map((id) => view.players[id]!.name).join(", "))}.</p>
       </Question>
     );
   }

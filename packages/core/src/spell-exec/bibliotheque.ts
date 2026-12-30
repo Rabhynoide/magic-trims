@@ -1,6 +1,6 @@
 import { nombreMeule, regardRemplace } from "../remplacements-actifs.js";
 import { editCardOf, editCard } from "../etat-copie.js";
-import { addContinuousEffect, nextTimestamp, withReadOnlyLayers } from "../layers.js";
+import { addContinuousEffect, ligneHorsChamp, nextTimestamp, withReadOnlyLayers } from "../layers.js";
 import { counterLabel, playerCounterText } from "../counters.js";
 import { blockedBy, creatureStats, isCreature } from "../combat.js";
 import { noterRevelees } from "./revelees.js";
@@ -887,7 +887,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         const limit = Math.max(0, state.sacrificedCount ?? 0);
         const picked: CardInstanceId[] = [];
         while (picked.length < limit) {
-          const pool = (fouillable(g, finder.id, finder.id) ?? []).filter((id) => !picked.includes(id) && g.cards[id] && typeLineMatches((g.cardData[g.cards[id]!.cardId]?.faces?.[0]?.typeLine ?? g.cardData[g.cards[id]!.cardId]?.typeLine ?? "").toLowerCase(), sEff.types));
+          const pool = (fouillable(g, finder.id, finder.id) ?? []).filter((id) => !picked.includes(id) && g.cards[id] && typeLineMatches(ligneHorsChamp(g, g.cards[id]!).toLowerCase(), sEff.types));
           if (pool.length === 0) break;
           const pick = askReplacementChoice(finder.id, `${sourceName} : choisir une carte de ta bibliothèque (${picked.length} choisie${picked.length > 1 ? "s" : ""} sur ${limit} au plus) ?`, [{ id: "stop", label: picked.length > 0 ? "Terminer" : "Ne rien prendre" }, ...pool.map((id) => ({ id, label: cardName(g, g.cards[id]!) }))], "stop");
           if (pick === "stop") break;
