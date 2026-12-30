@@ -263,7 +263,14 @@ export function Toolbar(props: { view: GameView; isActive: boolean }) {
       ? "Laisse la pile se résoudre ou les autres joueurs répondre (1 ou Entrée)"
       : "Tu ne réponds pas : le tour peut avancer (1 ou Entrée)"
     : "Passe à l'étape suivante, ou valide la fenêtre de choix ouverte (1 ou Entrée)";
-  const detail = view.priority && myPriority && !bloquant && view.stack.length > 0 ? "la pile se résout si tous passent" : undefined;
+  // 508.1 : les attaquants se déclarent avant que quiconque puisse agir ; le début de combat est le dernier moment pour jouer avant.
+  const avantAttaque = !!advance && !view.priority && view.turn.step === "beginCombat";
+  const detail =
+    view.priority && myPriority && !bloquant && view.stack.length > 0
+      ? "la pile se résout si tous passent"
+      : avantAttaque
+        ? "dernier moment pour agir avant l'attaque"
+        : undefined;
   // Une question tient les boutons du bas : ceux de la priorité s'effacent, et leurs touches ne font rien.
   const question = useQuestionActive();
 

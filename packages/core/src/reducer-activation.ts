@@ -1,3 +1,4 @@
+import { assertManaPermis, assertPeutAgir } from "./declaration.js";
 import { ensembleConvient, libelleEnsemble } from "./couts-ensembles.js";
 import { annoncerDes } from "./reducer-divers.js";
 import { lancerDes } from "./des.js";
@@ -30,7 +31,7 @@ import { askOrderByChoice, cardName, log, plural } from "./reducer-divers.js";
 import { COMBAT_STEPS, erreurCibleParJoueur, payLifeCost, requiredTargets, sacrificeCost, spendEnergy, tapCard, untap } from "./reducer-permanents.js";
 import { cleActivation, commanderColorCount, commanderColors, controlsCommander, modalAtStack } from "./reducer-sorts.js";
 import { assertSorceryTiming, currentTypeLine } from "./reducer-mana.js";
-import { addRevealed, announceReveal, emit, emitUnattached, newInstance, samePriorityUnit } from "./reducer-instances.js";
+import { addRevealed, announceReveal, emit, emitUnattached, newInstance } from "./reducer-instances.js";
 import { V } from "./reducer-variables.js";
 import { ciblesDesAutres, filtreASacrifier } from "./activation-choix.js";
 import { askReplacementChoice } from "./replacement.js";
@@ -120,10 +121,8 @@ export function activateAbility(
     // Forge Anew : pendant son tour, les capacités d'équipement s'activent à vitesse d'éphémère.
     const equipAtInstant = ability.equip && isActivePlayer(g, actor.id) && equipCostRules(g, actor.id).instant;
     if (ability.sorcery && !equipAtInstant && !(ability.cost.loyalty !== undefined && loyaltyAtInstantSpeed(g, card))) assertSorceryTiming(g, actor, "activer cette capacité");
-    else if (g.priority && !samePriorityUnit(g, g.priority.playerId, actor.id)) {
-      throw new ActionError(`Attends d'avoir la priorité (c'est à ${g.players[g.priority.playerId]!.name}).`);
-    }
-  }
+    else assertPeutAgir(g, actor);
+  } else assertManaPermis(g, actor);
   const { cost } = ability;
   // « Sacrifice X Squirrels », « Tap X untapped Knights you control » : X est annoncé en activant (107.3a, 602.2b) ; sans annonce ni {X} dans le coût de mana, c'est le nombre d'objets choisis.
   const objetsX = cost.sacrificeX ? (sacrificeId ? 1 : 0) + moreSacrificeIds.length

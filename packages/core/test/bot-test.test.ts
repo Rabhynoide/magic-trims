@@ -203,7 +203,7 @@ describe("Bot de test des benchmarks (éphémères, rituels, capacités)", () =>
     g = act(g, "p2", { type: "moveCard", cardId: ours, to: "battlefield", force: true });
     g.id = "partie-combat"; // le budget par tour est indexé par la partie
     g.turn.step = "declareBlockers";
-    g.combat = { attackersDeclared: true, attackers: { [ours]: "p1" }, attackTargets: {}, blockers: {}, blocked: [], blocksDeclared: [] } as never;
+    g.combat = { attackersDeclared: true, attackers: { [ours]: "p1" }, attackTargets: {}, blockers: {}, blocked: [], blocksDeclared: ["p1"] } as never;
     expect(testBotExtras(g, "p1").spells.some((a) => a.type === "castSpell" && a.cardId === id)).toBe(true);
     const lances = new Set<string>();
     for (let version = 0; version < 40; version++) {
