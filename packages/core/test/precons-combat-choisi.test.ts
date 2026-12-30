@@ -396,3 +396,24 @@ describe("Havengul Lich", () => {
     expect(g.stack).toEqual([x.m]);
   });
 });
+
+describe("« Whenever a <sous-type non créature> you control enters »", () => {
+  const entrer = (oracle: string, arrivant: Partial<CardData>) => {
+    let g = toMain(newTestGame(2));
+    let src: string, id: string;
+    [g, src] = put(g, "p1", creature("Source", 2, 2, { oracleText: oracle }), 0);
+    [g, id] = inHand(g, "p1", fakeCard("Arrivant", { manaCost: "{0}", ...arrivant }), 0);
+    return { g: regler(lancer(g, id)), src, id };
+  };
+
+  it("un sanctuaire qui n'est pas une créature déclenche", () => {
+    const { g, src } = entrer("Whenever another Shrine you control enters, put a +1/+1 counter on this creature.", { typeLine: "Legendary Enchantment — Shrine" });
+    expect(creatureStats(g, g.cards[src]!).power).toBe(3);
+  });
+
+  it("Kolodin : c'est le véhicule arrivé qui devient une créature-artefact, pas la source", () => {
+    const { g, src, id } = entrer("Whenever a Vehicle you control enters, it becomes an artifact creature until end of turn.", { typeLine: "Artifact — Vehicle", power: "4", toughness: "4", oracleText: "Crew 2" });
+    expect(cardTypeLine(g, g.cards[id]!)).toMatch(/Creature/);
+    expect(cardTypeLine(g, g.cards[src]!)).not.toMatch(/Artifact/);
+  });
+});

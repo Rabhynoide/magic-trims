@@ -1,7 +1,7 @@
 {
  "lot": "des-pieces-1",
  "titre": "Dés et pile ou face, lot 1",
- "moteur": 320,
+ "moteur": 334,
  "cartes": [
   {
    "carte": {
@@ -2467,7 +2467,7 @@
         "on": "enters",
         "self": false,
         "another": false,
-        "creature": true,
+        "creature": false,
         "subtype": "Gate",
         "whose": "you"
        },

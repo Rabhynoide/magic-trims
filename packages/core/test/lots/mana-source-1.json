@@ -1,7 +1,7 @@
 {
  "lot": "mana-source-1",
  "titre": "Source du mana dépensé, lot 1",
- "moteur": 235,
+ "moteur": 334,
  "cartes": [
   {
    "carte": {
@@ -233,7 +233,7 @@
         "on": "enters",
         "self": false,
         "another": false,
-        "creature": true,
+        "creature": false,
         "subtype": "Cave",
         "whose": "you"
        },
