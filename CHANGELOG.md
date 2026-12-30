@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Cartes qui manquaient seules à un préconstruit : 16 cartes de plus entièrement gérées (30 090 → 30 106), dont Grothama, Bell Borca, Nacatl War-Pride, Sliver Gravemother, Throne of Eldraine, Durnan et Explosion of Riches. (PR 1214)
+- Correctif : la permission de jouer une carte exilée « ce tour-ci » pouvait échouer sur une carte pas encore modifiée dans la partie. (PR 1214)
 - **Sept préconstruits de plus entièrement automatiques** : Dungeons of Death (Nihiloor), Elven Council (Elrond of the White Council), Federation Fleet (Cmdr. Troi), Peer Through Time (Infinite Reflection), Primal Genesis (Tahngarth), Quick Draw (Finale of Promise) et Veloci-Ramp-Tor (Wayta). Moteur 332 (PR 1213).
 - **Correctif** : Howling Mine et les cartes « si elle est dégagée » ne font plus rien si on les engage en réponse à leur capacité (PR 1213).
 - Grand ménage interne : code et documentation inutiles retirés, sans changement dans le jeu (PR 1212).
