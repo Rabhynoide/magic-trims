@@ -5,7 +5,7 @@
 
 export type BackgroundId = "defaut" | "stone" | "wood" | "perso";
 
-export interface BackgroundPrefs {
+interface BackgroundPrefs {
   id: BackgroundId;
   /** Image perso (data URL), seulement pour `perso`. */
   image: string | null;

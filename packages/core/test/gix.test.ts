@@ -57,7 +57,6 @@ function resolveAll(g: GameState, max = 100): GameState {
   for (let i = 0; i < max && g.priority && g.stack.length > 0 && !waiting(g); i++) g = act(g, g.priority.playerId, { type: "passPriority" });
   return g;
 }
-const pendingModes = (g: GameState) => g.stack.some((id) => g.cards[id]!.modes && !g.cards[id]!.modes!.chosen);
 const toMain = (g: GameState) => act(g, "p1", { type: "nextStep", to: "main1" });
 
 const GIX = () => real("Gix, Yawgmoth Praetor");

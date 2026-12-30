@@ -219,7 +219,7 @@ export function resolveAbility(g: GameState, card: CardInstance): void {
       log(g, null, `La capacité de ${ability.sourceName} se résout.`);
       card.resolveAnnounced = true;
     }
-    resoudreDepuisLeDonneur(g, card);
+    resoudreDepuisLeDonneur(card);
     if (startModes(g, card, effects) || startScry(g, card, effects) || startCardChoice(g, card, withModes(effects, card), targets, legal)) return;
     delete card.resolveAnnounced;
     applySpellEffects(g, card, withModes(effects, card), targets, legal, {});

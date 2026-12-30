@@ -1,7 +1,7 @@
 import type { ManaType } from "./mana.js";
 import type { TurnStep } from "./turn.js";
 import type { Target } from "./effects.js";
-import type { AutoPassMode, CardInstanceId, PlayerId, PriorityStops, Zone } from "./types.js";
+import type { AutoPassMode, CardInstanceId, PlayerId, PriorityStops } from "./types.js";
 
 /**
  * Toutes les modifications d'une partie passent par une action.
@@ -272,4 +272,3 @@ export interface ActionEnvelope {
   actorId: PlayerId;
   action: GameAction;
 }
-

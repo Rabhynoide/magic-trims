@@ -1,11 +1,11 @@
 ---
 name: relire-pr
-description: Relire et valider une PR du second Claude ou d'un contributeur externe avant fusion (rôle du Claude principal) - CI, règles officielles, cartes codées en dur, mesure, docs, changelog. À utiliser quand on demande de relire, valider ou fusionner une PR.
+description: Relire et valider la PR d'un contributeur externe avant fusion - CI, règles officielles, cartes codées en dur, mesure, docs, changelog. À utiliser quand on demande de relire, valider ou fusionner une PR.
 ---
 
 # Relire une PR avant fusion
 
-Le Claude principal est seul à valider et fusionner les PR du second Claude et des contributeurs externes. Le user ne tranche que les désaccords. Une relecture par un tiers ne vaut pas validation finale.
+Les contributeurs externes ne fusionnent jamais : le Claude du projet relit et fusionne leur PR, le user ne tranche que les désaccords.
 
 ## Récupérer la PR sans tout lire
 

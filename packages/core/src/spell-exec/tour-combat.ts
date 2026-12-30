@@ -8,8 +8,8 @@ import { KEYWORD_HELP } from "../effects-support.js";
 import { addContinuousEffect, nextTimestamp } from "../layers.js";
 import { meldResultData } from "../meld.js";
 import { arriveAttaquant } from "../reducer-combat.js";
-import { COMBAT_STEPS, WORD_OPTION, keepSeatKey, addCounters, applySpellEffects, copyTokenKind, copyTokenReplacement, tokenCount, removeAttacker, assignAbilityTargets, modalAtStack, targetName, cardName, changeLife, currentTypeLine, emit, emitEnters, gameLosers, leaveGame, log, logGameEnd, meldInto, moveCardTo, newInstance, opponentsOf, plural, setClassLevel, setMonarch, untap } from "../reducer.js";
-import type { CardInstance, PlayerId } from "../types.js";
+import { COMBAT_STEPS, WORD_OPTION, keepSeatKey, addCounters, applySpellEffects, copyTokenKind, copyTokenReplacement, tokenCount, removeAttacker, assignAbilityTargets, modalAtStack, targetName, cardName, changeLife, currentTypeLine, emit, emitEnters, gameLosers, leaveGame, log, logGameEnd, meldInto, moveCardTo, newInstance, opponentsOf, plural, setClassLevel, setMonarch } from "../reducer.js";
+import type { CardInstance } from "../types.js";
 import { repriseDe, type EffectContext } from "./context.js";
 import { noterProvoquees } from "./revelees.js";
 import { V } from "../reducer-variables.js";
@@ -18,7 +18,7 @@ import { askReplacementChoice } from "../replacement.js";
 
 /** Tour de jeu, phases, monarque, combat, niveaux de classe et effets de durée. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean {
-  const { g, source, effects, targets, legal, caster, ability, sourceName, state, eventAmount, self, whoOf, amountOf, card, player, allMatching } = c;
+  const { g, source, effects, targets, legal, caster, ability, sourceName, state, self, whoOf, amountOf, card, player, allMatching } = c;
   switch (effect.type) {
     case "lifeLockTurn":
       caster.lifeLockTurn = g.turn.number;

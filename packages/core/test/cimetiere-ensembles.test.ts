@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GameAction } from "./preparation.js";
-import { cardSupport, parseSpellEffects } from "../src/effects.js";
+import { cardSupport } from "../src/effects.js";
 import { applyAction } from "./preparation.js";
 import type { ManaType } from "../src/mana.js";
 import type { CardData, GameState } from "../src/types.js";

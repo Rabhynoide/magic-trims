@@ -14,12 +14,6 @@ function act(g: GameState, actorId: string, action: GameAction): GameState {
   return r.state;
 }
 
-function refuse(g: GameState, actorId: string, action: GameAction): string {
-  const r = applyAction(g, { actorId, action });
-  if (r.ok) throw new Error("L'action aurait dû être refusée");
-  return r.error;
-}
-
 type OracleCard = { name: string; typeLine: string; oracleText?: string; manaCost?: string; power?: string | null; toughness?: string | null; colors?: string[]; keywords?: string[] };
 
 /** Une carte du deck Fynn v2, avec son texte Oracle exact. */

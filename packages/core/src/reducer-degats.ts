@@ -59,7 +59,7 @@ import { targetName } from "./reducer-cibles.js";
 import { cardName, createReplacedTokens, drawCards, log, names, plural, registerTokenData } from "./reducer-divers.js";
 import { noteFait } from "./statics-conditions-tour.js";
 import { NAMED_TOKENS, NAMED_TOKEN_COLORS, attachmentsOf, emit, emitAttache, emitEnters, emitMilled, newInstance } from "./reducer-instances.js";
-import { onBattlefield, removeAttacker } from "./reducer-combat.js";
+import { removeAttacker } from "./reducer-combat.js";
 import { removeCounters, addCounters, addPoison, avecPoseur, marqueursArrivee, tokenCount } from "./reducer-marqueurs.js";
 import { V } from "./reducer-variables.js";
 import { lifeLocked, pairedPartner, tapCard } from "./reducer-permanents.js";

@@ -321,7 +321,7 @@ function lireSiArrivee(t: string, evenement: string, c: TriggerCondition): SiDec
 }
 
 /** Lit Y dans « if Y » / « while Y » pour cet événement ; plusieurs conditions = toutes. */
-export function lireSi(texte: string, evenement: string, c: TriggerCondition): SiDeclencheur[] | null {
+function lireSi(texte: string, evenement: string, c: TriggerCondition): SiDeclencheur[] | null {
   const t = texte.trim();
   let m: RegExpExecArray | null;
   const soi = /^~ /.test(evenement);

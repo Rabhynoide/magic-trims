@@ -174,7 +174,7 @@ function lireIssues(texte: string, lire: Lire): SpellEffects | null {
   }
   const jet = lireJet(tete, lire);
   if (!jet) return null;
-  if (issues.some((i) => /comes up/i.test(texte)) && !/you win the flip|you lose the flip/i.test(texte)) for (const e of jet.effects) if (e.type === "flipCoin") e.pileOuFace = true;
+  if (issues.length > 0 && /comes up/i.test(texte) && !/you win the flip|you lose the flip/i.test(texte)) for (const e of jet.effects) if (e.type === "flipCoin") e.pileOuFace = true;
   ajouter(base, jet);
   if (phrase) {
     // Les cibles du début : celles que lit une issue connue (« exile », « retour en main »…).

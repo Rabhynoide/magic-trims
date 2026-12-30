@@ -3,7 +3,7 @@ import { cardSupport } from "../src/effects.js";
 import type { CardData, GameState } from "../src/types.js";
 import { fakeCard, newTestGame } from "./helpers.js";
 import { viewFor } from "../src/view.js";
-import { act, creature, inHand, mana, pending, put, real, resolveAll, toMain } from "./argentum-helpers.js";
+import { act, creature, inHand, mana, put, real, resolveAll, toMain } from "./argentum-helpers.js";
 
 function library(g: GameState, playerId: string, cards: CardData[]): [GameState, string[]] {
   g = structuredClone(g);

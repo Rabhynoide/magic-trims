@@ -239,7 +239,7 @@ export function suiteDeRegeneration(g: GameState, card: CardInstance, suite: Non
 
 /** La source d'une capacité contrecarrée : Trickbind (ses capacités activées, ce tour), Tishana's Tidebinder (toutes, tant que la source de l'effet reste : 611.2b). */
 export function sourceContree(c: EffectContext, k: CardInstance, suite: { quoi: "muette" | "vide"; types?: string[] }): void {
-  const { g, sourceName, self } = c;
+  const { g, self } = c;
   if (suite.types && !suite.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(currentTypeLine(g, k)))) return;
   if (suite.quoi === "muette") {
     applySpellEffects(g, c.source, [{ type: "noActivationsTurn", target: 0 }], [{ kind: "card", id: k.instanceId }], [true]);

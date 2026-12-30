@@ -63,15 +63,6 @@ function mana(g: GameState, playerId: string, pool: string): GameState {
 
 const toMain = (g: GameState) => act(g, g.turn.activePlayerId, { type: "nextStep", to: "main1" });
 
-/** Lance une carte de la main de p1 avec les données voulues, puis résout la pile. */
-function cast(g: GameState, card: CardData, pool: string, playerId = "p1"): GameState {
-  let id: string;
-  [g, id] = inHand(g, playerId, card);
-  g = mana(g, playerId, pool);
-  g = act(g, playerId, { type: "castSpell", cardId: id });
-  return resolveAll(g);
-}
-
 const bear = (name: string, extra: Partial<CardData> = {}) =>
   fakeCard(name, { typeLine: "Creature — Bear", manaCost: "{1}{G}", colors: ["G"], power: "2", toughness: "2", ...extra });
 

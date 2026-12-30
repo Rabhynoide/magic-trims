@@ -1,4 +1,4 @@
-import { matchesCardInHand, type Effect, type Target, typeLineMatches } from "./effects.js";
+import { matchesCardInHand, type Effect, typeLineMatches } from "./effects.js";
 import { fouillable, looksAtTop, playsTopRevealed, searchHijacker, typeLineHasCreatureType } from "./statics.js";
 import { type CardInstanceId, type GameState, type PlayerState } from "./types.js";
 import { SEARCH_MAY_OPTIONS, SEARCH_ZONE_OPTIONS, WORD_OPTION, apnapRank, chooseDiscardSeatKey, searchDeclined, searchMayKey, searchZoneKey, searchZones } from "./reducer-effets.js";

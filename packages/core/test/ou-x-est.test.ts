@@ -53,10 +53,6 @@ function pose(g: GameState, p: string, card: CardData): [GameState, string] {
   g.cards[id]!.enteredTurn = -1;
   return [g, id];
 }
-const auCimetiere = (g: GameState, p: string, n: number): GameState => {
-  for (let i = 0; i < n; i++) g = act(g, p, { type: "moveCard", cardId: g.players[p]!.zones.library[0]!, to: "graveyard", force: true });
-  return g;
-};
 const marqueurs = (g: GameState, id: string, m: Record<string, number>): GameState => {
   g = structuredClone(g);
   g.cards[id]!.counters = { ...m };
@@ -130,13 +126,6 @@ function sort(g: GameState, p: string, texte: string, c: Conduite & { targets?: 
   return resoudre(act(g, p, { type: "castSpell", cardId: id, ...(c.targets ? { targets: c.targets } : {}) }), c);
 }
 const nomsDe = (g: GameState, ids: string[]) => ids.map((id) => g.cardData[g.cards[id]!.cardId]!.name);
-const nomsJetons = (g: GameState, p: string) => nomsDe(g, g.players[p]!.zones.battlefield.filter((id) => g.cards[id]!.isToken)).sort();
-const bestiole = (extra: Partial<CardData> = {}) => ours("Bestiole", extra);
-const vie = (g: GameState, p: string, n: number) => {
-  g = structuredClone(g);
-  g.players[p]!.life = n;
-  return g;
-};
 
 const jeton = (g: GameState, p: string, nom: string) => g.players[p]!.zones.battlefield.map((id) => g.cards[id]!).filter((c) => c.isToken && g.cardData[c.cardId]!.name === nom);
 const stats = (g: GameState, id: string) => {

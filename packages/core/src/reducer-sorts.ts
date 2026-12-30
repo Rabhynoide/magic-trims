@@ -14,7 +14,6 @@ import { ActionError } from "./reducer-types.js";
 import { cardName, log, plural, zoneTo } from "./reducer-divers.js";
 import { currentTypeLine, faceTypeLine } from "./reducer-mana.js";
 import { addRevealed, emit, newInstance, renameKey, shuffleLibrary } from "./reducer-instances.js";
-import { phaseOut } from "./reducer-permanents.js";
 import { insertAt, moveCardTo, noterAuCimetiere, removeFromZone, zoneList } from "./reducer-zones.js";
 import { addCounters, copyDataWith } from "./reducer-marqueurs.js";
 import { emitTargeted } from "./reducer-cibles.js";

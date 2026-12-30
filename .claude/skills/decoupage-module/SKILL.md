@@ -9,7 +9,7 @@ But : aucun changement de comportement, `ENGINE_VERSION` inchangée.
 
 ## Avant
 - Aucun autre fil sur le moteur en même temps (conflits garantis) ; partir de `main` à jour.
-- Partir d'un script existant de `scripts/outils/` (voir son `README.md` : `decoupage-reducteur/gen.cjs`, `decoupage-statics-declencheurs/gen.cjs`, `decoupage-lecture/`, `decoupage-types-effets/`) et l'adapter.
+- Les générateurs des découpages passés (`decoupage-*/gen.cjs`) ont été retirés du dépôt le 2026-12-30 (leurs fichiers sources n'existent plus) ; s'en inspirer au besoin depuis l'historique : `git log --diff-filter=D --name-only -- 'scripts/outils/decoupage-*'`.
 - Mesurer l'empreinte de référence sur `main` : `scripts/photo-moteur/snap.mts` (état de lecture carte par carte) et `scripts/bots/empreinte.mts <replays.jsonl.gz>` (état haché après chaque action ; `--racine` pour un `git worktree` de `main`).
 
 ## Découpage
@@ -24,5 +24,5 @@ But : aucun changement de comportement, `ENGINE_VERSION` inchangée.
 
 ## Fin
 - Mettre à jour `CLAUDE.md`, `reference.md` de `moteur-motif` et les autres skills qui citent l'ancien chemin.
-- Sauver le script dans `scripts/outils/decoupage-<nom>/` (versionné : visible du second compte) et l'ajouter au `README.md` du dossier.
+- Script réutilisable : `scripts/outils/decoupage-<nom>/`, avec sa ligne dans le `README.md` du dossier ; le retirer quand le fichier source n'existe plus.
 - Petite PR, en français : « déplacement pur, ENGINE_VERSION inchangée », avec le résultat des empreintes.

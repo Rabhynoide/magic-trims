@@ -58,13 +58,6 @@ function mana(g: GameState, playerId: string, pool: string): GameState {
   for (const m of pool.match(/[WUBRGC]/g) ?? []) g = act(g, playerId, { type: "adjustMana", mana: m as ManaType, delta: 1 });
   return g;
 }
-function resolveAll(g: GameState, max = 100): GameState {
-  for (let i = 0; i < max && g.priority && g.stack.length > 0 && !g.replacementChoice && !g.pendingCast && !g.stack.some((id) => g.cards[id]?.cardChoice); i++) {
-    if (g.triggerOrder?.length) g = act(g, g.triggerOrder[0]!.playerId, { type: "orderTriggers", ids: g.triggerOrder[0]!.ids });
-    else g = act(g, g.priority.playerId, { type: "passPriority" });
-  }
-  return g;
-}
 let firstTrigger: RegExp | undefined;
 /** Fait avancer la partie : ordre des déclencheurs, cibles « up to » laissées vides, regards gardés dessus, priorité. */
 function settle(g: GameState, max = 60, pick?: (c: GameState["cards"][string]) => { kind: "card" | "player"; id: string }[] | undefined): GameState {
@@ -93,20 +86,9 @@ function settle(g: GameState, max = 60, pick?: (c: GameState["cards"][string]) =
   }
   return g;
 }
-/** Jusqu'à la phase principale du prochain tour de p1 (chapitres de saga, entretien). */
-function nextMainP1(g: GameState, pick?: Parameters<typeof settle>[2]): GameState {
-  g = endTurn(settle(g), "p1");
-  for (let i = 0; i < 30 && !(g.turn.activePlayerId === "p1" && g.turn.step === "main1" && g.stack.length === 0); i++) {
-    g = settle(g, 60, pick);
-    if (g.turn.activePlayerId !== "p1") g = endTurn(g, g.turn.activePlayerId);
-    else if (g.stack.length === 0 && g.turn.step !== "main1") g = act(g, "p1", { type: "nextStep" });
-  }
-  return settle(g, 60, pick);
-}
 const toMain = (g: GameState) => act(g, "p1", { type: "nextStep", to: "main1" });
 const card = (_g: GameState, id: string) => ({ kind: "card" as const, id });
 const bear = (name = "Ours") => fakeCard(name, { typeLine: "Creature — Bear", power: "2", toughness: "2", manaCost: "{1}{G}", manaValue: 2 });
-const creaturePower = (g: GameState, id: string) => creatureStats(g, g.cards[id]!).power;
 const pending = (g: GameState) => g.stack.map((id) => g.cards[id]!).find((c) => c.cardChoice)!;
 
 const castFree = (g: GameState, playerId: string, data: CardData, extra: Partial<Extract<GameAction, { type: "castSpell" }>> = {}): [GameState, string] => {
@@ -125,7 +107,6 @@ function toCombat(g: GameState): GameState {
   for (let i = 0; i < 5 && g.turn.step !== "beginCombat"; i++) g = act(g, "p1", { type: "nextStep" });
   return settle(g);
 }
-
 
 function attackWith(g: GameState, playerId: string, ids: string[], defender: string): GameState {
   g = act(g, playerId, { type: "nextStep", to: "declareAttackers" });

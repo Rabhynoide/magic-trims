@@ -2,7 +2,7 @@
  * Combat : caractéristiques des créatures et mots-clés reconnus par le moteur.
  * Fonctions pures, sans modification de la partie.
  */
-import { characteristics, characteristicsBeforePT, computePT, printedState, textBoxOf, withReadOnlyLayers } from "./layers.js";
+import { characteristicsBeforePT, computePT, printedState, textBoxOf, withReadOnlyLayers } from "./layers.js";
 import { CAN_ATTACK_DESPITE_DEFENDER, CAN_BLOCK_ANY, CANT_ATTACK_ONLY_PLAYER, CANT_ATTACK_PLAYER, extraBlocksOf } from "./text.js";
 import { CANT_BE_BLOCKED, motCleDeSortControle, type BlockerMatch, blockTaxFor, combatTaxOn, hasCreatureType, matchesFilter, canAttackAsThoughHaste, staticConditionHolds, cardTypeLine, countValue, creaturesCantAttack, cantAfterDoing, grantedTo, isRingBearer, lostPrintedAbilities, stateHasCreatureType, stateOf, staticsOf, staticsOfData, staticsOfKind, staticsOfOrEmblem, CANT_ATTACK_YOU_ANY, typesDeCreature, type PermFilter } from "./statics.js";
 import { battlefield } from "./statics-acces.js";

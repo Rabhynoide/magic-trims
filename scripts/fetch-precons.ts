@@ -159,7 +159,7 @@ async function preciseMisses(d: RawDeck): Promise<string[]> {
   const entries = [...d.commanders, ...d.cards];
   const ids: CardIdentifier[] = entries.map((e) => ({ set: e.set, collector_number: e.number }));
   const { found } = await scryfall.getCollection(ids);
-  return entries.filter((e, i) => !found.has(identifierKey(ids[i]!))).map(line);
+  return entries.filter((_e, i) => !found.has(identifierKey(ids[i]!))).map(line);
 }
 
 async function main() {

@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { GameAction } from "./preparation.js";
 import { creatureStats, hasKeyword } from "../src/combat.js";
-import { addContinuousEffect, characteristics } from "../src/layers.js";
+import { characteristics } from "../src/layers.js";
 import { cardSupport } from "../src/effects.js";
-import { abilitiesOf, abilitiesOfCard } from "../src/triggers.js";
 import type { ManaType } from "../src/mana.js";
 import { applyAction } from "./preparation.js";
 import { goadersOf, legendRuleApplies } from "../src/statics.js";
@@ -110,7 +109,6 @@ function nextMainP1(g: GameState, pick?: Parameters<typeof settle>[2]): GameStat
 const toMain = (g: GameState) => act(g, "p1", { type: "nextStep", to: "main1" });
 const card = (_g: GameState, id: string) => ({ kind: "card" as const, id });
 const bear = (name = "Ours") => fakeCard(name, { typeLine: "Creature — Bear", power: "2", toughness: "2", manaCost: "{1}{G}", manaValue: 2 });
-const creaturePower = (g: GameState, id: string) => creatureStats(g, g.cards[id]!).power;
 const pending = (g: GameState) => g.stack.map((id) => g.cards[id]!).find((c) => c.cardChoice)!;
 
 const castFree = (g: GameState, playerId: string, data: CardData, extra: Partial<Extract<GameAction, { type: "castSpell" }>> = {}): [GameState, string] => {

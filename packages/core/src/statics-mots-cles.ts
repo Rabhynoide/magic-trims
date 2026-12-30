@@ -405,7 +405,7 @@ export function grantedSpellKeywords(g: GameState, playerId: PlayerId, typeLine:
 
 type SortLance = { typeLine: string; colors?: string[]; manaValue?: number; fromHand?: boolean; zone?: string; origines?: string[] };
 /** Ce qu'on sait du sort en le lançant ; `origines` : les sortes de sources qui ont produit le mana dépensé (seulement une fois le coût payé). */
-export type FaitsDuSort = { colorless: boolean; manaValue: number; colors?: string[]; oracleText?: string; commandant?: boolean; origines?: string[] };
+type FaitsDuSort = { colorless: boolean; manaValue: number; colors?: string[]; oracleText?: string; commandant?: boolean; origines?: string[] };
 type DonDeMotCle = Extract<StaticAbility, { kind: "grantSpellKeyword" }>;
 
 /** Les mots-clés dont chaque exemplaire se déclenche ou se paie à part (702.85c, 702.40b, 702.60b) ; les autres ne se cumulent pas (702.51d). */

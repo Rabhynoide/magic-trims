@@ -110,7 +110,7 @@ function brancheConvient(c: EffectContext, x: CardInstance, b: BrancheCarte): bo
 }
 
 /** Les noms d'un groupe d'objets ; `sauf` : la carte comparée elle-même. */
-export function nomsDuGroupe(c: EffectContext, groupe: GroupeDeNoms, sauf?: CardInstanceId): string[] {
+function nomsDuGroupe(c: EffectContext, groupe: GroupeDeNoms, sauf?: CardInstanceId): string[] {
   const { g, ability, source, caster } = c;
   const noms = (id: CardInstanceId) => (g.cards[id]!.faceDown ? [] : (nameOf(g, g.cards[id]!) ?? "").split(" // ").filter(Boolean));
   if (groupe === "cimetiere") return caster.zones.graveyard.filter((id) => id !== sauf).flatMap(noms);

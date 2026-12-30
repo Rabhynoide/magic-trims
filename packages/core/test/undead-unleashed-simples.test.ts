@@ -15,11 +15,6 @@ function act(g: GameState, actorId: string, action: GameAction): GameState {
   if (!r.ok) throw new Error(r.error);
   return r.state;
 }
-function refuse(g: GameState, actorId: string, action: GameAction): string {
-  const r = applyAction(g, { actorId, action });
-  if (r.ok) throw new Error("L'action aurait dû être refusée");
-  return r.error;
-}
 
 type OracleCard = { name: string; typeLine: string; oracleText?: string; manaCost?: string; power?: string; toughness?: string; loyalty?: string; faces?: unknown };
 
@@ -312,7 +307,6 @@ describe("Gorex, Prowling Geistcatcher, Stitcher Geralf, Curse of Unbinding", ()
     g = act(g, pid, { type: "moveCard", cardId: id, to: "graveyard" });
     return [g, id];
   };
-  const names = (g: GameState, ids: string[]) => ids.map((id) => g.cardData[g.cards[id]!.cardId]!.name);
 
   it("Gorex : exiler N cartes de créature du cimetière fait payer {2} de moins chacune (et pas d'autres cartes)", () => {
     let g = toMain(newTestGame(2));

@@ -6,7 +6,7 @@ import { cardName, abilityText, abilitySourceName } from "../../cards";
 import { playItems, emplacementsVue } from "../../menus";
 import { ui, useUi } from "../../ui-store";
 import { session, useSession } from "../../session";
-import { act, opponents, hasPriority } from "./utils";
+import { act, hasPriority } from "./utils";
 import { Question, RANG, type Bouton } from "./dock";
 
 /**

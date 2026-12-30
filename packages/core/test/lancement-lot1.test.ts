@@ -2,10 +2,9 @@
 import { describe, expect, it } from "vitest";
 import type { GameAction } from "./preparation.js";
 import { applyAction } from "./preparation.js";
-import { creatureStats, hasKeyword, canBlock } from "../src/combat.js";
-import { parseSpellEffects, type Target } from "../src/effects.js";
+import { creatureStats, hasKeyword } from "../src/combat.js";
+import { type Target } from "../src/effects.js";
 
-import { matchesPermanent } from "../src/effects-match.js";
 import type { CardData, GameState } from "../src/types.js";
 import { endTurn, fakeCard, keepTriggerOrder, newTestGame } from "./helpers.js";
 import lot from "./lots/lancement-1.json" with { type: "json" };
@@ -23,7 +22,6 @@ const act = (g: GameState, joueur: string, action: GameAction): GameState => {
 };
 const creature = (nom: string, colors: string[] = [], plus: Partial<CardData> = {}) => fakeCard(nom, { typeLine: "Creature — Bear", power: "2", toughness: "2", oracleText: "", colors, ...plus });
 const terrain = (nom: string, typeLine = "Land", oracleText = "") => fakeCard(nom, { typeLine, oracleText, manaCost: "", manaValue: 0, colors: [] });
-const foret = () => terrain("Forest", "Basic Land — Forest");
 
 /** Une carte (la première de la main) prend les données voulues, puis va dans la zone voulue, sans mal d'invocation. */
 function pose(g: GameState, carte: CardData, joueur = "p1", ou: "battlefield" | "hand" = "battlefield"): [GameState, string] {

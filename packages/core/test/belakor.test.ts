@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GameAction } from "./preparation.js";
-import { creatureStats, hasKeyword } from "../src/combat.js";
+import { creatureStats } from "../src/combat.js";
 import { cardSupport } from "../src/effects.js";
 import type { ManaType } from "../src/mana.js";
 import { applyAction } from "./preparation.js";
@@ -8,7 +8,6 @@ import type { CardData, GameState } from "../src/types.js";
 import { advanceUntil, endTurn, fakeCard, newTestGame } from "./helpers.js";
 import { currentTypeLine } from "../src/reducer.js";
 import { abilitiesOfCard } from "../src/triggers.js";
-import { coupNuisible } from "../src/ia/bot-test.js";
 import deck from "./belakor-oracle.json" with { type: "json" };
 
 // Deck Be'lakor, the Dark Master : les 11 cartes du Prompt moteur (Oracle exact de Scryfall), lecture et comportement.
@@ -61,13 +60,6 @@ function mana(g: GameState, playerId: string, pool: string): GameState {
   for (const m of pool.match(/[WUBRGC]/g) ?? []) g = act(g, playerId, { type: "adjustMana", mana: m as ManaType, delta: 1 });
   return g;
 }
-function resolveAll(g: GameState, max = 100): GameState {
-  for (let i = 0; i < max && g.priority && g.stack.length > 0 && !g.replacementChoice && !g.pendingCast && !g.stack.some((id) => g.cards[id]?.cardChoice); i++) {
-    if (g.triggerOrder?.length) g = act(g, g.triggerOrder[0]!.playerId, { type: "orderTriggers", ids: g.triggerOrder[0]!.ids });
-    else g = act(g, g.priority.playerId, { type: "passPriority" });
-  }
-  return g;
-}
 function settle(g: GameState, max = 60, pick?: (c: GameState["cards"][string]) => { kind: "card" | "player"; id: string }[] | undefined): GameState {
   for (let i = 0; i < max; i++) {
     if (g.replacementChoice || g.pendingCast || g.stack.some((id) => g.cards[id]?.cardChoice || g.cards[id]?.newTargets || g.cards[id]?.ability?.awaitingDecision)) return g;
@@ -98,7 +90,6 @@ const card = (id: string) => ({ kind: "card" as const, id });
 const player = (id: string) => ({ kind: "player" as const, id });
 const bear = (name = "Ours", subtype = "Bear") => fakeCard(name, { typeLine: `Creature — ${subtype}`, power: "2", toughness: "2", manaCost: "{1}{G}", manaValue: 2, colors: ["G"] });
 const blue = (name = "Esprit bleu") => fakeCard(name, { typeLine: "Creature — Spirit", power: "1", toughness: "1", manaCost: "{U}", manaValue: 1, colors: ["U"] });
-const land = (name = "Montagne") => fakeCard(name, { typeLine: "Basic Land — Mountain", oracleText: "{T}: Add {R}." });
 const eclair = fakeCard("Éclair", { typeLine: "Instant", manaCost: "{R}", manaValue: 1, colors: ["R"], oracleText: "~ deals 2 damage to any target." });
 const cout = (data: CardData) => data.manaCost.replace(/\{(\d+)\}/g, (_, n) => "C".repeat(parseInt(n, 10))).replace(/\{X\}/g, "");
 const cast = (g: GameState, playerId: string, data: CardData, extra: Partial<Extract<GameAction, { type: "castSpell" }>> = {}, n = 0, plus = ""): [GameState, string] => {
@@ -115,11 +106,6 @@ const reply = (g: GameState, playerId: string, option: string | RegExp) => {
   expect(o).toBeTruthy();
   return settle(act(g, playerId, { type: "chooseReplacement", optionId: o.id }));
 };
-const accept = (g: GameState, yes = true) => {
-  const d = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.awaitingDecision)!;
-  expect(d).toBeTruthy();
-  return settle(act(g, d.controllerId, { type: "decideOptional", cardId: d.instanceId, accept: yes }));
-};
 const field = (g: GameState, playerId: string, name: string) => g.players[playerId]!.zones.battlefield.map((id) => g.cards[id]!).filter((c) => g.cardData[c.cardId]!.name === name);
 const zone = (g: GameState, id: string) => g.cards[id]?.zone;
 const abilityIndex = (g: GameState, id: string, re: RegExp) => abilitiesOfCard(g, g.cards[id]!).activated.findIndex((a) => re.test(a.text));
@@ -127,7 +113,6 @@ const attackWith = (g: GameState, playerId: string, ids: string[], defender: str
   g = act(g, playerId, { type: "nextStep", to: "declareAttackers" });
   return act(g, playerId, { type: "declareAttackers", attackers: ids.map((cardId) => ({ cardId, defender })) });
 };
-const names = (g: GameState, ids: string[]) => ids.map((id) => g.cardData[g.cards[id]!.cardId]!.name);
 
 /** Coche des modes d'une capacité modale déclenchée. */
 const modes = (g: GameState, ...m: number[]) => {

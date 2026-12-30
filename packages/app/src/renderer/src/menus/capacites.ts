@@ -1,7 +1,6 @@
 import { type CardView, type GameView, type VisibleCardView } from "@magic-trims/core";
 import { ciblesDeLActivateur, filtreASacrifier, libelleEnsemble, filtreCimetiereX, counterLabel, coutEnX, hasX, abilitiesWithLayers, formatMana, stateFromView, commanderColors, graveyardLabel, matchesPermanent, permanentLabel, type PermanentFilter, type ActivationCost, type GameAction, type ManaType } from "@magic-trims/core";
 import { cardData, cardName, translateOracleLine } from "../cards";
-import { storage } from "../storage";
 import { ui, type MenuItem } from "../ui-store";
 import { DISCARD_TYPES_FR, act, chooseCrew, chooseMaitriseEau, chooseSacrifice, COLOR_CHOICES, costLabel, extraCostSpec } from "./commun";
 import { emplacementsVue } from "./carte";

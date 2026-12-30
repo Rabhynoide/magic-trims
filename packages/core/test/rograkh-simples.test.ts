@@ -1,13 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { GameAction } from "./preparation.js";
-import { creatureStats, hasKeyword, protectionColors } from "../src/combat.js";
-import { grantedTo } from "../src/statics.js";
+import { creatureStats, hasKeyword } from "../src/combat.js";
 import { abilitiesOfCard } from "../src/triggers.js";
 import { protectedFromObject } from "../src/combat.js";
 import { cardSupport } from "../src/effects.js";
 import { applyAction } from "./preparation.js";
 import type { CardData, GameState } from "../src/types.js";
-import { fakeCard, newTestGame, keepTriggerOrder, endTurn, nextStepNoBlocks, advanceUntil } from "./helpers.js";
+import { fakeCard, newTestGame, keepTriggerOrder, endTurn, advanceUntil } from "./helpers.js";
 import deck from "./rograkh-oracle.json" with { type: "json" };
 
 type OracleCard = { name: string; typeLine: string; oracleText?: string; manaCost?: string; power?: string; toughness?: string };
@@ -96,9 +95,6 @@ function settle(g: GameState, pick?: Pick, accept = true, max = 80): GameState {
   return g;
 }
 const card = (id: string) => ({ kind: "card" as const, id });
-const grantedKeywordsOf = (g: GameState, id: string) => grantedTo(g, g.cards[id]!).keywords;
-const counters = (g: GameState, id: string) => g.cards[id]!.counters;
-
 
 const equipment = (name = "Épée", equip = "{3}") => fakeCard(name, { typeLine: "Artifact — Equipment", oracleText: `Equipped creature gets +1/+1.\nEquip ${equip}`, manaCost: "{1}" });
 const cardOf = (g: GameState, id: string) => g.cards[id]!;

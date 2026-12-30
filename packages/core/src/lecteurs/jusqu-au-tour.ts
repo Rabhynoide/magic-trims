@@ -20,7 +20,7 @@ const EN_TETE = new RegExp(`^(${DUREE}), (.+)$`, "i");
 const EN_FIN = new RegExp(`^(.+?),? (${DUREE})$`, "i");
 
 /** La durée d'une phrase et le reste ; `null` si elle n'en a pas (ou en a deux). */
-export function separerDuree(s: string): { duree: JusquA; corps: string } | null {
+function separerDuree(s: string): { duree: JusquA; corps: string } | null {
   const tete = EN_TETE.exec(s);
   const fin = tete ? null : EN_FIN.exec(s);
   if (!tete && !fin) return null;

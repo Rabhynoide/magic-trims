@@ -11,7 +11,7 @@ import { copiable, arriverAttaquante, defendingPlayerOf, cardName, villainChoose
 import { bloquerLaBande } from "../reducer-combat.js";
 import { askReplacementChoice } from "../replacement.js";
 import { ATTACKS_EACH_COMBAT } from "../text.js";
-import { type DamageSource, stateOf, devotionBonus, sourceLastKnown, colorsAmongPermanents, countValue, greatestCommonTypeCount, hasCreatureType, partySize, sharesCreatureType, typeLineHasCreatureType, cardTypeLine } from "../statics.js";
+import { type DamageSource, stateOf, devotionBonus, sourceLastKnown, colorsAmongPermanents, countValue, greatestCommonTypeCount, partySize, sharesCreatureType, typeLineHasCreatureType, cardTypeLine } from "../statics.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId, PlayerState, Zone } from "../types.js";
 import { RE_EPHEMERE_RITUEL } from "../motifs-types.js";
 import { joueursEnTete, noteFait } from "../statics-conditions-tour.js";
@@ -858,7 +858,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
 }
 
 /** Revivify : les cartes de créature de ce cimetière venues du champ de bataille ce tour. */
-export function mortesCeTour(g: GameState, p: PlayerState): CardInstanceId[] {
+function mortesCeTour(g: GameState, p: PlayerState): CardInstanceId[] {
   return p.zones.graveyard.filter((id) => /\bCreature\b/.test(cardTypeLine(g, g.cards[id]!)) && g.cards[id]!.graveyardCause?.kind === "battlefield" && g.cards[id]!.graveyardCause!.turn === g.turn.number);
 }
 

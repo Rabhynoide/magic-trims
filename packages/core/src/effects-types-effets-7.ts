@@ -1,6 +1,5 @@
 import type { CopyExcept } from "./effects-types-sorts.js";
 import type { DamageRedirectSpec } from "./damage-redirect.js";
-import { amount } from "./effects-filters.js";
 import type { DamageModify } from "./damage-modify.js";
 import { type Amount, type BorneMv, type FaceDownAs, type Who } from "./effects-types-quantites.js";
 import { type GraveyardFilter, type PermanentFilter } from "./effects-types-filtres.js";

@@ -20,7 +20,7 @@ import type { Lecture } from "./contexte.js";
 const NOMBRE_DE_CIBLES = /\b(?:each of )?(up to (?:X|that many|two|three|four|five|six|seven|eight|nine|ten)|X|any number of) ((?:other )?)(targets?)\b/i;
 
 /** Le nom (et le verbe) qui suit « target », ramené au singulier : « creatures each get +1/+1 » → « creature gets +1/+1 ». */
-export function auSingulier(texte: string): string {
+function auSingulier(texte: string): string {
   // Un texte entre guillemets (capacité donnée) reste tel quel.
   if (texte.includes('"')) return texte.split('"').map((morceau, i) => (i % 2 === 0 ? auSingulier(morceau) : morceau)).join('"');
   return texte

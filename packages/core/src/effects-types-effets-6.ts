@@ -1,4 +1,3 @@
-import { amount } from "./effects-filters.js";
 import { type CopyExcept } from "./effects-types-sorts.js";
 import { type ExchangeRelation, type GraveyardFilter, type PermanentFilter } from "./effects-types-filtres.js";
 import { type Amount, type Who } from "./effects-types-quantites.js";

@@ -20,7 +20,6 @@ function vraie(name: string): CardData {
   return c;
 }
 const ours = (name = "Ours", extra: Partial<CardData> = {}) => fakeCard(name, { typeLine: "Creature — Bear", manaCost: "{1}{G}", manaValue: 2, colors: ["G"], power: "2", toughness: "2", ...extra });
-const terrain = (name: string) => fakeCard(name, { typeLine: `Basic Land — ${name}`, manaCost: "", manaValue: 0 });
 const carte = (id: string) => ({ kind: "card" as const, id });
 const joueur = (id: string) => ({ kind: "player" as const, id });
 

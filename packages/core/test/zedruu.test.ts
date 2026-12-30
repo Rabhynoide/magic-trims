@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import type { GameAction } from "./preparation.js";
-import { chooseBotAction } from "../src/bot.js";
 import { creatureStats, hasKeyword } from "../src/combat.js";
 import { cardSupport } from "../src/effects.js";
 import { cardName } from "../src/reducer.js";

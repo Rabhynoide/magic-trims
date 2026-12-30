@@ -5,7 +5,7 @@ import { applyAction } from "./preparation.js";
 import { creatureStats, hasKeyword } from "../src/combat.js";
 import { type Target } from "../src/effects.js";
 import type { CardData, GameState } from "../src/types.js";
-import { endTurn, fakeCard, keepTriggerOrder, newTestGame } from "./helpers.js";
+import { fakeCard, keepTriggerOrder, newTestGame } from "./helpers.js";
 import lot from "./lots/de-cette-facon-1.json" with { type: "json" };
 
 const vraie = (nom: string): CardData => {

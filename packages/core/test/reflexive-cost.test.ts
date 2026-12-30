@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { GameAction } from "./preparation.js";
-import { creatureStats } from "../src/combat.js";
 import { cardSupport } from "../src/effects.js";
 import { applyAction } from "./preparation.js";
-import type { ManaType } from "../src/mana.js";
 import type { CardData, GameState } from "../src/types.js";
 import { fakeCard, newTestGame } from "./helpers.js";
 import precons from "../../app/src/renderer/src/data/precon-oracle.json" with { type: "json" };
@@ -12,11 +10,6 @@ function act(g: GameState, actorId: string, action: GameAction): GameState {
   const r = applyAction(g, { actorId, action });
   if (!r.ok) throw new Error(r.error);
   return r.state;
-}
-function refuse(g: GameState, actorId: string, action: GameAction): string {
-  const r = applyAction(g, { actorId, action });
-  if (r.ok) throw new Error("L'action aurait dû être refusée");
-  return r.error;
 }
 
 /** Une carte avec son texte Oracle exact (fichier des préconstruits) ; le coût de mana est celui de la carte imprimée. */
@@ -40,10 +33,6 @@ function put(g: GameState, playerId: string, card: CardData, n = 0): [GameState,
   delete g.cards[id]!.summoningSick;
   return [g, id];
 }
-function mana(g: GameState, playerId: string, pool: string): GameState {
-  for (const m of pool.match(/[WUBRGC]/g) ?? []) g = act(g, playerId, { type: "adjustMana", mana: m as ManaType, delta: 1 });
-  return g;
-}
 function resolveAll(g: GameState, max = 100): GameState {
   for (let i = 0; i < max && g.priority && g.stack.length > 0; i++) g = act(g, g.priority.playerId, { type: "passPriority" });
   return g;
@@ -66,7 +55,6 @@ function resolveWithChoices(g: GameState, max = 100): GameState {
 }
 const toMain = (g: GameState) => act(g, "p1", { type: "nextStep", to: "main1" });
 const abilitiesOnStack = (g: GameState) => g.stack.filter((id) => g.cards[id]!.ability);
-
 
 describe("Capacité réflexe après un coût (603.12)", () => {
   it("les terrains « sacrifice it. When you do, search… » sont entièrement gérés", () => {

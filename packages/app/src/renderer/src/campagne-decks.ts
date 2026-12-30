@@ -25,7 +25,7 @@ export interface CampagneDecks {
 }
 
 /** Identifiant du deck créé d'office à partir du préconstruit de départ (fixe : supprimé par le joueur, il n'est pas recréé). */
-export const idDeckDepart = (preconId: string) => `depart-${preconId.replace(/[^a-z0-9-]+/gi, "-")}`;
+const idDeckDepart = (preconId: string) => `depart-${preconId.replace(/[^a-z0-9-]+/gi, "-")}`;
 
 /**
  * Le préconstruit de départ est aussi un deck de Campagne, prêt à jouer : on l'enregistre sur le serveur s'il n'y a

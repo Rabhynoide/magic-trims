@@ -81,7 +81,7 @@ export function donneurDe(g: GameState, cost: ActivationCost): CardInstance | un
 }
 
 /** À la résolution, une fois les cibles vérifiées (la créature est la source de la capacité, 113.7) : ce que fait l'effet vient de l'objet nommé. */
-export function resoudreDepuisLeDonneur(g: GameState, card: CardInstance): void {
+export function resoudreDepuisLeDonneur(card: CardInstance): void {
   const ability = card.ability!;
   const d = ability.donneur;
   if (!d) return;

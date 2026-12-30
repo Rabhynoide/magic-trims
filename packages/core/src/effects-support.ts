@@ -1,7 +1,7 @@
 /** Niveau de support d'une carte et rapport sur ses capacités. */
 import { lireRemplacementMana } from "./mana-engage.js";
-import { estRestriction, restrictionFr } from "./restrictions-combat.js";
-import { estInterditObjet, interditObjetFr } from "./interdits-objet.js";
+import { estRestriction } from "./restrictions-combat.js";
+import { estInterditObjet } from "./interdits-objet.js";
 import { COMBAT_KEYWORDS } from "./combat.js";
 import { parsePermanentFilter, permanentLabel } from "./effects-filters.js";
 import { CREATURE_TYPES } from "./choices.js";

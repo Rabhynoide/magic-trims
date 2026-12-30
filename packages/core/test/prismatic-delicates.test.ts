@@ -93,8 +93,6 @@ function settle(g: GameState, max = 80, pick?: (c: GameState["cards"][string]) =
 }
 const toMain = (g: GameState) => act(g, "p1", { type: "nextStep", to: "main1" });
 const card = (id: string) => ({ kind: "card" as const, id });
-const player = (id: string) => ({ kind: "player" as const, id });
-const bear = (name = "Ours", cost = "{1}{G}") => fakeCard(name, { typeLine: "Creature — Bear", power: "2", toughness: "2", manaCost: cost, manaValue: mv(cost), colors: ["G"] });
 const stats = (g: GameState, id: string) => creatureStats(g, g.cards[id]!);
 const plus = (g: GameState, id: string) => g.cards[id]!.counters["+1/+1"] ?? 0;
 const pending = (g: GameState) => g.stack.map((id) => g.cards[id]!).find((c) => c.cardChoice)!;
@@ -112,7 +110,6 @@ const cast = (g: GameState, data: CardData, extra: Partial<Extract<GameAction, {
   return [g, id];
 };
 const tokensNamed = (g: GameState, playerId: string, re: RegExp) => g.players[playerId]!.zones.battlefield.filter((id) => g.cards[id]!.isToken && re.test(g.cardData[g.cards[id]!.cardId]?.name ?? ""));
-
 
 /** Fin du tour du joueur actif, puis phase principale du suivant. */
 function nextTurn(g: GameState): GameState {

@@ -18,7 +18,7 @@ const SOURCE = "(?:~|this (?:creature|artifact|enchantment|land|permanent|saga|a
 const OBJET = "(?:it|that (?:creature|land|permanent|artifact|attraction)|they|those (?:creatures|lands|permanents))";
 
 /** « you control ~ and ~ remains tapped », « it has a bounty counter on it » → conditions ; `null` si l'une n'est pas comprise. */
-export function lireDuree(texte: string, sujetSource = false): TantQue[] | null {
+function lireDuree(texte: string, sujetSource = false): TantQue[] | null {
   const out: TantQue[] = [];
   for (const t of texte.trim().split(/ and (?=~|this |you |that |it )/i)) {
     let m: RegExpExecArray | null;

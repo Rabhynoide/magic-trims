@@ -80,7 +80,6 @@ function accept(g: GameState, playerId = "p1"): GameState {
 }
 const toMain = (g: GameState) => act(g, "p1", { type: "nextStep", to: "main1" });
 const card = (id: string) => ({ kind: "card" as const, id });
-const player = (id: string) => ({ kind: "player" as const, id });
 const pt = (g: GameState, id: string) => {
   const s = creatureStats(g, g.cards[id]!);
   return `${s.power}/${s.toughness}`;

@@ -11,7 +11,6 @@ import type { Target } from "./effects-types-cibles.js";
 import type { EtatDeCible, ManaSpentCond } from "./effects-types-condition.js";
 import type { ManaOrigin } from "./mana.js";
 import type { CardInstance, FaitDuTour, GameState, PlayerId, Zone } from "./types.js";
-import { entersTapped } from "./statics-couts-alternatifs.js";
 import { type SpellClass } from "./statics-filtres.js";
 import type { Interdit } from "./interdictions.js";
 import type { QuiInterdit } from "./statics-interdits.js";

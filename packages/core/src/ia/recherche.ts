@@ -75,9 +75,6 @@ export interface RootStats {
   rounds: number;
 }
 
-/** Pour les tests et le banc d'essai : ce que la dernière recherche a fait. */
-let lastSearch: { candidates: number; arms: number; rounds: number; ms: number } | null = null;
-
 /** La suite de la partie jouée par le bot simple pour tous, jusqu'au tour `untilTurn` (ou `max` actions), puis la part du bot. */
 function rollout(g: GameState, botId: PlayerId, untilTurn: number, max: number, w: EvalWeights, choose = chooseBotAction): number {
   for (let n = 0; n < max; n++) {
@@ -169,7 +166,6 @@ export function searchRoot(g: GameState, botId: PlayerId, options: SearchOptions
       nextCut *= 2;
     }
   }
-  lastSearch = { candidates: candidates.length, arms: Math.min(order.length, options.arms ?? 6), rounds: stats.rounds, ms: Date.now() - t0 };
   return stats;
 }
 

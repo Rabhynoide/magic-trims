@@ -81,7 +81,7 @@ function dureeDe(text: string): Duree | null {
 const DUREES_FIN = "this turn|until end of turn|until the end of (?:your|their) next turn|until (?:your|their|that player's) next end step|until the beginning of your next upkeep|until your next turn|for as long as (?:it|they|that card|those cards) remains? exiled|for as long as you control ~|for as long as (?:~|this [a-z]+) remains on the battlefield|until you exile another card with ~";
 
 /** Une permission de jouer, lue mot à mot ; `null` si la phrase n'en est pas une (ou n'a pas de durée). */
-export function lirePermission(phrase: string): PermissionExil | null {
+function lirePermission(phrase: string): PermissionExil | null {
   let s = phrase.replace(/^(?:then|otherwise|if you do),? /i, "");
   const p: Partial<PermissionExil> = {};
   let duree: Duree | null = null;
@@ -273,7 +273,7 @@ function lireExil(c: Lecture): boolean {
 
 export function lirePermissionExil(c: Lecture): boolean {
   if (lireExil(c) || lireExilDeMain(c)) return true;
-  const { result, sentences, followUps } = c;
+  const { result, sentences } = c;
   const s = c.s;
   const last = result.effects.at(-1);
   let m: RegExpExecArray | null;

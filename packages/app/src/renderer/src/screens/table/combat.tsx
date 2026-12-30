@@ -5,7 +5,6 @@ import { Card } from "../../components/Card";
 import { ManaText } from "../../components/ManaText";
 import { cardName } from "../../cards";
 import { session } from "../../session";
-import { ui } from "../../ui-store";
 import { Question, RANG } from "./dock";
 import { Compteur } from "./panneaux";
 import { act, opponents, attackableCards, pendingBlockers, sameSide, findCard } from "./utils";

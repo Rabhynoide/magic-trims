@@ -93,7 +93,7 @@ export function isVisibleToAll(card: CardInstance): boolean {
  * (pratique pour détruire ou voler un permanent adverse : le journal garde la
  * trace de qui a fait quoi).
  */
-export function assertCanHandle(g: GameState, actor: PlayerState, card: CardInstance): void {
+export function assertCanHandle(actor: PlayerState, card: CardInstance): void {
   if (card.ownerId === actor.id || card.controllerId === actor.id) return;
   if (PUBLIC_ZONES.has(card.zone)) return;
   throw new ActionError("Tu ne peux pas toucher aux cartes cachées d'un autre joueur.");

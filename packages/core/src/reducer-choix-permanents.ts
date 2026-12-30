@@ -9,7 +9,6 @@ import { CREATURE_TYPE_OPTION, WORD_OPTION, creatureTypesInGame, distributeKey, 
 import { currentTypeLine } from "./reducer-mana.js";
 import { cardName, drawFirstCount, log } from "./reducer-divers.js";
 import { PROLIFERATE_PLAYER, retargetSlotsToSelf } from "./reducer-cibles.js";
-import { payMana } from "./reducer-pile.js";
 import { type ContexteChoix } from "./reducer-choix-cartes.js";
 
 /**

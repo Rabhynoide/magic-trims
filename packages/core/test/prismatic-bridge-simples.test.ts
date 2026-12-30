@@ -53,7 +53,6 @@ function activate(g: GameState, playerId: string, cardId: string, index: number,
 }
 
 const toMain = (g: GameState) => act(g, "p1", { type: "nextStep", to: "main1" });
-const names = (g: GameState, ids: string[]) => ids.map((id) => g.cardData[g.cards[id]!.cardId]!.name);
 
 describe("The Prismatic Bridge : les quinze cartes simples", () => {
   it("toutes les cartes sont entièrement gérées", () => {

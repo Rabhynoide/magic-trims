@@ -15,13 +15,13 @@ import { staticsOf } from "./statics-acces.js";
 import type { GameState, PlayerId } from "./types.js";
 
 /** Nombre d'effets « flip two coins and ignore one » qui s'appliquent aux tirages de ce joueur (ses permanents). */
-export function extraCoinsFor(g: GameState, playerId: PlayerId): number {
+function extraCoinsFor(g: GameState, playerId: PlayerId): number {
   let n = 0;
   for (const id of g.players[playerId]?.zones.battlefield ?? []) for (const s of staticsOf(g, g.cards[id]!)) if (s.kind === "extraCoin") n++;
   return n;
 }
 
-export interface FlipOptions {
+interface FlipOptions {
   /** 705.2 : le tirage ne regarde que pile ou face, personne ne gagne ni ne perd (`true` = face « pile »). */
   headsTails?: boolean;
   /** Le résultat que le joueur préfère, proposé par défaut (bots, chrono) quand il peut choisir sa pièce. */

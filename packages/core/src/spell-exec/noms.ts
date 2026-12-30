@@ -4,9 +4,8 @@
  * Effets de `effects-types-effets-15.ts`, lus par `lecteurs/noms.ts`. `nommer` et `prendreNom` sont exécutés par `applySpellEffectsInner`, qui remplace ensuite
  * `NOM_A_VENIR` dans les effets suivants : filtres, conditions et textes de capacités retardées reçoivent tous le nom de la même façon.
  */
-import type { FiltreCarte } from "../effects-types-effets-9.js";
 import type { Effect } from "../effects.js";
-import { editCard, editCardOf } from "../etat-copie.js";
+import { editCardOf } from "../etat-copie.js";
 import { matchesPermanent, resoudreTypes } from "../effects-match.js";
 import { nameOf } from "../triggers-conditions.js";
 import { applyJetonsMarqueursEffect } from "./jetons-marqueurs.js";
@@ -14,7 +13,7 @@ import { drawCards } from "../reducer-divers.js";
 import { discardCards } from "../reducer-zones.js";
 import { addRevealed, announceReveal, cardName, changeLife, dealDamage, log, moveCardTo, plural, shuffleLibrary } from "../reducer.js";
 import { askReplacementChoice } from "../replacement.js";
-import { nextRandom, shuffleInPlace } from "../rng.js";
+import { shuffleInPlace } from "../rng.js";
 import { fouillable, stateOf } from "../statics.js";
 import { NOM_A_VENIR, nomsDeCarte, nomsProposes } from "../statics-noms.js";
 import type { CardInstance, CardInstanceId, PlayerId, PlayerState } from "../types.js";

@@ -1,4 +1,3 @@
 // Menus contextuels des cartes, répartis par thème dans `menus/`.
-export { targetSlots, emplacementsVue, cardMenu, libraryTopItems, libraryMenu } from "./menus/carte";
-export { abilityItems } from "./menus/capacites";
+export { emplacementsVue, cardMenu, libraryTopItems } from "./menus/carte";
 export { manaItems, playItems } from "./menus/jouer";

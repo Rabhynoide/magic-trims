@@ -39,7 +39,7 @@ function defausser(c: EffectContext, choix: { p: PlayerState; ids: CardInstanceI
 }
 
 /** Les cartes défaussées pendant cette résolution, ou pour le coût (`moves[-1]`), de la plus récente à la plus ancienne phrase. */
-export function defausseesDeCetteFacon(c: EffectContext, filtre?: PermanentFilter): MoveRecord[] {
+function defausseesDeCetteFacon(c: EffectContext, filtre?: PermanentFilter): MoveRecord[] {
   return Object.values(c.state.moves)
     .flat()
     // Une carte partie cachée dans la bibliothèque n'a plus de caractéristiques connues (701.9c).

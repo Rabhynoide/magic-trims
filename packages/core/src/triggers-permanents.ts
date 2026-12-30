@@ -13,7 +13,7 @@ import { EXPLOIT, cache, parseTriggerBody, parseWard, simpleKeywordTriggers } fr
 import { corpsMalCompris } from "./triggers-evenements.js";
 import { redireCorps } from "./lecteurs/cibles-facultatives.js";
 import { relireDeclencheur, siDeTete } from "./triggers-si.js";
-import { parseTriggerConditions, whose } from "./triggers-lecture-conditions.js";
+import { parseTriggerConditions } from "./triggers-lecture-conditions.js";
 import { type TriggerCondition } from "./triggers-types.js";
 import { NUMBER_WORDS_AND_DIGITS } from "./triggers-conditions.js";
 import { grantedTextsRead } from "./triggers-acces.js";

@@ -3,7 +3,7 @@ import type { GameAction } from "./preparation.js";
 import { cardSupport } from "../src/effects.js";
 import { applyAction } from "./preparation.js";
 import type { CardData, GameState } from "../src/types.js";
-import { endTurn, fakeCard, newTestGame } from "./helpers.js";
+import { fakeCard, newTestGame } from "./helpers.js";
 
 const SWORDS = fakeCard("Swords to Plowshares", {
   typeLine: "Instant",

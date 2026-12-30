@@ -9,7 +9,7 @@ import type { SfxName } from "./sfx-map";
 
 const KEY = "magic-trims.audio";
 
-export interface AudioPrefs {
+interface AudioPrefs {
   effects: boolean;
   /** 0 à 1. */
   effectsVolume: number;

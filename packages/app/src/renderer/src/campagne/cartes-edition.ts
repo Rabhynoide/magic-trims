@@ -8,7 +8,7 @@ import type { InfosCarte } from "./logique";
 /** Cartes d'une édition (Scryfall), par numéro de collection, chargées une fois par édition. */
 const editions = new Map<string, Promise<Map<string, CardData>>>();
 
-export function chargerEdition(code: string): Promise<Map<string, CardData>> {
+function chargerEdition(code: string): Promise<Map<string, CardData>> {
   const code0 = code.toLowerCase();
   let p = editions.get(code0);
   if (!p) {
@@ -20,7 +20,7 @@ export function chargerEdition(code: string): Promise<Map<string, CardData>> {
   return p;
 }
 
-export interface EtatEdition {
+interface EtatEdition {
   cartes: Map<string, CardData> | null;
   erreur: string | null;
 }

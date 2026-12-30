@@ -15,11 +15,6 @@ function act(g: GameState, actorId: string, action: GameAction): GameState {
   if (!r.ok) throw new Error(r.error);
   return r.state;
 }
-function refuse(g: GameState, actorId: string, action: GameAction): string {
-  const r = applyAction(g, { actorId, action });
-  if (r.ok) throw new Error("L'action aurait dû être refusée");
-  return r.error;
-}
 
 type OracleCard = { name: string; typeLine: string; oracleText?: string; manaCost?: string; power?: string; toughness?: string; loyalty?: string; faces?: unknown };
 
@@ -95,7 +90,6 @@ const card = (id: string) => ({ kind: "card" as const, id });
 const player = (id: string) => ({ kind: "player" as const, id });
 const bear = (name = "Ours", cost = "{1}{G}") => fakeCard(name, { typeLine: "Creature — Bear", power: "2", toughness: "2", manaCost: cost, manaValue: mv(cost), colors: ["G"] });
 const stats = (g: GameState, id: string) => creatureStats(g, g.cards[id]!);
-const plus = (g: GameState, id: string) => g.cards[id]!.counters["+1/+1"] ?? 0;
 const pending = (g: GameState) => g.stack.map((id) => g.cards[id]!).find((c) => c.cardChoice)!;
 const choose = (g: GameState, ids: string[]) => {
   const p = pending(g);
@@ -110,27 +104,12 @@ const cast = (g: GameState, data: CardData, extra: Partial<Extract<GameAction, {
   g = act(g, playerId, { type: "castSpell", cardId: id, ...extra } as GameAction);
   return [g, id];
 };
-const tokensNamed = (g: GameState, playerId: string, re: RegExp) => g.players[playerId]!.zones.battlefield.filter((id) => g.cards[id]!.isToken && re.test(g.cardData[g.cards[id]!.cardId]?.name ?? ""));
 
-/** La face de dos d'une carte transformable, seule (planeswalker : avec ses marqueurs de loyauté). */
-function back(name: string): CardData {
-  const c = (deck as OracleCard[]).find((d) => d.name.split(" // ")[0] === name)!;
-  const f = (c.faces as { name: string; typeLine: string; oracleText?: string; power?: string; toughness?: string }[])[1]!;
-  return fakeCard(f.name, { typeLine: f.typeLine, oracleText: f.oracleText ?? "", manaCost: "", manaValue: 0, ...(f.power ? { power: f.power, toughness: f.toughness } : {}) });
-}
-function putBack(g: GameState, playerId: string, name: string, loyalty = 0, n = 0): [GameState, string] {
-  let id: string;
-  [g, id] = put(g, playerId, back(name), n);
-  if (loyalty > 0) g.cards[id]!.counters.loyalty = loyalty;
-  return [g, id];
-}
 /** Fin du tour du joueur actif, puis phase principale du suivant. */
 function nextTurn(g: GameState): GameState {
   g = settle(endTurn(settle(g), g.turn.activePlayerId));
   return settle(act(g, g.turn.activePlayerId, { type: "nextStep", to: "main1" }));
 }
-const land = (name = "Forest") => fakeCard(name, { typeLine: `Basic Land — ${name}`, manaCost: "", manaValue: 0 });
-const instant = (name = "Choc") => fakeCard(name, { typeLine: "Instant", oracleText: "Draw a card.", manaCost: "{U}", manaValue: 1, colors: ["U"] });
 /** Remplace la carte n° `i` de la bibliothèque (0 = dessus). */
 
 describe("Deck Yuriko : cartes à lire", () => {

@@ -20,7 +20,7 @@ const deplacees = (card: CardInstance, i: number, to: Zone): CardInstanceId[] =>
  * Rend true si un choix est demandé (la résolution attend), false pour passer à l'effet suivant, undefined pour l'étape suivante.
  */
 export function choixBibliotheque(c: ContexteChoix, effect: Effect, index: number): boolean | undefined {
-  const { g, card, effects, targets, legal, controller } = c;
+  const { g, card, effects, controller } = c;
   // Risen Reef : un terrain du dessus peut aller sur le champ de bataille (sinon en main).
   if (effect.type === "topLandOrHand") {
     const top = controller.zones.library[0];

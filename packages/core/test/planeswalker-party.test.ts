@@ -117,16 +117,6 @@ const castFree = (g: GameState, playerId: string, data: CardData, extra: Partial
   g = act(g, playerId, { type: "castSpell", cardId: id, ...extra } as GameAction);
   return [g, id];
 };
-const answer = (g: GameState, option: 1 | 2) => {
-  const p = pending(g);
-  return act(g, p.cardChoice!.playerId ?? p.controllerId, { type: "chooseCards", cardId: p.instanceId, cardIds: [`choix:Option ${option}`] });
-};
-/** Jusqu'au début du combat de p1 (déclencheurs « at the beginning of combat on your turn »). */
-function toCombat(g: GameState): GameState {
-  for (let i = 0; i < 5 && g.turn.step !== "beginCombat"; i++) g = act(g, "p1", { type: "nextStep" });
-  return settle(g);
-}
-
 
 function attackWith(g: GameState, playerId: string, ids: string[], defender: string): GameState {
   g = act(g, playerId, { type: "nextStep", to: "declareAttackers" });

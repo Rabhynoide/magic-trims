@@ -1,4 +1,3 @@
-import { amount } from "./effects-filters.js";
 import { type PermanentFilter } from "./effects-types-filtres.js";
 import { type Amount, type ThisWay, type Who } from "./effects-types-quantites.js";
 import { type ResolutionCost } from "./effects-types-cibles.js";

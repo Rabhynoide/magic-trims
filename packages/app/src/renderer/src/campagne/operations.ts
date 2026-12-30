@@ -56,7 +56,7 @@ export function operationEnAttente(compte: string, stockage: Stockage | null = s
   }
 }
 
-export function garderOperation(compte: string, op: Operation, stockage: Stockage | null = stockageLocal()): void {
+function garderOperation(compte: string, op: Operation, stockage: Stockage | null = stockageLocal()): void {
   try {
     stockage?.setItem(cleDe(compte), JSON.stringify(op));
   } catch {
@@ -77,7 +77,7 @@ export function reponseDefinitive(r: CentralResult<unknown>): boolean {
   return r.ok || (r.status >= 400 && r.status < 500);
 }
 
-export type Appel = (conn: CentralConnection, op: Operation) => Promise<CentralResult<ResultatAchat>>;
+type Appel = (conn: CentralConnection, op: Operation) => Promise<CentralResult<ResultatAchat>>;
 
 /**
  * Envoie une demande (nouvelle ou à renvoyer). La demande est gardée avant l'envoi et oubliée seulement

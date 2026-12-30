@@ -5,7 +5,7 @@ import { noteDebutDuTour, photoDuTour } from "./conditions-entretien.js";
 import { isActivePlayer, isArchenemy } from "./modes.js";
 import { emptyPool, type ManaOrigin, type ManaPool, type ManaType } from "./mana.js";
 import { sagaChapters } from "./triggers.js";
-import { cardTypeLine, doesntUntap, limitesDeDegagement, matchesFilter, untapDuringOthers, hasNoMaxHandSize, maxHandSizeOf, mayStayTapped, staticsOf, staticsOfKind, typeLineHasCreatureType } from "./statics.js";
+import { doesntUntap, limitesDeDegagement, matchesFilter, untapDuringOthers, hasNoMaxHandSize, maxHandSizeOf, mayStayTapped, staticsOfKind, typeLineHasCreatureType } from "./statics.js";
 import { endCombatEffects, endEffectsUntilTurnOf, endEffectsUntilUpkeepOf, endTurnEffects } from "./layers.js";
 import { canAttack, canBlock, hasKeyword } from "./combat.js";
 import { type TurnStep } from "./turn.js";

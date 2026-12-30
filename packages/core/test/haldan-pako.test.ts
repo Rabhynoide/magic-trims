@@ -5,11 +5,10 @@ import { cardSupport, isLegalTarget } from "../src/effects.js";
 import type { ManaType } from "../src/mana.js";
 import { applyAction } from "./preparation.js";
 import type { CardData, GameState } from "../src/types.js";
-import { advanceUntil, endTurn, fakeCard, newTestGame, nextStepNoBlocks } from "./helpers.js";
+import { advanceUntil, fakeCard, newTestGame } from "./helpers.js";
 import { currentTypeLine } from "../src/reducer.js";
 import { stackDecision } from "../src/bot.js";
-import { addContinuousEffect, characteristics } from "../src/layers.js";
-import { restrictionFits } from "../src/reducer-mana.js";
+import { addContinuousEffect } from "../src/layers.js";
 import { abilitiesOfCard } from "../src/triggers.js";
 import deck from "./haldan-pako-oracle.json" with { type: "json" };
 
@@ -63,13 +62,6 @@ function mana(g: GameState, playerId: string, pool: string): GameState {
   for (const m of pool.match(/[WUBRGC]/g) ?? []) g = act(g, playerId, { type: "adjustMana", mana: m as ManaType, delta: 1 });
   return g;
 }
-function resolveAll(g: GameState, max = 100): GameState {
-  for (let i = 0; i < max && g.priority && g.stack.length > 0 && !g.replacementChoice && !g.pendingCast && !g.stack.some((id) => g.cards[id]?.cardChoice); i++) {
-    if (g.triggerOrder?.length) g = act(g, g.triggerOrder[0]!.playerId, { type: "orderTriggers", ids: g.triggerOrder[0]!.ids });
-    else g = act(g, g.priority.playerId, { type: "passPriority" });
-  }
-  return g;
-}
 let firstTrigger: RegExp | undefined;
 /** Fait avancer la partie : ordre des déclencheurs, cibles « up to » laissées vides, regards gardés dessus, priorité. */
 function settle(g: GameState, max = 60, pick?: (c: GameState["cards"][string]) => { kind: "card" | "player"; id: string }[] | undefined): GameState {
@@ -98,16 +90,6 @@ function settle(g: GameState, max = 60, pick?: (c: GameState["cards"][string]) =
   }
   return g;
 }
-/** Jusqu'à la phase principale du prochain tour de p1 (chapitres de saga, entretien). */
-function nextMainP1(g: GameState, pick?: Parameters<typeof settle>[2]): GameState {
-  g = endTurn(settle(g), "p1");
-  for (let i = 0; i < 30 && !(g.turn.activePlayerId === "p1" && g.turn.step === "main1" && g.stack.length === 0); i++) {
-    g = settle(g, 60, pick);
-    if (g.turn.activePlayerId !== "p1") g = endTurn(g, g.turn.activePlayerId);
-    else if (g.stack.length === 0 && g.turn.step !== "main1") g = act(g, "p1", { type: "nextStep" });
-  }
-  return settle(g, 60, pick);
-}
 const toMain = (g: GameState) => act(g, "p1", { type: "nextStep", to: "main1" });
 const card = (_g: GameState, id: string) => ({ kind: "card" as const, id });
 const bear = (name = "Ours") => fakeCard(name, { typeLine: "Creature — Bear", power: "2", toughness: "2", manaCost: "{1}{G}", manaValue: 2 });
@@ -121,16 +103,6 @@ const castFree = (g: GameState, playerId: string, data: CardData, extra: Partial
   g = act(g, playerId, { type: "castSpell", cardId: id, ...extra } as GameAction);
   return [g, id];
 };
-const answer = (g: GameState, option: 1 | 2) => {
-  const p = pending(g);
-  return act(g, p.cardChoice!.playerId ?? p.controllerId, { type: "chooseCards", cardId: p.instanceId, cardIds: [`choix:Option ${option}`] });
-};
-/** Jusqu'au début du combat de p1 (déclencheurs « at the beginning of combat on your turn »). */
-function toCombat(g: GameState): GameState {
-  for (let i = 0; i < 5 && g.turn.step !== "beginCombat"; i++) g = act(g, "p1", { type: "nextStep" });
-  return settle(g);
-}
-
 
 function attackWith(g: GameState, playerId: string, ids: string[], defender: string): GameState {
   g = act(g, playerId, { type: "nextStep", to: "declareAttackers" });
@@ -146,18 +118,10 @@ const accept = (g: GameState, yes = true) => {
   const d = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.awaitingDecision)!;
   return act(g, d.controllerId, { type: "decideOptional", cardId: d.instanceId, accept: yes });
 };
-const loyalty = (g: GameState, id: string) => g.cards[id]!.counters.loyalty ?? 0;
 const counters = (g: GameState, id: string, kind: string) => g.cards[id]!.counters[kind] ?? 0;
-const pw = (name = "Marcheur", loy = "3") => fakeCard(name, { typeLine: "Legendary Planeswalker — Testeur", loyalty: loy, manaCost: "{3}", manaValue: 3, oracleText: "+1: You gain 1 life.\n−1: Draw a card." });
 
-const withLoyalty = (g: GameState, id: string, n: number) => {
-  g = structuredClone(g);
-  g.cards[id]!.counters.loyalty = n;
-  return g;
-};
 const land = (name = "Montagne") => fakeCard(name, { typeLine: "Basic Land — Mountain", oracleText: "{T}: Add {R}." });
 const instant = (name = "Éclair", cost = "{R}", text = "~ deals 2 damage to any target.") => fakeCard(name, { typeLine: "Instant", manaCost: cost, manaValue: mv(cost), oracleText: text });
-
 
 /** Remplace la carte du dessus de la bibliothèque du joueur par la carte donnée. */
 function withLibraryCard(g: GameState, playerId: string, data: CardData): GameState {
@@ -167,7 +131,6 @@ function withLibraryCard(g: GameState, playerId: string, data: CardData): GameSt
   return g;
 }
 
-const typesOf = (g: GameState, id: string) => characteristics(g, g.cards[id]!).types;
 const abilityIndex = (g: GameState, id: string, re: RegExp) => abilitiesOfCard(g, g.cards[id]!).activated.findIndex((a) => re.test(a.text));
 const activate = (g: GameState, id: string, re: RegExp, targets?: { kind: "card" | "player"; id: string }[]) => {
   const index = abilityIndex(g, id, re);

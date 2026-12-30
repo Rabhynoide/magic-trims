@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import type { ManaType } from "../src/mana.js";
-import { creatureStats } from "../src/combat.js";
 import type { CardData, GameState, ReplacementOption } from "../src/types.js";
 import { applyAction, type GameAction } from "./preparation.js";
 import { endTurn, fakeCard, keepTriggerOrder, newTestGame, nextStepNoBlocks } from "./helpers.js";
@@ -23,10 +22,6 @@ function act(g: GameState, actorId: string, action: object): GameState {
   if (!r.ok) throw new Error(r.error);
   return r.state;
 }
-const refus = (g: GameState, actorId: string, action: object): string => {
-  const r = essai(g, actorId, action);
-  return r.ok ? "accepté" : r.error;
-};
 function vraie(name: string): CardData {
   const c = lot.cartes.map((x) => (x as unknown as { carte: CardData }).carte).find((x) => x.name === name);
   if (!c) throw new Error(`Carte absente : ${name}`);
@@ -117,7 +112,6 @@ const attaque = (...ids: string[]) => ({ type: "declareAttackers", attackers: id
 const lancer = (g: GameState, id: string, pool: string, extra: object = {}) => act(mana(g, "p1", pool), "p1", { type: "castSpell", cardId: id, ...extra });
 
 const activer = (g: GameState, id: string, abilityIndex: number, pool: string, extra: object = {}) => act(mana(g, "p1", pool), "p1", { type: "activateAbility", cardId: id, index: abilityIndex, ...extra });
-const force = (g: GameState, id: string) => creatureStats(g, g.cards[id]!).power;
 
 /** Un éphémère d'essai lancé par `p` et résolu. */
 function sort(g: GameState, p: string, texte: string, c: Conduite & { targets?: Cible[] } = {}): GameState {

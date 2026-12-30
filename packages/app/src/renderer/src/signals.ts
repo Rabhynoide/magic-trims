@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import { SIGNAL_DURATION_MS, type SignalTarget } from "@magic-trims/core";
 
 /** Signalement en cours : qui montre quoi, jusqu'à quand. */
-export interface ActiveSignal {
+interface ActiveSignal {
   key: number;
   fromName: string;
   target: SignalTarget;

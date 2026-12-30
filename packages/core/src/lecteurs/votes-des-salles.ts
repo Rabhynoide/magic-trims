@@ -8,7 +8,7 @@
  * `sacrificeNombre`, `defausseNombre`, `reprendreCartes`, `poserPermanents`, `revelerJusquaNombre`, `reanimerAvecMarqueurs`, `changerDePlan`,
  * `rollDie`, `porteDeSalle`, `marqueurPorteur`, `exilerCeSort`, `villainousChoice` (choix entre deux actions).
  */
-import { amount, parsePermanentFilter, permanentLabel, playerTarget } from "../effects-filters.js";
+import { amount, parsePermanentFilter, permanentLabel } from "../effects-filters.js";
 import type { Amount, Effect, Who } from "../effects-types.js";
 import { quantityOf } from "../effects-variable.js";
 import { parseSpellEffects } from "../effects.js";

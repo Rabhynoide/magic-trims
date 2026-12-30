@@ -10,7 +10,7 @@ import {
   type CardSupport,
   type SupportCardData,
 } from "@magic-trims/core";
-import { dataImage, supportHint } from "../cards";
+import { dataImage } from "../cards";
 import { localizer } from "../localization";
 import { useHoverZoom } from "./useHoverZoom";
 import { Modal } from "./Modal";
@@ -159,8 +159,6 @@ function CardTile(props: { entry: DeckCardEntry; support: CardSupport; missing: 
   const data = entry.data ? localizer.card(entry.data) : undefined;
   const img = data ? dataImage(data, "normal") : null;
   const name = data?.localized?.name ?? entry.support.name;
-  const hint =
-    support.level === "full" ? "Gérée entièrement par le moteur." : supportHint(support);
   const zoom = useHoverZoom(data);
   return (
     <div

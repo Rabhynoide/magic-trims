@@ -4,7 +4,7 @@ import { creatureStats, hasKeyword } from "../src/combat.js";
 import { applyAction } from "./preparation.js";
 import { addContinuousEffect } from "../src/layers.js";
 import type { CardData, GameState } from "../src/types.js";
-import { fakeCard, newTestGame, endTurn, keepTriggerOrder } from "./helpers.js";
+import { fakeCard, newTestGame, keepTriggerOrder } from "./helpers.js";
 import deck from "./zedruu-oracle.json" with { type: "json" };
 
 function act(g: GameState, actorId: string, action: GameAction): GameState {
@@ -13,27 +13,7 @@ function act(g: GameState, actorId: string, action: GameAction): GameState {
   return r.state;
 }
 
-function refuse(g: GameState, actorId: string, action: GameAction): string {
-  const r = applyAction(g, { actorId, action });
-  if (r.ok) throw new Error("L'action aurait dû être refusée");
-  return r.error;
-}
-
 type OracleCard = { name: string; typeLine: string; oracleText?: string; manaCost?: string; power?: string; toughness?: string; loyalty?: string };
-
-/** Une carte du deck Sheoldred, avec son texte Oracle exact. */
-function real(name: string, extra: Partial<CardData> = {}): CardData {
-  const c = (deck as OracleCard[]).find((d) => d.name === name);
-  if (!c) throw new Error(`Carte absente : ${name}`);
-  return fakeCard(c.name, {
-    typeLine: c.typeLine,
-    oracleText: c.oracleText ?? "",
-    manaCost: c.manaCost ?? "",
-    ...(c.power ? { power: c.power, toughness: c.toughness } : {}),
-    ...(c.loyalty ? { loyalty: c.loyalty } : {}),
-    ...extra,
-  });
-}
 
 /** Met une carte de la main du joueur sur le champ de bataille (sans mal d'invocation). */
 function put(g: GameState, playerId: string, card: CardData, n = 0): [GameState, string] {

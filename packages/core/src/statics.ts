@@ -5,7 +5,6 @@
  *
  * Ce module ne dépend que des types : le combat et les effets le consultent.
  */
-import { CANT_BE_BLOCKED } from "./text.js";
 
 export { CANT_ATTACK_YOU_ANY, installFilterHooks, type GraveyardReplace, parseGraveyardReplace, type StaticAbility, type BlockerMatch, type PermFilter, type CountSpec, type StaticCondition } from "./statics-types.js";
 export { parseXValue, parseCount, quotedGrants, type SpellClass, parseFlashClasses, spellClassMatches } from "./statics-filtres.js";

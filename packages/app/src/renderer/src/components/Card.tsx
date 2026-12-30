@@ -188,7 +188,7 @@ export function Card(props: {
   );
 }
 
-export interface AttachmentProps {
+interface AttachmentProps {
   onMenu?: (e: React.MouseEvent) => void;
   selected?: boolean;
   onSelect?: () => void;

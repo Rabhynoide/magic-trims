@@ -12,7 +12,6 @@ import { COLOR_WORDS, parseCount, parsePermanentSubject } from "./statics-filtre
 import { countValue, stateHasCreatureType, stateOf } from "./statics-comptage.js";
 import { isCreatureSubtype } from "./statics-couts.js";
 import { isPrime } from "./statics-divers.js";
-import { battlefield } from "./statics-acces.js";
 import { isSuspended } from "./statics-mots-cles.js";
 import { conditionTourHolds, parseConditionTour, sansLeSortDeLaSource } from "./statics-conditions-tour.js";
 import { conditionEnPlusHolds, parseConditionEnPlus } from "./statics-conditions-en-plus.js";

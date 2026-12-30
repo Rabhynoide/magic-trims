@@ -7,7 +7,7 @@ import { packGameLog, startHeartbeat, WS_SERVER_OPTIONS, type GameReport, type O
 import { WebSocketServer, type WebSocket } from "ws";
 import type { ServeurConfig } from "./config.js";
 import { journalMuet, type Journal } from "./journal.js";
-import { scryfallDeFond, TraductionsDeFond, type SourceCartes } from "./traductions.js";
+import { TraductionsDeFond, type SourceCartes } from "./traductions.js";
 import type { ListePrecons } from "./precons.js";
 import { TableConflictError, TableFullError, TableManager, type TableInfo, type TableManagerOptions } from "./tables.js";
 import { createAdmin } from "./admin.js";

@@ -263,7 +263,7 @@ const ZONES: [RegExp, Pick<Extract<CountSpec, { kind: "cards" }>, "zones" | "who
 ];
 
 /** « black creature cards in your graveyard », « cards named ~ in all graveyards », « instant and sorcery cards you own in exile and in your graveyard ». */
-export function parseCartes(text: string): Extract<CountSpec, { kind: "cards" }> | null {
+function parseCartes(text: string): Extract<CountSpec, { kind: "cards" }> | null {
   const m = /^(other )?(?:(.+?) )?cards?(?: (named .+?|with (?:a )?cycling(?: ability)?))? (you own in exile and in your graveyard|you own in exile|in (?:your graveyard|your library|your hand|all graveyards|each graveyard|your opponents' hands|all players' hands|exile))(?: that(?:'s| are) (.+))?$/i.exec(text.trim());
   if (!m) return null;
   const zone = ZONES.find(([re]) => re.test(m[4]!))!;

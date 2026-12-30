@@ -1,6 +1,6 @@
 import { de } from "../../francais";
 import { useEffect, useState } from "react";
-import { modesMax, parseSpellEffects, stackTrigger, counterLabel, type GameView, type VisibleCardView, type Zone } from "@magic-trims/core";
+import { modesMax, parseSpellEffects, stackTrigger, counterLabel, type GameView, type VisibleCardView } from "@magic-trims/core";
 import { Card } from "../../components/Card";
 import { Fenetre, Question, RANG, useVoirTable } from "./dock";
 import { ManaText } from "../../components/ManaText";

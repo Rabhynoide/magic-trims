@@ -1,6 +1,7 @@
 # Préférences du user et façon de travailler
 
 ## Préférences
+- **Un seul Claude sur le projet** (user, 2026-12-30) : plus de répartition des domaines entre comptes.
 - **Langue : français** partout (interface, journal, PR, commits, commentaires).
 - **Une PR par lot cohérent**, plusieurs PR ouvertes d'un coup possibles ; pour un deck restant (prompt moteur), viser **une seule PR** plutôt que des lots successifs (Lathril : « traite toutes les cartes en une fois », fusionné quelques minutes après la CI verte).
 - **Deck demandé = deck terminé à 100 %** (2026-12-04) : toutes les cartes du Prompt moteur, effets uniques compris ; ne jamais en laisser de côté pour économiser des tokens.
@@ -15,7 +16,7 @@
 
 
 ## Modèle et file de travail
-- **Choix du modèle** : avant de lancer un fil, conseiller Sonnet (lots mécaniques) ou Opus (remplacement, couches, copies) en deux lignes ; le user tranche (voir `CLAUDE.md`). La file Sonnet du 2026-12-02 est terminée ; la suite est dans `etat-chantiers.md`.
+- **Choix du modèle** : avant de lancer un fil, conseiller Sonnet (lots mécaniques) ou Opus (remplacement, couches, copies) en deux lignes ; le user tranche (voir `CLAUDE.md`). La suite du travail est dans `etat-chantiers.md`.
 
 ## Fusion des PR
 - Un fil ne pousse que sur sa branche `claude/project-thread-*`. Pour plusieurs lots : commits locaux, un lot publié à la fois, puis à chaque fusion repartir de `origin/main`, cherry-pick du lot suivant, suite complète, push, PR.

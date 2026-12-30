@@ -17,7 +17,7 @@ export function messageErreur(r: { error: string; status: number }): string {
 
 export const compteDe = (c: CentralSettings) => `${c.url}|${c.member.id}`;
 
-export interface DonneesCampagne {
+interface DonneesCampagne {
   etat: EtatCampagne | null;
   collection: CarteCollection[] | null;
   erreur: string | null;

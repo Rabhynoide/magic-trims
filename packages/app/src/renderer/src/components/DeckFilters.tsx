@@ -46,7 +46,7 @@ export function matchesFilters(f: DeckFilters, d: DeckFacts): boolean {
   return f.modes.every((m) => d.legalIn(m));
 }
 
-export function nextSort(d: SortDir): SortDir {
+function nextSort(d: SortDir): SortDir {
   return d === null ? "asc" : d === "asc" ? "desc" : null;
 }
 

@@ -11,7 +11,6 @@ import { COLOR_WORDS, NOT_SUBTYPES, PERMANENT_TYPES, capitalize, grant, parseAnt
 import { restrictionKeyword } from "./restrictions-combat.js";
 import { parseNombre } from "./statics-decomptes.js";
 import { enteringWith } from "./statics-mots-cles.js";
-import { entersTapped } from "./statics-couts-alternatifs.js";
 import { isCreatureSubtype } from "./statics-couts.js";
 import { parseCoutDonne } from "./statics-couts-donnes.js";
 import { parseAbilityCostMod, parseAbilityCostModPair } from "./statics-lecture-couts-capacites.js";

@@ -4,7 +4,7 @@ import { cardTypeLine } from "../src/statics.js";
 import { creatureStats } from "../src/combat.js";
 import { applyAction } from "./preparation.js";
 import type { CardData, GameState } from "../src/types.js";
-import { fakeCard, newTestGame, endTurn } from "./helpers.js";
+import { fakeCard, newTestGame } from "./helpers.js";
 import { abilityIndex, act as act2, place, real, resolveAll as resolve2 } from "./kotori-oracle-helpers.js";
 
 function act(g: GameState, actorId: string, action: GameAction): GameState {
@@ -43,12 +43,6 @@ function mana(g: GameState, playerId: string, pool: string): GameState {
   return g;
 }
 
-function decide(g: GameState, accept = true): GameState {
-  const card = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.awaitingDecision);
-  if (!card) throw new Error("Aucune décision en attente");
-  return resolveAll(act(g, card.controllerId, { type: "decideOptional", cardId: card.instanceId, accept }));
-}
-
 const toMain = (g: GameState) => act(g, g.turn.activePlayerId, { type: "nextStep", to: "main1" });
 
 const bear = (name: string, extra: Partial<CardData> = {}) =>
@@ -56,8 +50,6 @@ const bear = (name: string, extra: Partial<CardData> = {}) =>
 const LEGEND = bear("Grizzly Legend", { typeLine: "Legendary Creature — Bear", oracleText: "Whenever Grizzly Legend attacks, you gain 1 life." });
 
 const data = (g: GameState, id: string) => g.cardData[g.cards[id]!.cardId]!;
-const named = (g: GameState, player: string, name: string) => g.players[player]!.zones.battlefield.filter((id) => data(g, id).name === name);
-
 
 const humility = fakeCard("Humility", { typeLine: "Enchantment", manaCost: "{2}{W}{W}", colors: ["W"], oracleText: "All creatures lose all abilities and have base power and toughness 1/1." });
 const CLONE = () => fakeCard("Clone", { typeLine: "Creature — Shapeshifter", manaCost: "{3}{U}", colors: ["U"], power: "0", toughness: "0", oracleText: "You may have Clone enter as a copy of any creature on the battlefield." });

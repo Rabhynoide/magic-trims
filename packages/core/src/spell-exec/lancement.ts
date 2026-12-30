@@ -1,6 +1,6 @@
 import type { Effect } from "../effects-types.js";
 import { editCard, editCardOf } from "../etat-copie.js";
-import { applySpellEffects, askOrderByChoice, cardName, dealDamage, log, moveCardTo, opponentsOf, plural, addRevealed, retargetSlotsToSelf } from "../reducer.js";
+import { applySpellEffects, cardName, dealDamage, log, moveCardTo, opponentsOf, plural, addRevealed, retargetSlotsToSelf } from "../reducer.js";
 import { withDamageEvent } from "../reducer-effets.js";
 import { objectInfo } from "../combat.js";
 import { shuffleInPlace } from "../rng.js";

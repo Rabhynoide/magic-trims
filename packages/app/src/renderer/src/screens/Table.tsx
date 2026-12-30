@@ -18,7 +18,7 @@ import { useUi } from "../ui-store";
 import { useEchap } from "../components/useEchap";
 import { BoutonAide } from "../components/AideTouches";
 import { storage } from "../storage";
-import { type ZoneTarget, opponents, sameSide, usePrioritySound } from "./table/utils";
+import { type ZoneTarget, sameSide, usePrioritySound } from "./table/utils";
 import { useCombatUi, CombatPanel, DamageSplitPanel } from "./table/combat";
 import { CardChoicePanel, GraveyardTargetPicker } from "./table/choix-cartes";
 import { useTriggerTargets, CopyTargetsBanner, MiracleBanner, AutoPassBanner, DecisionBanner, TargetingBanner, CastPermissionBanner, PendingCastBanner, NameTypeBanner, VoteBanner } from "./table/bannieres";
@@ -153,7 +153,6 @@ function PlayerTable() {
   const combatUi = useCombatUi(view, isActive);
   usePrioritySound(view);
   const bgPrefs = useSyncExternalStore(tableBackground.subscribe, tableBackground.getPrefs);
-  const myZones = view.players[me]!.zones;
   const fond = backgroundCss(bgPrefs, TABLE_BG_IMAGES);
   const { targeting, boardPick } = useUi();
   // Adversaire dont le champ de bataille est agrandi ; Échap le réduit (pendant un choix de cible, Échap annule le choix).

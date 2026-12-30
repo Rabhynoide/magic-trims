@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { GameAction } from "./preparation.js";
-import { creatureStats, hasKeyword } from "../src/combat.js";
-import { addContinuousEffect, characteristics } from "../src/layers.js";
+import { creatureStats } from "../src/combat.js";
+import { characteristics } from "../src/layers.js";
 import { cardSupport } from "../src/effects.js";
 import { abilitiesOf, abilitiesOfCard } from "../src/triggers.js";
 import type { ManaType } from "../src/mana.js";

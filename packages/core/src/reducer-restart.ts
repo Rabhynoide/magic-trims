@@ -10,7 +10,7 @@ import { emptyPool } from "./mana.js";
 import { playersChoosingOpeningHand } from "./modes.js";
 import { log, moveCardTo, newInstance, plural, shuffleZone } from "./reducer.js";
 import { faceUpSchemes, schemeToBottom } from "./reducer-machinations.js";
-import type { CardInstanceId, GameState, PlayerState, Zone } from "./types.js";
+import type { GameState, PlayerState, Zone } from "./types.js";
 
 const OPENING_HAND_SIZE = 7;
 /** Les zones partagées (plans, machinations) ne font pas partie des cartes qui retournent en bibliothèque. */

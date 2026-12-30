@@ -2,8 +2,8 @@
 import { describe, expect, it } from "vitest";
 import type { GameAction } from "./preparation.js";
 import { applyAction } from "./preparation.js";
-import { creatureStats, hasKeyword, canBlock } from "../src/combat.js";
-import { parseSpellEffects, type Target } from "../src/effects.js";
+import { creatureStats } from "../src/combat.js";
+import { type Target } from "../src/effects.js";
 
 import { matchesPermanent } from "../src/effects-match.js";
 import type { CardData, GameState } from "../src/types.js";
@@ -106,12 +106,6 @@ function annonce(g: GameState, carte: CardData, joueur = "p1", targets: Target[]
 function lance(g: GameState, carte: CardData, joueur = "p1", targets: Target[] = [], r: Reponses = {}, plus: object = {}): [GameState, string] {
   const [h, id] = annonce(g, carte, joueur, targets, plus);
   return [resous(h, r), id];
-}
-/** Met une carte au dessus de la bibliothèque. */
-function dessus(g: GameState, carte: CardData, joueur = "p1"): [GameState, string] {
-  let id: string;
-  [g, id] = pose(g, carte, joueur, "hand");
-  return [act(g, joueur, { type: "moveCard", cardId: id, to: "library", position: "top", force: true } as GameAction), id];
 }
 const zone = (g: GameState, id: string) => g.cards[id]!.zone;
 const vie = (g: GameState, j: string) => g.players[j]!.life;

@@ -1,6 +1,5 @@
 import type { RegleMana } from "./mana-regle.js";
 import type { SpellClass } from "./statics.js";
-import { amount } from "./effects-filters.js";
 import { type Amount, type Who } from "./effects-types-quantites.js";
 import { type PermanentFilter } from "./effects-types-filtres.js";
 import type { FiltreLancerGratuit } from "./effects-types-effets-8.js";

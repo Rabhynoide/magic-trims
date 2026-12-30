@@ -1,10 +1,10 @@
 import { areTeammates } from "./modes.js";
-import { matchesPermanent, permanentLabel, type Effect, type Target } from "./effects.js";
+import { matchesPermanent, permanentLabel, type Effect } from "./effects.js";
 import { halve } from "./effects-match.js";
 import { isCreature } from "./combat.js";
 import { type PlayerState } from "./types.js";
 import { NO_CREATURE_VOTE, NO_EXTRA_VOTE, VILLAIN_OPTIONS, WORD_OPTION, apnapRank, clashBottomKey, clashOpponentKey, clashResultKey, confirmKey, copyPerCreatureOptions, objetsDuVote, discardPlayerKey, sacrificeKey, sacrificeOrder, villainExtraTimes, villainFacingKey, villainFacingPlayers, villainKey, voteKey, voteOptionsFor, voteParticipants } from "./reducer-effets.js";
-import { atBottomRoom, cardName, defendingPlayerOf, drawFirstCount, log, names, plural, ventureOptions } from "./reducer-divers.js";
+import { atBottomRoom, cardName, defendingPlayerOf, drawFirstCount, log, plural, ventureOptions } from "./reducer-divers.js";
 import { addRevealed, announceReveal } from "./reducer-instances.js";
 import { moveCardTo } from "./reducer-zones.js";
 import { opponentsOf } from "./reducer-degats.js";
@@ -22,7 +22,7 @@ export function choixJoueurs(c: ContexteChoix, effect: Effect, index: number): b
   // S'aventurer (701.49) : choisir le donjon (s'il y en a plusieurs) ou la salle suivante (s'il y a un embranchement).
   if (effect.type === "venture") {
     if (card.choices?.[index]) return false;
-    const options = ventureOptions(g, controller, effect.undercity);
+    const options = ventureOptions(controller, effect.undercity);
     if (options.length <= 1) {
       card.choices = { ...(card.choices ?? {}), [index]: options.map((o) => `${WORD_OPTION}${o}`) };
       return false;

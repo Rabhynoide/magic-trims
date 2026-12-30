@@ -3,7 +3,7 @@ import type { Effect, PermanentFilter } from "../effects.js";
 import { matchesCardInHand, matchesPermanent } from "../effects-match.js";
 import { editCard, editCardOf } from "../etat-copie.js";
 import { addContinuousEffect, parseTypeLine } from "../layers.js";
-import { addCounters, addRevealed, announceReveal, cardName, changeLife, copiable, createNamedTokens, creatureDamage, drawCards, emit, emitMilled, log, millTop, moveCardTo, plural, shuffleLibrary } from "../reducer.js";
+import { addCounters, addRevealed, announceReveal, cardName, changeLife, copiable, createNamedTokens, creatureDamage, drawCards, emitMilled, log, millTop, moveCardTo, plural, shuffleLibrary } from "../reducer.js";
 import { giveControl } from "../reducer-pile.js";
 import { nombreMeule } from "../remplacements-actifs.js";
 import { transformPermanent } from "../reducer-divers.js";

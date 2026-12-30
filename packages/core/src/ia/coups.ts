@@ -20,7 +20,7 @@ import { ensembleConvient, type EnsembleDeCout } from "../couts-ensembles.js";
 import type { GameAction } from "../actions.js";
 import { coutEnX } from "../activated.js";
 import { activeTurnControl } from "../clock.js";
-import { blockLimit, blockersOf, canAttack, canAttackFree, canBlock, canBlockFree, cantBlock, creatureStats, isCreature } from "../combat.js";
+import { blockLimit, blockersOf, canAttackFree, canBlockFree, cantBlock, creatureStats, isCreature } from "../combat.js";
 import { attackersBlockedBy } from "../reducer-combat.js";
 import { coutSupplementaireEnX, fixerNombresDeCibles, isLegalTarget, matchesCardInHand, spellEffectsOf, type Target } from "../effects.js";
 import { flattenModes, kickerEffects, modesAtCast, modesDuLanceur, modesMax } from "../effects-match.js";

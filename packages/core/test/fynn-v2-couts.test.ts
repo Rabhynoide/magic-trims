@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GameAction } from "./preparation.js";
-import { creatureStats, hasKeyword } from "../src/combat.js";
-import { isLegalTarget } from "../src/effects.js";
+import { creatureStats } from "../src/combat.js";
 import { cardSupport } from "../src/effects.js";
 import { applyAction } from "./preparation.js";
 import type { CardData, GameState } from "../src/types.js";
@@ -54,14 +53,6 @@ function inHand(g: GameState, playerId: string, card: CardData, n = 0): [GameSta
   return [g, id];
 }
 
-/** Remplace les cartes du dessus de la bibliothèque par celles voulues. */
-function library(g: GameState, playerId: string, cards: CardData[]): [GameState, string[]] {
-  g = structuredClone(g);
-  const ids = g.players[playerId]!.zones.library.slice(0, cards.length);
-  ids.forEach((id, i) => (g.cardData[g.cards[id]!.cardId] = { ...cards[i]!, id: g.cards[id]!.cardId }));
-  return [g, ids];
-}
-
 function mana(g: GameState, playerId: string, pool: string): GameState {
   for (const m of pool.match(/[WUBRGC]/g) ?? []) g = act(g, playerId, { type: "adjustMana", mana: m as "B", delta: 1 });
   return g;
@@ -80,7 +71,6 @@ const creature = (name: string, power: number, colors: string[] = ["G"], extra: 
   fakeCard(name, { typeLine: "Creature — Beast", manaValue: 2, manaCost: "{2}", power: String(power), toughness: "2", colors, ...extra });
 const pending = (g: GameState) => g.stack.find((id) => g.cards[id]!.cardChoice);
 const toMain = (g: GameState) => act(g, "p1", { type: "nextStep", to: "main1" });
-const toAttackers = (g: GameState) => act(g, "p1", { type: "nextStep", to: "declareAttackers" });
 
 describe("Fynn v2 : coûts alternatifs, mana de la main, lancer gratuit", () => {
   it("les quatre cartes sont entièrement lues", () => {

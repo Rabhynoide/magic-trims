@@ -1,24 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { GameAction } from "./preparation.js";
-import { chooseBotAction } from "../src/bot.js";
-import { creatureStats, hasKeyword } from "../src/combat.js";
 import { cardSupport } from "../src/effects.js";
-import { cardName } from "../src/reducer.js";
 import { applyAction } from "./preparation.js";
 import type { CardData, GameState } from "../src/types.js";
-import { fakeCard, newTestGame, endTurn, keepTriggerOrder } from "./helpers.js";
+import { fakeCard, newTestGame, keepTriggerOrder } from "./helpers.js";
 import deck from "./ulalek-oracle.json" with { type: "json" };
 
 function act(g: GameState, actorId: string, action: GameAction): GameState {
   const r = applyAction(g, { actorId, action });
   if (!r.ok) throw new Error(r.error);
   return r.state;
-}
-
-function refuse(g: GameState, actorId: string, action: GameAction): string {
-  const r = applyAction(g, { actorId, action });
-  if (r.ok) throw new Error("L'action aurait dû être refusée");
-  return r.error;
 }
 
 type OracleCard = { name: string; typeLine: string; oracleText?: string; manaCost?: string; power?: string; toughness?: string; loyalty?: string };

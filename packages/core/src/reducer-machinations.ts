@@ -18,7 +18,7 @@ export function chooseOpponent(g: GameState, playerId: PlayerId, sourceName: str
 }
 
 /** Une machination « Ongoing » reste face visible jusqu'à ce qu'on l'abandonne (904.11). */
-export function isOngoingScheme(g: GameState, card: CardInstance): boolean {
+function isOngoingScheme(g: GameState, card: CardInstance): boolean {
   return /\bOngoing\b/.test(g.cardData[card.cardId]?.typeLine ?? "");
 }
 

@@ -4,7 +4,7 @@
 // Seules les lignes que le moteur lit déjà entièrement (aucun `unknown`) deviennent des exemples : la « vérité » est donc la lecture par motifs.
 // Aucun nom de carte dans les exemples (remplacé par ~), aucune donnée personnelle.
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { parseSpellEffects } from "../../packages/core/src/effects.ts";
 import { parsePermanentAbilities } from "../../packages/core/src/triggers.ts";
 import { FORMAT_VERSION, TASKS, invite, type Tache } from "./format.mts";

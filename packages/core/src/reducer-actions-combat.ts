@@ -4,7 +4,7 @@ import { isActivePlayer } from "./modes.js";
 import { formatMana } from "./mana.js";
 import { goadersOf, attackTaxPerCreature, attackTaxFor, combatTaxOn, blockTaxFor, canAttackAsThoughHaste, maxOneCreature, maxAttackersOnPlayer, mayExert, hasEnlist, combatDuties } from "./statics.js";
 import { withLayerScope } from "./layers.js";
-import { blockersOf, blockLimit, blockRestriction, cantAttackAlone, canOnlyAttackAlone, cantBlockAlone, maxBlockersOf, minBlockersOf, canAttack, canAttackFree, defenderBlocksAttack, cantAttack, cantAttackPlayer, cantBlock, creatureStats, hasKeyword, isCreature } from "./combat.js";
+import { blockersOf, blockLimit, blockRestriction, cantAttackAlone, canOnlyAttackAlone, cantBlockAlone, maxBlockersOf, minBlockersOf, canAttackFree, defenderBlocksAttack, cantAttack, cantAttackPlayer, cantBlock, creatureStats, hasKeyword, isCreature } from "./combat.js";
 import { type CardInstanceId } from "./types.js";
 import type { ResolutionCost } from "./effects-types-cibles.js";
 import type { CardInstance } from "./types.js";
@@ -415,4 +415,3 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
     }
   }
 };
-

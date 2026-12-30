@@ -815,7 +815,7 @@ export function villainChoosers(g: GameState, card: CardInstance, who: VillainWh
 }
 
 /** Un vote à exprimer ; `extra` : un vote supplémentaire du même joueur, `facultatif` s'il peut ne pas l'exprimer. */
-export interface Bulletin {
+interface Bulletin {
   joueur: PlayerState;
   extra?: true;
   facultatif?: true;

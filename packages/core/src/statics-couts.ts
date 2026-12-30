@@ -2,7 +2,7 @@ import { RE_CHANGELIN, RE_TYPES_AUSSI } from "./motifs-phrases.js";
 import { areTeammates, isActivePlayer } from "./modes.js";
 import type { CardInstance, GameState, PlayerId } from "./types.js";
 import type { Target } from "./effects-types.js";
-import { battlefield, commandObjectsOf, staticsOf, staticsOfKind, staticsOfData, staticsOfOrEmblem } from "./statics-acces.js";
+import { commandObjectsOf, staticsOfKind, staticsOfData, staticsOfOrEmblem } from "./statics-acces.js";
 import { staticConditionHolds } from "./statics-conditions.js";
 import { matchesPermanent, type PermFilter } from "./statics-types.js";
 import { cardTypeLine, countValue, matchesFilter, stateHasCreatureType, stateOf } from "./statics-comptage.js";

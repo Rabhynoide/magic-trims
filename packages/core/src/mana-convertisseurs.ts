@@ -16,7 +16,7 @@ import { lifeLocked } from "./reducer-permanents.js";
 import { faceTypeLine, findManaSource, manaDirect, manaTapSick, type SourceDirecte } from "./reducer-mana.js";
 import type { CardData, CardInstance, CardInstanceId, GameState, PlayerState } from "./types.js";
 
-export interface Convertisseur {
+interface Convertisseur {
   /** Rang de la capacité activée. */
   ability: number;
   /** Son coût de mana (en plus de {T}). */
@@ -79,7 +79,7 @@ export function convertisseursDe(g: GameState, card: CardInstance): Convertisseu
   return out;
 }
 
-export interface APayer {
+interface APayer {
   cost: CostSymbol[];
   x: number;
   extraGeneric: number;

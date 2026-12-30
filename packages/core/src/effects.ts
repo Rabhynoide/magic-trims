@@ -284,7 +284,7 @@ function lireTexte(oracleText: string, cardName: string, options: { alternative?
       for (const p of sentences.slice(snap.index + 1, snap.index + 1 + suite.absorbees)) c.followUps.push(new RegExp(`^${p.trim().replace(/\.$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i"));
       return;
     }
-    if (lireCiblesEnNombre(c, true) || lireFacultatives(c, phrase, (texte) => relireAvec(snap, texte)) || lireDefausse(c, phrase, (texte) => relireAvec(snap, texte)) || lireEntretien(c, phrase, (texte) => relireAvec(snap, texte))) return;
+    if (lireCiblesEnNombre(c, true) || lireFacultatives(c, phrase, (texte) => relireAvec(snap, texte)) || lireDefausse(c, phrase, (texte) => relireAvec(snap, texte)) || lireEntretien(c, phrase)) return;
     if (lireAttaque(c, phrase)) return;
     if (lireCombat(c, phrase)) return;
     if (lireLancement(c, phrase)) return;
@@ -465,4 +465,3 @@ function bindThatPlayer(s: string, result: SpellEffects, effectsBefore: number, 
   };
   result.effects.slice(effectsBefore).forEach(bind);
 }
-

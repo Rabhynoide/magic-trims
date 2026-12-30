@@ -8,7 +8,7 @@
 
 const KEY = "magic-trims.prioritySound";
 
-export interface SoundPrefs {
+interface SoundPrefs {
   enabled: boolean;
   /** Volume de 0 à 1. */
   volume: number;
