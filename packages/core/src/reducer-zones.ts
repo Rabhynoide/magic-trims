@@ -997,6 +997,8 @@ export function moveCardTo(
       grantKeywords(g, card, ["haste"]);
     }
   }
+  // 607.2q : les cartes exilées par la fouille sont « exiled with » le permanent que devient le sort (Ethereal Forager).
+  if (from === "stack" && to === "battlefield") for (const id of card.fouillees ?? []) if (g.cards[id]?.zone === "exile") editCard(g, id).exiledWith = card.instanceId;
   if (from === "stack" && to !== "stack") {
     delete card.colorsSpent;
     delete card.fouillees;

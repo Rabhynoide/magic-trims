@@ -31,6 +31,11 @@ export function lireDefausseDivers(c: Lecture): boolean {
       return true;
     }
   }
+  // Path of the Pyromancer : « Discard all the cards in your hand. … then draw that many cards plus one. » : le nombre de cartes défaussées, plus un.
+  if ((m = /^(?:then )?draw that many cards plus (one|two|three)$/i.exec(s)) && result.effects.some((e) => e.type === "discardHand")) {
+    result.effects.push({ type: "draw", who: "you", count: { q: { thisWay: { from: "hand", discarded: true } }, plus: { one: 1, two: 2, three: 3 }[m[1]!.toLowerCase() as "one"] } });
+    return true;
+  }
   // Artist's Talent : « You may discard a card. If you do, draw a card. » (la pioche n'a lieu que si une carte a été défaussée).
   if ((m = /^if you do, (?:you )?draw (a|one|two|three) cards?$/i.exec(s)) && result.effects.at(-1)?.type === "discardChoose") {
     (result.effects.at(-1) as { thenDraw?: number }).thenDraw = { a: 1, one: 1, two: 2, three: 3 }[m[1]!.toLowerCase()]!;
@@ -187,6 +192,16 @@ export function lireDefausseDivers(c: Lecture): boolean {
   // plan (701.31a) : cette partie ne fait rien.
   if (/^the next spell you cast this turn has cascade(?: and you may planeswalk)?$/i.test(s)) {
     result.effects.push({ type: "nextSpellCascade" });
+    return true;
+  }
+  // Saheeli, the Gifted : « The next spell you cast this turn has affinity for artifacts. » (702.41a).
+  if (/^the next spell you cast this turn has affinity for artifacts$/i.test(s)) {
+    result.effects.push({ type: "nextSpellGrant", grant: "Affinity for artifacts" });
+    return true;
+  }
+  // Path of the Pyromancer : « Discard all the cards in your hand. Add {R} for each card discarded this way, … » (les autres suites sont lues ailleurs).
+  if (/^discard all the cards in your hand$/i.test(s) && /^add \{[WUBRGC]\} for each card discarded this way/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+    result.effects.push({ type: "discardHand", who: "you" });
     return true;
   }
   // Archway of Innovation, Mistrise Village : « the next spell you cast this turn has improvise / can't be countered ».

@@ -241,6 +241,13 @@ export function activateAbility(
     toGraveyard = getCard(g, exileIds[0]!);
     if (!isLegalTarget(g, { label: "carte en exil", exiledOfOpponent: true }, { kind: "card", id: toGraveyard.instanceId }, actor.id)) throw new ActionError("Il faut choisir une carte face visible d'un adversaire en exil.");
   }
+  // Shelob : « Put a creature card exiled with ~ into its owner's graveyard » : une carte liée à la source (607.2a).
+  if (cost.lieeAuCimetiere) {
+    if (exileIds.length !== 1) throw new ActionError(`Choisis une carte exilée avec ${name} à mettre dans son cimetière.`);
+    toGraveyard = getCard(g, exileIds[0]!);
+    const spec = { label: "carte en exil", exiledWithSource: { faceCachee: true as const, ...(cost.lieeAuCimetiere.types.length > 0 ? { types: cost.lieeAuCimetiere.types } : {}) } };
+    if (!isLegalTarget(g, spec, { kind: "card", id: toGraveyard.instanceId }, actor.id, card.instanceId)) throw new ActionError(`Il faut choisir une carte exilée avec ${name}.`);
+  }
   // Fabrication (702.167a) : les matériaux, parmi ses autres permanents et les cartes de son cimetière.
   let materials: CardInstance[] = [];
   if (cost.craft) {
@@ -360,7 +367,7 @@ export function activateAbility(
     const need = cost.removeCountersAmong.countX ? { ...cost.removeCountersAmong, count: xPaid } : cost.removeCountersAmong;
     const label = permanentLabel(need.filter).replace(RE_SUFFIXE_QUE_TU_CONTROLES, "");
     const available = actor.zones.battlefield.map((id) => g.cards[id]!).filter((c) => c.controllerId === actor.id && (!need.soi || c.instanceId === card.instanceId) && !(need.other && c.instanceId === card.instanceId) && matchesPermanent(g, c, need.filter, actor.id))
-      .reduce((n, c) => n + Object.entries(c.counters).filter(([k, v]) => v > 0 && (!need.kind || k === need.kind)).reduce((t, [, v]) => t + v, 0), 0);
+      .reduce((n, c) => n + Object.entries(c.counters).filter(([k, v]) => v > 0 && (!need.kind || k === need.kind) && (!need.kinds || need.kinds.includes(k))).reduce((t, [, v]) => t + v, 0), 0);
     if (available < need.count) throw new ActionError(`Pas assez de marqueurs à retirer pour activer ${name} (${available} sur ${need.count}).`);
     if (counterPicks.length !== need.count) throw new ActionError(`Choisis ${plural(need.count, "marqueur")} à retirer (${label}${need.other ? ", autre que la source" : ""}).`);
     if (need.single && new Set(counterPicks.map((p) => p.id)).size > 1) throw new ActionError("Les marqueurs doivent être retirés d'un seul permanent.");
@@ -371,6 +378,7 @@ export function activateAbility(
         throw new ActionError(`Il faut retirer des marqueurs de ${label} que tu contrôles${need.other ? " (autres que la source)" : ""}.`);
       }
       if (need.kind && kind !== need.kind) throw new ActionError(`Il faut retirer des marqueurs ${counterLabel(need.kind)}.`);
+      if (need.kinds && !need.kinds.includes(kind)) throw new ActionError(`Il faut retirer un marqueur ${need.kinds.map(counterLabel).join(" ou ")}.`);
       const per = removedAmong.get(id) ?? new Map<string, number>();
       per.set(kind, (per.get(kind) ?? 0) + 1);
       removedAmong.set(id, per);

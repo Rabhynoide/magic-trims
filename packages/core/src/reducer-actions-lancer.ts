@@ -40,7 +40,7 @@ import { noteManaSpentCasting, payMana, spellsCastThisTurn } from "./reducer-pil
 export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
 
 
-  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, altTap, altPay, escalateTap, conspire, replicateTap, squadCards, discardCost, extraCosts, alternative, castAlt, chapter, evoke, evokeExile, lifeOpponent, topPayLife, grantedAlt, grantedBy, chosenType, protector, modes, improvise, delve, counterCost, exileCost, convoke, graveyardCast, grantedCost, escapeExile, kicked, kickCount, kickers, gift, payOptional, bargain, offering, casualty, payWith, splice, fuse, assist }) {
+  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, altTap, flashTap, altPay, escalateTap, conspire, replicateTap, squadCards, discardCost, extraCosts, alternative, castAlt, chapter, evoke, evokeExile, lifeOpponent, topPayLife, grantedAlt, grantedBy, chosenType, protector, modes, improvise, delve, counterCost, exileCost, convoke, graveyardCast, grantedCost, escapeExile, kicked, kickCount, kickers, gift, payOptional, bargain, offering, casualty, payWith, splice, fuse, assist }) {
     const card = getCardToEdit(g, cardId);
     // 702.61a seconde scindée : aucun sort ne peut être lancé tant qu'un sort à seconde scindée est sur la pile.
     const split = splitSecondSpell(g);
@@ -476,6 +476,19 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
         throw new ActionError(`Il faut engager un(e) ${permanentLabel(tapFilter)} dégagé(e).`);
       }
     }
+    // Tegwyll's Scouring : « by tapping three untapped creatures you control with flying » (coût supplémentaire, 601.2f), dû seulement hors vitesse de rituel.
+    const flashTapped: CardInstance[] = [];
+    if (offTiming && selfFlash?.engager) {
+      const { filter, count } = selfFlash.engager;
+      const ids = flashTap ?? [];
+      const dire = `il faut engager ${count} créatures volantes dégagées`;
+      if (ids.length !== count || new Set(ids).size !== count) throw new ActionError(`Pour lancer ${name} comme s'il avait le flash, ${dire}.`);
+      for (const id of ids) {
+        const c = getCard(g, id);
+        if (c.zone !== "battlefield" || c.controllerId !== actor.id || c.tapped || !matchesPermanent(g, c, { ...filter, controller: "you" }, actor.id)) throw new ActionError(`Pour lancer ${name} comme s'il avait le flash, ${dire}.`);
+        flashTapped.push(c);
+      }
+    }
     // Sephara : coût alternatif « pay {W} and tap four untapped creatures you control with flying » (118.9) : les créatures engagées, validées ici.
     const altTapped: CardInstance[] = [];
     if (alternative && effects?.alternativeTap) {
@@ -507,7 +520,10 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     // Ce que le sort change à son propre coût (The Great Henge, Blasphemous Act). Hausses et réductions valent aussi pour un coût alternatif,
     // même nul (118.9d, 601.2f) : un sort lancé sans payer son coût de mana paie la hausse de Thalia ; le total ne descend pas sous {0}.
     consumeNextReductions(g, actor.id, { typeLine, colors: data.colors });
-    const selfReduction = selfCostReduction(g, actor.id, card, faceIndex, chosen, !!bargain);
+    // Saheeli, the Gifted : l'affinité donnée au prochain sort réduit le générique de {1} par artefact contrôlé, par occurrence (702.41).
+    const affinites = nextGrants.filter((x) => x === "Affinity for artifacts").length;
+    const affinite = affinites === 0 ? 0 : affinites * actor.zones.battlefield.filter((id) => /\bArtifact\b/.test(currentTypeLine(g, g.cards[id]!))).length;
+    const selfReduction = selfCostReduction(g, actor.id, card, faceIndex, chosen, !!bargain) + affinite;
     // Offrande (702.48b, 702.48c, 118.7) : le permanent est sacrifié en payant le coût ; son coût de mana réduit celui du sort (générique pour générique,
     // mana coloré pour le même mana puis, en excédent, pour du générique). Hybride et Phyrexien : un seul mana compté comme générique (approximation).
     let offered: CardInstance | undefined;
@@ -932,6 +948,10 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
         if (removeCounters(g, g.cards[cid]!, kind, 1) > 0) removed.push(`${cardName(g, g.cards[cid]!)} (${counterLabel(kind)})`);
       }
       log(g, actor.id, `${actor.name} retire ${removed.length} marqueur(s) pour lancer ${name}${gyCast ? " depuis son cimetière" : ""} : ${removed.join(", ")}.`);
+    }
+    for (const c of flashTapped) {
+      tapCard(g, c);
+      log(g, actor.id, `${actor.name} engage ${cardName(g, c)} (flash de ${name}).`);
     }
     for (const c of altTapped) {
       tapCard(g, c);

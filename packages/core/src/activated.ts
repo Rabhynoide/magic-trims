@@ -64,6 +64,8 @@ export interface ActivationCost {
   /** Des cartes de son cimetière à exiler (Kethis : « Exile two legendary cards from your graveyard »), choisies à l'activation. */
   /** Void Attendant : « Put a card an opponent owns from exile into that player's graveyard » (la carte est choisie à l'activation, `exile` de l'action). */
   exileToGraveyard?: boolean;
+  /** Shelob : « Put a creature card exiled with ~ into its owner's graveyard » (carte liée à la source, 607.2a). */
+  lieeAuCimetiere?: { types: string[] };
   exileFromGraveyard?: { count: number; filter: GraveyardFilter; /** Night Soil : « from a single graveyard ». */ memeCimetiere?: true; /** Battlefield Scrounger : ces cartes vont au-dessous de la bibliothèque, pas en exil. */ sousBibliotheque?: true; /** Ludevic : « Exile X creature cards from your graveyard » (autant que le X payé). */ countX?: boolean; /** Corpseweft : « Exile one or more … » : au moins une carte (Painbringer : « any number of », zéro permis). */ min1?: boolean };
   /** Ludevic : « X can't be 0. » */
   xMin?: number;
@@ -154,7 +156,7 @@ export interface ActivationCost {
    * Tekuthal : « Remove three counters from among other artifacts, creatures, and planeswalkers you control » ; O'aka : « Remove a counter from a nonland
    * permanent you control » : des marqueurs de ses permanents du filtre (`kind` : d'une seule sorte), choisis à l'activation (`counters` de l'action, un par marqueur).
    */
-  removeCountersAmong?: { /** Ooze Flux : « Remove one or more … » : au moins un marqueur. */ min1?: boolean; count: number; filter: PermanentFilter; kind?: string; other?: boolean; /** Hovel Hurler : « Remove a counter from this creature » : de la source seulement. */ soi?: boolean; /** Retribution of the Ancients : « Remove X +1/+1 counters from among creatures you control ». */ countX?: boolean; /** Moxite Refinery : « from an artifact or creature you control » : tous du même permanent. */ single?: boolean };
+  removeCountersAmong?: { /** Ion Storm : « a +1/+1 counter or a charge counter » : l'une de ces sortes. */ kinds?: string[]; /** Ooze Flux : « Remove one or more … » : au moins un marqueur. */ min1?: boolean; count: number; filter: PermanentFilter; kind?: string; other?: boolean; /** Hovel Hurler : « Remove a counter from this creature » : de la source seulement. */ soi?: boolean; /** Retribution of the Ancients : « Remove X +1/+1 counters from among creatures you control ». */ countX?: boolean; /** Moxite Refinery : « from an artifact or creature you control » : tous du même permanent. */ single?: boolean };
   removeCounter?: { /** Simic Manipulator : « Remove one or more … counters from ~ » : au moins un. */ min1?: boolean; /** Torture Chamber, Essence Bottle : « Remove all pain counters from ~ » : tous, leur nombre est le X de la capacité (« removed this way »). */ all?: boolean; kind: string; count: number; /** « Remove any number of storage counters » / « Remove X … » : le joueur choisit le nombre retiré (`x` de l'action) ; il devient le X de la capacité (« removed this way »). */ any?: boolean };
   /** Équipage (« Crew 3 ») : engager d'autres créatures dégagées de force totale au moins égale, choisies à l'activation. */
   crew?: number;
@@ -369,6 +371,7 @@ function parseActivationCost(text: string): ActivationCost | null {
       cost.fromGraveyard = true;
     }
     else if (/^put a card an opponent owns from exile into that player's graveyard$/i.test(part)) cost.exileToGraveyard = true;
+    else if ((m = /^put an? (?:(creature|artifact|enchantment|land|planeswalker|instant|sorcery) )?card exiled with (?:~|this [a-z]+) into its owner's graveyard$/i.exec(part))) cost.lieeAuCimetiere = { types: m[1] ? [m[1].toLowerCase()] : [] };
     else if (/^discard (?:this card|~)$/i.test(part)) cost.discardSelf = true;
     // Elvish Spirit Guide : « Exile this card from your hand: Add {G}. »
     else if (/^exile (?:this card|~) from your hand$/i.test(part)) {
@@ -427,6 +430,10 @@ function parseActivationCost(text: string): ActivationCost | null {
       if (m[3] && /exile/i.test(m[4]!)) cost.exileSelf = true;
     }
     // Hovel Hurler, Burdened Stoneback : « Remove a counter from this creature » (n'importe quelle sorte, choisie à l'activation) ; Reaping Willow : « Remove two counters … ».
+    // Ion Storm : « Remove a +1/+1 counter or a charge counter from a permanent you control ».
+    else if (!cost.removeCountersAmong && (m = /^remove a (\+1\/\+1|-1\/-1|[a-z]+) counter or an? (\+1\/\+1|-1\/-1|[a-z]+) counter from an? (.+?) you control$/i.exec(part)) && parsePermanentFilterText(m[3]!)) {
+      cost.removeCountersAmong = { count: 1, filter: { ...parsePermanentFilterText(m[3]!)!, controller: "you" }, kinds: [counterKey(m[1]!), counterKey(m[2]!)] };
+    }
     else if (!cost.removeCountersAmong && (m = /^remove (a|one|two|three|four|five|x|one or more) counters? from ~$/i.exec(part))) {
       const mot = m[1]!.toLowerCase();
       const countX = /^(?:x|one or more)$/.test(mot);
@@ -654,7 +661,7 @@ export function resolutionCostOf(text: string): ResolutionCost | null {
       continue;
     }
     const c = parseActivationCost(part.charAt(0).toUpperCase() + part.slice(1));
-    if (!c || c.lifeHalf || c.discardSameName || c.discardEnsemble || c.sacrificeSoi || c.sacrificeEnsemble || c.mana || c.tap || c.loyalty !== undefined || c.loyaltyX || c.sacrificeSelf || c.exert || c.exileSelf || c.discardSelf || c.libraryBottomSelf || c.fromGraveyard || c.fromHand || c.craft || c.crew !== undefined || c.station || c.untapSelf || c.unattachSelf || c.energyX || c.lifeCommanderColors || c.revealSecretPlayer || c.discardRandom || c.discardToTop || c.discardToExile || c.mill || c.exileTopLibrary || c.exileTopGraveyard || c.discardHand || c.discardX || c.sacrificeExile || c.sacrificeReturn || c.sacrificeAny || c.sacrificeX || c.lifeX || c.returnSelf || c.revealCards || c.tapOthers?.countX || c.removeCountersAmong?.countX || c.exileFromGraveyard?.countX || c.removeCounter?.any || (c.removeCountersAmong && !c.removeCountersAmong.soi)) return null;
+    if (!c || c.lifeHalf || c.discardSameName || c.discardEnsemble || c.sacrificeSoi || c.sacrificeEnsemble || c.mana || c.tap || c.loyalty !== undefined || c.loyaltyX || c.sacrificeSelf || c.exert || c.exileSelf || c.discardSelf || c.libraryBottomSelf || c.fromGraveyard || c.fromHand || c.craft || c.crew !== undefined || c.station || c.untapSelf || c.unattachSelf || c.energyX || c.lifeCommanderColors || c.revealSecretPlayer || c.discardRandom || c.discardToTop || c.discardToExile || c.lieeAuCimetiere || c.mill || c.exileTopLibrary || c.exileTopGraveyard || c.discardHand || c.discardX || c.sacrificeExile || c.sacrificeReturn || c.sacrificeAny || c.sacrificeX || c.lifeX || c.returnSelf || c.revealCards || c.tapOthers?.countX || c.removeCountersAmong?.countX || c.exileFromGraveyard?.countX || c.removeCounter?.any || (c.removeCountersAmong && !c.removeCountersAmong.soi)) return null;
     // Biting-Palm Ninja, Leatherhead : « remove a counter from it » (n'importe quelle sorte).
     if (c.removeCountersAmong) {
       if (out.removeCounter) return null;

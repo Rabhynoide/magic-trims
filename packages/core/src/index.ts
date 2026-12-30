@@ -8,6 +8,7 @@ export {
   cardManaOptions as permanentManaOptions,
   exilePermissionHolds,
   priorityStopsOf,
+  flashTapNeeded,
   suggestPayment,
   unlockCost,
   RESPONSE_STEPS,

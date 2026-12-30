@@ -74,6 +74,8 @@ export type GameAction =
       tapCost?: CardInstanceId;
       /** Sephara, Sky's Blade : les permanents dégagés engagés pour le coût alternatif (`alternativeTap`). */
       altTap?: CardInstanceId[];
+      /** Tegwyll's Scouring : les créatures engagées pour le lancer comme s'il avait le flash (seulement hors vitesse de rituel). */
+      flashTap?: CardInstanceId[];
       /** Coût alternatif composé (`alternativeParts`) : les cartes choisies pour payer chaque partie, à plat et dans l'ordre des parties (Gush : les deux Îles ; Sunscour : les deux cartes blanches). */
       altPay?: CardInstanceId[];
       /** Escalade (702.120) : les créatures engagées pour le coût, une par mode choisi au-delà du premier (« Escalate—Tap an untapped creature you control »). */

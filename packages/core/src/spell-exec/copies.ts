@@ -413,8 +413,9 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
         break;
       }
       const cur = caster.nextSpellGrants?.turn === g.turn.number ? caster.nextSpellGrants.grants : [];
-      caster.nextSpellGrants = { turn: g.turn.number, grants: [...new Set([...cur, effect.grant])] };
-      log(g, null, `Le prochain sort que ${caster.name} lance ce tour ${effect.grant === "Improvise" ? "a l'amélioration" : "ne peut pas être contré"} (${sourceName}).`);
+      // 702.41b : plusieurs occurrences de l'affinité s'appliquent chacune.
+      caster.nextSpellGrants = { turn: g.turn.number, grants: effect.grant === "Affinity for artifacts" ? [...cur, effect.grant] : [...new Set([...cur, effect.grant])] };
+      log(g, null, `Le prochain sort que ${caster.name} lance ce tour ${effect.grant === "Improvise" ? "a l'amélioration" : effect.grant === "Affinity for artifacts" ? "a l'affinité pour les artefacts" : "ne peut pas être contré"} (${sourceName}).`);
       break;
     }
     case "castTriggerThisTurn": {

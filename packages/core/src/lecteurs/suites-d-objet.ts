@@ -9,7 +9,7 @@
  *     from the command zone », « put a creature card exiled with ~ onto the battlefield » : une carte choisie sans cibler, à la résolution (608.2d).
  * Effets produits en propre : `gainPrecedents`, `deplacerCarte`, `retournerCible`.
  */
-import { amount, parsePermanentFilter, permanentLabel } from "../effects-filters.js";
+import { amount, parsePermanentFilter, permanentLabel, filtreDeCarteAuChoix } from "../effects-filters.js";
 import { knownKeyword } from "../effects-support.js";
 import type { Effect } from "../effects-types.js";
 import { countOf } from "../effects-variable.js";
@@ -100,6 +100,13 @@ export function lireSuiteObjet(c: Lecture, phrase: string, avantPhrase: Effect[]
       effets.push({ type: "gainPrecedents", avant: [1], keywords: gains.keywords });
       c.followUps.push(/^(?:it|that creature) gains [a-z ,]+? until end of turn$/i);
     }
+    return true;
+  }
+  // Ethereal Forager : « return an instant or sorcery card exiled with this creature to its owner's hand » (607.2a, 607.2q : les cartes de la fouille).
+  if ((m = /^(you may )?return an? (.+?) card exiled with ~ to (?:its owner's|your) hand$/i.exec(phrase))) {
+    const filter = filtreDeCarteAuChoix(m[2]!);
+    if (!filter) return false;
+    effets.push({ type: "deplacerCarte", zones: ["exiledWith"], filter, to: "hand", ...(m[1] ? { facultatif: true as const } : {}) });
     return true;
   }
   if ((m = /^(you may )?put a commander you own from the command zone onto the battlefield$/i.exec(phrase))) {
