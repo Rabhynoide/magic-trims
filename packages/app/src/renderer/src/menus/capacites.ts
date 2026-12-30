@@ -19,6 +19,7 @@ function maximumX(view: GameView, card: VisibleCardView, cost: ActivationCost): 
   if (cost.tapOthers?.countX) limits.push(count(cost.tapOthers.filter, !cost.tap));
   if (cost.exileFromGraveyard?.countX) limits.push(me.zones.graveyard.length);
   if (cost.discardX || cost.revealCards) limits.push(me.zones.hand.length);
+  if (cost.discardMvX) limits.push(Math.max(0, ...me.zones.hand.map((c) => (c.hidden ? 0 : (state.cardData[c.cardId]?.manaValue ?? 0)))));
   if (cost.lifeX) limits.push(Math.max(0, me.life));
   if (cost.energyX) limits.push(me.counters.energy ?? 0);
   if (cost.removeCounter?.any) limits.push(card.counters[cost.removeCounter.kind] ?? 0);
@@ -45,7 +46,7 @@ export function abilityItems(view: GameView, card: CardView): MenuItem[] {
   abilitiesWithLayers(data, faceIndex, (card as VisibleCardView).layered).activated.forEach((ability, index) => {
     const mine =
       ability.zone === "battlefield"
-        ? (card.zone === "battlefield" && (card.controllerId === view.viewerId || !!ability.anyPlayer)) || (!!ability.aussiCimetiere && card.zone === "graveyard" && card.ownerId === view.viewerId)
+        ? (card.zone === "battlefield" && (ability.onlyOpponents ? card.controllerId !== view.viewerId : card.controllerId === view.viewerId || !!ability.anyPlayer)) || (!!ability.aussiCimetiere && card.zone === "graveyard" && card.ownerId === view.viewerId)
         : (card.zone === ability.zone || (ability.commandZone && card.zone === "command")) && card.ownerId === view.viewerId;
     if (!mine) return;
     const effect = translateOracleLine(data, faceIndex, ability.text);
@@ -78,7 +79,7 @@ export function abilityItems(view: GameView, card: CardView): MenuItem[] {
         const verb = ability.cost.sacrificeReturn ? "renvoyer en main" : ability.cost.sacrificeExile ? "exiler" : "sacrifier";
         // Metalwork Colossus : « Sacrifice two artifacts », choisis d'un coup.
         const count = ability.cost.sacrificeX ? x ?? 0 : ability.cost.sacrificeCount ?? 1;
-        const chosen = ability.cost.sacrificeAny ? await ui.chooseCards(name, id, { label: `${permanentLabel(ability.cost.sacrifice)} à ${verb} (au moins un)`, permanent, choice: true }, 1, 99) : count > 1 || ability.cost.sacrificeX ? await ui.chooseCards(name, id, { label: `${permanentLabel(ability.cost.sacrifice)} à ${verb}${ability.cost.sacrificeEnsemble ? ` (${libelleEnsemble(ability.cost.sacrificeEnsemble)})` : ""}`, permanent, choice: true }, count, count) : await chooseSacrifice(name, id, permanent, verb).then((c) => (c ? [c] : null));
+        const chosen = ability.cost.sacrificeAny ? await ui.chooseCards(name, id, { label: `${permanentLabel(ability.cost.sacrifice)} à ${verb} (${ability.cost.sacrificeMax ? `de un à ${ability.cost.sacrificeMax}` : "au moins un"})`, permanent, choice: true }, 1, ability.cost.sacrificeMax ?? 99) : count > 1 || ability.cost.sacrificeX ? await ui.chooseCards(name, id, { label: `${permanentLabel(ability.cost.sacrifice)} à ${verb}${ability.cost.sacrificeEnsemble ? ` (${libelleEnsemble(ability.cost.sacrificeEnsemble)})` : ""}`, permanent, choice: true }, count, count) : await chooseSacrifice(name, id, permanent, verb).then((c) => (c ? [c] : null));
         if (!chosen) return;
         sacrifice = chosen[0];
         sacrifices.push(...chosen.slice(1));

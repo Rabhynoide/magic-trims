@@ -917,7 +917,7 @@ function activationVariants(ctx: Ctx, card: CardInstance): void {
       }
       if (cost.discardCards && !cost.discardRandom && !cost.discardHand) {
         const n = cost.discardCards;
-        const hand = g.players[playerId]!.zones.hand.filter((id) => id !== card.instanceId);
+        const hand = g.players[playerId]!.zones.hand.filter((id) => id !== card.instanceId && (!cost.discardMvX || (g.cardData[g.cards[id]!.cardId]?.manaValue ?? 0) === x));
         costChoices.push(ensembles(ctx, hand, n, cost.discardEnsemble).map((discard) => ({ discard })));
       }
       if (cost.discardX) {

@@ -63,6 +63,15 @@ export interface CardData {
 }
 
 /** Ce qu'on retient d'un sort lancé, pour les déclencheurs « Whenever you cast a … spell ». */
+/** Un objet qui a payé le coût d'une capacité activée (`StackAbility.coutCartes`), avec ses valeurs copiables d'alors. */
+export interface CarteDuCout {
+  comment: "defaussee" | "exilee" | "meulee" | "sacrifiee" | "rangee" | "engagee";
+  id: CardInstanceId;
+  dataId: string;
+  faceIndex: number;
+  typeLine: string;
+}
+
 /** Un fait public du tour (`GameState.journalTour`, `statics-conditions-tour.ts`). */
 export interface FaitDuTour {
   /** Arrivé sur / parti du champ de bataille, sacrifié, carte partie d'un cimetière, mise en exil, défaussée, marqueur mis, crime (700.13), terrain joué, sort lancé pour son coût de distorsion. */
@@ -266,7 +275,7 @@ type EffectMod =
   /** Couche 6 : gagne ces mots-clés (en minuscules : « haste », « flying »…), 613.1f. */
   | { kind: "keywords"; keywords: string[] }
   /** Couche 6 : perd ces mots-clés (« Target creature loses flying until end of turn »), 613.1f ; un effet plus récent qui les redonne l'emporte. */
-  | { kind: "loseKeywords"; keywords: string[] }
+  | { kind: "loseKeywords"; keywords: string[]; /** Arcane Lighthouse : « and can't have hexproof » : il ne peut pas non plus les regagner. */ interdits?: true }
   /** Couche 4 : gagne ces sous-types en plus des siens (amass : « it becomes an Orc in addition to its other types », 701.47). */
   | { kind: "addSubtypes"; subtypes: string[]; /** Otherworldly Escort : « It's a Spirit Detective. (It's no longer a Human.) » : ils remplacent ses types de créature (205.1b). */ replaceCreatureTypes?: boolean; /** Mirror Entity : « … and gain all creature types » (205.3m : tous les types de créature). */ allCreatureTypes?: boolean }
   /** Couche 4 : devient de ces types de terrain (Sea Snidd) ; sans `enPlus`, ils remplacent les siens et il perd ses capacités imprimées (305.7). */
@@ -958,6 +967,8 @@ export interface StackAbility {
   sacrificedNonbasicLandType?: boolean;
   /** Coin of Fate : les cartes exilées du cimetière pour le coût (« the exiled cards »). */
   costExiledIds?: CardInstanceId[];
+  /** Les objets donnés pour payer le coût, tels qu'ils étaient juste avant (608.2h) : « the discarded card », « the card exiled this way », « each creature tapped this way ». */
+  coutCartes?: CarteDuCout[];
   /** Source sacrifiée pour le coût : ses marqueurs et sa force / endurance juste avant (dernière information connue, 608.2h : Time Bomb, Ghitu Fire-Eater). */
   sourceCounters?: Record<string, number>;
   sourceStats?: { power: number; toughness: number };
