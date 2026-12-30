@@ -986,7 +986,7 @@ function avecPermission(g: GameState, actor: PlayerState, sort: CardInstance, so
   }
 }
 
-export function usePlayPermission(g: GameState, actor: PlayerState, played: CardInstance, top: ReturnType<typeof topPlayOption>, gy: ReturnType<typeof graveyardPlayOption>): void {
+export function usePlayPermission(g: GameState, actor: PlayerState, played: CardInstance, top: ReturnType<typeof topPlayOption>, gy: ReturnType<typeof graveyardPlayOption>, exil = false): void {
   if (gy?.self && !top) return;
   if (top?.avec && !top.onceSource) for (const { sourceId, quoi } of top.avec) avecPermission(g, actor, played, sourceId, quoi);
   if (!top && gy?.avec) avecPermission(g, actor, played, gy.sourceId, gy.avec);
@@ -1004,7 +1004,7 @@ export function usePlayPermission(g: GameState, actor: PlayerState, played: Card
   }
   const sansLimite = !top && gy?.sansLimite;
   if (!sansLimite) source.altGrantTurn = g.turn.number;
-  const where = top ? "du dessus de sa bibliothèque" : "de son cimetière";
+  const where = exil ? "exilée" : top ? "du dessus de sa bibliothèque" : "de son cimetière";
   log(g, actor.id, `${cardName(g, source)} : ${actor.name} joue ${cardName(g, played)} ${where}${sansLimite ? "" : " (une fois par tour)"}.`);
   if (gy?.exileIfLeaves) played.exileIfLeavesBattlefield = true;
   if (gy?.exileSpell) played.exileIfLeaves = true;

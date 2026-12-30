@@ -8,6 +8,7 @@ import { battlefield, devotionBonus } from "./statics-acces.js";
 import { isSuspended } from "./statics-mots-cles.js";
 import { colorsAmongPermanents, goadersOf, partySize } from "./statics-divers.js";
 import { porteLeNom, valeurDecompte } from "./statics-decomptes.js";
+import { estTransforme } from "./statics-conditions-en-plus.js";
 import { filtreParNom, nomsExilesPar } from "./statics-noms.js";
 import { CARD_TYPES, belowHalfStartingLife, thisTurn } from "./statics-conditions.js";
 
@@ -67,6 +68,7 @@ export function matchesFilter(g: GameState, card: CardInstance, filter: PermFilt
   if (filter.paired && !pairedWithSource(g, card, source)) return false;
   if (filter.whose === "you" && card.controllerId !== source.controllerId) return false;
   if (filter.whose === "enchante" && g.cards[source.instanceId]?.attachedPlayer !== card.controllerId) return false;
+  if (filter.whose === "equipe" && card.controllerId !== source.controllerId && !areTeammates(g, card.controllerId, source.controllerId)) return false;
   if (filter.whose === "opponents" && (card.controllerId === source.controllerId || areTeammates(g, card.controllerId, source.controllerId))) return false;
   if (filter.monarchControls && card.controllerId !== g.monarch) return false;
   // Sans condition de force ou d'endurance, les couches 1 à 6 suffisent (613.4 : la couche 7 ne change rien d'autre).
@@ -108,6 +110,7 @@ export function matchesFilterState(g: GameState, card: CardInstance, st: CardSta
   if (filter.paired && !pairedWithSource(g, card, source)) return false;
   if (filter.whose === "you" && card.controllerId !== source.controllerId) return false;
   if (filter.whose === "enchante" && g.cards[source.instanceId]?.attachedPlayer !== card.controllerId) return false;
+  if (filter.whose === "equipe" && card.controllerId !== source.controllerId && !areTeammates(g, card.controllerId, source.controllerId)) return false;
   if (filter.whose === "opponents" && (card.controllerId === source.controllerId || areTeammates(g, card.controllerId, source.controllerId))) return false;
   if (filter.monarchControls && card.controllerId !== g.monarch) return false;
   const typeLine = stateTypeLine(st);
@@ -164,6 +167,7 @@ export function matchesFilterState(g: GameState, card: CardInstance, st: CardSta
   if (filter.colors && !filter.colors.some((c) => st.colors.includes(c))) return false;
   if (filter.notColors?.some((c) => st.colors.includes(c))) return false;
   if (filter.withCounter && (card.counters[filter.withCounter] ?? 0) <= 0) return false;
+  if (filter.sansMarqueur && (card.counters[filter.sansMarqueur] ?? 0) > 0) return false;
   if (filter.withNonManaActivated && !(filterHooks.nonManaActivated?.(g, card) ?? false)) return false;
   if (filter.counters && Object.values(card.counters).some((n) => n > 0) !== (filter.counters === "any")) return false;
   if (filter.modified && !isModified(g, card)) return false;
@@ -177,11 +181,32 @@ export function matchesFilterState(g: GameState, card: CardInstance, st: CardSta
     const v = st[filter.stat.stat];
     if (filter.stat.cmp === "ge" ? v < filter.stat.n : v > filter.stat.n) return false;
   }
+  if (filter.valeur && (filter.valeur.cmp === "ge" ? valeurDe(g, card) < filter.valeur.n : valeurDe(g, card) > filter.valeur.n)) return false;
+  if (filter.plusGrandeValeur && battlefield(g).some((c) => c.instanceId !== card.instanceId && valeurDe(g, c) > valeurDe(g, card) && characteristicsBeforePT(g, c).types.includes("Creature"))) return false;
+  if (filter.attaque) {
+    const vise = g.combat?.attackers[card.instanceId];
+    if (!vise || g.combat?.attackTargets?.[card.instanceId]) return false;
+    if (filter.attaque === "source" ? vise !== source.controllerId : !g.cards[source.instanceId]?.chosenPlayers?.includes(vise)) return false;
+  }
+  if (filter.transforme && !estTransforme(g, card)) return false;
+  if (filter.sansCapacite && !sansAucuneCapacite(g, card, st)) return false;
   if (filter.withKeyword) {
     const has = filter.withKeyword.keywords.some((k) => stateHasKeyword(g, card, st, k));
     if (has === !!filter.withKeyword.without) return false;
   }
   return true;
+}
+
+
+/** La valeur de mana d'un permanent (202.3) : nulle face cachée (708.2a). */
+const valeurDe = (g: GameState, card: CardInstance): number => (card.faceDown ? 0 : (g.cardData[card.cardId]?.manaValue ?? 0));
+
+/** « with no abilities » : rien d'imprimé (ou tout est perdu) et rien de reçu ; un texte de rappel n'est pas une capacité. */
+function sansAucuneCapacite(g: GameState, card: CardInstance, st: CardState): boolean {
+  if (st.keywords.length > 0 || st.abilities.length > 0) return false;
+  if (st.noPrinted || card.faceDown) return true;
+  const data = g.cardData[card.cardId];
+  return !(data?.faces?.[card.faceIndex]?.oracleText ?? data?.oracleText ?? "").replace(/\([^)]*\)/g, "").trim();
 }
 
 

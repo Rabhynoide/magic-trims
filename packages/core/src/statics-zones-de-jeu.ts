@@ -1,5 +1,6 @@
 import { isActivePlayer } from "./modes.js";
-import type { AltPart } from "./effects-types-sorts.js";
+import { permissionDeSoi, permissionPour, sortPermis, type OptionDeJeu } from "./permissions-de-jouer.js";
+import type { AdditionalCost, AltPart } from "./effects-types-sorts.js";
 import { NUMBER_WORDS } from "./text.js";
 import type { CardData, CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
 import { battlefield, staticsOf, staticsOfKind, staticsOfData } from "./statics-acces.js";
@@ -58,7 +59,7 @@ export function donneParUnAttache(g: GameState, playerId: PlayerId, dit: (texte:
  * se paie en PV égaux à sa valeur de mana. Quand deux effets conviennent, celui qui se paie en mana est préféré (approximation : le
  * joueur ne peut pas choisir de payer en PV avec Realmwalker en jeu).
  */
-export function topPlayOption(g: GameState, card: CardInstance, playerId: PlayerId): { lifeForMv: boolean; mana: boolean; /** « If you cast a spell this way, … » (Elsha, Galea, Thundermane Dragon, Mikey & Don) : les permanents dont la permission ajoute quelque chose au sort. */ avec?: { sourceId: CardInstanceId; quoi: AvecPermission }[]; /** The Fourth Doctor : seule une permission « une fois par tour » s'applique : ce permanent la consomme. */ onceSource?: CardInstanceId; whenYouDo?: string } | null {
+export function topPlayOption(g: GameState, card: CardInstance, playerId: PlayerId): { lifeForMv: boolean; mana: boolean; /** « If you cast a spell this way, … » (Elsha, Galea, Thundermane Dragon, Mikey & Don) : les permanents dont la permission ajoute quelque chose au sort. */ avec?: { sourceId: CardInstanceId; quoi: AvecPermission }[]; /** The Fourth Doctor : seule une permission « une fois par tour » s'applique : ce permanent la consomme. */ onceSource?: CardInstanceId; whenYouDo?: string; /** Falco Spara, Into the Pit : la permission demande un prix en plus. */ prix?: OptionDeJeu } | null {
   // `lifeForMv` : un effet permet de la lancer en payant des PV (Bolas's Citadel) ; `mana` : un effet permet de la lancer
   // en payant son coût (Realmwalker). Quand les deux s'appliquent, le joueur choisit lequel suivre (601.3).
   if (card.zone !== "library" || card.ownerId !== playerId || g.players[playerId]?.zones.library[0] !== card.instanceId) return null;
@@ -104,6 +105,10 @@ export function topPlayOption(g: GameState, card: CardInstance, playerId: Player
     else mana = true;
     unlimited = true;
   }
+  // Permissions lues en morceaux (Glarb, Errant and Giada ; Falco Spara, Into the Pit : un prix en plus).
+  const autre = unlimited && mana ? null : permissionPour(g, card, playerId, card.faceIndex, "dessus");
+  if (autre && !autre.extra && !autre.marqueurs && autre.sansLimite) return { lifeForMv, mana: true, ...(avec.length > 0 ? { avec } : {}) };
+  if (autre && !unlimited && !once) return { lifeForMv: false, mana: true, ...(autre.sansLimite ? {} : { onceSource: autre.sourceId }), prix: autre };
   // Une permission « une fois par tour » ne sert que si aucune autre ne s'applique (le joueur garde ainsi son usage du tour).
   if (!unlimited && once) return { lifeForMv: false, mana: true, onceSource: once.id, ...(once.text ? { whenYouDo: once.text } : {}) };
   return lifeForMv || mana ? { lifeForMv, mana, ...(avec.length > 0 ? { avec } : {}) } : null;
@@ -139,7 +144,8 @@ export function conditionDepuisCimetiere(oracle: string): StaticCondition | null
  * permanent du joueur, une fois pendant chacun de ses tours ? Rend ce permanent (qui consomme son usage du tour) et si la carte gagne
  * « exile it instead » en arrivant.
  */
-export function graveyardPlayOption(g: GameState, card: CardInstance, playerId: PlayerId, faceIndex = 0): { sourceId: CardInstanceId; exileIfLeaves: boolean; /** Haakon, Noctis, Leonardo : autant de fois que voulu (l'usage du tour n'est pas consommé). */ sansLimite?: true; /** « If you cast a spell this way, … » (Edgar, Leonardo, Noctis, Overflow Submatrix). */ avec?: AvecPermission; self?: boolean; /** Serra Paragon : la capacité donnée au permanent joué ainsi. */ gift?: string; /** Kess, Dissident Mage : le sort lancé ainsi est exilé au lieu d'aller au cimetière. */ exileSpell?: boolean; /** Muldrotha : les types de permanent encore libres pour cette carte (un seul sera utilisé, au choix du joueur). */ freeTypes?: string[] } | null {
+export function graveyardPlayOption(g: GameState, card: CardInstance, playerId: PlayerId, faceIndex = 0): (Omit<OptionDeJeu, "exileIfLeaves"> & { exileIfLeaves: boolean; /** Serra Paragon : la capacité donnée au permanent joué ainsi. */ gift?: string; /** Muldrotha : les types de permanent encore libres pour cette carte (un seul sera utilisé, au choix du joueur). */ freeTypes?: string[] }) | null {
+  if (card.zone === "exile") return permissionDeSoi(g, card, playerId, faceIndex) ?? permissionPour(g, card, playerId, faceIndex, "exilAvec");
   if (card.zone !== "graveyard" || card.ownerId !== playerId) return null;
   const data = g.cardData[card.cardId];
   // Haakon : « You may cast this card from your graveyard, but not from anywhere else. » (l'interdiction ailleurs : `castOnlyFromGraveyard`).
@@ -161,7 +167,8 @@ export function graveyardPlayOption(g: GameState, card: CardInstance, playerId: 
     const c = g.cards[id]!;
     return hasCreatureType(g, c, ownKind[1]!) || new RegExp(`\\b${ownKind[1]!}\\b`).test(cardTypeLine(g, c));
   })) return { sourceId: card.instanceId, exileIfLeaves: false, self: true };
-  for (const s of staticsOfData(data, faceIndex)) if (s.kind === "lancableDuCimetiere" && (!s.si || staticConditionHolds(g, s.si, { ...card, controllerId: playerId }))) return { sourceId: card.instanceId, exileIfLeaves: false, self: true };
+  const soi = permissionDeSoi(g, card, playerId, faceIndex);
+  if (soi) return soi;
   const tantQue = conditionDepuisCimetiere(data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "");
   if (tantQue && staticConditionHolds(g, tantQue, { ...card, controllerId: playerId })) return { sourceId: card.instanceId, exileIfLeaves: false, self: true };
   const typeLine = data?.faces?.[faceIndex]?.typeLine ?? data?.typeLine ?? "";
@@ -198,9 +205,16 @@ export function graveyardPlayOption(g: GameState, card: CardInstance, playerId: 
       if (!contrainte || (!contrainte.sansLimite && option.sansLimite)) contrainte = option;
     }
   }
-  return contrainte;
+  const lue = permissionPour(g, card, playerId, faceIndex, "cimetiere");
+  return lue && (!contrainte || (!contrainte.sansLimite && lue.sansLimite)) ? lue : contrainte;
 }
 
+
+/** Les coûts supplémentaires que demande la permission de jouer cette carte hors de la main, à choisir avec ceux du sort (601.2b). */
+export function coutsDeLaPermission(g: GameState, card: CardInstance, playerId: PlayerId, faceIndex = 0): AdditionalCost[] {
+  if (card.zone === "library") return topPlayOption(g, card, playerId)?.prix?.extra ?? [];
+  return card.zone === "graveyard" || card.zone === "exile" ? (graveyardPlayOption(g, card, playerId, faceIndex)?.extra ?? []) : [];
+}
 
 /** Thousand-Year Elixir, Tyvar : les capacités activées de ses créatures ignorent le mal d'invocation (pas pour attaquer). */
 export function abilitiesAsThoughHaste(g: GameState, playerId: PlayerId): boolean {
@@ -346,7 +360,7 @@ export function miracleCostFor(g: GameState, card: CardInstance): string | null 
 
 
 /** Un coût alternatif donné à un sort par un permanent (118.9) ; `mana` et `energy` : ce qu'il faut payer. */
-export interface CoutDonne { source: CardInstance; cost: "free" | "lifeForMv" | "mana" | "energy"; mana?: string; energy?: number }
+export interface CoutDonne { source: CardInstance; cost: "free" | "lifeForMv" | "mana" | "energy"; mana?: string; energy?: number; /** Aluren : lancé à ce coût, le sort l'est comme avec le flash. */ flash?: true }
 
 /** Ce sort est-il « the next red or green creature spell you cast this turn » (`prochainSortGratuit`) ? */
 export function sortOffert(g: GameState, playerId: PlayerId, typeLine: string, colors: string[]): boolean {
@@ -371,17 +385,17 @@ export function grantedAltCosts(g: GameState, playerId: PlayerId, card: CardInst
   if (offert && g.cards[offert.sourceId] && sortOffert(g, playerId, typeLine, g.cardData[card.cardId]?.colors ?? [])) out.push({ source: g.cards[offert.sourceId]!, cost: "free" });
   const main = g.players[playerId]?.mainGratuite;
   if (zone === "hand" && main?.turn === g.turn.number && g.cards[main.sourceId] && !/\bLand\b/.test(typeLine)) out.push({ source: g.cards[main.sourceId]!, cost: "free" });
-  for (const id of g.players[playerId]?.zones.battlefield ?? []) {
-    const source = g.cards[id]!;
+  for (const source of battlefield(g)) {
     for (const st of staticsOf(g, source)) {
-      if (st.kind !== "castAltGrant") continue;
+      if (st.kind !== "castAltGrant" || (source.controllerId !== playerId && !st.chacun)) continue;
+      if (st.sorts && (/\bLand\b/.test(typeLine) || !st.sorts.some((s) => sortPermis(g, s, card, Math.max(0, g.cardData[card.cardId]?.faces?.findIndex((f) => f.typeLine === typeLine) ?? 0), source)))) continue;
       if (st.zones !== "any" && !(st.zones as string[]).includes(zone)) continue;
       if (st.spellTypes && !st.spellTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(typeLine))) continue;
       if (st.spellSubtype && !new RegExp(`\\b${st.spellSubtype}\\b`).test(typeLine.split("—")[1] ?? "")) continue;
       if (st.colorless && (g.cardData[card.cardId]?.colors.length ?? 0) > 0) continue;
       if (st.oncePerTurn && ((!st.anyTurn && !isActivePlayer(g, playerId)) || source.altGrantTurn === g.turn.number)) continue;
       if (st.maxMvCounters !== undefined && (g.cardData[card.cardId]?.manaValue ?? 0) > (source.counters[st.maxMvCounters] ?? 0)) continue;
-      out.push({ source, cost: st.cost, ...(st.cost === "mana" ? { mana: st.mana ?? `{${mv}}` } : {}), ...(st.energy ? { energy: st.energy } : {}) });
+      out.push({ source, cost: st.cost, ...(st.flash ? { flash: true as const } : {}), ...(st.cost === "mana" ? { mana: st.mana ?? `{${mv}}` } : {}), ...(st.energy ? { energy: st.energy } : {}) });
     }
   }
   return out;

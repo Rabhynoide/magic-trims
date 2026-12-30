@@ -120,6 +120,8 @@ export interface CastRecord {
   manaSpent?: number;
   /** Couleurs de mana différentes dépensées pour lancer ce sort (« each color of mana spent to cast that spell »). */
   colorsSpent?: number;
+  /** Sortes de sources qui ont produit le mana dépensé (Rain of Riches : « mana from a Treasure was spent »). */
+  origines?: string[];
 }
 
 export interface CardFace {
@@ -396,6 +398,8 @@ export interface CardInstance {
   damageDealtTurn?: { turn: number; moves: number; amount: number };
   /** Numéro du tour où la carte est arrivée dans un cimetière (Night Nurse : « put there from anywhere this turn »). */
   graveyardTurn?: number;
+  /** Maralen : « cards exiled with ~ this turn » : le tour où la carte a été exilée. */
+  exileTurn?: number;
   /** Ghost of Ramirez DePietro : « discarded or put there from a library this turn » : d'où et quand la carte est arrivée au cimetière. */
   graveyardCause?: { turn: number; kind: "library" | "discard" | "mill" | "battlefield" };
   /** Exigences de blocage de ce tour : cette créature doit bloquer l'un de ces attaquants si elle le peut (Tangle Angler, 509.1c). */

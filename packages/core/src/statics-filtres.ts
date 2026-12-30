@@ -13,7 +13,7 @@ export const COLOR_WORDS: Record<string, string> = { white: "W", blue: "U", blac
 export const PERMANENT_TYPES = ["creature", "artifact", "enchantment", "land", "planeswalker", "battle"];
 
 /** Pluriels irréguliers des types de créature. */
-const IRREGULAR_PLURALS: Record<string, string> = { heroes: "Hero", elves: "Elf", dwarves: "Dwarf", wolves: "Wolf", werewolves: "Werewolf", fungi: "Fungus", homunculi: "Homunculus", mice: "Mouse", octopi: "Octopus", aurochs: "Aurochs", allies: "Ally", kavus: "Kavu", caribous: "Caribou", lammasus: "Lammasu" };
+const IRREGULAR_PLURALS: Record<string, string> = { heroes: "Hero", elves: "Elf", dwarves: "Dwarf", wolves: "Wolf", werewolves: "Werewolf", fungi: "Fungus", homunculi: "Homunculus", mice: "Mouse", octopi: "Octopus", pegasi: "Pegasus", cacti: "Cactus", aurochs: "Aurochs", allies: "Ally", kavus: "Kavu", caribous: "Caribou", lammasus: "Lammasu" };
 
 
 export function capitalize(w: string): string {
@@ -35,7 +35,7 @@ export function singularSubtype(word: string): string {
 
 
 /** Un mot qui ne peut pas être un type de créature : on renonce plutôt que de deviner. */
-export const NOT_SUBTYPES = /^(attacking|unblocked|blocking|tapped|untapped|enchanted|equipped|modified|multicolored|colorless|monocolored|face-down|cards?|spells?|players?|opponents?|that|with|without|each|all|another|target)$/i;
+export const NOT_SUBTYPES = /^(attacking|unblocked|blocking|tapped|untapped|enchanted|equipped|modified|multicolored|colorless|monocolored|face-down|cards?|spells?|players?|opponents?|this|that|with|without|each|all|another|target)$/i;
 
 
 /**
@@ -96,6 +96,8 @@ export function parsePermanentGroup(text: string, whose: PermFilter["whose"]): P
     else if (lw === "face-up") filter.faceDown = false;
     else if (lw === "attacking") filter.attacking = true;
     else if (lw === "unblocked") filter.unblocked = true;
+    else if (lw === "blocking") filter.blocking = true;
+    else if (lw === "transformed") filter.transforme = true;
     else if (lw === "tapped") filter.tapped = true;
     else if (lw === "untapped") filter.untapped = true;
     else if (COLOR_WORDS[lw]) (filter.colors ??= []).push(COLOR_WORDS[lw]!);
@@ -214,7 +216,7 @@ export function parsePermanentSubject(text: string): PermFilter | null {
     const base = parsePermanentSubject(t.slice(0, statSuffix.index));
     return base && !base.stat ? { ...base, stat: { stat: statSuffix[1]!.toLowerCase() as "power" | "toughness", cmp: statSuffix[3]!.toLowerCase() === "greater" ? "ge" : "le", n: parseInt(statSuffix[2]!, 10) } } : null;
   }
-  const kwFilter = / (with|without) ((?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible|shadow|horsemanship|fear|intimidate|decayed|toxic|(?:island|swamp|forest|mountain|plains)walk)(?:(?:,| or|,? or) (?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible|shadow|horsemanship|fear|intimidate|decayed|toxic|(?:island|swamp|forest|mountain|plains)walk))*)$/i.exec(t);
+  const kwFilter = / (with|without) ((?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible|shadow|horsemanship|fear|intimidate|decayed|toxic|infect|flanking|wither|(?:island|swamp|forest|mountain|plains)walk)(?:(?:,| or|,? or) (?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible|shadow|horsemanship|fear|intimidate|decayed|toxic|(?:island|swamp|forest|mountain|plains)walk))*)$/i.exec(t);
   if (kwFilter) {
     const base = parsePermanentSubject(t.slice(0, kwFilter.index));
     const keywords = kwFilter[2]!.toLowerCase().split(/,? or |, /).filter(Boolean);
@@ -236,6 +238,27 @@ export function parsePermanentSubject(text: string): PermFilter | null {
   if (withCounter) {
     const base = parsePermanentSubject(t.slice(0, withCounter.index));
     return base ? { ...base, withCounter: withCounter[1]!.toLowerCase() } : null;
+  }
+  // Hero of the Dunes, Bello : « creatures you control with mana value 3 or less ».
+  const valeur = / with mana value (\d+) or (greater|less)$/i.exec(t);
+  if (valeur) {
+    const base = parsePermanentSubject(t.slice(0, valeur.index));
+    return base && !base.valeur ? { ...base, valeur: { cmp: /greater/i.test(valeur[2]!) ? "ge" : "le", n: parseInt(valeur[1]!, 10) } } : null;
+  }
+  if ((m = /^(.+?) with the greatest mana value$/i.exec(t.replace(/ on the battlefield (with the greatest mana value)$/i, " $1")))) {
+    const base = parsePermanentSubject(`${m[1]!} on the battlefield`);
+    return base ? { ...base, plusGrandeValeur: true } : null;
+  }
+  // Muraganda Petroglyphs : « Creatures with no abilities ».
+  if (/^(?:all )?creatures(?: on the battlefield)? with no abilities$/i.test(t)) return { types: ["creature"], whose: "all", sansCapacite: true };
+  // Boarded Window, Watchdog, Triarch Stalker : « Creatures attacking you », « Creatures attacking the last chosen player ».
+  if ((m = /^(?:all )?creatures attacking (you|the last chosen player)$/i.exec(t))) return { types: ["creature"], whose: "all", attaque: /^you$/i.test(m[1]!) ? "source" : "choisi" };
+  // Khorvath Brightflame : « Knights your team controls ».
+  if ((m = /^(.+?) your team controls$/i.exec(t))) return parsePermanentGroup(m[1]!, "equipe");
+  const sansMarqueur = / without an? (\+1\/\+1|-1\/-1|[a-z]+) counters? on (?:it|them)$/i.exec(t);
+  if (sansMarqueur) {
+    const base = parsePermanentSubject(t.slice(0, sansMarqueur.index));
+    return base ? { ...base, sansMarqueur: sansMarqueur[1]!.toLowerCase() } : null;
   }
   // Folk Hero : « Commander creatures you own ».
   if (/^commander creatures you own$/i.test(t)) return { types: ["creature"], commander: true, owned: true, whose: "all" };
@@ -379,6 +402,8 @@ function parseCountDeBase(text: string): CountSpec | null {
     return { kind: "playerCounters", counter: m[1]!.toLowerCase(), whose: /^you$/i.test(m[2]!) ? "you" : "opponents" };
   }
   if (/^(?:the amount of life|1 life) you(?:'ve| have)? gained this turn$/i.test(t)) return { kind: "lifeGainedThisTurn" };
+  // Abaddon the Despoiler : « the total amount of life your opponents have lost this turn ».
+  if (/^the total (?:amount of )?life your opponents (?:have )?lost this turn$/i.test(t)) return { kind: "lifeLostBy", whose: "opponents" };
   if (/^the (?:amount of )?life you(?:'ve| have)? lost this turn$/i.test(t)) return { kind: "lifeLostThisTurn" };
   if (/^\{E\} you(?:'ve| have)? paid or lost this turn$/i.test(t)) return { kind: "energySpentThisTurn" };
   if (/^your life total$/i.test(t)) return { kind: "lifeTotal" };
@@ -555,7 +580,7 @@ export function grant(text: string, allowLose = false, allowBase = allowLose): {
   }
   // Provocation (701.15) : « Enchanted creature gets +2/+2 and is goaded » : provoquée par le contrôleur de la source.
   // The Sound of Drums : « Enchanted creature is goaded » (seul).
-  const goaded = /(?:^|,?(?: and)? )is goaded$/i.exec(rest);
+  const goaded = /(?:^|,?(?: and)? )(?:is|are) goaded$/i.exec(rest);
   if (goaded) {
     keywords.push(GOADED);
     rest = rest.slice(0, goaded.index).trim();
@@ -687,7 +712,7 @@ export function grant(text: string, allowLose = false, allowBase = allowLose): {
     // Sword of Truth and Justice : « has protection from white and from blue » = deux mots-clés de protection (702.16).
     const COLOR = "white|blue|black|red|green";
     keywords = [...keywords, ...keywordList(has[1]!.replace(new RegExp(`protection from (${COLOR}) and (?:from )?(${COLOR})`, "gi"), "protection from $1, protection from $2"))];
-    if (keywords.some((k) => ![CAN_ATTACK_DESPITE_DEFENDER, CANT_BE_BLOCKED, CANT_ATTACK, CANT_BLOCK, ATTACKS_EACH_COMBAT, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, CANT_ATTACK_SOURCE_CONTROLLER, CANT_ATTACK_SOURCE_CONTROLLER_ONLY].includes(k) && !mustBeBlockedBySubtype(k) && k !== CAN_BLOCK_ANY && !extraBlocksOf(k) && !estRestriction(k) && !estInterditObjet(k) && k !== ALL_MUST_BLOCK && k !== BLOCKS_EACH_COMBAT && k !== MUST_BE_BLOCKED && k !== GOADED && !/^[a-z]+( [a-z]+)?$/.test(k) && !/^toxic \d+$/.test(k) && !/^protection from (?:white|blue|black|red|green|creatures|colorless|multicolored|monocolored|each color|the chosen color)$/.test(k) && !/^protection from [a-z]+s$/.test(k) && !new RegExp(`^hexproof from (?:${COLOR}|each of its colors)$`).test(k))) return null;
+    if (keywords.some((k) => ![CAN_ATTACK_DESPITE_DEFENDER, CANT_BE_BLOCKED, CANT_ATTACK, CANT_BLOCK, ATTACKS_EACH_COMBAT, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, CANT_ATTACK_SOURCE_CONTROLLER, CANT_ATTACK_SOURCE_CONTROLLER_ONLY].includes(k) && !mustBeBlockedBySubtype(k) && k !== CAN_BLOCK_ANY && !extraBlocksOf(k) && !estRestriction(k) && !estInterditObjet(k) && k !== ALL_MUST_BLOCK && k !== BLOCKS_EACH_COMBAT && k !== MUST_BE_BLOCKED && k !== GOADED && !/^[a-z]+( [a-z]+)?$/.test(k) && !/^toxic \d+$/.test(k) && !/^protection from (?:white|blue|black|red|green|creatures|colorless|multicolored|monocolored|each color|the chosen color|the chosen card type|ring-bearers|everything|mana value \d+ or (?:less|greater)|each mana value among artifacts you control)$/.test(k) && !/^protection from [a-z]+s$/.test(k) && !new RegExp(`^hexproof from (?:${COLOR}|each of its colors)$`).test(k))) return null;
   }
   return { keywords, power, toughness, ...(perCount ? { perCount } : {}), ...(addTypes ? { addTypes } : {}), ...(grantText ? { grantText } : {}), ...(lose ? { lose } : {}), ...(basePT ? { basePT } : {}), ...(loseAll ? { loseAll: true as const } : {}) };
 }
@@ -851,7 +876,7 @@ function parseAnthemBase(l: string, noQuoted = false): StaticAbility | null {
 }
 
 
-export type SpellClass = { colors: string[]; types: string[]; notTypes: string[]; legendary?: boolean; subtypes?: string[]; colorless?: boolean; multicolored?: boolean; faceDown?: boolean };
+export type SpellClass = { colors: string[]; types: string[]; notTypes: string[]; legendary?: boolean; subtypes?: string[]; colorless?: boolean; multicolored?: boolean; faceDown?: boolean; /** The Twelfth Doctor's Elda : « nonlegendary creature ». */ nonlegendary?: boolean };
 
 
 /**
@@ -915,6 +940,7 @@ export function spellClassMatches(c: SpellClass, spell: { typeLine: string; colo
   if (c.types.length > 0 && !c.types.some(has)) return false;
   if (c.notTypes.some(has)) return false;
   if (c.legendary && !has("legendary")) return false;
+  if (c.nonlegendary && has("legendary")) return false;
   if (c.subtypes && !c.subtypes.some((t) => typeLineHasCreatureType(spell.typeLine, spell.oracleText ?? "", t))) return false;
   return true;
 }

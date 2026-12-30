@@ -1,4 +1,3 @@
-import { lireStatiquesArrivee } from "./lecteurs/arrivee-statique.js";
 import { rewriteLineForced } from "./effects-synonyms.js";
 import { counterKey } from "./counters.js";
 import { parseDamageModify, parseDamagePrevent } from "./damage-modify.js";
@@ -23,8 +22,7 @@ import { lireRemplacement } from "./statics-remplacements.js";
 import { parseStatiqueCouleur, parseTraverseeParType } from "./statics-couleurs.js";
 import { lireStatiqueNom } from "./statics-noms.js";
 import { lirePermissionAinsi } from "./statics-permission-ainsi.js";
-import { parseTantQue } from "./statics-tant-que.js";
-import { parseStatiqueHote } from "./statics-hote.js";
+import { lireStatiquesEnDernier } from "./statics-directes.js";
 import { RE_TANT_QUE_SI } from "./motifs-phrases.js";
 import type { Effect, SpellEffects } from "./effects-types.js";
 import { conditionManaDepense, origineDe } from "./lecteurs/mana-depense.js";
@@ -1602,7 +1600,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   // Grand Melee, Warmonger Hellkite, Angler Turtle : « All creatures attack each combat if able. », « Creatures your opponents control attack each combat if able. »
   if ((m = /^(.+?) (attack|block) each combat if able$/i.exec(l)) && !/^(?:~|it|this|enchanted|equipped)\b/i.test(m[1]!)) {
     const filter = /^all creatures$/i.test(m[1]!) ? ({ types: ["creature"], whose: "all" } as PermFilter) : (parsePermanentSubject(m[1]!) ?? parsePermanentSubject(`${m[1]!} on the battlefield`));
-    if (filter && filter.types.includes("creature")) return { kind: "groupDuty", duty: m[2]!.toLowerCase() === "attack" ? ATTACKS_EACH_COMBAT : BLOCKS_EACH_COMBAT, filter };
+    if (filter && (filter.types.includes("creature") || (filter.subtype && isCreatureSubtype(filter.subtype)))) return { kind: "groupDuty", duty: m[2]!.toLowerCase() === "attack" ? ATTACKS_EACH_COMBAT : BLOCKS_EACH_COMBAT, filter };
   }
   // Moat, Evil Eye of Orms-by-Gore : « Creatures without flying can't attack. », « Non-Eye creatures you control can't attack. »
   if ((m = /^((?:non-?[A-Za-z]+ )?creatures(?: you control)?(?: without (?:flying|reach|defender|haste))?) can't attack$/i.exec(l)) && !/^creatures you control$/i.test(m[1]!)) {
@@ -2354,7 +2352,7 @@ export function parseStatics(oracleText: string, cardName: string): StaticAbilit
     const pair = parseStaticPair(stripped);
     if (pair) { result.push(...pair); continue; }
     const s = parseStaticLine(stripped);
-    const tantQue = s ? null : (parseTantQue(stripped, (x) => parseStaticLine(x)) ?? parseStatiqueHote(stripped, (x) => parseStaticLine(x)) ?? lireStatiquesArrivee(stripped, (x) => parseStaticLine(x)));
+    const tantQue = s ? null : lireStatiquesEnDernier(stripped, (x) => parseStaticLine(x));
     if (tantQue) { result.push(...tantQue); continue; }
     if (s) result.push(s);
     // Liste de mots-clés où le toxique (702.164) est un élément : « Trample, toxic 1 » (Contaminant Grafter), « Menace, toxic 1 » (Vishgraz).

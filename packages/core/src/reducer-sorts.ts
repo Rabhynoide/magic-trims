@@ -1,5 +1,5 @@
 import { objetInterdit } from "./interdits-objet.js";
-import { grantedTo } from "./statics.js";
+import { grantedTo, motCleDeSortControle } from "./statics.js";
 import { editCard, editCardOf, memoEtatGele } from "./etat-copie.js";
 import { askReplacementChoice } from "./replacement.js";
 import { counterLabel } from "./counters.js";
@@ -364,7 +364,7 @@ export function finishSpell(g: GameState, card: CardInstance): void {
   // 724.1b : le sort qui termine le tour est exilé avec le reste de la pile (`terminerLeTour`).
   if (g.finDuTour) return;
   const data = g.cardData[card.cardId];
-  const rebound = !!card.castFromHand && (!!card.gainsRebound || /^Rebound\b/m.test(data?.faces?.[card.faceIndex]?.oracleText ?? data?.oracleText ?? ""));
+  const rebound = !!card.castFromHand && (!!card.gainsRebound || motCleDeSortControle(g, card, "rebound") || /^Rebound\b/m.test(data?.faces?.[card.faceIndex]?.oracleText ?? data?.oracleText ?? ""));
   // River Song's Diary : « exile it instead of putting it into a graveyard as it resolves » (614.1a), exilé avec la source (607.2a).
   // 616.1 : si l'aventure ou le rebond s'appliquent aussi, le contrôleur du sort choisit le remplacement appliqué.
   if (card.exileOnResolveWith && !card.ability && !card.spellCopy) {

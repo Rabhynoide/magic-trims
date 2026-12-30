@@ -909,11 +909,12 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       // Un autre joueur que le contrôleur choisit pendant la résolution.
       const autre = joueur.id !== caster.id && options.length > 1 ? askReplacementChoice(joueur.id, `${sourceName} : choisis l'Armée qui reçoit les marqueurs +1/+1`, options.map((c) => ({ id: c.instanceId, label: cardName(g, c) })), options[0]!.instanceId) : undefined;
       const picked = autre ? g.cards[autre] : (source.choices?.[effects.indexOf(effect)] ?? []).map((id) => g.cards[id]).find((c) => c && options.some((o) => o.instanceId === c.instanceId));
-      const army = picked ?? options[0];
+      let army = picked ?? options[0];
       if (!army) break;
       state.amassed = army.instanceId;
       const nombre = Math.max(0, amountOf(effect.count));
       addCounters(g, army, "+1/+1", nombre);
+      army = g.cards[army.instanceId]!;
       if (!new RegExp(`\\b${effect.subtype}\\b`).test(currentTypeLine(g, army))) {
         addContinuousEffect(g, { layer: 4, duration: { type: "forever" }, affected: [army.instanceId], mod: { kind: "addSubtypes", subtypes: [effect.subtype] } });
       }

@@ -9,7 +9,7 @@ import type { CardData, CardInstance, GameState, PlayerId } from "./types.js";
 import type { AdditionalCost } from "./effects-types-sorts.js";
 import type { ManaSpentCond } from "./effects-types-condition.js";
 import { battlefield, emblems, staticsOf, staticsOfData, staticsOfKind, staticsOfOrEmblem } from "./statics-acces.js";
-import { matchesFilter } from "./statics-comptage.js";
+import { countValue, matchesFilter } from "./statics-comptage.js";
 import { parseStaticCondition, staticConditionHolds } from "./statics-conditions.js";
 import { type CountSpec, type StaticAbility, type StaticCondition, parsePermanentFilter } from "./statics-types.js";
 
@@ -180,6 +180,7 @@ export const capacitesIncontrables = (g: GameState): boolean => battlefield(g).s
  */
 export function legendRuleApplies(g: GameState, card: CardInstance): boolean {
   if (g.sansRegleLegendesTour?.includes(card.controllerId)) return false;
+  if (battlefield(g).some((c) => staticsOfKind(g, c, "noLegendRule").some((s) => s.kind === "noLegendRule" && s.tous))) return false;
   for (const id of g.players[card.controllerId]!.zones.battlefield) {
     for (const s of staticsOfKind(g, g.cards[id]!, "noLegendRule")) {
       if (s.kind === "noLegendRule" && (!s.tokensOnly || card.isToken) && (!s.creaturesOnly || isCreature(g, card))) return false;
@@ -391,29 +392,59 @@ export function prochainSortConvient(g: GameState, offert: { turn: number; types
  * has casualty 2 » ; Rassilon : « Each noncreature spell you cast from exile has conspire ») : « Casualty 2 », « Conspire ».
  * `earlier` : les sorts déjà lancés ce tour par ce joueur (avant celui-ci).
  */
-export function grantedSpellKeywords(g: GameState, playerId: PlayerId, typeLine: string, fromZone: string, earlier: { typeLine: string }[], spellFacts?: { colorless: boolean; manaValue: number }): string[] {
+export function grantedSpellKeywords(g: GameState, playerId: PlayerId, typeLine: string, fromZone: string, earlier: SortLance[], spellFacts?: FaitsDuSort): string[] {
   return withReadOnlyLayers(g, () => grantedSpellKeywordsIn(g, playerId, typeLine, fromZone, earlier, spellFacts));
 }
 
-function grantedSpellKeywordsIn(g: GameState, playerId: PlayerId, typeLine: string, fromZone: string, earlier: { typeLine: string }[], spellFacts?: { colorless: boolean; manaValue: number }): string[] {
+type SortLance = { typeLine: string; colors?: string[]; manaValue?: number; fromHand?: boolean; zone?: string; origines?: string[] };
+/** Ce qu'on sait du sort en le lançant ; `origines` : les sortes de sources qui ont produit le mana dépensé (seulement une fois le coût payé). */
+export type FaitsDuSort = { colorless: boolean; manaValue: number; colors?: string[]; oracleText?: string; commandant?: boolean; origines?: string[] };
+type DonDeMotCle = Extract<StaticAbility, { kind: "grantSpellKeyword" }>;
+
+/** Les mots-clés dont chaque exemplaire se déclenche ou se paie à part (702.85c, 702.40b, 702.60b) ; les autres ne se cumulent pas (702.51d). */
+const SE_CUMULE = /^(?:Cascade|Storm|Ripple|Demonstrate)\b/;
+
+/** Le sort lancé est-il de ceux que décrit ce don ? */
+function sortDecrit(st: DonDeMotCle, s: SortLance & { oracleText?: string }): boolean {
+  const t = s.typeLine;
+  const has = (type: string) => new RegExp(`\\b${type}\\b`, "i").test(t);
+  if ((st.types.length > 0 && !st.types.some(has)) || st.notTypes.some(has) || (st.nonlegendary && /\bLegendary\b/.test(t)) || (st.historic && !/\b(?:Artifact|Legendary|Saga)\b/.test(t)) || (st.subtype && !new RegExp(`—.*\\b${st.subtype}\\b`).test(t))) return false;
+  if (st.classes && !st.classes.some((c) => spellClassMatches(c, { typeLine: t, colors: s.colors ?? [], oracleText: s.oracleText ?? "" }))) return false;
+  if (st.tousTypes && !st.tousTypes.every(has)) return false;
+  if (st.nombreDeCouleurs !== undefined && (s.colors ?? []).length !== st.nombreDeCouleurs) return false;
+  if (st.pasDeLaMain && s.fromHand) return false;
+  return !st.origine || !!s.origines?.includes(st.origine);
+}
+
+function grantedSpellKeywordsIn(g: GameState, playerId: PlayerId, typeLine: string, fromZone: string, earlier: SortLance[], spellFacts?: FaitsDuSort): string[] {
   // Wand of the Worldsoul : la convocation du prochain sort se propose en le lançant.
   const out: string[] = (g.players[playerId]?.prochainSortGagne ?? []).some((x) => x.grant === "Convoke" && prochainSortConvient(g, x, typeLine)) ? ["Convoke"] : [];
-  const fits = (st: Extract<StaticAbility, { kind: "grantSpellKeyword" }>, t: string) => {
-    const has = (type: string) => new RegExp(`\\b${type}\\b`, "i").test(t);
-    return (st.types.length === 0 || st.types.some(has)) && !st.notTypes.some(has) && !(st.nonlegendary && /\bLegendary\b/.test(t)) && (!st.historic || /\b(?:Artifact|Legendary|Saga)\b/.test(t)) && (!st.subtype || new RegExp(`—.*\\b${st.subtype}\\b`).test(t));
-  };
+  const sort = { typeLine, colors: spellFacts?.colors, oracleText: spellFacts?.oracleText, fromHand: fromZone === "hand", origines: spellFacts?.origines };
   for (const id of g.players[playerId]?.zones.battlefield ?? []) {
     for (const st of staticsOf(g, g.cards[id]!)) {
-      if (st.kind !== "grantSpellKeyword" || !fits(st, typeLine)) continue;
+      // Rain of Riches : le mana dépensé ne se connaît qu'une fois le coût payé (deuxième passage, `origines` donné).
+      if (st.kind !== "grantSpellKeyword" || !!st.origine !== !!spellFacts?.origines || !sortDecrit(st, sort)) continue;
       if (st.fromExile && fromZone !== "exile") continue;
       if (st.fromHand && fromZone !== "hand") continue;
       if (st.colorless && !spellFacts?.colorless) continue;
+      if (st.commandant && !spellFacts?.commandant) continue;
+      if (st.tonTour && !isActivePlayer(g, playerId)) continue;
       if (st.minManaValue !== undefined && (spellFacts?.manaValue ?? 0) < st.minManaValue) continue;
-      if (st.firstEachTurn && earlier.some((e) => fits(st, e.typeLine))) continue;
-      if (!out.includes(st.keyword)) out.push(st.keyword);
+      if (st.plafond && (spellFacts?.manaValue ?? 0) > countValue(g, st.plafond, g.cards[id]!)) continue;
+      if (st.firstEachTurn && earlier.some((e) => sortDecrit(st, e))) continue;
+      if (!out.includes(st.keyword) || SE_CUMULE.test(st.keyword)) out.push(st.keyword);
     }
   }
   return out;
+}
+
+/** Samut, Radiant Scrollwielder, Cast Through Time : ce sort sur la pile a-t-il ce mot-clé grâce à un permanent de son contrôleur ? */
+export function motCleDeSortControle(g: GameState, sort: CardInstance, motCle: Extract<StaticAbility, { kind: "sortsControlesOnt" }>["motCle"]): boolean {
+  if (sort.zone !== "stack" || sort.ability) return false;
+  const data = g.cardData[sort.cardId];
+  const face = data?.faces?.[sort.faceIndex];
+  const vu = { typeLine: sort.faceDown ? "Creature" : (face?.typeLine ?? data?.typeLine ?? ""), colors: sort.faceDown ? [] : (data?.colors ?? []), oracleText: sort.faceDown ? "" : (face?.oracleText ?? data?.oracleText ?? "") };
+  return (g.players[sort.controllerId]?.zones.battlefield ?? []).some((id) => staticsOfKind(g, g.cards[id]!, "sortsControlesOnt").some((s) => s.motCle === motCle && s.classes.some((c) => spellClassMatches(c, vu))));
 }
 
 

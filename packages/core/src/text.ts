@@ -346,6 +346,10 @@ export function keywordReminderLines(line: string): string[] | null {
   if ((m = /^modular (\d+)$/i.exec(l))) {
     return [`This creature enters with ${counters(n(m[1]!), "+1/+1")} on it.`, "When this creature dies, you may put its +1/+1 counters on target artifact creature."];
   }
+  // Arcbound Wanderer : « Modular—Sunburst » (702.43a, 702.44a) : un marqueur +1/+1 par couleur de mana dépensée.
+  if (/^modular\s*[—–-]\s*sunburst$/i.test(l)) {
+    return ["This creature enters with a +1/+1 counter on it for each color of mana spent to cast it.", "When this creature dies, you may put its +1/+1 counters on target artifact creature."];
+  }
   // Exhumation (702.84a).
   // Salvation Colossus : « Unearth—Pay eight {E} ».
   if ((m = /^unearth ((?:\{[^}]+\})+)$/i.exec(l)) || (m = /^unearth\s*[—–-]\s*(pay (?:\w+ \{E\}|(?:\{E\})+))$/i.exec(l))) {
@@ -398,6 +402,12 @@ export function keywordReminderLines(line: string): string[] | null {
   if (/^evolve$/i.test(l)) return ["Whenever a creature you control enters, if that creature has greater power or toughness than this creature, put a +1/+1 counter on this creature."];
   if (/^training$/i.test(l)) return ["Whenever this creature attacks with another creature with greater power, put a +1/+1 counter on this creature."];
   if ((m = /^bloodthirst (\d+)$/i.exec(l))) return [`If an opponent was dealt damage this turn, this creature enters with ${counters(n(m[1]!), "+1/+1")} on it.`];
+  // 702.54b : « Bloodthirst X » : autant de marqueurs que de blessures subies par vos adversaires ce tour.
+  if (/^bloodthirst x$/i.test(l)) return ["This creature enters with X +1/+1 counters on it, where X is the total damage your opponents have been dealt this turn."];
+  // Frénésie (702.68a), venimeux (702.70a), absorption (702.64a).
+  if ((m = /^frenzy (\d+)$/i.exec(l))) return [`Whenever this creature attacks and isn't blocked, it gets +${m[1]!}/+0 until end of turn.`];
+  if ((m = /^poisonous (\d+)$/i.exec(l))) return [`Whenever this creature deals combat damage to a player, that player gets ${counters(n(m[1]!), "poison")}.`];
+  if ((m = /^absorb (\d+)$/i.exec(l))) return [`If a source would deal damage to this creature, prevent ${m[1]!} of that damage.`];
   if ((m = /^outlast ((?:\{[^}]+\})+)$/i.exec(l))) return [`${m[1]!}, {T}: Put a +1/+1 counter on this creature. Activate only as a sorcery.`];
   if ((m = /^scavenge ((?:\{[^}]+\})+)$/i.exec(l))) {
     return [`${m[1]!}, Exile this card from your graveyard: Put a number of +1/+1 counters equal to this card's power on target creature. Activate only as a sorcery.`];
@@ -427,6 +437,7 @@ export function keywordReminderLines(line: string): string[] | null {
   // Mêlée (702.121a).
   if (/^melee$/i.test(l)) return ["Whenever this creature attacks, it gets +1/+1 until end of turn for each opponent you attacked with a creature this combat."];
   // Pour Mirrodin ! (702.163a).
+  if (/^job select$/i.test(l)) return ["When this Equipment enters, create a 1/1 colorless Hero creature token, then attach this Equipment to it."];
   if (/^for mirrodin!$/i.test(l)) return ["When this Equipment enters, create a 2/2 red Rebel creature token, then attach this Equipment to it."];
   if ((m = /^reinforce (\w+)\s*[—-]\s*((?:\{[^}]+\})+)$/i.exec(l))) {
     return [`${m[2]!}, Discard this card: Put ${/^x$/i.test(m[1]!) ? "X +1/+1 counters" : counters(n(m[1]!), "+1/+1")} on target creature.`];

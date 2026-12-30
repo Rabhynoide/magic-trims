@@ -278,11 +278,11 @@ function faceSupport(typeLine: string, oracleText: string, name: string): { know
   for (const raw of joinModes(oracleText).split("\n").filter((l) => !RE_REGLE_DE_CONSTRUCTION.test(l.trim())).filter((l) => !estPalierDeNiveau(l)).map((r) => r.replace(/^\d+\+ \| /, "")).flatMap((r) => keywordReminderLines(r) ?? [r])) {
     const line = raw.replace(/ \([^)]*\)(?=[ .,])/g, "").replace(/\([^)]*\)/g, "").trim();
     if (!line) continue;
-    const parts = sansDefensePartielle(line).split(/[,;]\s*/).map((p) => p.trim().toLowerCase()).filter(Boolean);
+    const parts = protectionsSeparees(sansDefensePartielle(line)).split(/[,;]\s*/).map((p) => p.trim().toLowerCase()).filter(Boolean);
     // Stonecoil Serpent : « protection from multicolored » (702.16, `protectedFromObject`).
     // Needlebug : « protection from artifacts » ; « everything », « creatures », « colorless »… : lus par `protectedFromObject` (combat.ts).
     const isProtection = (p: string) => /^protection from (?:white|blue|black|red|green|each opponent|opponents|multicolored|monocolored|artifacts|artifact creatures|creatures|everything|colorless|all colors|each color|auras|equipment|instants|sorceries|enchantments|planeswalkers)(?:,? and from (?:white|blue|black|red|green|each opponent|opponents|artifacts|creatures))*$/.test(p);
-    if (parts.every((p) => HANDLED_KEYWORDS.has(p) || /^(?:snow|legendary|nonbasic) (?:land|plains|island|swamp|mountain|forest)walk$/.test(p) || isProtection(p) || protectionFromCreatureType(p) || parseWard(p) || /^dredge \d+$/.test(p) || (parts.length > 1 && /^(?:and )?(?:annihilator|toxic) \d+$/.test(p)))) {
+    if (parts.every((p) => HANDLED_KEYWORDS.has(p) || /^(?:snow|legendary|nonbasic) (?:land|plains|island|swamp|mountain|forest)walk$/.test(p) || isProtection(p) || protectionFromCreatureType(p) || RE_PROTECTION_PARTICULIERE.test(p) || parseWard(p) || /^dredge \d+$/.test(p) || (parts.length > 1 && /^(?:and )?(?:annihilator|toxic) \d+$/.test(p)))) {
       known++;
       continue;
     }
@@ -507,6 +507,16 @@ function sansDefensePartielle(line: string): string {
   const quality = "(?:white|blue|black|red|green|multicolored|monocolored|colorless|each color|artifacts|creatures|enchantments|planeswalkers|instants|sorceries|activated and triggered abilities)";
   return line.replace(new RegExp(`(?:^|[,;]\\s*)hexproof from ${quality}(?:(?:, and |, | and )(?:from )?${quality})*(?=$|[,;])`, "gi"), "");
 }
+
+/** « Protection from Demons and from Dragons », « … from Vampires, from Werewolves, and from Zombies » : une protection par qualité (702.16g). */
+function protectionsSeparees(line: string): string {
+  const i = line.toLowerCase().indexOf("protection from ");
+  if (i < 0 || line.includes(".")) return line;
+  return line.slice(0, i) + line.slice(i).replace(/,? (?:and )?from (?=[a-z])/gi, (tout, pos: number) => (pos === "protection".length ? tout : ", protection from "));
+}
+
+/** Les qualités lues par `qualiteParticuliere` (combat.ts). */
+const RE_PROTECTION_PARTICULIERE = /^protection from (?:mana value \d+ or (?:less|greater)|lands|snow|legendary creatures|(?:non-)?[a-z]+ creatures|ring-bearers|permanents with [a-z]+ counters on them|arcane)$/;
 
 /** Yawgmoth, Thran Physician : « Protection from Humans » : un type de créature au pluriel (702.16, lu par `protectedFromObject`). */
 function protectionFromCreatureType(p: string): boolean {

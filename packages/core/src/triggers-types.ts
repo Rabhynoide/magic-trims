@@ -214,6 +214,8 @@ export type TriggerEvent =
       modified?: boolean;
       /** Teysa Karlov : ses statiques « a creature dying causes … an additional time » en partant (dernière information connue, 603.10a). */
       dyingDoublers?: number;
+      /** Hushbringer : mort en même temps que d'autres créatures, il empêche encore leurs capacités (603.10a). */
+      empecheLesMorts?: true;
       stats?: { power: number; toughness: number };
       /** 603.10a : les départs de même numéro sont simultanés (même effet, même passage de blessures de combat ou d'actions d'état). */
       batch?: number;

@@ -34,8 +34,9 @@ export const actions_jeu: { [T in "playLand" | "foretell" | "revealMiracle" | "o
     const topPlay = topPlayOption(g, card, actor.id);
     const fromTop = !!topPlay;
     // The Eighth Doctor : un terrain historique de son cimetière, une fois pendant chacun de ses tours.
-    const gyPlay = card.zone === "graveyard" && !fromGraveyard ? graveyardPlayOption(g, card, actor.id, face ?? 0) : null;
-    if (!fromExile && (card.ownerId !== actor.id || (card.zone !== "hand" && !fromGraveyard && !fromTop && !gyPlay))) throw new ActionError("Joue un terrain de ta main.");
+    const gyPlay = (card.zone === "graveyard" && !fromGraveyard) || (card.zone === "exile" && !fromExile) ? graveyardPlayOption(g, card, actor.id, face ?? 0) : null;
+    const exilDonne = card.zone === "exile" && !!gyPlay;
+    if (!fromExile && !exilDonne && (card.ownerId !== actor.id || (card.zone !== "hand" && !fromGraveyard && !fromTop && !gyPlay))) throw new ActionError("Joue un terrain de ta main.");
     const faceIndex = face ?? 0;
     if (!/\bLand\b/.test(faceTypeLine(g, card, faceIndex))) throw new ActionError(`${cardName(g, card)} n'est pas un terrain.`);
     assertSorceryTiming(g, actor, "jouer un terrain");
@@ -61,11 +62,11 @@ export const actions_jeu: { [T in "playLand" | "foretell" | "revealMiracle" | "o
     const oneOf = card.castPermission?.oneOf;
     if (card.castPermission?.entersTapped || (fromExile && card.castPermission?.landsTapped)) card.entersTappedOnce = true;
     const zone = card.zone;
-    const played = moveCardTo(g, cardId, "battlefield", "top", { untapChoice: untap ?? false, ...(fromExile ? { controllerId: actor.id } : {}) });
+    const played = moveCardTo(g, cardId, "battlefield", "top", { untapChoice: untap ?? false, ...(fromExile || exilDonne ? { controllerId: actor.id } : {}) });
     consumeOneOf(g, oneOf, played.instanceId);
     actor.landsPlayed += 1;
-    usePlayPermission(g, actor, played, topPlay, gyPlay);
-    emit(g, { type: "landPlayed", playerId: actor.id, cardId: played.instanceId, zone, ...(fromExile ? { fromExile: true } : {}) });
+    usePlayPermission(g, actor, played, topPlay, gyPlay, exilDonne);
+    emit(g, { type: "landPlayed", playerId: actor.id, cardId: played.instanceId, zone, ...(fromExile || exilDonne ? { fromExile: true } : {}) });
   },
 
   foretell(g, actor, { cardId }) {

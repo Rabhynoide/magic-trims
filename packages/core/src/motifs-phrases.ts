@@ -24,6 +24,8 @@ export const RE_SUFFIXE_QUI_CONTROLE = / (?:you control|your opponents control|a
 
 /** Le texte qui donne tous les types de créature à une carte, dans toutes les zones : Changelin (702.73a), Mistform Ultimus. */
 export const RE_CHANGELIN = /^(?:Changeling\b|[^\n"]+ is every creature type \(even if)/m;
+/** Burakos, Tajuru Paragon : « ~ is also a Cleric, Rogue, Warrior, and Wizard » : types de créature en plus, dans toutes les zones (604.3). */
+export const RE_TYPES_AUSSI = /^[^\n".]+ is also an? ((?:[A-Z][a-z]+(?:, and |, | and )?)+)\./m;
 /** « … in addition to its other colors and types » (205.1b, 105.3). */
 export const RE_EN_PLUS = /\bin addition to (?:its|their|his|her) other (?:creature |land )?(?:colors and types|types|colors)\b/i;
 

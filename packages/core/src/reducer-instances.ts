@@ -3,7 +3,7 @@ import { V } from "./reducer-variables.js";
 import { nextRandom, shuffleInPlace } from "./rng.js";
 import { lifeSharers, areTeammates, teamOf, turnDriverId } from "./modes.js";
 import { type TriggerEvent, type TriggerCondition, sagaChapters } from "./triggers.js";
-import { donnesParLesAttaches, doubleLesMorts, fouillable, maxHandSizeOf, staticsOf, staticsOfData, isChangeling, typeLineHasCreatureType, rawStaticsOf } from "./statics.js";
+import { type PermFilter, type StaticAbility, matchesFilter, donnesParLesAttaches, doubleLesMorts, fouillable, maxHandSizeOf, staticsOf, staticsOfData, isChangeling, typeLineHasCreatureType, rawStaticsOf } from "./statics.js";
 import { CARD_TYPES, staticConditionHolds } from "./statics-conditions.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
 import { colorsOf, creatureStats, hasKeyword, isCreature } from "./combat.js";
@@ -627,6 +627,7 @@ export function extraTriggers(g: GameState, permanents: CardInstance[], source: 
     if (doubler.controllerId !== source.controllerId) continue;
     for (const st of staticsOf(g, doubler)) {
       if (st.kind !== "triggerDoubler" || (st.when && !staticConditionHolds(g, st.when, doubler))) continue;
+      const permanentOuParti = !source.ability && (source.zone === "battlefield" || ((event.type === "dies" || event.type === "leaves") && event.cardId === source.instanceId));
       if (st.onlyChosen && doubler.chosenType !== st.onlyChosen) continue;
       // Hama Pashar : une capacité de salle d'un donjon dont son contrôleur est le propriétaire (309.4c).
       if (st.roomAbilities && event.type === "roomEntered" && event.cardId === source.instanceId && source.ownerId === doubler.controllerId) extra++;
@@ -635,6 +636,9 @@ export function extraTriggers(g: GameState, permanents: CardInstance[], source: 
         const tl = entered ? currentTypeLine(g, entered).toLowerCase() : "";
         if ((!st.enteringTypes || st.enteringTypes.some((t) => new RegExp(`\\b${t}\\b`).test(tl))) && (!st.enteringYours || entered?.controllerId === doubler.controllerId)) extra++;
       }
+      if (st.evenement && permanentOuParti && evenementDoubleur(g, st.evenement, event, doubler.controllerId)) extra++;
+      if (st.entreOuPart && permanentOuParti && entreOuPart(g, st.entreOuPart, event, events, doubler)) extra++;
+      if (st.source && permanentOuParti && st.source.some((f) => sourceCorrespond(g, f, source, event, doubler))) extra++;
       // Felix Five-Boots : l'événement est une créature de son contrôleur qui inflige des blessures de combat à un joueur.
       if (st.combatDamageToPlayer && ((event.type === "combatDamage" && event.controllerId === doubler.controllerId) || (event.type === "damageDealt" && event.combat && event.playerId !== undefined && event.controllerId === doubler.controllerId))) extra++;
       // Isshin (603.2d) : la déclaration d'une créature attaquante (de n'importe quel joueur) déclenche une capacité d'un permanent
@@ -662,6 +666,44 @@ export function extraTriggers(g: GameState, permanents: CardInstance[], source: 
     }
   }
   return extra;
+}
+
+
+/** Veyran, Krang, Dr. Beverly Crusher, Wulfgar : l'événement est-il celui que double le permanent de ce joueur ? */
+function evenementDoubleur(g: GameState, quoi: NonNullable<Extract<StaticAbility, { kind: "triggerDoubler" }>["evenement"]>, event: TriggerEvent, joueur: PlayerId): boolean {
+  switch (quoi) {
+    case "ephemereOuRituel":
+      return event.type === "cast" && event.playerId === joueur && /\b(?:Instant|Sorcery)\b/.test(event.typeLine);
+    case "pioche":
+      return event.type === "draw";
+    case "gainDeVie":
+      return event.type === "lifeGain" && event.playerId === joueur;
+    case "taCreatureAttaque":
+      return (event.type === "attacks" && g.cards[event.cardId]?.controllerId === joueur) || (event.type === "attackDeclared" && event.playerId === joueur) || (event.type === "playerAttacked" && event.attackerId === joueur);
+  }
+}
+
+/** Gandalf the White : un permanent légendaire ou un artefact arrive, ou quitte le champ de bataille (vu tel qu'il y était, 603.10a). */
+function entreOuPart(g: GameState, filtres: PermFilter[], event: TriggerEvent, events: readonly TriggerEvent[], doubler: CardInstance): boolean {
+  if (event.type !== "enters" && event.type !== "leaves" && event.type !== "dies" && !(event.type === "toGraveyard" && event.from === "battlefield")) return false;
+  const objet = g.cards[event.cardId];
+  if (event.type === "enters") return !!objet && filtres.some((f) => matchesFilter(g, objet, f, doubler));
+  const depart = events.find((e) => e.type === "leaves" && e.cardId === event.cardId) as Extract<TriggerEvent, { type: "leaves" }> | undefined;
+  const data = depart ? g.cardData[depart.dataId] : undefined;
+  const ligne = data ? (data.faces?.[depart!.faceIndex]?.typeLine ?? data.typeLine) : objet ? currentTypeLine(g, objet) : "";
+  const a = (t: string) => new RegExp(`\\b${t}\\b`, "i").test(ligne.split("—")[0]!);
+  return filtres.some((f) => f.types.every(a) && (!f.legendary || a("Legendary")));
+}
+
+/** Delney, Splinter, Chief of the Wilds, Jabs : la source de la capacité est-elle l'un de ces permanents ? Morte, ses dernières valeurs (603.10a). */
+function sourceCorrespond(g: GameState, f: PermFilter, source: CardInstance, event: TriggerEvent, doubler: CardInstance): boolean {
+  if (source.zone === "battlefield") return matchesFilter(g, source, f, doubler);
+  const stats = event.type === "dies" ? event.stats : undefined;
+  if (f.stat) {
+    const v = stats?.[f.stat.stat];
+    if (v === undefined || (f.stat.cmp === "ge" ? v < f.stat.n : v > f.stat.n)) return false;
+  }
+  return matchesFilter(g, source, { ...f, stat: undefined }, doubler);
 }
 
 
