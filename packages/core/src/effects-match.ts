@@ -600,6 +600,9 @@ export function targetSetError(g: GameState, specs: TargetSpec[], targets: Targe
   const dup = duplicateTargetError(specs, targets);
   if (dup) return dup;
   const specOf = (i: number) => specAt(specs, rangCible(targets, i));
+  // « one, two, or three targets » : au plus N cibles différentes, pour un sort comme pour une capacité.
+  const trop = specs.find((s) => s.maxDistinct !== undefined && new Set(targets.flatMap((t, i) => (specOf(i) === s ? [`${t.kind}:${t.id}`] : []))).size > s.maxDistinct);
+  if (trop) return `Au plus ${trop.maxDistinct} cibles différentes.`;
   // V.A.T.S. : « any number of target creatures with equal toughness ».
   const same = targets.flatMap((t, i) => (specOf(i)?.sameToughness && t.kind === "card" && g.cards[t.id] ? [creatureStats(g, g.cards[t.id]!).toughness] : []));
   if (same.some((v) => v !== same[0])) return "Les créatures visées doivent avoir la même endurance.";

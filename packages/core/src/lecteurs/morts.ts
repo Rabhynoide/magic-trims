@@ -105,7 +105,9 @@ const REECRITURES: Reecriture[] = [
   // Bogardan Phoenix.
   [/\breturn it to the battlefield under your control and put a (\S+) counter on it\b/i, "return it to the battlefield under your control with a $1 counter on it"],
   // Fang, Hellcat.
-  [/^return (?:her|him|~) to the battlefield under (?:(?:her|his) (?=owner))?/i, (x) => `return it to the battlefield under ${/(?:her|his) $/i.test(x) ? "its " : ""}`],
+  // Suivi d'une phrase sur ce que la carte devient ; seul, « return ~ … » peut être le corps d'une capacité retardée (`retardes-objet.ts`).
+  [/^return ~ to the battlefield under your control(?=\. (?:He|She|It)'s )/i, "return it to the battlefield under your control"],
+  [/^return (?:her|him) to the battlefield under (?:(?:her|his) (?=owner))?/i, (x) => `return it to the battlefield under ${/(?:her|his) $/i.test(x) ? "its " : ""}`],
   [/\bcounter on (?:her|him)\. She loses all\b/i, "counter on it. It loses all"],
   [/\. (?:He|She|They)'s (an? [A-Z][a-z]+ in addition to )(?:his|her) other types\b/, ". It's $1its other types"],
   // Retched Wretch.

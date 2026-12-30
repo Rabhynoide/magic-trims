@@ -629,6 +629,8 @@ export function flushTriggers(g: GameState): boolean {
       instance.ability.eventZone = "graveyard";
     } else if (ev.type === "sacrificed") {
       instance.ability.eventCardId = ev.cardId;
+      // Tergrid : « put that card from a graveyard onto the battlefield » : la carte sacrifiée, restée au cimetière (400.7).
+      instance.ability.eventZone = "graveyard";
       instance.ability.eventDataId = ev.dataId;
       instance.ability.eventFaceIndex = ev.faceIndex;
       if (ev.isToken) instance.ability.eventWasToken = true;
