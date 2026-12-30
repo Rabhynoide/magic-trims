@@ -13,7 +13,7 @@ export const COLOR_WORDS: Record<string, string> = { white: "W", blue: "U", blac
 export const PERMANENT_TYPES = ["creature", "artifact", "enchantment", "land", "planeswalker", "battle"];
 
 /** Pluriels irréguliers des types de créature. */
-const IRREGULAR_PLURALS: Record<string, string> = { heroes: "Hero", elves: "Elf", dwarves: "Dwarf", wolves: "Wolf", werewolves: "Werewolf", fungi: "Fungus", homunculi: "Homunculus", mice: "Mouse", octopi: "Octopus", aurochs: "Aurochs", allies: "Ally", kavus: "Kavu", caribous: "Caribou", lammasus: "Lammasu" };
+const IRREGULAR_PLURALS: Record<string, string> = { heroes: "Hero", elves: "Elf", dwarves: "Dwarf", wolves: "Wolf", werewolves: "Werewolf", fungi: "Fungus", homunculi: "Homunculus", mice: "Mouse", octopi: "Octopus", pegasi: "Pegasus", cacti: "Cactus", aurochs: "Aurochs", allies: "Ally", kavus: "Kavu", caribous: "Caribou", lammasus: "Lammasu" };
 
 
 export function capitalize(w: string): string {
@@ -35,7 +35,7 @@ export function singularSubtype(word: string): string {
 
 
 /** Un mot qui ne peut pas être un type de créature : on renonce plutôt que de deviner. */
-export const NOT_SUBTYPES = /^(attacking|unblocked|blocking|tapped|untapped|enchanted|equipped|modified|multicolored|colorless|monocolored|face-down|cards?|spells?|players?|opponents?|that|with|without|each|all|another|target)$/i;
+export const NOT_SUBTYPES = /^(attacking|unblocked|blocking|tapped|untapped|enchanted|equipped|modified|multicolored|colorless|monocolored|face-down|cards?|spells?|players?|opponents?|this|that|with|without|each|all|another|target)$/i;
 
 
 /**

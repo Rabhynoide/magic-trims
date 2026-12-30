@@ -214,6 +214,15 @@ describe("groupes et couches (613)", () => {
     expect([hasKeyword(g, g.cards[x]!, "Haste"), hasKeyword(g, g.cards[ours]!, "Haste")]).toEqual([true, false]);
   });
 
+  it("Thurid, Mare of Destiny : les autres Pégases (« Pegasi »), pas elle-même", () => {
+    let g = partie();
+    let pegase: string;
+    let thurid: string;
+    [g, pegase] = pose(g, creature("Poulain", [], { typeLine: "Creature — Pegasus" }));
+    [g, thurid] = pose(g, vraie("Thurid, Mare of Destiny"));
+    expect([creatureStats(g, g.cards[pegase]!).power, creatureStats(g, g.cards[thurid]!).power]).toEqual([3, 2]);
+  });
+
   it("Graaz : 5/3 de base et Juggernauts en plus, pas lui-même", () => {
     let g = partie();
     let ours: string;

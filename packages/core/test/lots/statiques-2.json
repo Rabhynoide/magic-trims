@@ -1,7 +1,7 @@
 {
  "lot": "statiques-2",
  "titre": "Capacités statiques, lot 1 (2 sur 3)",
- "moteur": 324,
+ "moteur": 326,
  "cartes": [
   {
    "carte": {
@@ -4939,7 +4939,7 @@
          "types": [],
          "whose": "you",
          "others": true,
-         "subtype": "Pegasi"
+         "subtype": "Pegasus"
         },
         {
          "types": [],
