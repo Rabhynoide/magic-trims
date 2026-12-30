@@ -36,7 +36,7 @@ import { auraTarget, printedAdditionalCost } from "../effects-support.js";
 import { paiementsAltPay } from "../cout-mot-cle-paiement.js";
 import { ALT_KEYWORDS, altKeywordCosts, altKeywordError, altKeywordFromGraveyard, isAltKeyword, type AltKeyword, type AltKeywordCost } from "../statics-cout-mot-cle.js";
 import { CANT_CREW } from "../restrictions-combat.js";
-import { grantedTo, typeLineHasCreatureType, crewCost, crewPower, flashbackCompose, kickerInfo, mutateTarget } from "../statics.js";
+import { coutsDeLaPermission, graveyardPlayOption, grantedTo, typeLineHasCreatureType, crewCost, crewPower, flashbackCompose, kickerInfo, mutateTarget } from "../statics.js";
 import { abilitiesOfCard, stackAbilityEffects, stackTrigger } from "../triggers.js";
 import { damageToAssign, defaultNameType, waitingForDamage, mustDeclareBlockers, waitingForBlockers } from "../bot.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "../types.js";
@@ -595,7 +595,7 @@ function spellsAndAbilities(ctx: Ctx): void {
     ...me.zones.hand,
     ...me.zones.command.filter((id) => g.cards[id]?.isCommander),
     ...me.zones.graveyard,
-    ...Object.values(g.cards).filter((c) => c.zone === "exile" && c.castPermission && (c.castPermission.caster ?? c.ownerId) === playerId).map((c) => c.instanceId),
+    ...Object.values(g.cards).filter((c) => c.zone === "exile" && ((c.castPermission && (c.castPermission.caster ?? c.ownerId) === playerId) || !!graveyardPlayOption(g, c, playerId))).map((c) => c.instanceId),
     ...(me.zones.library[0] ? [me.zones.library[0]] : []),
   ];
   for (const id of castable) {
@@ -787,7 +787,7 @@ function costVariants(ctx: Ctx, card: CardInstance, effects: ReturnType<typeof s
   }
   // Kicker à coût composé : ses coûts s'ajoutent à ceux du texte.
   const kickerExtra = action.kicked ? kickerInfo(g.cardData[card.cardId], action.face ?? 0)?.extra : undefined;
-  const additional = [...(effects?.additionalCosts ?? printed?.additional ?? []), ...(kickerExtra ?? []), ...(action.graveyardCast === "flashback" && !action.grantedCost ? flashbackCompose(faceData?.oracleText ?? "")?.extra ?? [] : [])];
+  const additional = [...(effects?.additionalCosts ?? printed?.additional ?? []), ...(kickerExtra ?? []), ...(action.graveyardCast === "flashback" && !action.grantedCost ? flashbackCompose(faceData?.oracleText ?? "")?.extra ?? [] : []), ...(action.graveyardCast ? [] : coutsDeLaPermission(g, card, playerId, action.face ?? 0))];
   if (additional.length) {
     // Coûts supplémentaires (défausse, exil, sacrifice de plusieurs permanents, renvoi en main…) : les cartes à choisir
     // pour chaque coût (la variante « payer le mana à la place » quand elle existe, puis quelques choix de cartes).

@@ -1,4 +1,4 @@
-import { RE_CHANGELIN } from "./motifs-phrases.js";
+import { RE_CHANGELIN, RE_TYPES_AUSSI } from "./motifs-phrases.js";
 import { areTeammates, isActivePlayer } from "./modes.js";
 import { editCardOf, liveCard } from "./etat-copie.js";
 import { inscrireLeDonneur, nommeLeDonneur } from "./donneur.js";
@@ -140,6 +140,8 @@ function faceOfCard(g: GameState, card: CardInstance): FaceInfo {
     devoid: /^Devoid\b/m.test(oracleText),
     parsedType: gele(parseTypeLine(typeLine)),
   };
+  const aussi = RE_TYPES_AUSSI.exec(oracleText);
+  if (aussi) info.parsedType = gele({ ...info.parsedType, subtypes: [...info.parsedType.subtypes, ...aussi[1]!.split(/,? and |, /)] });
   const off = RE_HORS_CHAMP_CREATURE.exec(selfToTilde(oracleText, info.name));
   if (off) info.offField = { power: off[1]!, toughness: off[2]!, subtypes: off[3]!.trim().split(" ").filter(Boolean) };
   perFace[card.faceIndex] = info;
@@ -327,9 +329,11 @@ const evaluating = new Set<string>();
 /** `donne` : l'effet ne fait que donner ces mots-clés (liste vide : du texte de règles). */
 type Eff = LayerEffect<CardState> & { donne?: string[] };
 
+/** Serra's Emissary : « protection from the chosen card type » (choisi en arrivant par la source) : « protection from creatures ». */
+const PROTECTION_TYPE_CHOISI = "protection from the chosen card type";
 /** « is goaded » : le mot-clé devient « goaded by <contrôleur de la source> » (701.15). */
 export const COULEURS_EN_TOUTES_LETTRES: Record<string, string> = { W: "white", U: "blue", B: "black", R: "red", G: "green" };
-const sourceKeywords = (keywords: string[], src: CardInstance) => keywords.map((k) => (k === "protection from the chosen color" ? (src.chosenType && COULEURS_EN_TOUTES_LETTRES[src.chosenType] ? `protection from ${COULEURS_EN_TOUTES_LETTRES[src.chosenType]}` : "") : k === GOADED ? `${GOADED_BY}${src.controllerId}` : k === CANT_ATTACK_SOURCE_CONTROLLER ? `${CANT_ATTACK_PLAYER}${src.controllerId}` : k === CANT_ATTACK_SOURCE_CONTROLLER_ONLY ? `${CANT_ATTACK_ONLY_PLAYER}${src.controllerId}` : interditPour(k, src.controllerId))).filter(Boolean);
+const sourceKeywords = (keywords: string[], src: CardInstance) => keywords.map((k) => (k === "protection from the chosen color" ? (src.chosenType && COULEURS_EN_TOUTES_LETTRES[src.chosenType] ? `protection from ${COULEURS_EN_TOUTES_LETTRES[src.chosenType]}` : "") : k === PROTECTION_TYPE_CHOISI ? (src.chosenType ? `protection from ${src.chosenType.toLowerCase().replace(/y$/, "ie")}s` : "") : k === GOADED ? `${GOADED_BY}${src.controllerId}` : k === CANT_ATTACK_SOURCE_CONTROLLER ? `${CANT_ATTACK_PLAYER}${src.controllerId}` : k === CANT_ATTACK_SOURCE_CONTROLLER_ONLY ? `${CANT_ATTACK_ONLY_PLAYER}${src.controllerId}` : interditPour(k, src.controllerId))).filter(Boolean);
 const addKeywords = (keywords: string[]) => (o: CardState): CardState => {
   // « can't have or gain » (Archetypes) : un mot-clé interdit ne revient pas, quel que soit l'horodatage.
   const add = lower(keywords).flatMap((k) => (k === PROTECTION_DE_SES_COULEURS ? o.colors.map((c) => `protection from ${COULEURS_EN_TOUTES_LETTRES[c]}`) : [k])).filter((k) => !o.forbid?.includes(k));
@@ -756,6 +760,10 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
         } else if (s.basePT) {
           const { power, toughness } = s.basePT;
           out.push({ id: `${id}:base`, group, layer: "7b", timestamp, exists, affects: applies, affectsOne: appliesOne, apply: (o) => ({ ...o, power, toughness }) });
+        }
+        if (s.basePartielle) {
+          const base = s.basePartielle;
+          out.push({ id: `${id}:basePartielle`, group, layer: "7b", timestamp, exists, affects: applies, affectsOne: appliesOne, apply: (o) => ({ ...o, ...base }) });
         }
       } else if (s.kind === "becomes") {
         const host = src.attachedTo;

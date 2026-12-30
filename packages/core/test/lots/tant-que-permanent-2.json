@@ -1,7 +1,7 @@
 {
  "lot": "tant-que-permanent-2",
  "titre": "Effets permanents conditionnels « as long as », lot 1 (partie 2)",
- "moteur": 307,
+ "moteur": 326,
  "cartes": [
   {
    "carte": {
@@ -437,7 +437,16 @@
       {
        "kind": "conditionalSelf",
        "condition": {
-        "kind": "transforme"
+        "kind": "count",
+        "count": {
+         "kind": "permanents",
+         "filter": {
+          "types": [],
+          "whose": "you",
+          "transforme": true
+         }
+        },
+        "min": 1
        },
        "power": 0,
        "toughness": 0,

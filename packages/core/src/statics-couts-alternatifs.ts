@@ -235,7 +235,7 @@ export function untapDuringOthers(g: GameState, playerId: PlayerId): CardInstanc
   // Machination face visible (904.8) : ses statiques jouent depuis la zone de commandement.
   for (const src of [...g.players[playerId]!.zones.battlefield.map((id) => g.cards[id]!), ...commandObjectsOf(g, playerId)]) {
     for (const st of src.zone === "command" ? staticsOfOrEmblem(g, src) : staticsOf(g, src)) {
-      if (st.kind !== "untapEachOtherTurn") continue;
+      if (st.kind !== "untapEachOtherTurn" || (st.when && !staticConditionHolds(g, st.when, src))) continue;
       if (st.opponentsOnly && areTeammates(g, playerId, g.turn.activePlayerId)) continue;
       for (const cid of g.players[playerId]!.zones.battlefield) {
         const c = g.cards[cid]!;

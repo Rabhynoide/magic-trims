@@ -7,6 +7,7 @@ import { isActivePlayer } from "./modes.js";
 import { matchesPermanent } from "./effects.js";
 import { cleDuLot, montantDe, noterCartesVues, objetDuLot, referentsEvenement, repetitions } from "./triggers-evenements.js";
 import { lastKnownMatches } from "./trigger-pieces.js";
+import { declencheursEmpeches } from "./declencheurs-empeches.js";
 import { siTient, statsConnues } from "./triggers-si.js";
 import { joinModes, texteDeHantise } from "./text.js";
 import { symbolesDuCout } from "./triggers-lancer.js";
@@ -297,6 +298,7 @@ export function flushTriggers(g: GameState): boolean {
           // Boneyard Scourge : la carte qui vient de mourir n'avait pas encore sa capacité de cimetière quand elle a quitté le champ de bataille (603.10a).
           if (trigger.fromGraveyard && card.zone === "graveyard" && (event.type === "dies" || event.type === "leaves") && event.cardId === card.instanceId) return;
           if (!conditionMatches(g, trigger.condition, event, card) || repeatedTeamStep(g, trigger, event)) return;
+          if (declencheursEmpeches(g, card, event, events)) return;
           if (trigger.ifUntapped && card.tapped) return;
           if (trigger.ifTapped && !card.tapped) return;
           if (trigger.onlyIf && !triggerConditionHolds(g, trigger.onlyIf, card.controllerId, "cardId" in event ? event.cardId : event.type === "unblocked" ? event.cardIds[0] : undefined, "playerId" in event ? event.playerId : undefined)) return;

@@ -2,7 +2,7 @@ import { comptesDeJoueurs, expandTargetSpecs, type TargetSpec, type CardView, ty
 import { ALT_KEYWORD_FR, discardedThisTurn, hasPlainMayhem, exilePermissionHolds, foretellCostFor, miracleCostFor, unlockCost, mayStayTapped, plotCost, faceUpCost, suspendInfo, stateFromView, landsFromGraveyard, topPlayOption, graveyardPlayOption } from "@magic-trims/core";
 import { cardData, cardName } from "../cards";
 import { ui, type MenuItem } from "../ui-store";
-import { act } from "./commun";
+import { extraCostLabel, act } from "./commun";
 import { abilityItems } from "./capacites";
 import { manaItems, graveyardCastItems, playItems } from "./jouer";
 
@@ -16,6 +16,18 @@ export function targetSlots(view: GameView): number {
 export function emplacementsVue(view: GameView, specs: TargetSpec[], playerId: PlayerId = view.viewerId): TargetSpec[] {
   const { adversaires, joueurs } = comptesDeJoueurs(view, playerId);
   return expandTargetSpecs(specs, adversaires, targetSlots(view), joueurs);
+}
+
+/** Ce que demande une permission de jouer hors de la main : « Sacrifier un(e) créature », « {3}{R} », « 3 marqueurs à retirer ». */
+function prixDePermission(option: Pick<NonNullable<ReturnType<typeof graveyardPlayOption>>, "extra" | "mana" | "taxe" | "marqueurs"> | undefined): string {
+  if (!option) return "";
+  const parts = [
+    ...(option.mana ? [option.mana === "{0}" ? "sans payer son coût de mana" : `pour ${option.mana}`] : []),
+    ...(option.taxe ? [`{${option.taxe}} de plus`] : []),
+    ...(option.extra ?? []).map(extraCostLabel),
+    ...(option.marqueurs ? [`retirer ${option.marqueurs} marqueur(s) parmi tes créatures`] : []),
+  ];
+  return parts.length > 0 ? ` : ${parts.join(", ")}` : "";
 }
 
 export function cardMenu(view: GameView, card: CardView): MenuItem[] {
@@ -81,7 +93,7 @@ export function cardMenu(view: GameView, card: CardView): MenuItem[] {
       // Bolas's Citadel et Realmwalker à la fois : le joueur choisit de payer en mana ou en PV (601.3).
       const ways = [...(option.mana ? [false] : []), ...(option.lifeForMv ? [true] : [])];
       const play = ways.flatMap((life) =>
-        playItems(view, card, life && option.mana).filter((item) => !item.separator).map((item) => ({ ...item, label: `${item.label} (dessus de la bibliothèque${life ? ", en PV" : ""})` })),
+        playItems(view, card, life && option.mana).filter((item) => !item.separator).map((item) => ({ ...item, label: `${item.label} (dessus de la bibliothèque${life ? ", en PV" : ""}${prixDePermission(option.prix)})` })),
       );
       if (play.length > 0) items.push(...play, { separator: true, label: "" });
     }
@@ -102,6 +114,11 @@ export function cardMenu(view: GameView, card: CardView): MenuItem[] {
       // Les variantes (kicker, victime, conspiration donnée par Rassilon…) restent proposées, sauf pour un sort présagé (un seul coût).
       const kept = permission.foretell ? play.slice(0, 1) : play.filter((item) => !item.separator);
       if (kept.length > 0) items.push(...kept, { separator: true, label: "" });
+    } else if (zone === "exile" && instance) {
+      // Nightveil Specter, Squee, the Immortal : une carte exilée que son texte ou un permanent laisse jouer.
+      const option = graveyardPlayOption(state, instance, me);
+      const play = option ? playItems(view, card).filter((item) => !item.separator).map((item) => ({ ...item, label: `${item.label} (depuis l'exil${prixDePermission(option)}${option.sansLimite || option.self ? "" : ", une fois par tour"})` })) : [];
+      if (play.length > 0) items.push(...play, { separator: true, label: "" });
     } else if (zone === "graveyard" && instance && instance.ownerId === me && /\bLand\b/.test(cardData(view, card)?.typeLine ?? "") && landsFromGraveyard(state, me)) {
       // Conduit of Worlds : jouer un terrain depuis son cimetière.
       const play = playItems(view, card).filter((item) => !item.separator).map((item) => ({ ...item, label: `${item.label} (depuis le cimetière)` }));
@@ -109,7 +126,7 @@ export function cardMenu(view: GameView, card: CardView): MenuItem[] {
     } else if (zone === "graveyard" && instance && instance.ownerId === me) {
       // The Eighth Doctor : un terrain ou un sort de permanent historique, une fois pendant chacun de ses tours.
       const option = graveyardPlayOption(state, instance, me);
-      const play = option ? playItems(view, card).filter((item) => !item.separator).map((item) => ({ ...item, label: `${item.label} (depuis le cimetière${option?.freeTypes || option?.sansLimite ? "" : ", une fois par tour"})` })) : [];
+      const play = option ? playItems(view, card).filter((item) => !item.separator).map((item) => ({ ...item, label: `${item.label} (depuis le cimetière${prixDePermission(option)}${option.freeTypes || option.sansLimite || option.self ? "" : ", une fois par tour"})` })) : [];
       if (play.length > 0) items.push(...play, { separator: true, label: "" });
     }
   }
