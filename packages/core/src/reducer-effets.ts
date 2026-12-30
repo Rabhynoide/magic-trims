@@ -480,6 +480,8 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
         withLiensDeVie(g, () => withDamageEvent(g, () => {
           const applique = () => {
             for (const family of EFFECT_FAMILIES) if (family(c, chosen)) break;
+            // Jolly Gerbils : le cadeau promis vient d'être donné (702.174d).
+            if (chosen.ifGift && "who" in chosen && chosen.who === "gift") emit(g, { type: "action", action: "cadeau", playerId: caster.id });
             // Magmasaur : « If you don't, sacrifice ~ and it deals … » : le sacrifice ne vaut pas paiement, la suite du même « sinon » a lieu.
             if (effect.ifPaid === false && effects[at + 1]?.ifPaid === false) c.state.optionalDone = false;
           };

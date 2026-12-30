@@ -49,6 +49,11 @@ export function lireContresortsDernierRecours(c: Lecture): boolean {
       return true;
     }
   }
+  // Nimble Obstructionist.
+  if (/^counter target activated or triggered ability you don't control$/i.test(s)) {
+    result.effects.push({ type: "counter", target: target({ label: "capacité activée ou déclenchée que tu ne contrôles pas", stackAbility: { activated: true, triggered: true, pasLaTienne: true } }) });
+    return true;
+  }
   // Verdant Command : « Counter target loyalty ability of a planeswalker. » (une capacité de loyauté sur la pile).
   if (/^counter target loyalty ability(?: of a planeswalker)?$/i.test(s)) {
     result.effects.push({ type: "counter", target: target({ label: "capacité de loyauté", stackAbility: { activated: true, loyalty: true } }) });

@@ -8,6 +8,7 @@ import { counterLabel, playerCounterAmount } from "../counters.js";
 import { depuis, rangsDepuis, type Effect, isLegalTarget, matchesPermanent, parseToken, remplacerCible } from "../effects.js";
 import { addContinuousEffect } from "../layers.js";
 import { lifeSharers } from "../modes.js";
+import { premierDuTour } from "../reducer-instances.js";
 import { changeLife, PROLIFERATE_PLAYER, addCounters, playerCounterCount, addRevealed, announceReveal, eachCounterKey, sacrificeOrder, pairedPartner, counterTweakOptions, removeCounters, timeTravelObjects, timeTravelRemoveKey, cardName, createLandTokens, createNamedTokens, createIncubators, createRoleTokens, currentTypeLine, drawCards, dealDamage, distributeKey, actingPermanent, discardCard, discardCards, emit, givePoison, grantCitysBlessing, log, moveCardTo, newInstance, opponentsOf, plural, sacrificePermanent, retargetSlotsToSelf, stackTargetSpecs } from "../reducer.js";
 import { capacitesIncontrables, cantBeCountered, countersForbiddenOn, hasSuspend, isSuspended, playersCantGetCounters, proliferateCount } from "../statics.js";
 import { askReplacementChoice } from "../replacement.js";
@@ -609,16 +610,12 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         if (sacrificePermanent(g, self)) log(g, null, `${name} est sacrifié(e) (plus de marqueur ${counterLabel(effect.kind)} à retirer).`);
         break;
       }
-      const value = Math.max(0, had + count);
-      if (value === 0) delete self.counters[effect.kind];
-      else self.counters[effect.kind] = value;
+      // Un retrait prévient les déclencheurs (« when the last … counter is removed », disparition 702.63a).
       // On ne retire que les marqueurs présents : rien à dire s'il n'y en avait plus (Arixmethes sans marqueur sommeil).
-      const n = Math.min(Math.abs(count), had);
+      const n = removeCounters(g, self, effect.kind, -count);
       state.countersRemoved = n;
       if (n === 0) break;
-      log(g, null, `${cardName(g, self)} ${count >= 0 ? "reçoit" : "perd"} ${plural(n, `marqueur ${counterLabel(effect.kind)}`, `marqueurs ${counterLabel(effect.kind)}`)}.`);
-      // Disparition (702.63a) : « When the last time counter is removed from ~ ».
-      if (effect.kind === "time" && had > 0 && value === 0) emit(g, { type: "lastTimeCounter", cardId: self.instanceId });
+      log(g, null, `${cardName(g, self)} perd ${plural(n, `marqueur ${counterLabel(effect.kind)}`, `marqueurs ${counterLabel(effect.kind)}`)}.`);
       break;
     }
     case "selfCounterDamageChoice": {
@@ -836,6 +833,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         for (let i = 0; i < n; i++) {
           createNamedTokens(g, p, "Clue", 1, false);
           emit(g, { type: "investigated", playerId: p.id });
+          emit(g, { type: "action", action: "enquete", playerId: p.id, ...(premierDuTour(g, "enquete", p.id) ? { premier: true } : {}) });
         }
         if (n > 0) log(g, null, `${p.name} enquête${n > 1 ? ` ${n} fois` : ""}.`);
       }

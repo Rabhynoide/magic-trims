@@ -14,6 +14,7 @@ import { reecrireLigneAttaque } from "./lecteurs/attaque.js";
 import { reecrireLigneCombat } from "./lecteurs/blessures-de-combat.js";
 import { reecrireLigneLancement } from "./lecteurs/lancement.js";
 import { reecrireLigneMort } from "./lecteurs/morts.js";
+import { reecrireLigneRare } from "./lecteurs/evenements-rares.js";
 import { conditionSurObjet, reecrireLigneArrivee } from "./lecteurs/arrivee.js";
 import { reecrireLigneEntretien } from "./lecteurs/entretien.js";
 import { parseStaticCondition, staticConditionHolds, type StaticCondition } from "./statics.js";
@@ -86,7 +87,7 @@ const NOMBRES: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, fiv
 export function relireDeclencheur(tilde: string, lire: Lire): TriggeredAbility[] | null {
   const m = /^(When|Whenever|At) (.+)$/s.exec(tilde);
   if (!m) return null;
-  const reecrite = reecrireLigneMort(reecrireLigneArrivee(reecrireLigneLancement(reecrireLigneCombat(reecrireLigneAttaque(reecrireLigneEntretien(tilde))))));
+  const reecrite = reecrireLigneRare(reecrireLigneMort(reecrireLigneArrivee(reecrireLigneLancement(reecrireLigneCombat(reecrireLigneAttaque(reecrireLigneEntretien(tilde)))))));
   if (reecrite !== tilde) return lireLigne(reecrite, lire);
   const mot = m[1]!;
   const suite = m[2]!;
@@ -325,7 +326,7 @@ export function lireSi(texte: string, evenement: string, c: TriggerCondition): S
   if (arrivee) return arrivee;
   if ((m = /^~ is (?:in the command zone( or on the battlefield)?|on the battlefield or in the command zone)$/i.exec(t))) return [{ de: "zone", zones: /battlefield/i.test(t) ? ["command", "battlefield"] : ["command"] }];
   // --- Joueurs ---
-  if (AVEC_JOUEUR.has(c.on) && /^it(?:'s not| is not| isn't) (?:that player's|their) turn$/i.test(t)) return [{ de: "joueur", cond: { kind: "not", cond: { kind: "self", state: "yourTurn" } } }];
+  if ((AVEC_JOUEUR.has(c.on) || (c.on === "evenement" && c.quoi.ev === "mana")) && /^it(?:'s not| is not| isn't) (?:that player's|their) turn$/i.test(t)) return [{ de: "joueur", cond: { kind: "not", cond: { kind: "self", state: "yourTurn" } } }];
   if (c.on === "attack" && /^that player has another opponent who isn't being attacked$/i.test(t)) return [{ de: "adversaireNonAttaque" }];
   if (c.on === "combat" && c.attacks && !c.blocks && /^no opponent has more life than that player$/i.test(t)) return [{ de: "attaqueLePlusHaut" }];
   if (c.on === "combat" && c.attacks && soi && /^it's attacking the player with the most life or tied for most life$/i.test(t)) return [{ de: "attaqueLePlusHaut", tous: true }];

@@ -18,6 +18,7 @@ import { applyBlessuresDeCombatEffect } from "./spell-exec/blessures-de-combat.j
 import { applyDeCetteFaconEffect, suiteDeRegeneration } from "./spell-exec/de-cette-facon.js";
 import { applyActiveesEffect } from "./spell-exec/activees.js";
 import { applyMortsEffect } from "./spell-exec/morts.js";
+import { applyRaresEffect } from "./spell-exec/evenements-rares.js";
 import { applyCouleursEffect } from "./spell-exec/couleurs.js";
 import { applyEntretienEffect } from "./spell-exec/entretien.js";
 import { applyEquipementEffect } from "./spell-exec/equipement.js";
@@ -226,7 +227,7 @@ function infliger(g: GameState, sourceName: string, t: Target, raw: number, from
     const src = g.cards[from.sourceId]!;
     const touche = t.kind === "card" ? g.cards[t.id] : undefined;
     const exces = touche ? Math.max(0, amount - mortelles(g, touche, hasKeyword(g, src, "Deathtouch"))) : 0;
-    emit(g, { type: "damageDealt", ...(from.spell ? { sort: true } : {}), cardId: from.sourceId, controllerId: from.controllerId, amount, combat: from.combat, ...(exces > 0 ? { excess: exces } : {}), ...(t.kind === "player" ? { playerId: t.id } : { targetId: t.id }), ...(src.zone === "battlefield" && !src.faceDown ? { was: { dataId: src.cardId, faceIndex: src.faceIndex }, ...attachmentsOf(g, src) } : {}) });
+    emit(g, { type: "damageDealt", ...(from.spell ? { sort: true, ...(t.kind === "card" && src.targets?.length && src.targets.every((x) => x.kind === "card" && x.id === t.id) ? { cibleSeule: true } : {}) } : {}), cardId: from.sourceId, controllerId: from.controllerId, amount, combat: from.combat, ...(exces > 0 ? { excess: exces } : {}), ...(t.kind === "player" ? { playerId: t.id } : { targetId: t.id }), ...(src.zone === "battlefield" && !src.faceDown ? { was: { dataId: src.cardId, faceIndex: src.faceIndex }, ...attachmentsOf(g, src) } : {}) });
   }
   // Infection et flétrissure (120.3) valent aussi hors combat : marqueurs poison pour un joueur, marqueurs -1/-1 pour une créature.
   let dealer = from.sourceId ? g.cards[from.sourceId] : undefined;
@@ -702,7 +703,7 @@ export function createRoleTokens(g: GameState, owner: PlayerState, role: string,
 
 
 /** Les familles d'effets, essayées dans l'ordre ; chacune ignore les effets qui ne sont pas les siens. */
-export const EFFECT_FAMILIES: ((c: EffectContext, effect: Effect) => boolean)[] = [applyLancementEffect, applyEphemeresEffect, applyArriveeEffect, applyEffetsIsoles, applyEquipementEffect, applyCiblesFacultativesEffect, applyNomsEffect, applyDesEtPiecesEffect, applyChapitresEffect, applyTypesCreatureEffect, applyDevientCopieEffect, applyRetraitMarqueursEffect, applyEnPlusEffect, applySuitesDObjetEffect, applyVotesDesSallesEffect, applyChoixTableEffect, applyDessusEffect, applyFouilleEffect, applyRetraitEffect, applyBibliothequeEffect, applyLancerJouerEffect, applyCopiesEffect, applyJetonsCopiesEffect, applyJetonsMarqueursEffect, applyManaEffect, applyBlessuresVieEffect, applyModificationsEffect, applyTourCombatEffect, applyRemplacementsEffect, applyPeutPayerEffect, applyDefausseEffect, applyEntretienEffect, applyCouleursEffect, applyAttaqueEffect, applyActiveesEffect, applyMortsEffect, applyBlessuresDeCombatEffect, applyDeCetteFaconEffect];
+export const EFFECT_FAMILIES: ((c: EffectContext, effect: Effect) => boolean)[] = [applyLancementEffect, applyEphemeresEffect, applyArriveeEffect, applyEffetsIsoles, applyEquipementEffect, applyCiblesFacultativesEffect, applyNomsEffect, applyDesEtPiecesEffect, applyChapitresEffect, applyTypesCreatureEffect, applyDevientCopieEffect, applyRetraitMarqueursEffect, applyEnPlusEffect, applySuitesDObjetEffect, applyVotesDesSallesEffect, applyChoixTableEffect, applyDessusEffect, applyFouilleEffect, applyRetraitEffect, applyBibliothequeEffect, applyLancerJouerEffect, applyCopiesEffect, applyJetonsCopiesEffect, applyJetonsMarqueursEffect, applyManaEffect, applyBlessuresVieEffect, applyModificationsEffect, applyTourCombatEffect, applyRemplacementsEffect, applyPeutPayerEffect, applyDefausseEffect, applyEntretienEffect, applyCouleursEffect, applyAttaqueEffect, applyActiveesEffect, applyMortsEffect, applyRaresEffect, applyBlessuresDeCombatEffect, applyDeCetteFaconEffect];
 
 
 /** Undead Alchemist (614.1a) : le joueur meule `n` cartes à la place des blessures (701.17a), au moment de l'événement remplacé. */

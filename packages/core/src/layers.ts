@@ -419,6 +419,15 @@ function motsClesDe(g: GameState, src: CardInstance, de: { zone: "exileAvecElle"
   return [...new Set(portes)].filter(demande);
 }
 
+/** Les mots-clés de cette liste (« landwalk », « protection » : toutes leurs sortes) que porte une carte : sur le champ de bataille, ceux du moment ; ailleurs, ceux imprimés. */
+export function motsClesPortes(g: GameState, c: CardInstance, liste: string[]): string[] {
+  const demande = (k: string) => liste.includes(k) || (liste.includes("landwalk") && /walk$/.test(k)) || (liste.includes("protection") && /^protection from /.test(k));
+  if (c.zone !== "battlefield") return c.isToken || c.faceDown ? [] : [...new Set(motsClesImprimes(g.cardData[c.cardId]))].filter(demande);
+  const st = characteristicsBeforePT(g, c);
+  const imprimes = st.noPrinted || c.faceDown ? [] : motsClesImprimes(g.cardData[c.cardId]).filter((k) => !st.lost?.includes(k));
+  return [...new Set([...st.keywords, ...imprimes])].filter(demande);
+}
+
 /** Les capacités de loyauté (606.1) d'un planeswalker, son nom remplacé par « ~ ». */
 function lignesDeLoyaute(data: CardData, faceIndex: number): string[] {
   const face = data.faces?.[faceIndex];

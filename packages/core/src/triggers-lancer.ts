@@ -380,6 +380,8 @@ export interface TriggeredAbility {
   unless?: Unless;
   /** « This ability triggers only once each turn. » */
   oncePerTurn?: boolean;
+  /** Acrobatic Cheerleader : « This ability triggers only once. » */
+  uneSeuleFois?: true;
   /** Terrasymbiosis : « Do this only once each turn » : l'effet n'a lieu qu'une fois par tour ; décliner le « you may » ne compte pas. */
   onceIfDone?: boolean;
   /** Deathmist Raptor : la capacité fonctionne depuis le cimetière (113.6) et non depuis le champ de bataille. */

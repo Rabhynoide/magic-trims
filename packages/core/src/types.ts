@@ -66,7 +66,7 @@ export interface CardData {
 /** Un fait public du tour (`GameState.journalTour`, `statics-conditions-tour.ts`). */
 export interface FaitDuTour {
   /** Arrivé sur / parti du champ de bataille, sacrifié, carte partie d'un cimetière, mise en exil, défaussée, marqueur mis, crime (700.13), terrain joué, sort lancé pour son coût de distorsion. */
-  k: "arrive" | "part" | "sacrifie" | "cimetiere" | "exil" | "defausse" | "marqueur" | "crime" | "terrain" | "distorsion" | "contre" | "cherche" | "detruit" | "degats" | "bloque" | "regard" | "surveille" | "de" | "marqueurOte" | "blesse" | "recycle" | "activeCimetiere";
+  k: "arrive" | "part" | "sacrifie" | "cimetiere" | "exil" | "defausse" | "marqueur" | "crime" | "terrain" | "distorsion" | "contre" | "cherche" | "detruit" | "degats" | "bloque" | "regard" | "surveille" | "de" | "marqueurOte" | "blesse" | "recycle" | "activeCimetiere" | /** Un « premier du tour » déjà passé (`genre` : lequel). */ "premier";
   /** Le joueur : contrôleur du permanent, propriétaire de la carte, ou auteur de l'action. */
   p?: PlayerId;
   prop?: PlayerId;
@@ -471,6 +471,8 @@ export interface CardInstance {
   baseControllerId?: PlayerId;
   /** Capacités activées « une fois par tour » déjà utilisées (loyauté comprise) : le tour et leurs index. */
   usedAbilities?: { turn: number; indices: number[] };
+  /** Acrobatic Cheerleader : les capacités « This ability triggers only once » déjà déclenchées, tant que ce permanent reste le même objet (400.7). */
+  uneFois?: number[];
   /** Dragon Whelp : les activations de ce tour des capacités qui les comptent (« If this ability has been activated four or more times this turn, … »). */
   activationsDuTour?: { turn: number; indices: string[] };
   /** Zimone, Mystery Unraveler : capacités de ce permanent déjà résolues ce tour (« the first time this ability has resolved this turn »), pour cet objet (`moves`). */
@@ -1576,8 +1578,10 @@ export interface GameState {
   journalTour?: { turn: number; faits: FaitDuTour[] };
   /** Le tour qui vient de finir, tel que « … last turn » le regarde (`conditions-entretien.ts`). */
   tourPasse?: { turn: number; faits: FaitDuTour[]; joueurs: Record<PlayerId, Pick<PlayerState, "lifeLost" | "damageTakenThisTurn">> };
+  /** Aura que la capacité en cours de résolution va déplacer (Kudzu) : elle reste en jeu sans hôte jusque-là (704.4). */
+  auraTenue?: string;
   /** Chaque joueur au début du tour, avant le dégagement : « at the beginning of this turn » (Mindstorm Crown, Power Surge). */
-  debutTour?: { turn: number; joueurs: Record<PlayerId, { main: number; terrainsDegages: number }> };
+  debutTour?: { turn: number; joueurs: Record<PlayerId, { main: number; terrainsDegages: number; /** Total de points de vie (Sengir, the Dark Baron). */ pv?: number }> };
   /** Numéro du dernier tour où une créature est morte (Twinblade Assassins : « if a creature died this turn »). */
   creatureDiedTurn?: number;
   /** Les créatures mortes ce tour (« for each creature that died this turn », Bone Devourer) : contrôleur et sous-types au moment de mourir. */
