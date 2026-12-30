@@ -674,7 +674,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
       // Gush, Sunscour, Snag, Fireblast, Land Grant… : un coût alternatif composé (mana, PV, cartes à exiler, défausser, sacrifier ou renvoyer).
       else if (alt && altEffects?.alternativeParts) items.push({ label: `Lancer ${f.name} en ${[alt !== "{0}" ? `payant ${alt}` : "", altEffects.alternativeLife ? `payant ${altEffects.alternativeLife} PV` : "", ...altEffects.alternativeParts.map(libelleAltPart)].filter(Boolean).join(" et ")} (coût alternatif)`, onClick: cast(true, undefined, altEffects.alternativeExileColor) });
       // Snuff Out : 4 PV à la place du coût de mana, si l'on contrôle un Marais.
-      else if (alt && altEffects?.alternativeLife) items.push({ label: `Lancer ${f.name} en payant ${altEffects.alternativeLife} PV (coût alternatif)`, onClick: cast(true) });
+      else if (alt && altEffects?.alternativeLife && !altEffects.alternativeExileColor) items.push({ label: `Lancer ${f.name} en payant ${altEffects.alternativeLife} PV (coût alternatif)`, onClick: cast(true) });
       // Invigorate : un adversaire gagne des PV à la place du coût de mana.
       else if (alt && altEffects?.alternativeOpponentLife) items.push({ label: `Lancer ${f.name} en faisant gagner ${altEffects.alternativeOpponentLife} PV à un adversaire (coût alternatif)`, onClick: cast(true) });
       else if (alt && altEffects?.alternativeOthersLife) items.push({ label: `Lancer ${f.name} en faisant gagner ${altEffects.alternativeOthersLife} PV à chaque autre joueur (coût alternatif)`, onClick: cast(true) });
@@ -682,7 +682,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
       // Flare of Fortitude : sacrifier une créature à la place du coût de mana.
       else if (alt && altEffects?.alternativeTap) items.push({ label: `Lancer ${f.name} en payant ${alt} et en engageant ${altEffects.alternativeTap.count} ${permanentLabel(altEffects.alternativeTap.filter)} (coût alternatif)`, onClick: cast(true) });
       else if (alt && altEffects?.alternativeSacrifice) items.push({ label: `Lancer ${f.name} en sacrifiant ${permanentLabel(altEffects.alternativeSacrifice)} (coût alternatif)`, onClick: cast(true) });
-      else if (alt && altEffects?.alternativeExileColor) items.push({ label: `Lancer ${f.name} en exilant une carte de ta main (coût alternatif)`, onClick: cast(true, undefined, altEffects.alternativeExileColor) });
+      else if (alt && altEffects?.alternativeExileColor) items.push({ label: `Lancer ${f.name} en ${altEffects.alternativeLife ? `payant ${altEffects.alternativeLife} PV et en ` : ""}exilant une carte de ta main (coût alternatif)`, onClick: cast(true, undefined, altEffects.alternativeExileColor) });
       // Legates, Mogg Salvage, Patrician's Scorn : gratuit si la condition de la carte tient (vérifiée par le moteur).
       else if (alt && altEffects?.alternativeIfCond) items.push({ label: `Lancer ${f.name} sans payer son coût de mana (si la condition de la carte tient)`, onClick: cast(true) });
       else if (alt) items.push({ label: `Lancer ${f.name} pour ${alt} (coût alternatif)`, onClick: cast(true) });
