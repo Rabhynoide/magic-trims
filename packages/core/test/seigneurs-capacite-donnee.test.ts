@@ -5,8 +5,8 @@ import { fakeCard } from "./helpers.js";
 const level = (name: string, oracleText: string, typeLine = "Creature — Human") => cardSupport(fakeCard(name, { typeLine, oracleText })).level;
 
 describe("seigneurs qui donnent une capacité entre guillemets non lue", () => {
-  it("ne sont plus comptés « full » (Kira, Mesmeric Sliver)", () => {
-    expect(level("Kira, Great Glass-Spinner", 'Creatures you control have "Whenever this creature becomes the target of a spell or ability for the first time each turn, counter that spell or ability."')).not.toBe("full");
+  it("ne sont pas comptés « full » (Mesmeric Sliver) ; Kira, dont la capacité est lue depuis le lot « … dies », l'est", () => {
+    expect(level("Kira, Great Glass-Spinner", 'Creatures you control have "Whenever this creature becomes the target of a spell or ability for the first time each turn, counter that spell or ability."')).toBe("full");
     expect(level("Mesmeric Sliver", 'All Slivers have "When this permanent enters, you may fateseal 1."', "Creature — Sliver")).not.toBe("full");
   });
 

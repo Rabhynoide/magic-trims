@@ -366,4 +366,22 @@ describe("Cartes exilées, bibliothèque et cimetière", () => {
     expect(zone(g, id)).toBe("graveyard");
     expect(pv(g, "p2")).toBe(33);
   });
+  it("Death to Our Enemies : trois cibles différentes sont refusées (601.2c)", () => {
+    let [g, id] = avec("Death to Our Enemies");
+    let c: string;
+    [g, c] = pose(g, creature("Ours"), "p2");
+    g = structuredClone(g);
+    g.cards[id]!.counters = { plan: 3 };
+    const trois = [...surJoueur("p1"), ...surJoueur("p2"), ...surCarte(c)];
+    expect(() => lance(g, "You gain 1 life.", [], { cible: () => trois })).toThrow(/Au plus 2 cibles différentes/);
+  });
+  it("Kira : seul le premier sort qui vise la créature dans le tour est contrecarré", () => {
+    let [g] = avec("Kira, Great Glass-Spinner");
+    let c: string;
+    [g, c] = pose(g, creature("Ours"));
+    g = lance(g, "Tap target creature.", surCarte(c));
+    expect(g.cards[c]!.tapped).toBe(false);
+    g = lance(g, "Tap target creature.", surCarte(c));
+    expect(g.cards[c]!.tapped).toBe(true);
+  });
 });
