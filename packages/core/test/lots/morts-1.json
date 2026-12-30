@@ -10229,8 +10229,8 @@
            "counter": "quest",
            "min": 7
           },
-          "condNon": true,
-          "condNote": "etait"
+          "condNote": "2:there are seven or more quest counters on ~",
+          "condNon": true
          },
          {
           "type": "life",
@@ -10243,7 +10243,7 @@
            "counter": "quest",
            "min": 7
           },
-          "condNote": "etait"
+          "condNote": "2:there are seven or more quest counters on ~"
          }
         ],
         "unknown": []

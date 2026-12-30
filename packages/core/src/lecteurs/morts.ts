@@ -358,20 +358,6 @@ export function lireMort(c: Lecture, brute: string): boolean {
     if (cible < 0 || !lu || lu.targets.length > 0) return false;
     return pousser(...lu.effects.map((e) => ({ ...e, ifTargetIs: { target: cible, toi: true } }) as Effect));
   }
-  // The Destined White Mage : trois marqueurs au lieu d'un.
-  if ((m = /^deux de plus si (.+)$/i.exec(phrase))) {
-    const cond = parseStaticCondition(m[1]!);
-    if (!cond || dernier?.type !== "counterTarget" || dernier.count !== 1) return false;
-    result.effects.splice(-1, 1, { ...dernier, ifCond: cond, condNon: true, condNote: NOTE } as Effect, { ...dernier, count: 3, ifCond: cond, condNote: NOTE } as Effect);
-    return true;
-  }
-  // Vengeance Mission : « That player loses 2 life instead if there are seven or more quest counters on ~ » (remplace la perte d'avant).
-  if ((m = /^that player loses (\d+) life instead if (.+)$/i.exec(phrase))) {
-    const cond = parseStaticCondition(m[2]!);
-    if (!cond || dernier?.type !== "life" || typeof dernier.who !== "object" || !("target" in dernier.who)) return false;
-    result.effects.splice(-1, 1, { ...dernier, ifCond: cond, condNon: true, condNote: NOTE } as Effect, { ...dernier, amount: -parseInt(m[1]!, 10), ifCond: cond, condNote: NOTE } as Effect);
-    return true;
-  }
   // Splinter : un autre joueur que toi.
   if ((m = /^another target player draws a card$/i.exec(phrase))) return pousser({ type: "draw", who: { target: c.target({ label: "autre joueur", player: true, autreQueToi: true }) }, count: 1 });
   return false;
