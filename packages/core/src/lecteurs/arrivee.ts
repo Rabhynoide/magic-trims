@@ -318,12 +318,12 @@ function lireEntier(texte: string, parse: LireCorps): ReturnType<LireCorps> {
   }
   if ((m = new RegExp(`^(draw (?:a card|\\w+ cards)), then put (${NUM}|a) cards? from your hand on the bottom of your library$`, "i").exec(s))) {
     const lu = effetsDe(m[1]!);
-    return lu && corps([...lu, { type: "mainDessous", nombre: /^a$/i.test(m[2]!) ? 1 : nombre(m[2]!) }]);
+    return lu && corps([...lu, { type: "mainDansBibliotheque", nombre: /^a$/i.test(m[2]!) ? 1 : nombre(m[2]!), ou: "bottom" }]);
   }
   if ((m = /^(draw a card)\. Then if (you don't control [^,."]+), put a card from your hand on the bottom of your library$/i.exec(s))) {
     const lu = effetsDe(m[1]!);
     const ifCond = parseStaticCondition(m[2]!);
-    return lu && ifCond && corps([...lu, { type: "mainDessous", nombre: 1, ifCond }]);
+    return lu && ifCond && corps([...lu, { type: "mainDansBibliotheque", nombre: 1, ou: "bottom", ifCond }]);
   }
   if ((m = new RegExp(`^look at the top (${NUM}) cards of target player's library, then put them back in any order$`, "i").exec(s))) return corps([{ type: "rangerDessus", target: 0, nombre: nombre(m[1]!) }], [JOUEUR("player")]);
   if ((m = /^(look at the top \w+ cards of your library, then put them back in any order)\. You may shuffle\. (draw a card)$/i.exec(s))) {
