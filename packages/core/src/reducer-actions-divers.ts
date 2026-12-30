@@ -284,6 +284,7 @@ export const actions_divers: { [T in "revealCards" | "nextStep" | "passTurn" | "
         log(g, actor.id, `${actor.name} ne paie pas pour « ${ability.text} ».`);
       }
       ability.unlessPaid = accept;
+      if (accept && (u.perAge || u.echo)) emit(g, { type: "action", action: u.echo ? "echoPaye" : "entretienPaye", playerId: actor.id, cardId: ability.sourceId });
       if (u.echo && g.cards[ability.sourceId]) delete editCard(g, ability.sourceId).echoDue;
       delete ability.awaitingDecision;
       delete ability.decider;

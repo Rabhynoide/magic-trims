@@ -305,7 +305,7 @@ export function flushTriggers(g: GameState): boolean {
           if (trigger.ifState && !ifStateHolds(g, trigger.ifState, card.controllerId, card.instanceId, "cardId" in event ? event.cardId : undefined, lookback)) return;
           // Breena : une capacité par joueur attaqué, sa condition est vérifiée pour chacun d'eux (voir « assaut » plus bas).
           const parLot = trigger.condition.on === "evenement" && trigger.condition.quoi.ev === "assaut";
-          if (trigger.si && !parLot && !siTient(g, trigger.si, { sourceId: card.instanceId, controllerId: card.controllerId, event, ...("cardId" in event ? { eventCardId: event.cardId } : event.type === "unblocked" ? { eventCardId: event.cardIds[0] } : {}), ...("playerId" in event ? { eventPlayerId: event.playerId } : {}), ...(lookback ? { lastKnown: lookback } : {}) })) return;
+          if (trigger.si && !parLot && !siTient(g, trigger.si, { sourceId: card.instanceId, controllerId: card.controllerId, event, ...("cardId" in event ? { eventCardId: event.cardId } : event.type === "unblocked" ? { eventCardId: event.cardIds[0] } : {}), ...("playerId" in event ? { eventPlayerId: event.playerId } : event.type === "tapped" ? { eventPlayerId: event.controllerId } : {}), ...(lookback ? { lastKnown: lookback } : {}) })) return;
           if (trigger.variante && pending.some((p) => p.source.instanceId === card.instanceId && p.event === event && p.trigger !== trigger && p.trigger.variante && p.trigger.text === trigger.text)) return;
           // Résurrection, persistance : marqueurs de la créature au moment où elle est morte (603.10a).
           if (trigger.ifHadCounters && ((event.type !== "dies" && event.type !== "leaves") || !Object.values(event.counters ?? {}).some((n) => n > 0))) return;
@@ -424,6 +424,11 @@ export function flushTriggers(g: GameState): boolean {
           }
           const once = trigger.oncePerTurn || ((((trigger.condition.on === "dies" || trigger.condition.on === "enters" || trigger.condition.on === "leftGraveyard" || trigger.condition.on === "leaves" || trigger.condition.on === "toGraveyard") && trigger.condition.batched) || trigger.condition.on === "massZone" || (trigger.condition.on === "lifeLoss" && trigger.condition.batched)));
           if (once && pending.some((p) => p.source.instanceId === card.instanceId && p.index === index)) return;
+          if (trigger.uneSeuleFois) {
+            const live = g.cards[card.instanceId];
+            if (live?.uneFois?.includes(index) || pending.some((p) => p.source.instanceId === card.instanceId && p.index === index)) return;
+            if (live) editCardOf(g, live).uneFois = [...(live.uneFois ?? []), index];
+          }
           if (trigger.oncePerTurn) {
             let live = g.cards[card.instanceId];
             const used = live?.usedAbilities?.turn === g.turn.number ? live.usedAbilities.indices : [];
@@ -617,6 +622,8 @@ export function flushTriggers(g: GameState): boolean {
       if (ev.type === "blocks") instance.ability.eventBlockedId = ev.attackerId;
       // Wall of Frost, Infernal Medusa : « Whenever ~ blocks a creature, that creature … » : l'attaquant, pas le bloqueur.
       if (ev.type === "blocks" && trigger.condition.on === "combat" && (trigger.condition.blocksOne || trigger.condition.blocksKeyword) && /, .*\bthat creature\b/i.test(trigger.text)) instance.ability.eventCardId = ev.attackerId;
+      // Meglonoth : « Whenever ~ blocks a creature, … that creature's controller » : celui de la créature bloquée.
+      if (ev.type === "blocks" && trigger.condition.on === "combat" && trigger.condition.blocksOne && !trigger.condition.anyCreature && /\bthat creature's controller\b/i.test(trigger.text)) instance.ability.eventPlayerId = g.cards[ev.attackerId]?.controllerId ?? instance.ability.eventPlayerId;
     } else if (ev.type === "unblocked") {
       // « Whenever ~ attacks and isn't blocked, defending player … » : le joueur attaqué ; « that creature » s'il n'y en a qu'une.
       if (ev.cardIds.length === 1) instance.ability.eventCardId = ev.cardIds[0];
@@ -705,6 +712,8 @@ export function flushTriggers(g: GameState): boolean {
       instance.ability.eventCardId = ev.cardId;
     }
     if ((ev.type === "dies" || ev.type === "leaves") && ev.stats) instance.ability.eventStats = { ...ev.stats };
+    // 702.110b : « the exploited creature's toughness / power ».
+    if (ev.type === "exploits" && ev.victime?.stats && instance.ability) instance.ability.sacrificedStats = ev.victime.stats;
     if (trigger.condition.on === "evenement") referentsEvenement(g, trigger.condition, ev, instance.ability, p.montant);
     if (trigger.effects.hote) poserHote(g, instance, instance.ability);
     // 608.2h : l'objet de l'événement tel qu'il est maintenant, pour reconnaître à la résolution s'il a changé de zone (Andúril).

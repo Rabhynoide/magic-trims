@@ -152,7 +152,7 @@ export function photoDuTour(g: GameState): void {
 export function noteDebutDuTour(g: GameState): void {
   g.debutTour = {
     turn: g.turn.number,
-    joueurs: Object.fromEntries(Object.entries(g.players).map(([id, p]) => [id, { main: p.zones.hand.length, terrainsDegages: p.zones.battlefield.filter((x) => !g.cards[x]!.tapped && stateOf(g, g.cards[x]!).types.some((y) => /^land$/i.test(y))).length }])),
+    joueurs: Object.fromEntries(Object.entries(g.players).map(([id, p]) => [id, { main: p.zones.hand.length, pv: p.life, terrainsDegages: p.zones.battlefield.filter((x) => !g.cards[x]!.tapped && stateOf(g, g.cards[x]!).types.some((y) => /^land$/i.test(y))).length }])),
   };
 }
 

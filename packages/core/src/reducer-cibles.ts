@@ -6,6 +6,7 @@ import { editCardOf } from "./etat-copie.js";
 import { BLOCKS_EACH_ATTACKER, ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, mustBeBlockedBySubtype } from "./text.js";
 import { nextRandom } from "./rng.js";
 import { auraTarget, thresholdValue, isLegalTarget, matchesPermanent, targetSetError, legaliteDesCibles, expandTargetSpecs, fixerNombresDeCibles, specAt, rangCible, rangerCibles, rangsValides, remplacerCible, ciblesParRang, spellEffectsOf, flattenModes, type SpellEffects, type Target, type TargetSpec } from "./effects.js";
+import { sagaChapters } from "./triggers-acces.js";
 import { siTient } from "./triggers-si.js";
 import { triggerConditionHolds, ifStateHolds, stackAbilityEffects, stackTrigger } from "./triggers.js";
 import { resoudreDepuisLeDonneur } from "./donneur.js";
@@ -225,6 +226,12 @@ export function resolveAbility(g: GameState, card: CardInstance): void {
     // 702.134c : « mentors » : une capacité de mentor se résout.
     if (/^Whenever (?:this creature|~) attacks, put a \+1\/\+1 counter on target attacking creature with lesser power\.?$/.test(ability.text) && targets[0]?.kind === "card") {
       emit(g, { type: "action", action: "mentore", playerId: card.controllerId, cardId: ability.sourceId, autreId: targets[0].id });
+    }
+    // Narci, Tom Bombadil : la capacité du dernier chapitre d'une Saga s'est résolue (714.2d).
+    if (trigger?.condition.on === "chapter") {
+      const saga = g.cards[ability.sourceId];
+      const dernier = saga ? sagaChapters(g.cardData[saga.cardId], saga.faceIndex) : 0;
+      if (dernier > 0 && trigger.condition.chapters.includes(dernier)) emit(g, { type: "action", action: "chapitreFinal", playerId: card.controllerId, cardId: ability.sourceId });
     }
     if (effects.unknown.length > 0) log(g, null, `À appliquer à la main pour ${ability.sourceName} : « ${effects.unknown.join(" ")} »`);
     if (lateSurveilPending(g.cards[card.instanceId])) return;
@@ -448,6 +455,12 @@ export function emitTargeted(g: GameState, instance: CardInstance): void {
     if (t.kind === "player" && !seen.has(`joueur:${t.id}`) && g.players[t.id] && !g.players[t.id]!.hasConceded) {
       seen.add(`joueur:${t.id}`);
       emit(g, { type: "targeted", cardId: "", playerId: instance.controllerId, spellId: instance.instanceId, targetPlayerId: t.id });
+      continue;
+    }
+    // Surrak, Elusive Hunter : un sort ciblé sur la pile.
+    if (t.kind === "card" && !seen.has(t.id) && g.cards[t.id]?.zone === "stack" && !g.cards[t.id]!.ability) {
+      seen.add(t.id);
+      emit(g, { type: "targeted", cardId: t.id, playerId: instance.controllerId, spellId: instance.instanceId, enPile: true });
       continue;
     }
     if (t.kind !== "card" || seen.has(t.id) || g.cards[t.id]?.zone !== "battlefield") continue;

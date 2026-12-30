@@ -426,6 +426,8 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         oncePerTurn = true;
         body = body.replace(/\s*This ability triggers only once each turn\.?$/i, "");
       }
+      const uneSeuleFois = /\s*This ability triggers only once\.?$/i.test(body);
+      if (uneSeuleFois) body = body.replace(/\s*This ability triggers only once\.?$/i, "");
       let onceIfDone = false;
       // Priority Boarding : la limite est dite au milieu (« you may reveal … . Do this only once each turn. Whenever you reveal … »).
       body = body.replace(/^(you may [^.]+\.) (Do this only once each turn)\. (Whenever .+)$/i, "$1 $3 $2.");
@@ -911,7 +913,9 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       }
       // Effets dont l'objet désigné n'est pas celui que la phrase nomme avec ces événements, ou capacité de mana déclenchée (605.1b) : non géré plutôt que faux.
       if (conditions!.some((c) => corpsMalCompris(c, parsed.effects.effects))) {
-        result.unknown.push(line);
+        const relus = V.noLineRewrite ? null : relireDeclencheur(tilde, (texte) => parsePermanentAbilities(texte, cardName, typeLine));
+        if (relus) result.triggers.push(...relus.map((t) => ({ ...t, text: line })));
+        else result.unknown.push(line);
         continue;
       }
       // Lingering Death, Slow Motion : « that player sacrifices that creature », Soul Tithe : « sacrifices it » : le permanent enchanté ; Gorbag : « a Goblin or Orc you control deals combat damage to a player, you may sacrifice it ».
@@ -955,6 +959,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ...(parsed.payLife ? { payLife: parsed.payLife } : {}),
         ...(parsed.unless ? { unless: parsed.unless } : {}),
         ...(oncePerTurn ? { oncePerTurn } : {}),
+        ...(uneSeuleFois ? { uneSeuleFois } : {}),
         ...(onceIfDone ? { onceIfDone } : {}),
         ...(onlyIf ? { onlyIf } : {}),
         // Journey to Eternity : l'Aura revient du cimetière, mais sa capacité se déclenche sur le champ de bataille (« When enchanted creature dies »).
@@ -1076,6 +1081,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
   }
   // Dinosaurs on a Spaceship : la capacité ne fonctionne qu'en exil.
   for (const t of result.triggers) if (t.condition.on === "countersRemoved" && t.condition.exiled) t.exiledOnly = true;
+  for (const t of result.triggers) if (t.condition.on === "evenement" && t.condition.quoi.ev === "dernierMarqueur" && t.condition.quoi.exil) t.exiledOnly = true;
   // Curse of the Cabal : « if this card is suspended » : la capacité ne fonctionne qu'en exil.
   for (const t of result.triggers) if (t.si?.some((c) => c.de === "etat" && c.cond.kind === "selfSuspended")) t.exiledOnly = true;
   result.unknown = result.unknown.map((l) => ecrireLeDonneur(l, cardName));

@@ -306,15 +306,37 @@ export function emit(g: GameState, event: TriggerEvent): void {
   if (event.type === "toGraveyard" && (event.from === "hand" || event.from === "library")) noteTurnCount(g, event.playerId, (n) => ({ handOrLibraryToGraveyard: (n.handOrLibraryToGraveyard ?? 0) + 1 }));
   if (event.type === "discarded") noteTurnCount(g, event.playerId, (n) => ({ discarded: (n.discarded ?? 0) + 1 }));
   if (event.type === "sacrificed") {
-    const types = CARD_TYPES.filter((t) => new RegExp(`\\b${t}\\b`).test(event.typeLine));
+    const { typeLine } = event;
+    const types = CARD_TYPES.filter((t) => new RegExp(`\\b${t}\\b`).test(typeLine));
     noteTurnCount(g, event.controllerId, (n) => ({ sacrificed: (n.sacrificed ?? 0) + 1, sacrificedTypes: [...new Set([...(n.sacrificedTypes ?? []), ...types])] }));
   }
   if (event.type === "enters" && g.cards[event.cardId] && !g.cards[event.cardId]!.isToken && isCreature(g, g.cards[event.cardId]!)) {
     noteTurnCount(g, g.cards[event.cardId]!.controllerId, (n) => ({ nontokenCreaturesEntered: (n.nontokenCreaturesEntered ?? 0) + 1 }));
   }
-  noteEvenement(g, event);
-  const successif = V.lot > 0 && (event.type === "damageDealt" || event.type === "damaged" || event.type === "playerDamaged" || event.type === "playerDamage" || event.type === "countersPut");
-  (g.events ??= []).push(successif ? ({ ...event, lot: V.lot } as TriggerEvent) : event);
+  const marque = marquerPremier(g, event);
+  noteEvenement(g, marque);
+  const successif = V.lot > 0 && (marque.type === "damageDealt" || marque.type === "damaged" || marque.type === "playerDamaged" || marque.type === "playerDamage" || marque.type === "countersPut");
+  (g.events ??= []).push(successif ? ({ ...marque, lot: V.lot } as TriggerEvent) : marque);
+}
+
+/** « for the first time each turn » : le fait est-il le premier de sa sorte ce tour ? Il ne le sera plus ensuite. */
+export function premierDuTour(g: GameState, genre: string, p?: PlayerId): boolean {
+  if (g.journalTour?.turn === g.turn.number && g.journalTour.faits.some((f) => f.k === "premier" && f.genre === genre && f.p === p)) return false;
+  noteFait(g, { k: "premier", genre, ...(p ? { p } : {}) });
+  return true;
+}
+
+/** Les événements dont une carte demande s'ils sont les premiers du tour (Valiant Rescuer, Akim, Captain America, Botanical Brawler, Erdwal Illuminator). */
+function marquerPremier(g: GameState, event: TriggerEvent): TriggerEvent {
+  if (event.type === "cycled") return premierDuTour(g, "recycle", event.playerId) ? { ...event, premier: true } : event;
+  if (event.type === "enters") return g.cards[event.cardId]?.isToken && !event.fromZone && premierDuTour(g, "jeton", event.controllerId) ? { ...event, premierJeton: true } : event;
+  const card = event.type === "tapped" || event.type === "countersPut" ? g.cards[event.cardId] : undefined;
+  if (!card) return event;
+  // Un permanent qui a changé de zone est un nouvel objet (400.7).
+  const objet = `${card.instanceId}.${card.moves ?? 0}`;
+  if (event.type === "tapped") return premierDuTour(g, `engage|${objet}`) ? { ...event, premier: true } : event;
+  if (event.type === "countersPut") return premierDuTour(g, `marqueur|${event.kind}|${objet}`) ? { ...event, premierDuGenre: true } : event;
+  return event;
 }
 
 /** Ce que le journal du tour garde d'un permanent ou d'une carte : ligne de type d'alors, jeton, face cachée. */

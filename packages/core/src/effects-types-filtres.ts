@@ -396,6 +396,10 @@ export interface PermanentFilter {
   enteredUnder?: boolean;
   /** The Fifth Doctor : « creature you control that didn't attack or enter this turn » (ni déclarée attaquante, 508.1, ni arrivée ce tour). */
   quietThisTurn?: boolean;
+  /** Kratos, Angel's Trumpet, Season of the Witch : « that didn't attack this turn » (jamais déclarée attaquante ce tour, 508.1). */
+  pasAttaqueCeTour?: true;
+  /** Master of the Veil, Weaver of Lies : « with a morph ability » (702.37, mégamue comprise). */
+  mue?: true;
   /** « creatures that attacked this turn » (Waves of Aggression) : déclarées attaquantes ce tour (`attackedTurn`). */
   attackedThisTurn?: boolean;
   /** The Curse of Fenric : « creature named Fenric » (nom actuel, après les couches). */

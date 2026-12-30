@@ -155,6 +155,8 @@ export function applyDefausseEffect(c: EffectContext, effect: Effect): boolean {
       const porteur = c.ability?.sourceId ?? c.source.instanceId;
       const liees = Object.values(g.cards).filter((k) => k.zone === "exile" && k.exiledWith === porteur && !k.isToken);
       for (const k of liees) moveCardTo(g, k.instanceId, effect.vers, "top");
+      // Valakut Exploration : « then ~ deals that much damage ».
+      if (effect.vers === "graveyard") c.state.sacrificedCount = liees.length;
       if (liees.length > 0) log(g, null, `${plural(liees.length, "carte exilée", "cartes exilées")} avec ${sourceName} : ${effect.vers === "hand" ? "dans la main de leur propriétaire" : "au cimetière de leur propriétaire"}.`);
       return true;
     }

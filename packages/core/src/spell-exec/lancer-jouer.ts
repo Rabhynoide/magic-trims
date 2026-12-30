@@ -307,7 +307,7 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
         }
         g.rngState = shuffleInPlace(exiled, g.rngState);
         for (const id of exiled) moveCardTo(g, id, "library", "bottom");
-        emit(g, { type: "discovered", playerId: p.id });
+        emit(g, { type: "discovered", playerId: p.id, amount: n });
         if (hit) {
           hit.castPermission = { free: true, turn: g.turn.number, ignoreTiming: true, reason: `découvrir ${n}` };
           g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: hit.instanceId, playerId: p.id, declined: "hand" };
