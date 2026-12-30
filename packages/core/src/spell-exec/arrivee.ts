@@ -3,7 +3,7 @@ import { colorsOf, isCreature } from "../combat.js";
 import type { Effect } from "../effects-types.js";
 import { matchesCardInHand, matchesPermanent } from "../effects-match.js";
 import { editCardOf } from "../etat-copie.js";
-import { addCounters, addRevealed, applySpellEffects, askOrderByChoice, cardName, changeLife, currentTypeLine, dealDamage, discardCard, drawCards, grantKeywords, log, moveCardTo, opponentsOf, plural, removeCounters, tapCard } from "../reducer.js";
+import { attaquables, noterAttaque, addCounters, addRevealed, applySpellEffects, askOrderByChoice, cardName, changeLife, currentTypeLine, dealDamage, discardCard, drawCards, grantKeywords, log, moveCardTo, opponentsOf, plural, removeCounters, tapCard } from "../reducer.js";
 import { withZoneBatch } from "../reducer-effets.js";
 import { emitUnattached, shuffleLibrary } from "../reducer-instances.js";
 import { counterLabel } from "../counters.js";
@@ -26,11 +26,7 @@ function reorienter(c: EffectContext, id: CardInstanceId): void {
   const { g, caster, sourceName } = c;
   const attaquant = g.cards[id];
   if (!g.combat?.attackers[id] || attaquant?.zone !== "battlefield") return;
-  const options = opponentsOf(g, attaquant.controllerId).flatMap((p) => [
-    { id: p.id, joueur: p.id, label: p.name },
-    ...p.zones.battlefield.filter((x) => /\bPlaneswalker\b/.test(currentTypeLine(g, g.cards[x]!))).map((x) => ({ id: x, joueur: p.id, label: `${cardName(g, g.cards[x]!)} (${p.name})` })),
-    ...Object.values(g.cards).filter((k) => k.zone === "battlefield" && k.protectorId === p.id && /\bBattle\b/.test(currentTypeLine(g, k))).map((k) => ({ id: k.instanceId, joueur: p.id, label: `${cardName(g, k)} (défendue par ${p.name})` })),
-  ]);
+  const options = attaquables(g, attaquant.controllerId);
   const actuel = g.combat.attackTargets?.[id] ?? g.combat.attackers[id]!;
   if (options.length < 2) return;
   const actuelContreMoi = g.combat.attackers[id] === caster.id;
@@ -38,9 +34,7 @@ function reorienter(c: EffectContext, id: CardInstanceId): void {
   const pris = askReplacementChoice(caster.id, `${sourceName} : qui ${cardName(g, attaquant)} attaque-t-il ?`, options.map(({ id: x, label }) => ({ id: x, label: x === actuel ? `${label} (inchangé)` : label })), conseil);
   if (pris === actuel) return;
   const choix = options.find((o) => o.id === pris)!;
-  g.combat.attackers[id] = choix.joueur;
-  delete g.combat.attackTargets?.[id];
-  if (choix.id !== choix.joueur) (g.combat.attackTargets ??= {})[id] = choix.id;
+  noterAttaque(g, id, choix);
   log(g, null, `${cardName(g, attaquant)} attaque maintenant ${choix.label} (${sourceName}).`);
 }
 
@@ -177,8 +171,7 @@ export function applyArriveeEffect(c: EffectContext, effect: Effect): boolean {
       if (!p || p.hasConceded || !g.combat) return true;
       for (const id of ciblees(effect.debut)) {
         if (!g.combat.attackers[id] || g.cards[id]!.controllerId === p.id || areTeammates(g, g.cards[id]!.controllerId, p.id)) continue;
-        g.combat.attackers[id] = p.id;
-        delete g.combat.attackTargets?.[id];
+        noterAttaque(g, id, { id: p.id, joueur: p.id });
         log(g, null, `${cardName(g, g.cards[id]!)} attaque maintenant ${p.name} (${sourceName}).`);
       }
       return true;

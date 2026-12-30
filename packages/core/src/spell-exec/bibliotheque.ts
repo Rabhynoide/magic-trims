@@ -7,7 +7,7 @@ import { noterRevelees } from "./revelees.js";
 import { depuis, type Effect, typeLineMatches } from "../effects.js";
 import { halve, isLegalTarget, matchesPermanent } from "../effects-match.js";
 import { type TargetSpec, graveyardLabel, rangsDepuis } from "../effects-types.js";
-import { emitAttache, emit, emitMilled, FINALITY, dealDamage, opponentsOf, askOrderByChoice, energyToPay, digPicksCount, digSacrificeKey, addCounters, addRevealed, announceReveal, attackDefender, addDelayedAction, cardName, changeLife, createNamedTokens, currentTypeLine, digPickKey, discardCard, discardCards, discardPlayerKey, drawCards, faceTypeLine, gainEnergy, playerCounterCount, millTop, spendEnergy, tapCard, WORD_OPTION, grantAbilityText, graveyardBottomRun, searchZones, grantKeywords, inChosenOrder, keepKey, log, moveCardTo, noncreatureSpellTypes, orderKey, payLife, plural, sacrificePermanent, sacrificeKey, sacrificeOrder, setCounter, shuffleLibrary, startLateSurveil, untap } from "../reducer.js";
+import { emitAttache, emit, emitMilled, FINALITY, dealDamage, opponentsOf, askOrderByChoice, energyToPay, digPicksCount, digSacrificeKey, addCounters, addRevealed, announceReveal, arriverAttaquante, addDelayedAction, cardName, changeLife, createNamedTokens, currentTypeLine, digPickKey, discardCard, discardCards, discardPlayerKey, drawCards, faceTypeLine, gainEnergy, playerCounterCount, millTop, spendEnergy, tapCard, WORD_OPTION, grantAbilityText, graveyardBottomRun, searchZones, grantKeywords, inChosenOrder, keepKey, log, moveCardTo, noncreatureSpellTypes, orderKey, payLife, plural, sacrificePermanent, sacrificeKey, sacrificeOrder, setCounter, shuffleLibrary, startLateSurveil, untap } from "../reducer.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import { askReplacementChoice } from "../replacement.js";
 import { lifeLocked } from "../reducer-permanents.js";
@@ -661,11 +661,8 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         const to = effect.optional && effect.to === "battlefield" && askReplacementChoice(caster.id, `${sourceName} : mettre ${cardName(g, g.cards[hit]!)} sur le champ de bataille ?`, [{ id: "oui", label: "Sur le champ de bataille" }, { id: "non", label: "Dans ma main" }], "oui") !== "oui" ? "hand" : effect.to;
         const taken = moveCardTo(g, hit, to === "cast" ? "hand" : to, "top", { controllerId: effect.takeControl ? caster.id : owner.id, ...(to === "battlefield" && (effect.tapped || effect.attacking) ? { tapped: true } : {}) });
         if (to === "battlefield" && taken.zone === "battlefield") state.revealHits = [...(state.revealHits ?? []), taken.instanceId];
-        // Fireflux Squad : arrive engagée et attaquante (508.4) ; son contrôleur choisit le joueur attaqué.
-        if (effect.attacking && taken.zone === "battlefield" && g.combat) {
-          const defender = attackDefender(g, ability?.sourceId, taken.controllerId, cardName(g, taken));
-          if (defender) g.combat.attackers[taken.instanceId] = defender;
-        }
+        // Fireflux Squad : arrive engagée et attaquante (508.4) ; son contrôleur choisit ce qu'elle attaque.
+        if (effect.attacking) arriverAttaquante(g, taken, ability?.sourceId);
         log(g, null, `${owner.name} révèle ${plural(revealed.length, "carte")} jusqu'à ${what}${effect.minMv !== undefined ? ` de valeur de mana ${effect.minMv} ou plus` : ""} : ${cardName(g, taken)} ${to === "hand" ? "va dans sa main" : to === "exile" ? "est exilée" : to === "graveyard" ? "va au cimetière" : `arrive sur le champ de bataille${effect.attacking ? " engagée et attaquante" : effect.tapped ? " engagée" : ""}`}.`);
         if (effect.to === "exile" && taken.zone === "exile") {
           if (ability?.sourceId) taken.exiledWith = ability.sourceId;
@@ -739,11 +736,9 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
     }
     case "putFromHand": {
       const chosen = source.choices?.[effects.indexOf(effect)] ?? [];
-      // Shadowfax : le défenseur est fixé avant que les créatures n'arrivent.
-      // Zara : « attacking that player or a planeswalker they control » : le contrôleur choisit parmi le joueur défenseur et ses planeswalkers (508.4).
-      const zaraTarget = effect.fromDefenderHand && ability && g.combat ? g.combat.attackers[ability.sourceId] : undefined;
-      const zaraWalker = effect.fromDefenderHand && ability ? g.combat?.attackTargets?.[ability.sourceId] : undefined;
-      const defender = effect.fromDefenderHand ? zaraTarget : effect.sameDefender && ability && g.combat ? g.combat.attackers[ability.sourceId] : effect.attacking ? attackDefender(g, self?.instanceId, caster.id) : undefined;
+      // Kaalia : « attacking that opponent » ; Zara : « attacking that player or a planeswalker they control » ; sinon au choix (508.4).
+      const nomme = effect.fromDefenderHand || effect.sameDefender;
+      const defenseur = nomme && ability ? g.combat?.attackers[ability.sourceId] : undefined;
       for (const id of effect.any ? chosen : chosen.slice(0, effect.upTo ?? 1)) {
         const c = g.cards[id];
         if (!c || c.zone !== "hand") continue;
@@ -757,14 +752,9 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         // « Sacrifice it at the beginning of the next end step » : capacité retardée de l'effet (603.7), pas une capacité du permanent.
         if (effect.sacrificeAtEnd && entered.zone === "battlefield") addDelayedAction(g, { action: "sacrifice", cardIds: [entered.instanceId], controllerId: caster.id, player: "any" });
         if (effect.attacking || effect.tapped) entered.tapped = true;
-        if (defender && g.combat && entered.zone === "battlefield") {
-          // `attackers` désigne toujours un joueur ; le planeswalker attaqué va dans `attackTargets`.
-          g.combat.attackers[entered.instanceId] = defender;
-          const pick = effect.fromDefenderHand ? defenseurDe(g, caster.id, defender, zaraWalker, cardName(g, entered)) : defender;
-          if (pick !== defender) (g.combat.attackTargets ??= {})[entered.instanceId] = pick;
-        }
+        const attaque = !!effect.attacking && (!nomme || !!defenseur) && arriverAttaquante(g, entered, ability?.sourceId ?? self?.instanceId, defenseur ? { joueur: defenseur, ...(effect.fromDefenderHand ? { ouPlaneswalker: true } : {}) } : {});
         if (effect.returnAtEnd && entered.zone === "battlefield") addDelayedAction(g, { action: "returnHand", cardIds: [entered.instanceId], controllerId: caster.id, player: "any" });
-        const how = effect.haste ? " avec la célérité" : defender && g.combat ? `, engagé(e) et attaquant ${g.players[defender]!.name}` : effect.attacking ? ", engagé(e)" : "";
+        const how = effect.haste ? " avec la célérité" : attaque ? `, engagé(e) et attaquant ${g.players[g.combat!.attackers[entered.instanceId]!]!.name}` : effect.attacking ? ", engagé(e)" : "";
         log(g, null, `${caster.name} met ${cardName(g, entered)} sur le champ de bataille${how}.`);
       }
       break;
@@ -1171,10 +1161,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
           else attachByEffect(g, entered, { kind: "card", card: self });
         }
         if (effect.counters && entered.zone === "battlefield" && addCounters(g, entered, effect.counters.kind, effect.counters.n) > 0) (state.counteredThisWay ??= []).push({ id: entered.instanceId, kind: effect.counters.kind, by: entered.controllerId });
-        if (effect.attacking && entered.zone === "battlefield" && g.combat) {
-          const defender = attackDefender(g, undefined, entered.controllerId, cardName(g, entered));
-          if (defender) g.combat.attackers[entered.instanceId] = defender;
-        }
+        if (effect.attacking) arriverAttaquante(g, entered);
         if (effect.finality) setCounter(g, entered, FINALITY, (entered.counters[FINALITY] ?? 0) + 1);
         if (effect.extraCounter && entered.zone === "battlefield" && hasCreatureType(g, entered, effect.extraCounter.subtype)) addCounters(g, entered, effect.extraCounter.kind, 1);
         if (entered.zone === "battlefield") {
@@ -1849,11 +1836,8 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
           } else {
             const c = moveCardTo(g, id, "battlefield", "top", { controllerId: caster.id, tapped: !!pick.tapped });
             if (c.zone === "battlefield") noteObject(c.instanceId);
-            // Arthur : arrive engagée et attaquante (508.4) ; son contrôleur choisit le joueur attaqué.
-            if (pick.attacking && c.zone === "battlefield" && g.combat) {
-              const defender = pick.contreLui && ability?.eventPlayerId ? ability.eventPlayerId : attackDefender(g, ability?.sourceId, caster.id, name);
-              if (defender) g.combat.attackers[c.instanceId] = defender;
-            }
+            // Arthur : arrive engagée et attaquante (508.4) ; son contrôleur choisit ce qu'elle attaque.
+            if (pick.attacking) arriverAttaquante(g, c, ability?.sourceId, pick.contreLui && ability?.eventPlayerId ? { joueur: ability.eventPlayerId } : {});
             if (pick.counter) addCounters(g, c, pick.counter, 1);
             log(g, null, `${caster.name} met ${name} sur le champ de bataille${pick.tapped ? " engagé(e)" : ""}${pick.counter ? ` avec un marqueur ${counterLabel(pick.counter)}` : ""}.`);
           }
@@ -2151,12 +2135,4 @@ function bottomOrder(g: GameState, source: CardInstance, index: number, random: 
   const out = [...ids];
   g.rngState = shuffleInPlace(out, g.rngState);
   return out;
-}
-
-/** « Attacking that player or a planeswalker they control » : le joueur, ou l'un de ses planeswalkers, au choix du contrôleur de la créature (508.4). */
-function defenseurDe(g: GameState, chooser: PlayerId, joueur: PlayerId, conseil: string | undefined, nom: string): string {
-  const walkers = Object.values(g.cards).filter((c) => c.zone === "battlefield" && c.controllerId === joueur && /\bPlaneswalker\b/.test(currentTypeLine(g, c))).map((c) => c.instanceId);
-  if (walkers.length === 0) return joueur;
-  const options = [{ id: joueur, label: g.players[joueur]!.name }, ...walkers.map((id) => ({ id, cardId: id, label: cardName(g, g.cards[id]!) }))];
-  return askReplacementChoice(chooser, `${nom} : qui attaque-t-elle ?`, options, options.some((o) => o.id === conseil) ? conseil! : joueur);
 }

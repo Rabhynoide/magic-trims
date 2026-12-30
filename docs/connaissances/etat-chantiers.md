@@ -8,6 +8,7 @@ Dernière mise à jour : 2026-12-30. **29 697 cartes Commander « full »** (mot
 
 | Date | Lot | Moteur | Total full | Reste notable |
 |---|---|---|---|---|
+| 30/12 | Bugs #1198 et #1169 (PR 1208) : une créature qui arrive attaquante peut viser un planeswalker ou une bataille ; le bot de test n'essaie plus que la carte tirée | 328 | 29 697 (inchangé) | #1207 : portée de calcul et métallurgie (couches) |
 | 30/12 | « Whenever … » aux événements rares, lot 1 (PR 1206) : exil, jetons, marqueurs, « first time each turn », blessures à la source ou au destinataire précis, Sagas, étapes du tour | 327 | 29 566 → 29 697 (+131) | ~200 isolées, voir la file (w) |
 | 30/12 | Capacités statiques, lot 1 (PR 1205) : groupes et couches, protections particulières, mots-clés donnés aux sorts, déclenchements doublés ou empêchés, jouer du cimetière, de l'exil ou du dessus de la bibliothèque | 326 | 29 364 → 29 565 (+201) | ~410 isolées, voir la file (v) |
 | 30/12 | « … dies / leaves the battlefield », lot 1 (PR 1204) : ce que l'objet était, Auras et cartes qui reviennent autrement, blessures reçues, déclencheurs d'état, seuils sur la créature morte | 325 | 29 253 → 29 364 (+111) | ~150 isolées, voir la file (u) |

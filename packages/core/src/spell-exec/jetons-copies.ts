@@ -1,4 +1,4 @@
-import { addCounters, copiable, copyDataWith, copyTokenKind, copyTokenReplacement, attackDefender, cardName, emitEnters, grantAbilityText, log, newInstance, tokenCount } from "../reducer.js";
+import { addCounters, copiable, copyDataWith, copyTokenKind, copyTokenReplacement, arriverAttaquante, cardName, emitEnters, grantAbilityText, log, newInstance, tokenCount } from "../reducer.js";
 import { addContinuousEffect } from "../layers.js";
 import { matchesPermanent } from "../effects-match.js";
 import { askReplacementChoice } from "../replacement.js";
@@ -52,14 +52,12 @@ export function creerJetonsCopies(c: EffectContext, valeurs: ValeursCopie, o: Op
     }
     if (o.donne) grantAbilityText(g, jeton, o.donne);
     createur.zones.battlefield.push(jeton.instanceId);
-    // 508.4 : « tapped and attacking » : il attaque sans avoir été déclaré attaquant, donc sans déclencheur « attacks » ; 506.3 : seulement s'il est une créature du joueur actif.
-    const peutAttaquer = !!o.attaque && !!g.combat && createur.id === g.turn.activePlayerId && /\bCreature\b/.test(g.cardData[jeton.cardId]?.faces?.[jeton.faceIndex]?.typeLine ?? g.cardData[jeton.cardId]?.typeLine ?? "");
-    const defenseur = !peutAttaquer ? undefined : typeof o.attaque === "object" ? o.attaque.joueur : attackDefender(g, ability?.sourceId ?? self?.instanceId, createur.id, cardName(g, jeton));
-    if (defenseur && g.combat) g.combat.attackers[jeton.instanceId] = defenseur;
+    // 508.4 : « tapped and attacking » : il attaque sans avoir été déclaré attaquant, donc sans déclencheur « attacks ».
+    const attaque = !!o.attaque && arriverAttaquante(g, jeton, ability?.sourceId ?? self?.instanceId, typeof o.attaque === "object" ? { joueur: o.attaque.joueur } : {});
     if (marqueurPlus) addCounters(g, jeton, marqueurPlus, 1);
     noteObject(jeton.instanceId);
     emitEnters(g, jeton);
-    log(g, null, `${createur.name} crée un jeton copie de ${cardName(g, jeton)}${defenseur ? ", engagé et attaquant" : ""}.`);
+    log(g, null, `${createur.name} crée un jeton copie de ${cardName(g, jeton)}${attaque ? ", engagé et attaquant" : ""}.`);
   }
 }
 
