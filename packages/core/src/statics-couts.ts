@@ -1,4 +1,4 @@
-import { RE_CHANGELIN } from "./motifs-phrases.js";
+import { RE_CHANGELIN, RE_TYPES_AUSSI } from "./motifs-phrases.js";
 import { areTeammates, isActivePlayer } from "./modes.js";
 import type { CardInstance, GameState, PlayerId } from "./types.js";
 import type { Target } from "./effects-types.js";
@@ -114,6 +114,8 @@ export function costReductions(g: GameState, playerId: PlayerId, spell: { /** La
         if (s.colorless && spell.colors.length > 0) continue;
         if (s.types.length > 0 && !s.types.some(has)) continue;
         if (s.notTypes.some(has)) continue;
+        if (s.tousTypes && !s.tousTypes.every(has)) continue;
+        if (s.nonlegendary && has("legendary")) continue;
         if (s.legendary && !has("legendary")) continue;
         if (s.subtypes && !s.subtypes.some((t) => typeLineHasCreatureType(spell.typeLine, spell.oracleText ?? "", t))) continue;
         if (s.chosenType) {
@@ -257,6 +259,7 @@ export function selfCostColored(g: GameState, playerId: PlayerId, card: CardInst
 export function typeLineHasCreatureType(typeLine: string, oracleText: string, subtype: string): boolean {
   // « Time Lord » (un seul type, 205.3m) : ni « Time » ni « Lord ».
   if (new RegExp(/^time lord$/i.test(subtype) ? "\\bTime Lord\\b" : `(?<!Time )\\b${subtype}\\b(?! Lord)`, "i").test(typeLine)) return true;
+  if (RE_TYPES_AUSSI.exec(oracleText)?.[1]!.split(/,? and |, /).some((t) => t.toLowerCase() === subtype.toLowerCase())) return true;
   return isCreatureSubtype(subtype) && RE_CREATURE_KINDRED.test(typeLine) && RE_CHANGELIN.test(oracleText);
 }
 
@@ -265,7 +268,7 @@ export function typeLineHasCreatureType(typeLine: string, oracleText: string, su
 export function typesDeCreatureImprimes(typeLine: string, oracleText: string): string[] {
   if (!RE_CREATURE_KINDRED.test(typeLine)) return [];
   if (RE_CHANGELIN.test(oracleText)) return ["*"];
-  return (typeLine.split("—")[1] ?? "").split("//")[0]!.trim().replace(/\bTime Lord\b/g, "Time_Lord").split(/\s+/).map((t) => t.replace("_", " ")).filter((t) => t && isCreatureSubtype(t));
+  return `${(typeLine.split("—")[1] ?? "").split("//")[0]!} ${(RE_TYPES_AUSSI.exec(oracleText)?.[1] ?? "").replace(/,| and/g, "")}`.trim().replace(/\bTime Lord\b/g, "Time_Lord").split(/\s+/).map((t) => t.replace("_", " ")).filter((t) => t && isCreatureSubtype(t));
 }
 
 

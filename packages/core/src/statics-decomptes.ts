@@ -87,7 +87,7 @@ export function parseValeur(text: string): CountSpec | null {
   }
   if ((m = /^the total (?:life lost by|amount of life) (all players|your opponents)(?: (?:have )?lost)? this turn$/i.exec(t))) return { kind: "lifeLostBy", whose: /^all/i.test(m[1]!) ? "all" : "opponents" };
   if (/^the (?:amount of )?damage dealt to you this turn$/i.test(t)) return { kind: "turnCount", what: "damageTaken" };
-  if (/^the (?:amount of )?damage dealt to your opponents this turn$/i.test(t)) return { kind: "turnCount", what: "damageTaken", adversaires: true };
+  if (/^the (?:(?:amount of )?damage dealt to your opponents|total damage your opponents have been dealt) this turn$/i.test(t)) return { kind: "turnCount", what: "damageTaken", adversaires: true };
   // Kurbis : « the amount of mana spent to cast it » (107.4 ; 0 si le permanent n'a pas été lancé).
   if (/^(?:the amount of )?mana spent to cast (?:it|~|this creature|this spell)$/i.test(t)) return { kind: "manaSpentOnSelf" };
   // Clay Champion : « for each {G}{G} spent to cast it ».

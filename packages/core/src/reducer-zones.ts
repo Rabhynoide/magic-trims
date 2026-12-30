@@ -828,6 +828,7 @@ export function moveCardTo(
   const modifieeEnPartant = dies ? !!dies.modified : !!leavingStats && isModified(g, card);
   // Teysa Karlov qui part en même temps que d'autres créatures voit encore ces morts (603.10a) : ses statiques tels qu'ils étaient.
   const dyingDoublers = from === "battlefield" && !card.faceDown ? staticsOf(g, card).filter((st) => st.kind === "triggerDoubler" && st.dying).length : 0;
+  const empecheLesMorts = from === "battlefield" && !card.faceDown && staticsOf(g, card).some((st) => st.kind === "declencheursMuets" && !!st.morts);
   const splitting = from === "battlefield" && to !== "battlefield" && to !== "phasedOut" && card.merged ? card.merged.length : 0;
   if (splitting) {
     const self = card.merged!.find((m) => m.self);
@@ -1034,6 +1035,7 @@ export function moveCardTo(
         ...(motsClesEnPartant ? { keywords: motsClesEnPartant } : {}),
         ...(modifieeEnPartant ? { modified: true } : {}),
         ...(dyingDoublers > 0 ? { dyingDoublers } : {}),
+        ...(empecheLesMorts ? { empecheLesMorts } : {}),
         batch: zoneBatchOf(g),
       });
     }
@@ -1222,6 +1224,7 @@ export function moveCardTo(
     else if (from === "battlefield") card.graveyardCause = { turn: g.turn.number, kind: "battlefield" };
     else delete card.graveyardCause;
   }
+  if (to === "exile" && from !== "exile") card.exileTurn = g.turn.number;
   if (to === "battlefield" && from !== "battlefield") {
     card.timestamp = nextTimestamp(g);
     card.baseControllerId = card.controllerId;

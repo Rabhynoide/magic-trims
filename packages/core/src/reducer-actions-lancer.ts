@@ -56,8 +56,10 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     // Bolas's Citadel, Realmwalker : un sort du dessus de sa bibliothèque.
     const topCast = card.zone === "library" ? topPlayOption(g, card, actor.id) : null;
     // The Eighth Doctor : un sort de permanent historique de son cimetière, une fois pendant chacun de ses tours.
-    const gyPlay = card.zone === "graveyard" && !permission && !gyCast && !altGy ? graveyardPlayOption(g, card, actor.id, face ?? 0) : null;
-    if ((card.ownerId !== actor.id && !permission) || (card.zone !== "hand" && !fromCommand && !permission && !gyCast && !topCast && !gyPlay && !altGy)) {
+    const gyPlay = (card.zone === "graveyard" || card.zone === "exile") && !permission && !gyCast && !altGy ? graveyardPlayOption(g, card, actor.id, face ?? 0) : null;
+    /** Le prix que demande la permission (Falco Spara, Squee, Dubious Monarch) : coûts en plus, coût alternatif, taxe. */
+    const prixDonne = topCast ? topCast.prix : gyPlay;
+    if ((card.ownerId !== actor.id && !permission && !(gyPlay && card.zone === "exile")) || (card.zone !== "hand" && !fromCommand && !permission && !gyCast && !topCast && !gyPlay && !altGy)) {
       if (castAlt === "mayhem") throw new ActionError(altKeywordError(g, actor.id, card, castAlt) ?? "Chaos : cette carte n'est pas dans ton cimetière.");
       // Une autorisation notée sur la carte mais plus valable (Conduit of Worlds : valable seulement à l'étape où elle a été donnée).
       const expired = card.castPermission;
@@ -144,7 +146,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     const spellInfo = { typeLine, colors: data.colors, oracleText: faceData?.oracleText ?? data.oracleText };
     // Flash du sort lui-même (Asinine Antics : « if you pay {2} more »), puis donné par un permanent ou par un effet de ce tour.
     const selfFlash = card.zone === "hand" ? selfFlashCost(g, actor.id, card, faceIndex, x ?? 0, !!payOptional) : null;
-    const otherFlash = /\bInstant\b/.test(typeLine) || data.keywords.includes("Flash") || !!topCast?.avec?.some((a) => a.quoi.flash) || (flashAllowed(g, actor.id, spellInfo));
+    const otherFlash = /\bInstant\b/.test(typeLine) || data.keywords.includes("Flash") || !!topCast?.avec?.some((a) => a.quoi.flash) || (flashAllowed(g, actor.id, spellInfo)) || (grantedAlt === "free" && grantedAltCosts(g, actor.id, card, typeLine).some((o) => o.flash && (!grantedBy || o.source.instanceId === grantedBy)));
     // Offrande (702.48a) : sacrifier un permanent de la qualité voulue permet de lancer le sort à vitesse d'éphémère.
     const offeringQuality = offering ? /^([A-Za-z]+) offering\b/im.exec(faceData?.oracleText ?? data.oracleText)?.[1] : undefined;
     if (offering && !offeringQuality) throw new ActionError("Cette carte n'a pas l'offrande.");
@@ -370,16 +372,20 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     // Noctis, Prince of Lucis : des PV en plus des autres coûts (601.2f).
     const vieEnPlus = !topCast && gyPlay?.avec?.vie ? gyPlay.avec.vie : 0;
     if (topLife + vieEnPlus > actor.life) throw new ActionError(`Tu n'as pas assez de points de vie (${topLife + vieEnPlus} à payer).`);
-    const costText = permission?.free || permission?.energyForMv || permission?.lifeForMv || topByLife || grant?.cost === "free" || grant?.cost === "energy" ? "" : grant?.cost === "mana" ? grant.mana! : permission?.altCost ? permission.altCost : altCost ? altCost : permission?.foretell ? permission.foretell : gyCast ? gyCast.mana : evokeCost ? evokeCost.mana : alternative ? effects!.alternativeCost! : faceData?.manaCost || data.manaCost;
-    const tax = (fromCommand ? 2 * (actor.commanderCasts[card.instanceId] ?? 0) : 0) + (permission?.costMore ?? 0);
+    // Squee, Dubious Monarch : un seul coût alternatif à la fois (118.9a).
+    if (prixDonne?.mana && (grant || altCost || evokeCost || alternative)) throw new ActionError("Un seul coût alternatif à la fois (118.9a).");
+    const costText = prixDonne?.mana ? prixDonne.mana : permission?.free || permission?.energyForMv || permission?.lifeForMv || topByLife || grant?.cost === "free" || grant?.cost === "energy" ? "" : grant?.cost === "mana" ? grant.mana! : permission?.altCost ? permission.altCost : altCost ? altCost : permission?.foretell ? permission.foretell : gyCast ? gyCast.mana : evokeCost ? evokeCost.mana : alternative ? effects!.alternativeCost! : faceData?.manaCost || data.manaCost;
+    const tax = (fromCommand ? 2 * (actor.commanderCasts[card.instanceId] ?? 0) : 0) + (permission?.costMore ?? 0) + (prixDonne?.taxe ?? 0);
     const name = cardName(g, card);
     // Kicker (702.33) : combien de fois il est payé (Multikicker : autant de fois qu'on veut, 702.33c) ; coût en mana ou autre (sacrifier, engager).
     // Plusieurs kickers distincts (702.33b) : chacun se paie au plus une fois (`kickers` : leurs rangs dans l'ordre imprimé).
     // Ashad, Rassilon : mots-clés donnés au sort par un permanent (victime, conspiration, convocation, réplique).
     const earlierSpells = actor.castHistory?.turn === g.turn.number ? actor.castHistory.spells : [];
-    const spellGrants = grantedSpellKeywords(g, actor.id, typeLine, card.zone, earlierSpells, { colorless: data.colors.length === 0, manaValue: (faceData ? manaValueOfCost(faceData.manaCost) : data.manaValue) + xValue * ((faceData?.manaCost ?? data.manaCost).match(/\{X\}/g)?.length ?? 0) });
+    const spellGrants = grantedSpellKeywords(g, actor.id, typeLine, card.zone, earlierSpells, { colorless: data.colors.length === 0, manaValue: (faceData ? manaValueOfCost(faceData.manaCost) : data.manaValue) + xValue * ((faceData?.manaCost ?? data.manaCost).match(/\{X\}/g)?.length ?? 0), colors: faceData ? colorsOfCost(faceData.manaCost) : data.colors, oracleText: faceData?.oracleText ?? data.oracleText, commandant: !!card.isCommander });
+    // Threefold Signal : « Replicate {3} » donné (702.56a).
+    const repliqueDonnee = spellGrants.map((k) => /^Replicate ((?:\{[^}]+\})+)$/.exec(k)?.[1]).find(Boolean);
     // Ian Chesterton : réplique donnée, de coût égal au coût de mana du sort (702.56a).
-    const printedKicker = kickerInfo(data, faceIndex) ?? (spellGrants.includes("Replicate") && (faceData?.manaCost || data.manaCost) ? { mana: faceData?.manaCost || data.manaCost, multi: true, replicate: true } : null);
+    const printedKicker = kickerInfo(data, faceIndex) ?? (repliqueDonnee ? { mana: repliqueDonnee, multi: true, replicate: true } : null) ?? (spellGrants.includes("Replicate") && (faceData?.manaCost || data.manaCost) ? { mana: faceData?.manaCost || data.manaCost, multi: true, replicate: true } : null);
     const kickOptions = printedKicker?.options;
     if (kickers?.length && !kickOptions) throw new ActionError("Cette carte n'a pas plusieurs kickers.");
     if (kickOptions && (kicked || kickCount) && !kickers?.length) throw new ActionError("Choisis le ou les kickers à payer.");
@@ -594,7 +600,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     }
     if (improvised.length > 0) log(g, actor.id, `${actor.name} engage ${improvised.map((c) => cardName(g, c)).join(", ")} (amélioration).`);
     // Fouille (702.66a) : chaque carte exilée de son cimetière paie {1} du coût générique.
-    const delved = delveCards(g, actor, card, faceData?.oracleText ?? data.oracleText, delve ?? [], paidCost, xValue, tax - reduction - improvised.length);
+    const delved = delveCards(g, actor, card, (faceData?.oracleText ?? data.oracleText) + (spellGrants.includes("Delve") ? "\nDelve" : ""), delve ?? [], paidCost, xValue, tax - reduction - improvised.length);
     // Coût additionnel facultatif : retirer des marqueurs +1/+1 de ses créatures ({2} de moins par marqueur).
     const cutCounters = counterCostReduction(g, actor, card, faceData?.oracleText ?? data.oracleText, counterCost ?? [], parseManaCost(paidCost).reduce((n, s) => n + (s.kind === "generic" ? s.amount : 0), 0) + tax - reduction - improvised.length - delved.length);
     // Gorex : « you may exile any number of creature cards from your graveyard. This spell costs {2} less to cast for each card exiled this way » (601.2b, 601.2f).
@@ -608,9 +614,10 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     if (convoked.cards.length > 0) log(g, actor.id, `${actor.name} engage ${convoked.cards.map((c) => cardName(g, c)).join(", ")} (convocation).`);
     // Dragon Man : on défausse une carte de sa main en plus du coût de mana (601.2b, 601.2h).
     // Quilled Greatwurm : assez de marqueurs parmi ses créatures (vérifié avant de payer quoi que ce soit, 601.2h).
-    const counterHolders = gyCast?.removeCounters ? actor.zones.battlefield.map((cid) => g.cards[cid]!).filter((c) => isCreature(g, c) && Object.values(c.counters).some((n) => n > 0)) : [];
-    if (gyCast?.removeCounters && counterHolders.reduce((t, c) => t + Object.values(c.counters).reduce((a, n) => a + Math.max(0, n), 0), 0) < gyCast.removeCounters) {
-      throw new ActionError(`Il faut ${gyCast.removeCounters} marqueurs parmi tes créatures pour lancer ${name} depuis le cimetière.`);
+    const aRetirer = gyCast?.removeCounters ?? prixDonne?.marqueurs ?? 0;
+    const counterHolders = aRetirer ? actor.zones.battlefield.map((cid) => g.cards[cid]!).filter((c) => isCreature(g, c) && Object.values(c.counters).some((n) => n > 0)) : [];
+    if (aRetirer && counterHolders.reduce((t, c) => t + Object.values(c.counters).reduce((a, n) => a + Math.max(0, n), 0), 0) < aRetirer) {
+      throw new ActionError(`Il faut ${aRetirer} marqueur(s) parmi tes créatures pour lancer ${name}${gyCast ? " depuis le cimetière" : ""}.`);
     }
     let discardedForCost: CardInstance | undefined;
     const defaussesDuCout: MoveRecord[] = [];
@@ -629,7 +636,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     /** Maîtrise de l'eau : le mana générique qui peut se payer en engageant des permanents, et ceux engagés. */
     let eau = 0;
     let engagesEau = 0;
-    const coutsEnPlus = [...(effects?.additionalCosts ?? printedCost?.additional ?? []), ...(kickInfo?.extra ?? []), ...(gyCast?.extra ?? []), ...(payOptional && optionalCost ? [optionalCost.cost] : [])];
+    const coutsEnPlus = [...(effects?.additionalCosts ?? printedCost?.additional ?? []), ...(kickInfo?.extra ?? []), ...(gyCast?.extra ?? []), ...(prixDonne?.extra ?? []), ...(payOptional && optionalCost ? [optionalCost.cost] : [])];
     if (coutSupplementaireEnX(coutsEnPlus) && x === undefined) throw new ActionError(`Choisis X pour le coût supplémentaire de ${name}.`);
     coutsEnPlus.forEach((costBrut, i) => {
       const given = extraCosts?.[i];
@@ -766,7 +773,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     // Échappée : on exile d'autres cartes de son cimetière en plus du coût de mana.
     const escaped = gyCast?.escapeN ? escapeCards(g, actor, card, escapeExile ?? [], gyCast.escapeN) : [];
     // Opposition Agent : le mana se dépense comme s'il était de n'importe quelle couleur (tout symbole coloré devient générique).
-    const payableCost = permission?.anyType ? paidCost.replace(/\{[^}]*[WUBRGC][^}]*\}/g, "{1}") : permission?.anyColor ? paidCost.replace(/\{[^}]*[WUBRG][^}]*\}/g, "{1}") : paidCost;
+    const payableCost = permission?.anyType || prixDonne?.toutMana ? paidCost.replace(/\{[^}]*[WUBRGC][^}]*\}/g, "{1}") : permission?.anyColor ? paidCost.replace(/\{[^}]*[WUBRG][^}]*\}/g, "{1}") : paidCost;
     // Aide (702.132a) : un autre joueur paie une part du coût générique total (après réductions).
     let assisted = 0;
     if (assist && assist.amount > 0) {
@@ -914,16 +921,16 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     if (defaussesDuCout.length > 0) card.defausseesEnCout = defaussesDuCout;
     else delete card.defausseesEnCout;
     // Quilled Greatwurm : le joueur choisit un à un les marqueurs retirés parmi ses créatures.
-    if (gyCast?.removeCounters) {
+    if (aRetirer) {
       const removed: string[] = [];
-      for (let i = 0; i < gyCast.removeCounters; i++) {
+      for (let i = 0; i < aRetirer; i++) {
         const options = counterHolders.flatMap((c) => Object.entries(c.counters).filter(([, n]) => n > 0).map(([kind]) => ({ id: `${c.instanceId}|${kind}`, cardId: c.instanceId, label: `${cardName(g, c)} : marqueur ${counterLabel(kind)} (${c.counters[kind]})` })));
         if (options.length === 0) break;
-        const pick = options.length === 1 ? options[0]!.id : askReplacementChoice(actor.id, `${name} : marqueur à retirer (${i + 1}/${gyCast.removeCounters})`, options, options[0]!.id);
+        const pick = options.length === 1 ? options[0]!.id : askReplacementChoice(actor.id, `${name} : marqueur à retirer (${i + 1}/${aRetirer})`, options, options[0]!.id);
         const [cid, kind] = [pick.slice(0, pick.indexOf("|")), pick.slice(pick.indexOf("|") + 1)];
         if (removeCounters(g, g.cards[cid]!, kind, 1) > 0) removed.push(`${cardName(g, g.cards[cid]!)} (${counterLabel(kind)})`);
       }
-      log(g, actor.id, `${actor.name} retire ${removed.length} marqueurs pour lancer ${name} depuis son cimetière : ${removed.join(", ")}.`);
+      log(g, actor.id, `${actor.name} retire ${removed.length} marqueur(s) pour lancer ${name}${gyCast ? " depuis son cimetière" : ""} : ${removed.join(", ")}.`);
     }
     for (const c of altTapped) {
       tapCard(g, c);
@@ -1004,7 +1011,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     const cast = moveCardTo(g, cardId, "stack", "top", { controllerId: actor.id });
     cast.stormCount = stormCount;
     if (payment.riders.length > 0) applyCommanderManaRiders(g, actor, cast, payment.riders);
-    usePlayPermission(g, actor, cast, topCast, gyPlay);
+    usePlayPermission(g, actor, cast, topCast, gyPlay, fromZone === "exile");
     consumeOneOf(g, permission?.oneOf, cast.instanceId);
     // Sunburst, converge (702.44a) : couleurs de mana dépensées (le mana incolore ne compte pas).
     const colorsSpent = new Set(payment.spent.filter((t) => /^[WUBRG]$/.test(t))).size;
@@ -1040,6 +1047,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       ...(fromZone ? { zone: fromZone } : {}),
       manaSpent: payment.spent.length + assisted,
       ...(colorsSpent > 0 ? { colorsSpent } : {}),
+      ...(Object.keys(payment.origin).length > 0 ? { origines: Object.keys(payment.origin) } : {}),
     };
     const history = actor.castHistory?.turn === g.turn.number ? actor.castHistory.spells : [];
     actor.castHistory = { turn: g.turn.number, spells: [...history, record] };
@@ -1052,6 +1060,8 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     if (nextGrants.length > 0) delete actor.nextSpellGrants;
     if (gagnes.length > 0) actor.prochainSortGagne = actor.prochainSortGagne!.filter((x) => !gagnes.includes(x));
     if (incontrable >= 0) actor.sortsIncontrables = actor.sortsIncontrables!.filter((_, i) => i !== incontrable);
+    // Rain of Riches : « … that mana from a Treasure was spent to cast has cascade » : connu une fois le coût payé.
+    if (record.origines) spellGrants.push(...grantedSpellKeywords(g, actor.id, typeLine, fromHand ? "hand" : (fromZone ?? "command"), earlierSpells, { colorless: record.colors.length === 0, manaValue: record.manaValue, colors: record.colors, origines: record.origines, commandant: !!card.isCommander }));
     if (spellGrants.length > 0) cast.spellGrants = spellGrants;
     else delete cast.spellGrants;
     emit(g, { type: "cast", playerId: actor.id, cardId: cast.instanceId, typeLine, spell: record });

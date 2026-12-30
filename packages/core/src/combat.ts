@@ -2,9 +2,10 @@
  * Combat : caractéristiques des créatures et mots-clés reconnus par le moteur.
  * Fonctions pures, sans modification de la partie.
  */
-import { characteristics, characteristicsBeforePT, computePT, textBoxOf, withReadOnlyLayers } from "./layers.js";
+import { characteristics, characteristicsBeforePT, computePT, printedState, textBoxOf, withReadOnlyLayers } from "./layers.js";
 import { CAN_ATTACK_DESPITE_DEFENDER, CAN_BLOCK_ANY, CANT_ATTACK_ONLY_PLAYER, CANT_ATTACK_PLAYER, extraBlocksOf } from "./text.js";
-import { CANT_BE_BLOCKED, type BlockerMatch, blockTaxFor, combatTaxOn, hasCreatureType, matchesFilter, canAttackAsThoughHaste, staticConditionHolds, cardTypeLine, countValue, creaturesCantAttack, cantAfterDoing, grantedTo, isRingBearer, lostPrintedAbilities, stateOf, staticsOf, staticsOfData, staticsOfKind, staticsOfOrEmblem, CANT_ATTACK_YOU_ANY, typesDeCreature, type PermFilter } from "./statics.js";
+import { CANT_BE_BLOCKED, motCleDeSortControle, type BlockerMatch, blockTaxFor, combatTaxOn, hasCreatureType, matchesFilter, canAttackAsThoughHaste, staticConditionHolds, cardTypeLine, countValue, creaturesCantAttack, cantAfterDoing, grantedTo, isRingBearer, lostPrintedAbilities, stateHasCreatureType, stateOf, staticsOf, staticsOfData, staticsOfKind, staticsOfOrEmblem, CANT_ATTACK_YOU_ANY, typesDeCreature, type PermFilter } from "./statics.js";
+import { battlefield } from "./statics-acces.js";
 import { BLOCKS_LANDWALK, BLOCKS_SHADOW, CANT_ATTACK_ALONE, CANT_BE_BLOCKED_BY_PLAYER_PREFIX, lireRestriction } from "./restrictions-combat.js";
 import { CANT_BE_BLOCKED_BY_COLOR_PREFIX, CANT_ATTACK, CANT_BLOCK, CANT_BLOCK_PREFIX, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_TYPE_PREFIX, CANT_BE_BLOCKED_POWER_LE_2, DETAINED } from "./text.js";
 import { areTeammates } from "./modes.js";
@@ -176,19 +177,50 @@ function protectedFromObjectIn(g: GameState, card: CardInstance, source: CardIns
   const texts = [...(card.faceDown ? "" : faceOf(g, card).oracleText).split("\n").flatMap((l) => l.replace(/\([^)]*\)/g, "").trim().split(/,\s*(?=protection from )/i)), ...grantedTo(g, card).keywords];
   for (const line of texts) {
     if (!/^Protection from /i.test(line)) continue;
+    // Rebbec, Empty-Shrine Kannushi, Mirror Golem : la qualité elle-même est une phrase entière.
+    if (QUALITE_VARIABLE.test(line) && sourceAQualite(g, source, line.replace(/^Protection from /i, ""), card)) return true;
     // Protection contre un joueur (702.16) : tout ce qu'il contrôle (sources, sorts, capacités, Auras, créatures qui bloquent).
     if (/\b(?:each|all|every) opponents?\b|\bopponents\b/i.test(line) && isOpponent(g, card.controllerId, controllerId)) return true;
-    for (const part of line.replace(/^Protection from /i, "").split(/, (?:and |or )?(?:from )?|,? (?:and|or) (?:from )?/i)) {
-      if (sourceAQualite(g, source, part)) return true;
+    for (const part of line.replace(/^Protection from /i, "").split(/, (?:and |or )?(?:from )?|,? (?:and|or(?! (?:less|greater)\b)) (?:from )?/i)) {
+      if (sourceAQualite(g, source, part, card)) return true;
     }
   }
   return false;
 }
 
+/** Des qualités qui dépendent de la partie, vues du contrôleur du permanent protégé : elles ne se coupent pas sur « and ». */
+const QUALITE_VARIABLE = /^protection from each (?:mana value among artifacts you control|color among permanents you control|of the exiled card's card types)$/i;
+
+/** Reaver Titan, Tsabo Tavoc, Harbinger of Spring, Geyadrone Dihada… : les qualités qui ne sont ni une couleur ni un simple type ; `undefined` si `q` n'en est pas une. */
+function qualiteParticuliere(g: GameState, source: CardInstance, q: string, protege: CardInstance | undefined): boolean | undefined {
+  const valeur = () => (source.faceDown ? 0 : (g.cardData[source.cardId]?.manaValue ?? 0) + (source.zone === "stack" ? (source.xValue ?? 0) * ((g.cardData[source.cardId]?.faces?.[source.faceIndex]?.manaCost ?? g.cardData[source.cardId]?.manaCost ?? "").match(/\{X\}/g)?.length ?? 0) : 0));
+  const st = () => stateOf(g, source);
+  let m: RegExpExecArray | null;
+  if ((m = /^mana value (\d+) or (less|greater)$/.exec(q))) return m[2] === "less" ? valeur() <= parseInt(m[1]!, 10) : valeur() >= parseInt(m[1]!, 10);
+  if (q === "lands") return st().types.includes("Land");
+  if (q === "snow") return st().supertypes.includes("Snow");
+  if (q === "legendary creatures") return st().types.includes("Creature") && st().supertypes.includes("Legendary");
+  // « Protection from God creatures », « from non-Spirit creatures » (les deux mots ensemble).
+  if ((m = /^(non-)?([a-z-]+) creatures$/.exec(q)) && !/^(?:artifact|white|blue|black|red|green|colorless|multicolored|monocolored)$/.test(m[2]!)) return st().types.includes("Creature") && stateHasCreatureType(st(), m[2]!) !== !!m[1];
+  // Lord of the Nazgûl : une créature porteuse de l'Anneau (701.54a).
+  if (q === "ring-bearers") return source.zone === "battlefield" && Object.values(g.players).some((p) => p.ring?.bearer === source.instanceId);
+  if ((m = /^permanents with ([a-z]+) counters on them$/.exec(q))) return source.zone === "battlefield" && (source.counters[m[1]!] ?? 0) > 0;
+  if (!protege) return undefined;
+  if (q === "each mana value among artifacts you control") return battlefield(g).some((c) => c.controllerId === protege.controllerId && stateOf(g, c).types.includes("Artifact") && (c.faceDown ? 0 : (g.cardData[c.cardId]?.manaValue ?? 0)) === valeur());
+  if (q === "each color among permanents you control") return colorsOf(g, source).some((couleur) => battlefield(g).some((c) => c.controllerId === protege.controllerId && colorsOf(g, c).includes(couleur)));
+  if (q === "each of the exiled card's card types") {
+    const types = Object.values(g.cards).filter((c) => c.zone === "exile" && c.exiledWith === protege.instanceId).flatMap((c) => printedState(g, c).types);
+    return st().types.some((t) => types.includes(t));
+  }
+  return undefined;
+}
+
 /** L'objet a-t-il cette qualité (« black », « monocolored », « artifacts », « each color », un sous-type…) ? Celles de « protection from » et « hexproof from ». */
-function sourceAQualite(g: GameState, source: CardInstance, qualite: string): boolean {
+function sourceAQualite(g: GameState, source: CardInstance, qualite: string, protege?: CardInstance): boolean {
   const q = qualite.trim().toLowerCase();
   if (!q) return false;
+  const particuliere = qualiteParticuliere(g, source, q, protege);
+  if (particuliere !== undefined) return particuliere;
   const colors = colorsOf(g, source);
   const typeLine = faceOf(g, source).typeLine;
   const isCreatureSource = /\bCreature\b/.test(typeLine);
@@ -266,6 +298,12 @@ export function playerProtectedFrom(g: GameState, playerId: PlayerId, controller
   if (pf?.turn === g.turn.number && source && colorsOf(g, source).some((c) => pf.colors.includes(c))) return true;
   // Runed Halo : « You have protection from the chosen card name. »
   if (source && !source.faceDown && g.players[playerId]?.zones.battlefield.some((id) => staticsOfKind(g, g.cards[id]!, "protectionDuNom").length > 0 && nomsDeCarte(g, source).some((n) => memeNomQue(n, g.cards[id]!.chosenType)))) return true;
+  // Absolute Virtue (« each of your opponents »), Serra's Emissary (« the chosen card type »).
+  for (const id of g.players[playerId]?.zones.battlefield ?? []) {
+    for (const s of staticsOfKind(g, g.cards[id]!, "joueurProtege")) {
+      if (s.contre === "adversaires" ? isOpponent(g, playerId, controllerId) : !!source && !!g.cards[id]!.chosenType && stateOf(g, source).types.some((t) => t.toLowerCase() === g.cards[id]!.chosenType!.toLowerCase())) return true;
+    }
+  }
   const shield = g.players[playerId]?.untilNextTurn;
   if (!shield) return false;
   return !!shield.protection || (!!shield.protectionFromOpponents && isOpponent(g, playerId, controllerId));
@@ -367,7 +405,7 @@ export function motsClesDeBlessures(g: GameState, card: CardInstance): MotCleDeB
   if (card.zone === "battlefield") return mots.filter((m) => hasKeyword(g, card, m));
   const donnes = withReadOnlyLayers(g, () => grantedTo(g, card).keywords);
   const auSort = card.zone === "stack" ? (card.spellGrants ?? []) : [];
-  return mots.filter((m) => auSort.includes(m) || donnes.includes(m.toLowerCase()) || (!card.faceDown && textHasKeyword(faceOf(g, card).oracleText, m)));
+  return mots.filter((m) => auSort.includes(m) || ((m === "Lifelink" || m === "Deathtouch") && motCleDeSortControle(g, card, m === "Lifelink" ? "lifelink" : "deathtouch")) || donnes.includes(m.toLowerCase()) || (!card.faceDown && textHasKeyword(faceOf(g, card).oracleText, m)));
 }
 
 function textHasKeyword(text: string, keyword: string): boolean {

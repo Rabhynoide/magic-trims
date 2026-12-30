@@ -161,7 +161,7 @@ export function parseConditionEnPlus(texte: string, lire: Lire): StaticCondition
 const compteSauf = (): StaticCondition => compte({ types: ["creature"], notTypes: ["artifact"], notColors: ["W"], whose: "you" }, { max: 0 });
 
 /** 712.8, 701.27 : un permanent à double face transformable dont la face arrière est visible. */
-function estTransforme(g: GameState, c: CardInstance): boolean {
+export function estTransforme(g: GameState, c: CardInstance): boolean {
   if (c.faceIndex !== 1 || c.faceDown) return false;
   const faces = g.cardData[c.cardId]?.faces ?? [];
   return faces.length === 2 && faces.some((f) => /\btransform|\b(?:day|night)bound\b|^(?:disturb|craft|more than meets the eye)\b/im.test(f.oracleText ?? ""));
