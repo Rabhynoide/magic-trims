@@ -257,12 +257,13 @@ describe("Capacités activées, lot 2 : permanents", () => {
   });
   it("Blood Age General : seulement les Esprits attaquants", () => {
     let [g, id] = avec("Blood Age General");
-    let esprit: string;
+    let esprit: string, ours: string;
     [g, esprit] = pose(g, creature("Esprit", { typeLine: "Creature — Spirit" }));
-    g = structuredClone(g);
-    g.cards[esprit]!.attacking = "p2" as never;
+    [g, ours] = pose(g, creature("Ours"));
+    g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
+    g = resous(act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: esprit, defender: "p2" }, { cardId: ours, defender: "p2" }] }));
     g = active(g, id);
-    expect(stats(g, id)).toBe("2/2");
+    expect([stats(g, esprit), stats(g, ours), stats(g, id)]).toEqual(["3/2", "2/2", "2/2"]);
   });
   it("Cellar Door : la carte du dessous de la bibliothèque, un Zombie si c'est une créature", () => {
     let [g, id] = avec("Cellar Door");
