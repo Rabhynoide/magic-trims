@@ -313,7 +313,7 @@ export function lireGesteSuite(phrase: string, targets: TargetSpec[], effets: Ef
   // Thoughts of Ruin.
   if ((m = /^(each player|target opponent|target player) sacrifices an? (.+?) of their choice for each (.+)$/i.exec(phrase))) {
     const lu = lire(point(cap(`${m[1]!} sacrifices a ${m[2]!} of their choice`)));
-    const nombre = /\bthey\b/i.test(m[3]!) ? null : quantityOf(`the number of ${m[3]!.replace(/^(\w+)/, (mot) => (/s$/.test(mot) ? mot : `${mot}s`))}`, -1);
+    const nombre = /\bthey\b/i.test(m[3]!) ? null : quantityOf(`the number of ${m[3]!.replace(/^(\w+)/, (mot) => (/s$/.test(mot) || /^\w+ counters? on /i.test(m![3]!) ? mot : `${mot}s`))}`, -1);
     return nombre !== null && complet(lu) && lu.effects.length === 1 && lu.effects[0]!.type === "sacrificeMany" ? { targets: lu.targets, effects: [offsetTargets({ ...lu.effects[0]!, nombre } as Effect, n)] } : null;
   }
   // Incriminate, Cannibalize, Barrin's Spite, Retribution, Trial of Agony : deux cibles d'un même joueur, dont l'une est choisie à la résolution.

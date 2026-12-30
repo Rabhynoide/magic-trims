@@ -3,7 +3,7 @@ import { permissionDeSoi, permissionPour, sortPermis, type OptionDeJeu } from ".
 import type { AdditionalCost, AltPart } from "./effects-types-sorts.js";
 import { NUMBER_WORDS } from "./text.js";
 import type { CardData, CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
-import { battlefield, staticsOf, staticsOfKind, staticsOfData } from "./statics-acces.js";
+import { battlefield, emblems, staticsOf, staticsOfKind, staticsOfData, staticsOfOrEmblem } from "./statics-acces.js";
 import { grantedAbilityTexts } from "./layers.js";
 import { controls } from "./statics-mots-cles.js";
 import { parseStaticCondition, staticConditionHolds } from "./statics-conditions.js";
@@ -177,9 +177,10 @@ export function graveyardPlayOption(g: GameState, card: CardInstance, playerId: 
   if (turnWide?.turn === g.turn.number && (turnWide.lands || !/\bLand\b/.test(typeLine))) return { sourceId: card.instanceId, exileIfLeaves: false, self: true };
   // Une permission qui ajoute une contrainte (arrive engagé, marqueur « finality », PV) ne sert que si aucune autre ne convient.
   let contrainte: ReturnType<typeof graveyardPlayOption> = null;
-  for (const id of g.players[playerId]!.zones.battlefield) {
-    const source = g.cards[id]!;
-    for (const s of staticsOfKind(g, source, "playFromGraveyard")) {
+  // Les emblèmes et les règles de ce tour (Wrenn and Realmbreaker ; Liliana, Untouched by Death) donnent la même permission qu'un permanent (114.4).
+  const siens = emblems(g).filter((e) => e.controllerId === playerId);
+  for (const source of [...g.players[playerId]!.zones.battlefield.map((id) => g.cards[id]!), ...siens]) {
+    for (const s of source.zone === "command" ? staticsOfOrEmblem(g, source) : staticsOfKind(g, source, "playFromGraveyard")) {
       if (s.kind !== "playFromGraveyard") continue;
       if (s.perType) {
         // Muldrotha : un terrain (type « Land ») et un sort de permanent de chaque autre type, une fois chacun par tour ; une carte à plusieurs types n'en utilise qu'un.
@@ -385,8 +386,9 @@ export function grantedAltCosts(g: GameState, playerId: PlayerId, card: CardInst
   if (offert && g.cards[offert.sourceId] && sortOffert(g, playerId, typeLine, g.cardData[card.cardId]?.colors ?? [])) out.push({ source: g.cards[offert.sourceId]!, cost: "free" });
   const main = g.players[playerId]?.mainGratuite;
   if (zone === "hand" && main?.turn === g.turn.number && g.cards[main.sourceId] && !/\bLand\b/.test(typeLine)) out.push({ source: g.cards[main.sourceId]!, cost: "free" });
-  for (const source of battlefield(g)) {
-    for (const st of staticsOf(g, source)) {
+  // Tamiyo, Field Researcher : l'emblème « You may cast spells from your hand without paying their mana costs ».
+  for (const source of [...battlefield(g), ...emblems(g)]) {
+    for (const st of staticsOfOrEmblem(g, source)) {
       if (st.kind !== "castAltGrant" || (source.controllerId !== playerId && !st.chacun)) continue;
       if (st.sorts && (/\bLand\b/.test(typeLine) || !st.sorts.some((s) => sortPermis(g, s, card, Math.max(0, g.cardData[card.cardId]?.faces?.findIndex((f) => f.typeLine === typeLine) ?? 0), source)))) continue;
       if (st.zones !== "any" && !(st.zones as string[]).includes(zone)) continue;

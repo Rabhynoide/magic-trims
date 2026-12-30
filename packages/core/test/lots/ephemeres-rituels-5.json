@@ -1,7 +1,7 @@
 {
  "lot": "ephemeres-rituels-5",
  "titre": "Éphémères et rituels, lot 2 (2)",
- "moteur": 328,
+ "moteur": 330,
  "cartes": [
   {
    "carte": {
@@ -1550,7 +1550,7 @@
           },
           "nombre": {
            "q": {
-            "counters": "bloods"
+            "counters": "blood"
            }
           }
          }

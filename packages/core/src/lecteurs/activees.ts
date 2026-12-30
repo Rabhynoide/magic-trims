@@ -16,6 +16,7 @@ import { keywordList, NUMBER_WORDS } from "../text.js";
 import { quantityOf } from "../effects-variable.js";
 import { parsePermanentAbilities } from "../triggers.js";
 import type { CountSpec } from "../statics-types.js";
+import { lireCorpsActive } from "./activees-suite.js";
 import type { Lecture } from "./contexte.js";
 
 type Reecriture = [RegExp, string | ((...a: string[]) => string)];
@@ -38,11 +39,30 @@ const COUTS: Reecriture[] = [
   [/\b(remove \w+ [\w+/-]+ counters from among .+? you control) and sacrifice ~$/i, "Sacrifice ~, $1"],
   // Magosi, the Waterveil.
   [/\b(remove an? [\w+/-]+ counter from ~) and return it to its owner's hand$/i, "$1, Return ~ to its owner's hand"],
+  // Radiant : le mot-clé après « you control » ; Impelled Giant ; The Archimandrite.
+  [/\btap (another|an?) untapped (.+?) you control with (\w+)$/i, "Tap $1 untapped $2 with $3 you control"],
+  [/\btap an? untapped (.+?) you control other than ~$/i, "Tap another untapped $1 you control"],
+  [/\btap three untapped ([A-Z]\w+)s, ([A-Z]\w+)s, and\/or ([A-Z]\w+)s you control$/, "Tap three untapped $1 or $2 or $3 you control"],
+  [/\bTap three untapped ([A-Z]\w+)s, ([A-Z]\w+)s, and\/or ([A-Z]\w+)s you control$/, "Tap three untapped $1 or $2 or $3 you control"],
+  // Soldevi Adnate.
+  [/\bsacrifice a (white|blue|black|red|green) or artifact creature$/i, "Sacrifice a $1 creature or artifact creature"],
   // Aetherflux Conduit, Fire Nation Turret.
   [/\bfifty\b/i, "50"],
   // Hatchet Bully, Wandering Mage : le même coût que « blight 1 » (701.68a), sans être un flétrissement.
   [/\bput a -1\/-1 counter on a creature you control\b/i, "Blight 1"],
 ];
+
+/**
+ * Moxite Refinery, Gnostro : « Choose one. [restriction ou « X is … »] • A • B » : ce qui est écrit entre l'annonce et les puces vaut pour chaque mode ;
+ * la restriction passe en fin de texte, la valeur de X dans chaque mode qui en parle.
+ */
+export function remettreModes(corps: string): string {
+  const m = /^(choose (?:one|two|one or both|one or more))\.\s+(Activate only [^.]+\.|X is [^.]+\.)\s*(•[\s\S]+)$/i.exec(corps);
+  if (!m) return corps;
+  if (/^Activate/i.test(m[2]!)) return `${m[1]!} —\n${m[3]!.trim()} ${m[2]!}`;
+  const x = m[2]!.replace(/^X is /, "").replace(/\.$/, "");
+  return `${m[1]!} —\n${m[3]!.split("•").map((p) => p.trim()).filter(Boolean).map((p) => `• ${/\bX\b/.test(p) ? `${p.replace(/\.$/, "")}, where X is ${x}.` : p}`).join("\n")}`;
+}
 
 /** Le coût redit, ou `null` s'il ne change pas. */
 export function reecrireCout(cout: string): string | null {
@@ -188,17 +208,89 @@ const REECRITURES: Reecriture[] = [
   [/^create an akroma, angel of wrath token\.?$/i, "Create Akroma, Angel of Wrath, a legendary 6/6 white Angel creature token with flying, first strike, vigilance, trample, haste, protection from black, and protection from red."],
 ];
 
+/**
+ * La suite, pour les corps que rien d'autre ne lit : essayée en tout dernier (`relireActiveeSuite`), pour ne jamais passer devant une lecture en place.
+ */
+const REECRITURES_SUITE: Reecriture[] = [
+  // Balthor the Defiled.
+  [/\ball (white|blue|black|red|green) and all (white|blue|black|red|green) creature cards\b/i, "all $1 and $2 creature cards"],
+  // Graveyard Shovel : la carte exilée juste avant.
+  [/^(target player exiles a card from their graveyard)\. If it's a (\w+) card, /i, "$1. If a $2 card is exiled this way, "],
+  // Les Genju : « enchanted Forest » est le terrain enchanté.
+  [/\benchanted (?:Forest|Mountain|Swamp|Plains|Island) becomes /i, "enchanted land becomes "],
+  // Meldweb Strider, Outpace Oblivion : « It » en tête d'un corps, après un coût qui ne nomme que la source.
+  [/^It (becomes|deals|gets|gains) /, "~ $1 "],
+  // Voyager Glidecar.
+  [/^until end of turn, ~ becomes an artifact creature and gains ([a-z, ]+?)\. Put (.+) on it\.?$/i, "~ becomes an artifact creature until end of turn. ~ gains $1 until end of turn. Put $2 on ~."],
+  // Spire Mechcycle.
+  [/^(~ becomes an artifact creature until end of turn)\. Put a \+1\/\+1 counter on it (for each .+)$/i, "$1. Put a +1/+1 counter on ~ $2"],
+  // Thelon of Havenwood.
+  [/^(put an? \S+ counter on each [A-Z][a-z]+) on the battlefield\.?$/, "$1."],
+  [/^(Put an? \S+ counter on each [A-Z][a-z]+) on the battlefield\.?$/, "$1."],
+  // Instrument of the Bards.
+  [/, reveal it, and put it into your hand\. If that card is (legendary), (.+?)\. Then shuffle\.?$/i, ", reveal it, put it into your hand. If it's $1, $2. Then shuffle."],
+  // Karn, Living Legacy.
+  [/^pay any amount of mana\. Look at that many cards from the top of your library, then put one of those cards into your hand and the rest on the bottom of your library in a random order\.?$/i, "You may pay {X}. If you do, look at the top X cards of your library. Put one of those cards into your hand and the rest on the bottom of your library in a random order."],
+  // Lost Isle Calling : la source, exilée pour le coût, telle qu'elle était.
+  [/\. If it had (\w+) or more (\w+) counters on it, /i, ". If ~ has $1 or more $2 counters on it, "],
+  // Willowdusk.
+  [/^choose another target creature\. Put a number of (\S+) counters on it equal to ([^.]+)\.?$/i, "Put X $1 counters on another target creature, where X is $2."],
+  // Ajani, Strength of the Pride : la même condition, vérifiée une fois.
+  [/^(If you have at least \d+ life more than your starting life total), exile ~ and (each [^.]+)\.?$/i, "$1, exile $2. $1, exile ~."],
+  // Chandra, Dressed to Kill.
+  [/^(exile the top card of your library)\. If it's (white|blue|black|red|green), you may cast it this turn\.?$/i, "$1. If it's a $2 card, you may cast it this turn."],
+  // Chandra, Bold Pyromancer.
+  [/^(~ deals (\d+) damage to target player) and each creature and planeswalker they control\.?$/i, "$1 et a ses creatures et planeswalkers."],
+  // Daxos, Saproling Burst : un jeton sans force ni endurance dites, que sa capacité fixe.
+  [/^create an? ((?:white|blue|black|red|green)[^.\d/]*? creature token)\. It has "~('s power and toughness are each equal to [^"]+)"\.?$/i, 'Create a 0/0 $1 with "This token$2"'],
+  // Liliana, Untouched by Death ; Chandra, Flame's Catalyst ; Chainer : une permission de ce tour.
+  [/^you may cast ([A-Z][a-z]+ spells) from your graveyard this turn\.?$/, "Regle de ce tour : You may cast $1 from your graveyard."],
+  [/^You may cast ([A-Z][a-z]+ spells) from your graveyard this turn\.?$/, "Regle de ce tour : You may cast $1 from your graveyard."],
+  [/^until end of turn, (you may cast spells from your hand without paying their mana costs)\.?$/i, "Regle de ce tour : $1."],
+  // Chandra, Flame's Catalyst : la même, après une autre phrase.
+  [/\. Until end of turn, (you may cast spells from your hand without paying their mana costs)\.?$/i, ". Regle de ce tour : $1."],
+  // Chandra, Flameshaper.
+  [/\. Choose one\. You may play that card this turn\.?$/i, ". Choose one of them. You may play that card this turn."],
+  // Elixir : le nombre compté juste avant de mélanger est celui des cartes mélangées.
+  [/^(shuffle all nonland cards from your graveyard into your library)\. You gain life equal to the number of cards shuffled into your library this way\.?$/i, "You gain life equal to the number of nonland cards in your graveyard. $1."],
+  // Papalymo.
+  [/^each opponent who lost life this turn sacrifices a creature with the greatest power among creatures they control\.?$/i, "Each opponent who lost life this turn sacrifices a creature with the greatest power among creatures that player controls."],
+];
+
 let profondeur = 0;
 
 /** Le texte entier d'un corps de capacité, redit. */
 export function relireActivee(texte: string, relire: (t: string) => SpellEffects): SpellEffects | null {
+  return redire(() => {
+    const t = appliquer(texte, REECRITURES);
+    return t === texte ? null : relire(t);
+  });
+}
+
+/**
+ * En tout dernier, au premier niveau de lecture seulement : un corps lu d'un bloc (`activees-suite.ts`), ou redit (`REECRITURES_SUITE`) puis relu
+ * par toutes les relectures (`memeNiveau`, celles des sorts comprises ; `profondeur` borne la récursion).
+ */
+export function relireActiveeSuite(texte: string, relire: (t: string) => SpellEffects, memeNiveau: (t: string) => SpellEffects): SpellEffects | null {
+  return redire(() => {
+    const entier = lireCorpsActive(texte, relire);
+    if (entier) return entier;
+    // D'abord sans les réécritures ordinaires (elles peuvent couper une phrase que la suite prend entière), puis avec.
+    for (const base of [texte, appliquer(texte, REECRITURES)]) {
+      const t = appliquer(base, REECRITURES_SUITE);
+      const lu = t === texte ? null : memeNiveau(t);
+      if (lu && complet(lu)) return lu;
+    }
+    return null;
+  });
+}
+
+function redire(lire: () => SpellEffects | null): SpellEffects | null {
   if (profondeur >= 2) return null;
   profondeur++;
   try {
-    const t = appliquer(texte, REECRITURES);
-    if (t === texte) return null;
-    const lu = relire(t);
-    return complet(lu) ? lu : null;
+    const lu = lire();
+    return lu && complet(lu) ? lu : null;
   } finally {
     profondeur--;
   }
@@ -207,7 +299,9 @@ export function relireActivee(texte: string, relire: (t: string) => SpellEffects
 /** « becomes a 7/7 blue Giant creature with ward {3} » : toutes les formes d'animation de la source ou du terrain enchanté. */
 function lireAnimation(phrase: string): Effect[] | null {
   const tete = /^until end of turn, /i.test(phrase);
-  let s = phrase.replace(/^until end of turn, /i, "");
+  let s = phrase.replace(/^until end of turn, /i, "").replace(/^Enchanted /, "enchanted ");
+  // Restless Spire, Svogthos : le rappel « It's still a land » est dans la même phrase, après la capacité entre guillemets.
+  s = s.replace(/(?<=")\s*It's still a land\.?$/i, "");
   // « … with "…" until end of turn », « … until end of combat ».
   const fin = / until end of (turn|combat)$/i.exec(s);
   if (fin) s = s.slice(0, fin.index);
@@ -224,6 +318,8 @@ function lireAnimation(phrase: string): Effect[] | null {
     else abilities.push(q.replace(/~/g, "this creature"));
     return "";
   });
+  // Hall of Storm Giants : la garde est une capacité à coût, pas un simple mot-clé.
+  reste = reste.replace(/ with (ward \{[^ ]+\})$/i, (_, w: string) => (abilities.push(cap(w)), ""));
   const perdTout = /^, loses all abilities, and gains /i.test(reste);
   const perd = /^ and loses ([a-z ]+)$/i.exec(reste);
   const mots = perd ? "" : reste.replace(/^, loses all abilities, and gains /i, "").replace(/^ (?:with|and gains?) /i, "").replace(/(?:,? and)?[\s,]*$/i, "");
@@ -273,7 +369,7 @@ export function lireActivee(c: Lecture, phrase: string, lire: Lire): boolean {
   if (anime?.type === "animate") {
     if (/^(?:it's|~ is) still a land$/i.test(suivante())) c.followUps.push(/^(?:it's|~ is) still a land$/i);
     // 205.1a : ni « artifact creature », ni « still a … » : les autres types disparaissent.
-    else if (!anime.types && !/that's still/i.test(phrase)) anime.setTypes = true;
+    else if (!anime.types && !/that's still|it's still a land/i.test(phrase)) anime.setTypes = true;
     return pousser(anime, ...autres);
   }
   // Dragonsoul Knight, Ursine Champion, Donald Blake… : seulement un ou des types de créature, qui remplacent les anciens (205.1a).
@@ -295,7 +391,7 @@ export function lireActivee(c: Lecture, phrase: string, lire: Lire): boolean {
     if (lus.some((l) => !l || l.effects.length === 0 || JSON.stringify(l.targets) !== JSON.stringify(lus[0]!.targets))) return false;
     const debut = result.targets.length;
     for (const t of lus[0]!.targets) c.target(t);
-    const options: OptionJoueur[] = lus.map((l, i) => ({ label: libelles[i]!, effets: offsetTargets(l!.effects, debut) }));
+    const options: OptionJoueur[] = lus.map((l, i) => ({ label: libelles[i]!, effets: l!.effects.map((e) => offsetTargets(e, debut)) }));
     return pousser({ type: "choixDuJoueur", who: "you", options });
   };
   // Brightling, Endling, Shorecrasher Elemental, Pemmin's Aura, Multiform Wonder, Liliana of the Dark Realms.
@@ -326,6 +422,46 @@ export function lireActivee(c: Lecture, phrase: string, lire: Lire): boolean {
   }
 
   // --- Gains sans durée (611.2a : pour toujours) ---
+  // Koth, Silvanus's Invoker : la cible de la phrase précédente devient une créature.
+  if ((m = /^(?:it|that land) (becomes an? .+)$/i.exec(phrase)) && derniereCible() >= 0) {
+    const [forme, ...reste] = lireAnimation(`~ ${m[1]!}`) ?? [];
+    if (forme?.type === "animate" && reste.length === 0) {
+      const { self: _, ...f } = forme;
+      if (/^(?:it's|~ is) still a land$/i.test(suivante())) c.followUps.push(/^(?:it's|~ is) still a land$/i);
+      else if (!f.types) f.setTypes = true;
+      return pousser({ ...f, target: derniereCible() });
+    }
+  }
+  // Kargan Intimidator : un type de créature à la place des siens (205.1a).
+  if ((m = /^target creature becomes an? ([A-Z][a-z]+) until end of turn$/i.exec(phrase))) return pousser({ type: "animate", target: c.target({ label: permanentLabel(creature), permanent: creature }), keywords: [], subtypes: [m[1]!], replaceCreatureTypes: true });
+  // Ioreth, Nimbleclaw Adept : deux cibles différentes, ni l'une ni l'autre la source.
+  if ((m = /^untap two other target (.+)$/i.exec(phrase))) {
+    const permanent = parsePermanentFilter(m[1]!);
+    if (!permanent) return false;
+    const deux = [0, 1].map(() => c.target({ label: permanentLabel(permanent), permanent, another: true, distinct: true }));
+    return pousser(...deux.map((target): Effect => ({ type: "untapTarget", target })));
+  }
+  // Mai, Jaded Edge : un marqueur de mot-clé en deux mots.
+  if ((m = /^put an? (first strike|double strike) counter on ~$/i.exec(phrase))) return pousser({ type: "counterSelf", kind: m[1]!.toLowerCase(), count: 1 });
+  // Alluring Siren.
+  if ((m = /^target (.+?) attacks you this turn if able$/i.exec(phrase))) {
+    const permanent = parsePermanentFilter(m[1]!);
+    return !!permanent && pousser({ type: "obligerAAttaquerToi", target: c.target({ label: permanentLabel(permanent), permanent }) });
+  }
+  // Chandra, Bold Pyromancer.
+  if ((m = /^~ deals (\d+) damage to target player et a ses creatures et planeswalkers$/i.exec(phrase))) {
+    const target = c.target({ label: "joueur", player: true });
+    const amount = parseInt(m[1]!, 10);
+    return pousser({ type: "damage", target, amount }, { type: "damageCreaturesOf", target, amount, filter: { types: ["creature", "planeswalker"], notTypes: [], anyOf: [creature, { types: ["planeswalker"], notTypes: [] }] } });
+  }
+  // Torchling ; Shell of the Last Kappa.
+  if (/^change the target of target spell that targets only ~$/i.test(phrase)) return pousser({ type: "changeTargets", target: c.target({ label: "sort qui ne cible que cette créature", spell: { types: [], notTypes: [] }, viseParmi: "source", singleTarget: true }), mustChange: true });
+  if (/^exile target instant or sorcery spell that targets you$/i.test(phrase)) return pousser({ type: "spellToZone", target: c.target({ label: "sort d'éphémère ou de rituel qui te cible", spell: { types: ["instant", "sorcery"], notTypes: [] }, targetsYouPlayer: true }), to: "exile", linked: true });
+  // Cliffside Rescuer.
+  if ((m = /^target (.+?) gains protection from each of your opponents until end of turn$/i.exec(phrase))) {
+    const permanent = parsePermanentFilter(m[1]!);
+    return !!permanent && pousser({ type: "pumpTarget", target: c.target({ label: permanentLabel(permanent), permanent }), power: 0, toughness: 0, keywords: ["protection from each of your opponents"] });
+  }
   // Mist Dragon, Chimeras : « ~ gains flying », « It gains first strike » après une cible.
   if ((m = /^(~|it|that creature) gains ([a-z ,]+)$/i.exec(phrase))) {
     const keywords = keywordList(m[2]!).map((k) => k.toLowerCase());
@@ -360,12 +496,12 @@ export function lireActivee(c: Lecture, phrase: string, lire: Lire): boolean {
       if (lu && lu.targets.length === 1 && lu.effects.length > 0) {
         const debut = result.targets.length;
         c.target({ ...lu.targets[0]!, label: permanentLabel(permanent), permanent, ...(/^another/i.test(m[1]!) ? { another: true } : {}), ...(/^up to/i.test(m[1]!) ? { upTo: true } : {}) });
-        return pousser(...offsetTargets(lu.effects, debut));
+        return pousser(...lu.effects.map((e) => offsetTargets(e, debut)));
       }
     }
   }
-  if ((m = /^((?:attacking|blocking|tapped|untapped) [A-Z][a-z]+s(?: you control)?) (get|gain) (.+)$/.exec(phrase))) {
-    const filter = parsePermanentFilter(m[1]!);
+  if ((m = /^((?:[Aa]ttacking|[Bb]locking|[Tt]apped|[Uu]ntapped) [A-Z][a-z]+s(?: you control)?) (get|gain) (.+)$/.exec(phrase))) {
+    const filter = parsePermanentFilter(m[1]!.charAt(0).toLowerCase() + m[1]!.slice(1));
     const lu = filter && c.readAlone(`Creatures you control ${m[2]!} ${m[3]!}`);
     if (lu && lu.targets.length === 0 && lu.effects.length === 1 && lu.effects[0]!.type === "grantAll") return pousser({ ...lu.effects[0]!, filter: filter! });
   }

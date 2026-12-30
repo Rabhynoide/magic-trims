@@ -21,7 +21,7 @@ import { abilityKeywordOf } from "./statics-couts.js";
 import { hasCreatureType, activationRestriction, countersForbiddenOn, staticConditionHolds, momentTient, abilitiesAsThoughHaste, loyaltyActivationsAllowed, loyaltyExtraCost, loyaltyAtInstantSpeed, lostPrintedAbilities, typeLineHasCreatureType, grantedTo, crewCost, crewPower, abilityCostReduction, abilityCostReductionEach, abilityCostMods, equipCostRules, countValue } from "./statics.js";
 import { textBoxOf } from "./layers.js";
 import { creatureStats, hasKeyword, isCreature, sacrificedInfo } from "./combat.js";
-import { type CardInstance, type CardInstanceId, type GameState, type PlayerState } from "./types.js";
+import { type CardInstance, type CardInstanceId, type CarteDuCout, type GameState, type PlayerState } from "./types.js";
 import type { MoveRecord } from "./spell-exec/context.js";
 import { defausseDeCout, discardCard, getCard, millTop, moveCardTo } from "./reducer-zones.js";
 import { ActionError } from "./reducer-types.js";
@@ -37,6 +37,7 @@ import { askReplacementChoice } from "./replacement.js";
 import { payMana } from "./reducer-pile.js";
 import { addCounters, avecPoseur, copiable, removeCounters, setCounter } from "./reducer-marqueurs.js";
 import { applySpellEffects } from "./reducer-effets.js";
+import { opponentsOf } from "./reducer-degats.js";
 import { cartesMaitriseEau, cartesPreuves, creaturesAFletrir, exigerChoixMaitriseEau, exilerPreuves, fletrir, manaGenerique } from "./reducer-mots-cles-cout.js";
 import { filtreCimetiereX, halve } from "./effects-match.js";
 import { donneurDe } from "./donneur.js";
@@ -78,6 +79,7 @@ export function activateAbility(
   if (ability.zone === "battlefield") {
     const auCimetiere = ability.aussiCimetiere && card.zone === "graveyard" && card.ownerId === actor.id;
     if (!auCimetiere && (card.zone !== "battlefield" || (card.controllerId !== actor.id && !ability.anyPlayer))) throw new ActionError(`Tu ne contrôles pas ${name}.`);
+    if (ability.onlyOpponents && !opponentsOf(g, card.controllerId).some((p) => p.id === actor.id)) throw new ActionError(`Seuls les adversaires du contrôleur de ${name} peuvent activer cette capacité.`);
     const locked = ability.speciale ? null : activationRestriction(g, actor.id, card, { mana: !!ability.mana, loyaute: ability.cost.loyalty !== undefined });
     if (locked) throw new ActionError(locked);
     const mute = grantedTo(g, card).keywords;
@@ -182,6 +184,7 @@ export function activateAbility(
     // Radiant Lotus : « one or more » : autant que le joueur en choisit (au moins un).
     const count = cost.sacrificeAny ? 1 + moreSacrificeIds.length : cost.sacrificeX ? xPaid : cost.sacrificeCount ?? 1;
     const label = permanentLabel(cost.sacrifice);
+    if (cost.sacrificeMax && count > cost.sacrificeMax) throw new ActionError(`Choisis au plus ${cost.sacrificeMax} permanents (${label}) à sacrifier.`);
     if (!sacrificeId) throw new ActionError(count > 1 ? `Choisis ${count} permanents (${label}) à sacrifier.` : `Choisis un(e) ${label} à sacrifier.`);
     // Metalwork Colossus : plusieurs permanents, tous différents.
     const ids = [...new Set([sacrificeId, ...moreSacrificeIds])];
@@ -274,6 +277,7 @@ export function activateAbility(
     if (cost.discardFilter && toDiscard.some((c) => !matchesCardInHand(g, c, cost.discardFilter!, actor.id))) {
       throw new ActionError(`Il faut défausser une carte ${permanentLabel(cost.discardFilter).replace(RE_SUFFIXE_QUE_TU_CONTROLES, "")}.`);
     }
+    if (cost.discardMvX && toDiscard.some((c) => (g.cardData[c.cardId]?.manaValue ?? 0) !== xPaid)) throw new ActionError(`Il faut défausser une carte de valeur de mana ${xPaid}.`);
     if (cost.discardEnsemble && !ensembleConvient(g, cost.discardEnsemble, toDiscard, actor.id)) throw new ActionError(`Choisis ${plural(cost.discardCards, "carte")} ${libelleEnsemble(cost.discardEnsemble)}.`);
     // Grandeur : « Discard another card named ~ ».
     if (cost.discardSameName && toDiscard.some((c) => c.instanceId === card.instanceId || cardName(g, c) !== cardName(g, card))) throw new ActionError(`Il faut défausser une autre carte nommée ${cardName(g, card)}.`);
@@ -571,6 +575,13 @@ export function activateAbility(
     ...(treasureMana > 0 ? { treasureMana } : {}),
     ...(paid && Object.keys(paid.origin).length > 0 ? { originSpent: paid.origin } : {}),
   };
+  // Les objets donnés pour le coût, notés juste avant de bouger (608.2h).
+  const coutCartes: CarteDuCout[] = [];
+  const noterCout = (comment: CarteDuCout["comment"], cartes: CardInstance[]): void => {
+    for (const k of cartes) coutCartes.push({ comment, id: k.instanceId, ...copiable(g, k), typeLine: currentTypeLine(g, k) });
+  };
+  noterCout("engagee", tapped);
+  if (sacrificed && !cost.sacrificeReturn) noterCout(cost.sacrificeExile ? "exilee" : "sacrifiee", [sacrificed, ...alsoSacrificed]);
   if (sacrificed) {
     const sacNames = [sacrificed, ...alsoSacrificed].map((c) => cardName(g, c));
     for (let c of [sacrificed, ...alsoSacrificed]) {
@@ -626,6 +637,7 @@ export function activateAbility(
       costParts.push(`en lançant un d${cost.de} : ${resultatDuCout}${lance.note}`);
     }
     if (cost.mill) {
+      noterCout("meulee", actor.zones.library.slice(0, cost.mill).map((id) => g.cards[id]!));
       const meulees = Array.from({ length: cost.mill }, () => millTop(g, actor)).flatMap((c) => (c ? [cardName(g, c)] : []));
       costParts.push(`en meulant ${meulees.join(" et ")}`);
     }
@@ -635,8 +647,10 @@ export function activateAbility(
       costParts.push(`en mettant ${plural(toDiscard.length, "carte")} de sa main sur sa bibliothèque`);
     } else if (toDiscard.length > 0 && cost.discardToExile) {
       costParts.push(`en exilant ${toDiscard.map((c) => cardName(g, c)).join(" et ")} de sa main`);
+      noterCout("exilee", toDiscard);
       for (const c of toDiscard) moveCardTo(g, c.instanceId, "exile", "top");
     } else if (toDiscard.length > 0) {
+      noterCout("defaussee", toDiscard);
       defaussesDuCout.push(...toDiscard.map((c) => defausseDeCout(g, c)));
       const names = toDiscard.map((c) => cardName(g, c));
       for (const c of toDiscard) discardCard(g, c.instanceId, { cost: true });
@@ -648,6 +662,7 @@ export function activateAbility(
     }
     if (toExile.length > 0) {
       const names = toExile.map((c) => cardName(g, c));
+      noterCout(cost.exileFromGraveyard?.sousBibliotheque ? "rangee" : "exilee", toExile);
       const dessous = !!cost.exileFromGraveyard?.sousBibliotheque;
       for (const id of dessous && toExile.length > 1 ? askOrderByChoice(g, actor.id, toExile.map((c) => c.instanceId), `${name} : cartes mises sous la bibliothèque`) : []) moveCardTo(g, id, "library", "bottom");
       if (dessous && toExile.length === 1) moveCardTo(g, toExile[0]!.instanceId, "library", "bottom");
@@ -666,7 +681,7 @@ export function activateAbility(
   if (ability.mana || ability.speciale) {
     // Capacité de mana (605.3b) ou action spéciale (116.2c) : pas de pile.
     log(g, actor.id, ability.speciale ? `${actor.name} paie ${ability.costText} (${name}).` : `${actor.name} active ${name}${how}.`);
-    const source = { ...card, controllerId: actor.id, ability: stackAbility, ...(coutEnX(cost) || hasX || cost.removeCounter?.all ? { xValue: xPaid } : {}) } as CardInstance;
+    const source = { ...card, controllerId: actor.id, ability: coutCartes.length > 0 ? { ...stackAbility, coutCartes } : stackAbility, ...(coutEnX(cost) || hasX || cost.removeCounter?.all ? { xValue: xPaid } : {}) } as CardInstance;
     if (cost.sacrificeSelf) sacrificeCost(g, card);
     // Elvish Spirit Guide : la carte est exilée de la main pour payer le coût.
     if (cost.exileSelf && card.zone === "hand") moveCardTo(g, card.instanceId, "exile", "top");
@@ -695,6 +710,7 @@ export function activateAbility(
   }
   payerCartes();
   if (toGraveyard) {
+    noterCout("rangee", [toGraveyard]);
     const name = cardName(g, toGraveyard);
     moveCardTo(g, toGraveyard.instanceId, "graveyard", "top");
     costParts.push(`en mettant ${name} de l'exil dans le cimetière de son propriétaire`);
@@ -720,7 +736,7 @@ export function activateAbility(
   const instance = newInstance(g, sourceDataId, actor.id, "stack");
   instance.faceIndex = sourceFaceIndex;
   instance.revealedTo = [...g.turnOrder];
-  instance.ability = costExiledIds.length > 0 ? { ...stackAbility, costExiledIds } : stackAbility;
+  instance.ability = { ...stackAbility, ...(costExiledIds.length > 0 ? { costExiledIds } : {}), ...(coutCartes.length > 0 ? { coutCartes } : {}) };
   // « If the discarded card was a land card » : les cartes défaussées pour le coût, telles qu'elles étaient en main (608.2h).
   if (resultatDuCout !== undefined || defaussesDuCout.length > 0) instance.ability = { ...instance.ability, reprise: { moves: defaussesDuCout, ...(resultatDuCout !== undefined ? { dieRoll: resultatDuCout } : {}) } };
   // Story Circle : la couleur ou le type choisi par la source reste connu si elle quitte le champ de bataille avant la résolution (113.7a).

@@ -7,7 +7,7 @@
  * reconnaît à la résolution ; le reste est rappelé dans le journal. Une
  * capacité de mana (« Add … ») se résout tout de suite, sans la pile.
  */
-import { reecrireCout, sacrificeAuChoix } from "./lecteurs/activees.js";
+import { reecrireCout, remettreModes, sacrificeAuChoix } from "./lecteurs/activees.js";
 import { type EnsembleDeCout, lireListeASacrifier } from "./couts-ensembles.js";
 import { lireRestrictions, type QuandActiver } from "./restrictions-activation.js";
 import { lireCapaciteDuDonneur, nommeLeDonneur } from "./donneur.js";
@@ -85,6 +85,8 @@ export interface ActivationCost {
   discardEnsemble?: EnsembleDeCout;
   /** Radiant Lotus : « Sacrifice one or more artifacts » : le joueur choisit combien (au moins un) ; leur nombre devient le X de la capacité (« for each artifact sacrificed this way »). */
   sacrificeAny?: boolean;
+  /** Baba Lysaga : « Sacrifice up to three permanents » : avec `sacrificeAny`, le nombre maximal. */
+  sacrificeMax?: number;
   /** Chatterfang : « Sacrifice X Squirrels » : X permanents du filtre (107.3a : X est choisi en activant la capacité, zéro permis). */
   sacrificeX?: boolean;
   /** « Sacrifice another creature », « four other artifact creatures » : la source n'est pas parmi les permanents choisis. Sans lui, elle peut l'être (« Sacrifice ten nonland permanents », Bolas's Citadel). */
@@ -110,6 +112,8 @@ export interface ActivationCost {
   discardToTop?: boolean;
   /** Cadaverous Bloom : « Exile a card from your hand » : les cartes choisies (`discardCards`) sont exilées au lieu d'être défaussées. */
   discardToExile?: boolean;
+  /** « Discard a card with mana value X » : la carte défaussée doit avoir la valeur de mana X choisie. */
+  discardMvX?: true;
   /** Millikin : « Mill a card » : N cartes du dessus de la bibliothèque au cimetière (118.3 : il en faut autant). */
   mill?: number;
   /** Clay Golem : « {6}, Roll a d8: … where X is the result » : le résultat du dé lancé en payant le coût. */
@@ -221,6 +225,8 @@ export interface ActivatedAbility {
   boast?: boolean;
   /** « Any player may activate this ability » (Flailing Ogre, Saproling Cluster…) : tout joueur peut l'activer, pas seulement le contrôleur de la source ; il la contrôle alors (602.2). */
   anyPlayer?: boolean;
+  /** « Only your opponents may activate this ability » (avec `anyPlayer`) : pas le contrôleur de la source ni son équipe. */
+  onlyOpponents?: true;
   /** « … but only during their draw step » (Well of Knowledge) : seulement pendant l'étape de pioche du joueur qui active. */
   onlyDraw?: boolean;
   /** « … but only during their turn before the end step » (Mana Cache) : avant l'étape de fin du tour. */
@@ -240,7 +246,7 @@ export interface ActivatedAbility {
  * il est choisi en activant la capacité (107.3a, 602.2b), avec ou sans {X} dans le coût de mana.
  */
 export function coutEnX(cost: ActivationCost): boolean {
-  return !!(cost.sacrificeX || cost.tapOthers?.countX || cost.exileFromGraveyard?.countX || cost.removeCountersAmong?.countX || cost.revealCards || cost.lifeX || cost.discardX || cost.energyX || cost.removeCounter?.any);
+  return !!(cost.sacrificeX || cost.tapOthers?.countX || cost.exileFromGraveyard?.countX || cost.removeCountersAmong?.countX || cost.revealCards || cost.lifeX || cost.discardX || cost.discardMvX || cost.energyX || cost.removeCounter?.any);
 }
 
 /** Lit un coût (« {2}, {T}, Sacrifice ~ », « Pay 1 life », « −2 ») ; `null` s'il n'est pas compris. */
@@ -318,6 +324,11 @@ function parseActivationCost(text: string): ActivationCost | null {
       cost.sacrifice = { ...parsePermanentFilterText(`${m[1]!} you control`)!, controller: "you" };
     }
     else if (/^put ~ on the bottom of its owner's library$/i.test(part)) cost.libraryBottomSelf = true;
+    // Daniels : depuis le cimetière.
+    else if (/^put ~ from your graveyard on the bottom of your library$/i.test(part)) {
+      cost.libraryBottomSelf = true;
+      cost.fromGraveyard = true;
+    }
     else if (/^exert ~$/i.test(part)) cost.exert = true;
     // Stalking Leonin : « Reveal the player you chose » (le joueur choisi en secret ; une seule fois).
     else if (/^reveal the player you chose$/i.test(part)) cost.revealSecretPlayer = true;
@@ -432,6 +443,17 @@ function parseActivationCost(text: string): ActivationCost | null {
     else if ((m = /^exile (a|two|three) cards? from your hand$/i.exec(part))) {
       cost.discardCards = { a: 1, two: 2, three: 3 }[m[1]!.toLowerCase()]!;
       cost.discardToExile = true;
+    }
+    // Jhoira of the Ghitu.
+    else if (/^exile a nonland card from your hand$/i.test(part)) {
+      cost.discardCards = 1;
+      cost.discardToExile = true;
+      cost.discardFilter = { types: [], notTypes: ["land"] };
+    }
+    // Kozilek, the Great Distortion ; Knollspine Invocation : X est la valeur de mana de la carte défaussée (107.3a : annoncé d'abord).
+    else if (/^discard a card with mana value X$/i.test(part)) {
+      cost.discardCards = 1;
+      cost.discardMvX = true;
     }
     else if ((m = /^roll a d(\d+)$/i.exec(part))) cost.de = parseInt(m[1]!, 10);
     else if ((m = /^mill (a|two|three|four|five|six) cards?$/i.exec(part))) cost.mill = m[1]!.toLowerCase() === "a" ? 1 : NUMBER_WORDS[m[1]!.toLowerCase()]!;
@@ -556,6 +578,13 @@ function parseActivationCost(text: string): ActivationCost | null {
       if (!filter) return null;
       cost.sacrifice = { ...filter, controller: "you" };
       cost.sacrificeAny = true;
+    } else if ((m = /^sacrifice up to (two|three|four|five) (.+)$/i.exec(part))) {
+      // Baba Lysaga : « Sacrifice up to three permanents » : zéro ne donnerait rien, le coût en demande donc au moins un ici.
+      const filter = parsePermanentFilterText(m[2]!.replace(/s$/, ""));
+      if (!filter) return null;
+      cost.sacrifice = { ...filter, controller: "you" };
+      cost.sacrificeAny = true;
+      cost.sacrificeMax = NUMBER_WORDS[m[1]!.toLowerCase()]!;
     } else if ((m = /^sacrifice (two|three|four|five|six|seven|eight|nine|ten|thirteen) (other )?(.+)$/i.exec(part))) {
       // Metalwork Colossus : « Sacrifice two artifacts » ; Eldrazi Ravager : « Sacrifice two Eldrazi » (pluriel invariable) ; Falkenrath Forebear : « Sacrifice two Blood tokens ».
       // Voldaren Pariah : « Sacrifice three other creatures » (la source n'en fait pas partie).
@@ -933,7 +962,7 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
   const cost = parseActivationCost(costText) ?? (redit ? parseActivationCost(redit) : null);
   if (!cost) return null;
   if (cost.loyalty !== undefined && !isPlaneswalker) return null;
-  let body = m[2]!.trim();
+  let body = remettreModes(m[2]!.trim());
   let sorcery = cost.loyalty !== undefined;
   let oncePerTurn = cost.loyalty !== undefined;
   // « Any player may activate this ability [but only as a sorcery / during their turn / during their draw step / during any upkeep step] » : en fin de capacité.
@@ -943,6 +972,15 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
   let anyPlayerBeforeEnd = false;
   let anyPlayerUpkeep = false;
   const any = /\s*Any player may activate this ability(?: but only (as a sorcery|during their turn|during their draw step|during any upkeep step|during their turn before the end step))?\.?$/i.exec(body);
+  // Soul Ransom, Detention Vortex : « Only your opponents may activate this ability [and only as a sorcery] » : « your » est le contrôleur de la source (113.8).
+  let onlyOpponents = false;
+  const adverse = /\s*Only your opponents may activate this ability(?: and only (as a sorcery))?\.?$/i.exec(body);
+  if (adverse) {
+    anyPlayer = true;
+    onlyOpponents = true;
+    if (adverse[1]) sorcery = true;
+    body = body.slice(0, adverse.index);
+  }
   if (any) {
     anyPlayer = true;
     const w = (any[1] ?? "").toLowerCase();
@@ -1129,16 +1167,16 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
     effects.unknown.push(body);
   }
   // Canalisation (« Discard this card ») : depuis la main.
-  const zone = cost.discardSelf || cost.fromHand || effects.effects.some((e) => e.type === "putSelfFromHand") ? (effects.effects.some((e) => e.type === "putSelfFromHand" && e.from === "command") ? "command" : "hand") : cost.fromGraveyard || effects.effects.some((e) => (e.type === "returnSelf" && !e.anyZone) || e.type === "returnSelfToBattlefield" || (e.type === "duCimetiereVersBibliotheque" && !e.melange)) ? "graveyard" : "battlefield";
+  const zone = cost.discardSelf || cost.fromHand || effects.effects.some((e) => e.type === "putSelfFromHand" || e.type === "arriverDeLaMainAttaquante") ? (effects.effects.some((e) => e.type === "putSelfFromHand" && e.from === "command") ? "command" : "hand") : cost.fromGraveyard || effects.effects.some((e) => (e.type === "returnSelf" && !e.anyZone) || e.type === "returnSelfToBattlefield" || (e.type === "duCimetiereVersBibliotheque" && !e.melange)) ? "graveyard" : "battlefield";
   const zoneLue = reste?.zone ?? (effects.effects.some((e) => e.type === "returnSelfToBattlefield" && e.depuisExil) ? "exile" as const : undefined) ?? (activateIf?.kind === "selfSuspended" ? "exile" : undefined) ?? zone;
   // Capacité de mana (605.1a) : elle peut ajouter du mana, n'a pas de cible et n'est pas une capacité de loyauté. Un effet en plus
   // (Ancient Tomb : « This land deals 2 damage to you ») ne change rien : la capacité ne passe pas par la pile (605.3b) et tout s'applique à l'activation.
-  const manaKind = (e: { type: string }) => e.type === "mana" || e.type === "manaAny" || e.type === "manaPer" || e.type === "manaCombo" || e.type === "doubleMana";
+  const manaKind = (e: { type: string }) => e.type === "mana" || e.type === "manaAny" || e.type === "manaPer" || e.type === "manaCombo" || e.type === "doubleMana" || e.type === "manaDeLaCarteDuCout" || e.type === "manaDesMonocolores" || e.type === "manaValeurSacrifiee";
   // Une phrase « Add … mana » que le moteur ne lit pas (Exotic Orchard, Fellwar Stone, terrains Thriving : « any color that a land an opponent controls
   // could produce », « the chosen color ») reste une capacité de mana : elle s'engage par la voie du mana (`cardManaDetailed`), jamais par la pile.
   const manaText = effects.effects.length === 0 && /^(?:[^.]*\. )?(?:for each color among permanents you control, )?add (?:\{[^}]+\}|(?:one|two|three|an amount of|that much|x)\b[^.]*\bmana\b)/i.test(body.trim());
   const mana = (effects.effects.some(manaKind) || manaText) && effects.targets.length === 0 && cost.loyalty === undefined && !/\btarget\b/i.test(body);
-  return { text: line, costText, cost, effects, zone: zoneLue, sorcery, oncePerTurn, ...(maxPerTurn ? { maxPerTurn } : {}), mana, equip: false, ...(reste?.quand ? { quand: reste.quand } : {}), ...(reste?.aussiCimetiere ? { aussiCimetiere: true as const } : {}), ...(ownTurn ? { ownTurn } : {}), ...(notInCombat ? { notInCombat } : {}), ...(onlyCombat ? { onlyCombat } : {}), ...(instantOnly ? { instantOnly } : {}), ...(beforeAttackers ? { beforeAttackers } : {}), ...(ifCommander ? { ifCommander } : {}), ...(ifBlessing ? { ifBlessing } : {}), ...(ifAttached ? { ifAttached } : {}), ...(onlyUpkeep ? { onlyUpkeep } : {}), ...(beforeCombatDamage ? { beforeCombatDamage } : {}), ...(ifControls ? { ifControls } : {}), ...(activateIf ? { activateIf } : {}), ...(onlyOnce ? { onlyOnce } : {}), ...(anyPlayer ? { anyPlayer } : {}), ...(anyPlayerDraw ? { onlyDraw: true } : {}), ...(anyPlayerBeforeEnd ? { beforeEndStep: true } : {}) };
+  return { text: line, costText, cost, effects, zone: zoneLue, sorcery, oncePerTurn, ...(maxPerTurn ? { maxPerTurn } : {}), mana, equip: false, ...(reste?.quand ? { quand: reste.quand } : {}), ...(reste?.aussiCimetiere ? { aussiCimetiere: true as const } : {}), ...(ownTurn ? { ownTurn } : {}), ...(notInCombat ? { notInCombat } : {}), ...(onlyCombat ? { onlyCombat } : {}), ...(instantOnly ? { instantOnly } : {}), ...(beforeAttackers ? { beforeAttackers } : {}), ...(ifCommander ? { ifCommander } : {}), ...(ifBlessing ? { ifBlessing } : {}), ...(ifAttached ? { ifAttached } : {}), ...(onlyUpkeep ? { onlyUpkeep } : {}), ...(beforeCombatDamage ? { beforeCombatDamage } : {}), ...(ifControls ? { ifControls } : {}), ...(activateIf ? { activateIf } : {}), ...(onlyOnce ? { onlyOnce } : {}), ...(anyPlayer ? { anyPlayer } : {}), ...(onlyOpponents ? { onlyOpponents: true as const } : {}), ...(anyPlayerDraw ? { onlyDraw: true } : {}), ...(anyPlayerBeforeEnd ? { beforeEndStep: true } : {}) };
 }
 
 /**

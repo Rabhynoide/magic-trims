@@ -48,7 +48,7 @@ export function libelleEnsemble(ensemble: EnsembleDeCout): string {
 /** « a white creature, a blue creature, and a black creature » : les filtres, avec la source si elle en fait partie ; `null` si ce n'est pas une telle liste. */
 export function lireListeASacrifier(texte: string): { chacun: PermanentFilter[]; soi: boolean } | null {
   const parts = texte.split(/, and |, /i).map((p) => p.trim());
-  if (parts.length < 3) return null;
+  if (parts.length < 2) return null;
   const soi = parts.at(-1) === "~";
   const filtres = (soi ? parts.slice(0, -1) : parts).map((p) => (/^an? /i.test(p) ? parsePermanentFilter(p.replace(/^an? /i, "")) : null));
   if (filtres.some((f) => !f)) return null;
