@@ -794,7 +794,8 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       break;
     }
     case "manifest": {
-      for (const p of whoOf(effect.who)) {
+      const fois = effect.nombre === undefined ? 1 : Math.max(0, amountOf(effect.nombre));
+      for (const p of whoOf(effect.who).flatMap((x) => Array.from({ length: fois }, () => x))) {
         // 701.40a / 701.58a : une carte de la main, choisie quand l'effet s'applique (choix caché aux autres joueurs).
         const hand = p.zones.hand;
         const top = effect.fromHand

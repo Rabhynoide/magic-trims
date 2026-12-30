@@ -13,6 +13,7 @@ import { lireAttaque } from "./lecteurs/attaque.js";
 import { lireLancement } from "./lecteurs/lancement.js";
 import { relireArrivee } from "./lecteurs/arrivee.js";
 import { lireActivee, relireActivee } from "./lecteurs/activees.js";
+import { lireMort } from "./lecteurs/morts.js";
 import { lireCombat, relireCombat } from "./lecteurs/blessures-de-combat.js";
 import { lireDeCetteFacon, relireDeCetteFacon } from "./lecteurs/de-cette-facon.js";
 import { relireSort } from "./lecteurs/ephemeres-et-rituels.js";
@@ -270,6 +271,7 @@ function lireTexte(oracleText: string, cardName: string, options: { alternative?
     if (lireDeCetteFacon(c, phrase)) return;
     if (lireCouleurs(c, phrase, () => LECTEURS, (texte) => relireAvec(snap, texte), () => result.effects.slice(debuts.at(-2) ?? 0))) return;
     if (lireActivee(c, phrase, (texte) => relireAvec(snap, texte))) return;
+    if (lireMort(c, phrase)) return;
     Object.assign(c, etat);
     result.effects.splice(0, result.effects.length, ...avant.effects);
     result.targets.splice(0, result.targets.length, ...avant.targets);

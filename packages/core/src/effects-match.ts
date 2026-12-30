@@ -499,7 +499,11 @@ export function thresholdValue(g: GameState, amount: Amount, casterId: PlayerId,
   else if ("originSpent" in q) v = porteur?.originSpentCast?.[q.originSpent] ?? 0;
   // Legacy's Allure : les marqueurs de la source, tels qu'ils étaient si elle a été sacrifiée pour le coût (608.2h).
   else if ("counters" in q) v = (porteur?.zone !== "battlefield" && src?.ability?.sourceCounters ? src.ability.sourceCounters : porteur?.counters)?.[q.counters] ?? 0;
-  else if ("stat" in q) v = porteur?.zone === "battlefield" ? Math.max(0, creatureStats(g, porteur)[q.stat]) : Math.max(0, src?.ability?.sourceStats?.[q.stat] ?? 0);
+  else if ("stat" in q && q.of === "event") {
+    // Colfenor : la créature de l'événement, telle qu'elle est ou telle qu'elle était en partant (608.2h).
+    const lui = src?.ability?.eventCardId ? g.cards[src.ability.eventCardId] : undefined;
+    v = Math.max(0, src?.ability?.eventStats?.[q.stat] ?? (lui?.zone === "battlefield" ? creatureStats(g, lui)[q.stat] : lui?.lastKnown?.stats?.[q.stat]) ?? 0);
+  } else if ("stat" in q) v = porteur?.zone === "battlefield" ? Math.max(0, creatureStats(g, porteur)[q.stat]) : Math.max(0, src?.ability?.sourceStats?.[q.stat] ?? 0);
   else if ("greatest" in q) v = Math.max(0, ...permanents(q.filter, true).map((c) => (q.greatest === "manaValue" ? (c.faceDown ? 0 : (g.cardData[c.cardId]?.manaValue ?? 0)) : stateOf(g, c).types.includes("Creature") ? creatureStats(g, c)[q.greatest] : 0)));
   // Undergrowth : les cartes du cimetière du lanceur d'un type (« creature cards in your graveyard »).
   else if ("graveyard" in q) {
@@ -614,6 +618,9 @@ export function targetSetError(g: GameState, specs: TargetSpec[], targets: Targe
   const dup = duplicateTargetError(specs, targets);
   if (dup) return dup;
   const specOf = (i: number) => specAt(specs, rangCible(targets, i));
+  // « one, two, or three targets » : au plus N cibles différentes, pour un sort comme pour une capacité.
+  const trop = specs.find((s) => s.maxDistinct !== undefined && new Set(targets.flatMap((t, i) => (specOf(i) === s ? [`${t.kind}:${t.id}`] : []))).size > s.maxDistinct);
+  if (trop) return `Au plus ${trop.maxDistinct} cibles différentes.`;
   // V.A.T.S. : « any number of target creatures with equal toughness ».
   const same = targets.flatMap((t, i) => (specOf(i)?.sameToughness && t.kind === "card" && g.cards[t.id] ? [creatureStats(g, g.cards[t.id]!).toughness] : []));
   if (same.some((v) => v !== same[0])) return "Les créatures visées doivent avoir la même endurance.";
@@ -739,6 +746,7 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
       const lui = src?.ability ? g.cards[src.ability.sourceId] : src;
       if (!(lui?.damagedPlayers?.turn === g.turn.number && lui.damagedPlayers.players.includes(p.id))) return false;
     }
+    if (spec.autreQueToi && p.id === casterId) return false;
     return !spec.opponent || (p.id !== casterId && !areTeammates(g, p.id, casterId));
   }
   const card = g.cards[target.id];

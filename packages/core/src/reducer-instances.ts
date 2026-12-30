@@ -381,10 +381,10 @@ function noteBlessures(g: GameState, event: Extract<TriggerEvent, { type: "damag
     objet: source.moves ?? 0,
     genre: event.combat ? "combat" : "autre",
     montant: event.amount,
-    ...(cible ? { face: { k: "blesse", p: cible.controllerId, id: cible.instanceId, types: cible.faceDown ? "Creature" : currentTypeLine(g, cible) } } : {}),
+    ...(cible ? { face: { k: "blesse", p: cible.controllerId, id: cible.instanceId, objet: cible.moves ?? 0, types: cible.faceDown ? "Creature" : currentTypeLine(g, cible) } } : {}),
     ...(exces ? { exces: true as const } : {}),
   };
-  const deja = g.journalTour?.turn === g.turn.number ? g.journalTour.faits.find((f) => f.k === "blesse" && f.id === fait.id && f.objet === fait.objet && f.p === fait.p && f.genre === fait.genre && f.face?.id === fait.face?.id && f.face?.types === fait.face?.types && f.face?.p === fait.face?.p) : undefined;
+  const deja = g.journalTour?.turn === g.turn.number ? g.journalTour.faits.find((f) => f.k === "blesse" && f.id === fait.id && f.objet === fait.objet && f.p === fait.p && f.genre === fait.genre && f.face?.id === fait.face?.id && f.face?.objet === fait.face?.objet && f.face?.types === fait.face?.types && f.face?.p === fait.face?.p) : undefined;
   if (!deja) return noteFait(g, fait);
   deja.montant = (deja.montant ?? 0) + event.amount;
   if (exces) deja.exces = true;

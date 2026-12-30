@@ -798,6 +798,7 @@ export function moveCardTo(
       return card;
     }
   }
+  const enCombat = { attaque: from === "battlefield" && g.combat?.attackers?.[card.instanceId] !== undefined, bloque: from === "battlefield" && g.combat?.blockers?.[card.instanceId] !== undefined };
   // « Meurt » : une créature va du champ de bataille au cimetière (règle 700.4).
   const dies =
     from === "battlefield" && to === "graveyard" && !card.faceDown && isCreature(g, card)
@@ -810,6 +811,7 @@ export function moveCardTo(
           isToken: card.isToken,
           ...(g.combat?.attackers?.[card.instanceId] !== undefined ? { attacking: true } : {}),
           ...(g.combat?.blockers?.[card.instanceId] !== undefined ? { blocking: true } : {}),
+          ...(V.sacrifie === card.instanceId ? { sacrifie: true } : {}),
           ...(isModified(g, card) ? { modified: true } : {}),
           ...(grantedTexts.length > 0 ? { granted: grantedTexts } : {}),
           ...(card.damagedBy?.length ? { damagedBy: [...card.damagedBy] } : {}),
@@ -1026,6 +1028,9 @@ export function moveCardTo(
         dataId: lastDataId,
         faceIndex: card.faceIndex,
         to,
+        ...(enCombat.attaque ? { attacking: true } : {}),
+        ...(enCombat.bloque ? { blocking: true } : {}),
+        ...(V.sacrifie === card.instanceId ? { sacrifie: true } : {}),
         ...(Object.values(card.counters).some((n) => n > 0) ? { counters: { ...card.counters } } : {}),
         ...(grantedTexts.length > 0 ? { granted: grantedTexts } : {}),
         ...(card.exileLink ? { exileLink: card.exileLink } : {}),

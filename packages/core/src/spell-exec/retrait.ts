@@ -685,7 +685,8 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         addContinuousEffect(g, { layer: 4, duration: { type: "forever" }, affected: [aura.instanceId], mod: { kind: "setCardTypes", types: ["Enchantment"] } });
         addContinuousEffect(g, { layer: 4, duration: { type: "forever" }, affected: [aura.instanceId], mod: { kind: "addSubtypes", subtypes: ["Aura"] } });
         addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [aura.instanceId], mod: { kind: "loseAllAbilities" } });
-        addContinuousEffect(g, { layer: 6, duration: { type: "source" }, sourceId: aura.instanceId, affected: [auraHost.instanceId], mod: { kind: "ability", text: effect.asAura.grant } });
+        if (effect.asAura.propre) addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [aura.instanceId], mod: { kind: "ability", text: effect.asAura.grant } });
+        else addContinuousEffect(g, { layer: 6, duration: { type: "source" }, sourceId: aura.instanceId, affected: [auraHost.instanceId], mod: { kind: "ability", text: effect.asAura.grant } });
         log(g, null, `${cardName(g, aura)} est maintenant une Aura qui enchante ${cardName(g, auraHost)}.`);
       }
       if (effect.setTypes && returned.zone === "battlefield") {
@@ -1183,7 +1184,9 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
     case "exileSelfPermanent": {
       // Le même objet seulement (400.7) : un sort sur la pile n'est pas concerné (voir `exileSelf`).
       const holder = ability ? g.cards[ability.sourceId] : undefined;
-      if (!holder || holder.zone !== "battlefield") break;
+      // « When ~ dies, … you may exile this card » : la carte, là où l'événement l'a mise.
+      const partie = !!ability && ability.eventCardId === ability.sourceId && holder?.zone === "graveyard" && ability.eventZone === "graveyard";
+      if (!holder || (holder.zone !== "battlefield" && !partie)) break;
       const name = cardName(g, holder);
       const exilee = moveCardTo(g, holder.instanceId, "exile", "top");
       // « Exile ~, then return it to the battlefield transformed » : « it » est la source, pas l'objet d'un événement.

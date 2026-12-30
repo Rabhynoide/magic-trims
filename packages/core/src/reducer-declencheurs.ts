@@ -6,6 +6,7 @@ import { editCardOf } from "./etat-copie.js";
 import { isActivePlayer } from "./modes.js";
 import { matchesPermanent } from "./effects.js";
 import { cleDuLot, montantDe, noterCartesVues, objetDuLot, referentsEvenement, repetitions } from "./triggers-evenements.js";
+import { lastKnownMatches } from "./trigger-pieces.js";
 import { siTient, statsConnues } from "./triggers-si.js";
 import { joinModes, texteDeHantise } from "./text.js";
 import { symbolesDuCout } from "./triggers-lancer.js";
@@ -628,6 +629,8 @@ export function flushTriggers(g: GameState): boolean {
       instance.ability.eventZone = "graveyard";
     } else if (ev.type === "sacrificed") {
       instance.ability.eventCardId = ev.cardId;
+      // Tergrid : « put that card from a graveyard onto the battlefield » : la carte sacrifiée, restée au cimetière (400.7).
+      instance.ability.eventZone = "graveyard";
       instance.ability.eventDataId = ev.dataId;
       instance.ability.eventFaceIndex = ev.faceIndex;
       if (ev.isToken) instance.ability.eventWasToken = true;
@@ -690,6 +693,10 @@ export function flushTriggers(g: GameState): boolean {
     if ((ev.type === "dies" || ev.type === "leaves") && ev.counters) instance.ability.eventCounters = { ...ev.counters };
     // Shadow Urchin : « a creature you control with one or more counters on it dies, exile that many cards » : ses marqueurs en mourant.
     if (ev.type === "dies" && trigger.condition.filter?.counters === "any" && instance.ability.eventAmount === undefined) instance.ability.eventAmount = Object.values(ev.counters ?? {}).reduce((a, n) => a + n, 0);
+    if (ev.type === "dies" || ev.type === "leaves") {
+      const etaits = trigger.effects.effects.flatMap((e) => (e.ifEtait ? [e.ifEtait.filtre] : []));
+      if (etaits.length > 0) instance.ability.eventEtait = Object.fromEntries(etaits.map((f) => [JSON.stringify(f), lastKnownMatches(g, ev, f, p.controllerId)]));
+    }
     if (ev.type === "dies" && ev.auraControllers) instance.ability.eventAuraControllers = [...ev.auraControllers];
     if (ev.type === "dies" && ev.attachedIds) instance.ability.eventAttachedIds = [...ev.attachedIds];
     if (ev.type === "countersPut") {

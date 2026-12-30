@@ -229,7 +229,7 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
       const firstAttack = card.attackedTurn !== g.turn.number;
       card.attackedTurn = g.turn.number;
       card.attackedPlayers = { turn: g.turn.number, ids: [...(card.attackedPlayers?.turn === g.turn.number ? card.attackedPlayers.ids : []), defender] };
-      if (!hasKeyword(g, card, "Vigilance")) tapCard(g, card);
+      if (!hasKeyword(g, card, "Vigilance")) tapCard(g, card, false, true);
       emit(g, { type: "attacks", cardId, ...(firstAttack ? { first: true } : {}) });
       // Épuiser (701.43a, 508.1g) : coût facultatif d'attaque ; la créature ne se dégage pas lors de la prochaine étape de dégagement
       // de son contrôleur (701.43b : épuisée plusieurs fois, l'effet prend fin à la même étape).

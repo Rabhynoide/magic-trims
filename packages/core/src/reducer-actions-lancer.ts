@@ -281,10 +281,6 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       const forX = chosen.filter((_, i) => cibleDuMot(effects.targets, chosen, i, xSpec)).length;
       if (xSpec >= 0 && forX > xCibles) throw new ActionError(`Au plus ${xCibles} cible${xCibles > 1 ? "s" : ""} (X = ${xCibles}).`);
       if (xSpec >= 0 && effects.targets[xSpec]!.exactX && forX !== xCibles) throw new ActionError(`Choisis exactement ${xCibles} cible${xCibles > 1 ? "s" : ""} (X = ${xCibles}).`);
-      const distinctSpec = effects.targets.findIndex((s) => s.maxDistinct !== undefined);
-      if (distinctSpec >= 0 && new Set(chosen.filter((_, i) => cibleDuMot(effects.targets, chosen, i, distinctSpec)).map((t) => `${t.kind}:${t.id}`)).size > effects.targets[distinctSpec]!.maxDistinct!) {
-        throw new ActionError(`Au plus ${effects.targets[distinctSpec]!.maxDistinct} cibles différentes.`);
-      }
       if (x !== undefined) card.xValue = xValue;
       chosen.forEach((tgt, i) => {
         const spec = specAt(effects.targets, rangCible(chosen, i))!;

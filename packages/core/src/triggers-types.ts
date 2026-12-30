@@ -10,7 +10,7 @@ export type TriggerEvent =
   | { type: "enters"; cardId: CardInstanceId; controllerId: PlayerId; creature: boolean; cast?: boolean; /** Le sort devenu ce permanent a été lancé depuis la main. */ castFromHand?: boolean; /** La zone d'où le permanent arrive, si ce n'est ni la pile ni la main. */ fromZone?: string; land?: boolean; /** Amulet of Vigor : le permanent est arrivé engagé. */ tapped?: boolean; /** 107.3m : le X choisi pour le sort devenu ce permanent. */ x?: number }
   /** `granted` : capacités données à la créature jusqu'à la fin du tour (Malakir Rebirth). */
   /** `damagedBy` : les sources qui avaient blessé cette créature ce tour-ci (Rot Wolf). */
-  | { type: "dies"; /** Elle bloquait, elle était modifiée (700.9) en mourant (dernière information connue). */ blocking?: boolean; modified?: boolean; /** Kardur, Doomscourge : la créature attaquait quand elle est morte (dernière information connue). */ attacking?: boolean; cardId: CardInstanceId; controllerId: PlayerId; dataId: string; faceIndex: number; isToken: boolean; granted?: string[]; damagedBy?: CardInstanceId[]; /** Marqueurs qu'elle avait en partant (dernière information connue, 603.10a). */ counters?: Record<string, number>; /** Hateful Eidolon : les contrôleurs des Auras qui lui étaient attachées (dernière information connue). */ auraControllers?: PlayerId[]; /** Cass, Hand of Vengeance : les objets qui lui étaient attachés (dernière information connue). */ attachedIds?: CardInstanceId[]; /** Force et endurance en partant (dernière information connue). */ stats?: { power: number; toughness: number }; /** Sous-types en partant (dernière information connue : Otherworldly Escort « if it's not a Spirit »). */ subtypes?: string[]; /** Mots-clés de combat en partant (dernière information connue : Luminous Broodmoth « without flying »). */ keywords?: string[] }
+  | { type: "dies"; /** Partie parce que sacrifiée (701.21a). */ sacrifie?: boolean; /** Elle bloquait, elle était modifiée (700.9) en mourant (dernière information connue). */ blocking?: boolean; modified?: boolean; /** Kardur, Doomscourge : la créature attaquait quand elle est morte (dernière information connue). */ attacking?: boolean; cardId: CardInstanceId; controllerId: PlayerId; dataId: string; faceIndex: number; isToken: boolean; granted?: string[]; damagedBy?: CardInstanceId[]; /** Marqueurs qu'elle avait en partant (dernière information connue, 603.10a). */ counters?: Record<string, number>; /** Hateful Eidolon : les contrôleurs des Auras qui lui étaient attachées (dernière information connue). */ auraControllers?: PlayerId[]; /** Cass, Hand of Vengeance : les objets qui lui étaient attachés (dernière information connue). */ attachedIds?: CardInstanceId[]; /** Force et endurance en partant (dernière information connue). */ stats?: { power: number; toughness: number }; /** Sous-types en partant (dernière information connue : Otherworldly Escort « if it's not a Spirit »). */ subtypes?: string[]; /** Mots-clés de combat en partant (dernière information connue : Luminous Broodmoth « without flying »). */ keywords?: string[] }
   /** `nth` : combientième carte piochée par ce joueur ce tour-ci. */
   /** `drawStepNth` : combientième carte piochée pendant l'étape de pioche (absent hors de cette étape). */
   | { type: "draw"; playerId: PlayerId; nth?: number; drawStepNth?: number }
@@ -162,7 +162,7 @@ export type TriggerEvent =
   /** Mutation (702.140d) : un sort qui mute a fusionné avec ce permanent. */
   | { type: "mutated"; cardId: CardInstanceId; controllerId: PlayerId }
   /** Un permanent devient engagé (coût {T}, attaque, effet). */
-  | { type: "tapped"; cardId: CardInstanceId; controllerId: PlayerId; /** Engagé pour une capacité de mana (Forbidden Orchard : « Whenever you tap ~ for mana »). */ forMana?: boolean; /** Le joueur dont le sort, la capacité ou le coût l'engage (« you tap an untapped creature … »). */ by?: PlayerId }
+  | { type: "tapped"; cardId: CardInstanceId; controllerId: PlayerId; /** Engagée en étant déclarée attaquante (508.1f ; Verity Circle). */ enAttaquant?: true; /** Engagé pour une capacité de mana (Forbidden Orchard : « Whenever you tap ~ for mana »). */ forMana?: boolean; /** Le joueur dont le sort, la capacité ou le coût l'engage (« you tap an untapped creature … »). */ by?: PlayerId }
   /** Un Véhicule est piloté (« Whenever this Vehicle becomes crewed »). */
   /** Une Classe monte au niveau `level` (« When this Class becomes level 2 »). */
   | { type: "classLevel"; cardId: CardInstanceId; level: number }
@@ -192,6 +192,10 @@ export type TriggerEvent =
   /** `auras` : les auras attachées au permanent quand il est parti (Kaya's Ghostform). */
   | {
       type: "leaves";
+      /** Zurgo Stormrender : attaquait ou bloquait en partant ; sacrifié (Urza's Miter : « if it wasn't sacrificed »). */
+      attacking?: boolean;
+      blocking?: boolean;
+      sacrifie?: boolean;
       cardId: CardInstanceId;
       controllerId: PlayerId;
       dataId: string;
