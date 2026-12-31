@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Liste des decks : taux de victoire mis à jour d’après le benchmark du 31/12 (234 decks) (PR 1243).
 - **Correctif : environ 110 cartes annoncées gérées mais mal jouées** : la créature exilée par Restoration Angel, Felidar Guardian ou Displacer Kitten revient bien, Blightning et Rakdos's Return font vraiment défausser, Xenagos donne son bonus, les Panoramas ne cherchent que des terrains de base, « it can't be regenerated » est appliqué partout (PR 1233).
 - Un contrôle automatique refuse désormais toute nouvelle carte des préconstruits dont un mot serait ignoré. Moteur 348 (PR 1233).
 - Documentation : écart comblé retiré du suivi (Eye of Duskmantle).
