@@ -344,6 +344,8 @@ function parseCountDeBase(text: string): CountSpec | null {
   }
   // Whiplash, Captain America : « Equipment attached to him / her » = « attached to ~ ».
   if (/ attached to (?:him|her)$/i.test(t)) return parseCount(t.replace(/ attached to (?:him|her)$/i, " attached to ~"));
+  // Sewer Nemesis : « cards in the chosen player's graveyard ».
+  if (/^cards? in the chosen player's graveyard$/i.test(t)) return { kind: "graveyard", types: [], whose: "chosen" };
   if (RE_CARTES_EN_MAIN.test(t)) return { kind: "hand" };
   // Verazol : « for each mana spent to cast it » ; Clay Champion : « for each {G}{G} spent to cast it » (107.4).
   if (/^mana spent to cast (?:it|~|this creature)$/i.test(t)) return { kind: "manaSpentOnSelf" };

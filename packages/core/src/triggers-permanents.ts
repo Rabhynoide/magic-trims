@@ -73,6 +73,9 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       return rewritten;
     }
     const raw = rawOrig;
+    // Gavel of the Righteous : « Equip—Pay {3} or remove a counter from this Equipment. » : le coût se choisit en activant (602.2b), une capacité par coût.
+    const equipAuChoix = /^Equip—Pay ((?:\{[^}]+\})+) or ([a-z][^."]+)\.$/.exec(raw.trim());
+    if (equipAuChoix) return [`Equip ${equipAuChoix[1]!}`, `Equip—${equipAuChoix[2]!.charAt(0).toUpperCase()}${equipAuChoix[2]!.slice(1)}.`];
     // Animate Dead, Necromancy : « When ~ enters, … . When ~ leaves the battlefield, … » : deux capacités sur une même ligne.
     const twoTriggers = /^((?:When|Whenever) .+\.) (When (?:this [A-Za-z]+|~|[A-Z][\w',-]*(?: [\w',-]+)*) leaves the battlefield, [^"]+)$/.exec(raw.trim());
     if (twoTriggers) return [twoTriggers[1]!, twoTriggers[2]!];

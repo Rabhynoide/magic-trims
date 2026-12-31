@@ -17,7 +17,7 @@ import { atBottomRoom, cardName, completeDungeon, log } from "./reducer-divers.j
 import { createExtraTokens, opponentsOf } from "./reducer-degats.js";
 import { giveControl, syncControl } from "./reducer-pile.js";
 import { askCommanderZone, getCard, moveCardTo } from "./reducer-zones.js";
-import { emit, shuffleLibrary } from "./reducer-instances.js";
+import { beneficiaireDesJetons, emit, shuffleLibrary } from "./reducer-instances.js";
 import { scanStateBasedActions } from "./reducer-verification.js";
 import { V } from "./reducer-variables.js";
 import { currentTypeLine } from "./reducer-mana.js";
@@ -273,6 +273,12 @@ type ExtraTokens = { token: string; named?: boolean; n: number };
  * plusieurs effets : le joueur choisit l'ordre (616.1 : doubler avant ou après l'ajout ne donne pas le même nombre de jetons).
  */
 export function tokenCount(g: GameState, playerId: PlayerId, n: number, kind?: TokenKind): number {
+  delete V.jetonsPour;
+  if (g.jetonsDetournes?.some((d) => d.turn === g.turn.number) && n > 0) {
+    const pour = beneficiaireDesJetons(g, playerId);
+    V.jetonsPour = { [playerId]: pour, [pour]: pour };
+    playerId = pour;
+  }
   const player = g.players[playerId];
   if (!player || n <= 0) return n;
   type TokenEvent = { n: number; extras: ExtraTokens[] };

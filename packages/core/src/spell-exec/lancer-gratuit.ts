@@ -4,10 +4,11 @@ import { type Effect, typeLineMatches } from "../effects.js";
 import { askReplacementChoice } from "../replacement.js";
 import type { FiltreLancerGratuit } from "../effects-types-effets-8.js";
 import { addRevealed, applySpellEffects, cardName, emit, log, moveCardTo, newInstance, opponentsOf, plural } from "../reducer.js";
-import { cantPlayLands, landPlaysAllowed } from "../statics.js";
+import { cantPlayLands, cardTypeLine, landPlaysAllowed } from "../statics.js";
 import { shuffleInPlace } from "../rng.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "../types.js";
 import type { EffectContext } from "./context.js";
+import { terrainJoue } from "../reducer-variables.js";
 import { resolvingStack } from "./lancer-jouer.js";
 
 type CastFree = Extract<Effect, { type: "castFree" }>;
@@ -158,14 +159,19 @@ export function lancerGratuit(c: EffectContext, effect: CastFree): void {
 
 /** Ce que devient la carte proposée si le lanceur y renonce : « the rest » la suit, sinon elle reste où elle est. */
 function declinedOf(effect: CastFree): "stay" | "bottom" | "hand" | "graveyard" | "exile" {
-  return effect.rest ?? "stay";
+  return effect.sortsEnMain ? "hand" : (effect.rest ?? "stay");
 }
 
 /** « Put the rest on the bottom of your library in a random order » / « into your hand » : les cartes non proposées ; rend celles mises dessous. */
 function moveRest(c: EffectContext, effect: CastFree, ids: CardInstanceId[]): CardInstanceId[] {
   const { g } = c;
   if (!effect.rest) return [];
-  const rest = ids.filter((id) => g.cards[id] && (g.cards[id]!.zone === "exile" || g.cards[id]!.zone === "library"));
+  let rest = ids.filter((id) => g.cards[id] && (g.cards[id]!.zone === "exile" || g.cards[id]!.zone === "library"));
+  if (effect.sortsEnMain) {
+    const sorts = rest.filter((id) => /\b(?:Instant|Sorcery)\b/.test(cardTypeLine(g, g.cards[id]!)));
+    for (const id of sorts) moveCardTo(g, id, "hand", "top");
+    rest = rest.filter((id) => !sorts.includes(id));
+  }
   if (effect.rest === "bottom") {
     g.rngState = shuffleInPlace(rest, g.rngState);
     for (const id of rest) moveCardTo(g, id, "library", "bottom");
@@ -188,7 +194,7 @@ function peutJouerTerrain(g: GameState, playerId: PlayerId): boolean {
 
 function jouerTerrainAinsi(c: EffectContext, id: CardInstanceId): void {
   const { g, caster, sourceName } = c;
-  const played = moveCardTo(g, id, "battlefield", "top", { controllerId: caster.id });
+  const played = terrainJoue(id, () => moveCardTo(g, id, "battlefield", "top", { controllerId: caster.id }));
   caster.landsPlayed += 1;
   log(g, caster.id, `${caster.name} joue ${cardName(g, played)} (${sourceName}).`);
   emit(g, { type: "landPlayed", playerId: caster.id, cardId: played.instanceId });

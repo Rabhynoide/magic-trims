@@ -1,3 +1,4 @@
+import { resoudreTypes } from "../effects-match.js";
 /**
  * 603.12 / 608.2c : « you may <coût>. When you do, … » : le coût facultatif est payé pendant la résolution (`mayPayCost`).
  * Le joueur décide alors s'il paie, puis choisit les objets qui paient (une question par objet, `askReplacementChoice`) ;
@@ -160,7 +161,9 @@ function preparerCout(c: EffectContext, caster: PlayerState, brut: ResolutionCos
   // Tajuru Preserver : sous l'effet d'un adversaire, il ne peut pas choisir de payer en sacrifiant.
   const sacrifiablesIci = sacrifiables(g, c.caster.id, caster.id, yours);
   const autre = cost.sacrifierAutreQue === "hote" ? host?.attachedTo : cost.sacrifierAutreQue !== undefined ? c.card(cost.sacrifierAutreQue)?.instanceId : undefined;
-  const sacrifiable = cost.sacrifice ? sacrifiablesIci.filter((k) => matchesPermanent(g, k, cost.sacrifice!.filter, caster.id) && !(cost.sacrifice!.another && k.instanceId === sourceId) && k.instanceId !== autre) : [];
+  // Three Dog : « an Aura attached to ~ » dépend de la source.
+  const filtreSacrifice = cost.sacrifice?.filter.attacheA ? resoudreTypes(g, cost.sacrifice.filter, source) : cost.sacrifice?.filter;
+  const sacrifiable = cost.sacrifice ? sacrifiablesIci.filter((k) => matchesPermanent(g, k, filtreSacrifice!, caster.id) && !(cost.sacrifice!.another && k.instanceId === sourceId) && k.instanceId !== autre) : [];
   const tappable = cost.tapOthers ? yours.filter((k) => !k.tapped && !((cost.tapOthers!.another || cost.tapSelf) && k.instanceId === sourceId) && matchesPermanent(g, k, cost.tapOthers!.filter, caster.id)) : [];
   const comptes = (k: CardInstance) => Object.entries(k.counters).filter(([, n]) => (n ?? 0) > 0).map(([kind]) => kind);
   const demarquables = cost.removeCounterFrom ? yours.filter((k) => comptes(k).some((x) => !cost.removeCounterFrom!.kind || x === cost.removeCounterFrom!.kind) && matchesPermanent(g, k, cost.removeCounterFrom!.filter, caster.id)) : [];

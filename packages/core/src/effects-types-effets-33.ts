@@ -38,8 +38,6 @@ export type OpBiblio =
   | { op: "jetonAura"; nom: string; couleurs: string[]; texte: string[]; cibles: number[]; /** Smoke Spirits' Aid : toutes les cibles du mot « up to X target » à partir de la première. */ toutes?: true }
   /** Collision of Realms : chaque joueur mélange ses créatures, puis ceux qui en ont mélangé une qui n'est pas un jeton révèlent jusqu'à une créature. */
   | { op: "collisionDesMondes" }
-  /** Animal Friend : un jeton, avec un marqueur +1/+1 par Aura et Équipement attachés à la créature source (hors l'Aura qui donne la capacité, `saufNom`). */
-  | { op: "jetonAvecMarqueursAttaches"; token: TokenSpec; kind: string; saufNom: string }
   /** Scholarship Sponsor : rattraper le retard en terrains. */
   | { op: "rattrapageTerrains" }
   /** Urianger Augurelt : regarder la carte du dessus, qu'on peut exiler face cachée. */

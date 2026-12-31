@@ -49,10 +49,13 @@ export function conditionMatches(
   // Conditions en pièces : le moment, puis l'objet de l'événement lu par son filtre.
   if (c.during && !duringHolds(g, c.during, source.controllerId)) return false;
   if (event.type === "targeted" && event.enPile && c.on !== "evenement") return false;
+  // 305.4 : un terrain mis sur le champ de bataille par un effet n'a pas été joué.
+  if (c.on === "enters" && c.sansEtreJouee && event.type === "enters" && event.jouee) return false;
   if (c.filter) return piecesMatch(g, c, event, source);
   if (c.on === "evenement") return evenementTient(g, c, event, source);
   // Curse of Vengeance : « enchanted player casts a spell » ; Aerial Extortionist : « another player casts … ».
   if (c.joueurEnchante && (!("playerId" in event) || g.cards[source.instanceId]?.attachedPlayer === undefined || g.cards[source.instanceId]!.attachedPlayer !== event.playerId)) return false;
+  if (c.joueurChoisi && (!("playerId" in event) || !event.playerId || !g.cards[source.instanceId]?.chosenPlayers?.includes(event.playerId))) return false;
   if (c.autreJoueur && (!("playerId" in event) || event.playerId === source.controllerId)) return false;
   // Wedding Ring : « an opponent who controls an artifact named ~ draws a card during their turn ».
   if ((c.on === "draw" || c.on === "lifeGain" || c.on === "lifeLoss") && (event.type === "draw" || event.type === "lifeGain" || event.type === "lifeLoss")) {

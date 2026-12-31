@@ -1,7 +1,7 @@
 import { editCardOf } from "./etat-copie.js";
 import { V } from "./reducer-variables.js";
 import { nextRandom, shuffleInPlace } from "./rng.js";
-import { lifeSharers, areTeammates, teamOf, turnDriverId } from "./modes.js";
+import { isActivePlayer, lifeSharers, areTeammates, teamOf, turnDriverId } from "./modes.js";
 import { type TriggerEvent, type TriggerCondition, conditionMatches, sagaChapters } from "./triggers.js";
 import { cleDuLot } from "./triggers-evenements.js";
 import { type PermFilter, type StaticAbility, matchesFilter, donnesParLesAttaches, doubleLesMorts, fouillable, maxHandSizeOf, staticsOf, staticsOfData, isChangeling, typeLineHasCreatureType, rawStaticsOf } from "./statics.js";
@@ -454,6 +454,39 @@ function noteTurnSeen(g: GameState, card: CardInstance, key: "attacked" | "enter
 }
 
 
+/**
+ * Crafty Cutpurse (616.1b) : le joueur sous le contrôle duquel iront les jetons que `playerId` créerait. Le contrôleur pressenti choisit l'un des effets
+ * applicables, puis le nouveau contrôleur pressenti fait de même avec les autres ; chaque effet ne s'applique qu'une fois (614.5). Passe avant tout autre
+ * remplacement : ce sont ensuite les effets de ce joueur (Doubling Season…) qui comptent.
+ */
+export function beneficiaireDesJetons(g: GameState, playerId: PlayerId): PlayerId {
+  let restants = (g.jetonsDetournes ?? []).filter((d) => d.turn === g.turn.number && !g.players[d.controllerId]?.hasConceded);
+  let actuel = playerId;
+  for (;;) {
+    const possibles = restants.filter((d) => d.controllerId !== actuel && !areTeammates(g, d.controllerId, actuel));
+    if (possibles.length === 0) return actuel;
+    const memes = possibles.every((d) => d.controllerId === possibles[0]!.controllerId);
+    const pris = memes ? possibles[0]! : possibles.find((d) => d.id === askReplacementChoice(actuel, "Création de jetons : quel effet s'applique d'abord ?", possibles.map((d) => ({ id: d.id, label: `${d.nom} : sous le contrôle de ${g.players[d.controllerId]!.name}` })), possibles[0]!.id)) ?? possibles[0]!;
+    restants = restants.filter((d) => d !== pris);
+    actuel = pris.controllerId;
+  }
+}
+
+/** Le jeton qui vient d'être créé passe sous le contrôle de ce joueur, qui l'a créé à la place (111.2) ; il ne reste en combat que si ce joueur attaque ou est attaqué. */
+function detournerLeJeton(g: GameState, card: CardInstance): void {
+  if (!g.jetonsDetournes?.some((d) => d.turn === g.turn.number)) return;
+  const pour = V.jetonsPour?.[card.controllerId] ?? beneficiaireDesJetons(g, card.controllerId);
+  if (pour === card.controllerId) return;
+  removeFromZone(g, card);
+  card.controllerId = pour;
+  card.baseControllerId = pour;
+  card.ownerId = pour;
+  g.players[pour]!.zones.battlefield.push(card.instanceId);
+  if (g.combat?.attackers[card.instanceId] !== undefined && !isActivePlayer(g, pour)) removeAttacker(g.combat, card.instanceId);
+  if (g.combat?.blockers[card.instanceId]?.some((id) => g.combat!.attackers[id] !== pour)) delete g.combat.blockers[card.instanceId];
+  log(g, null, `${cardName(g, card)} (jeton) est créé sous le contrôle de ${g.players[pour]!.name} à la place.`);
+}
+
 export function emitEnters(g: GameState, card: CardInstance, cast = false, x?: number, fromMove = false, fromZone?: string, castFromHand = false): void {
   // 800.4b, 800.4d : un jeton qui serait créé sous le contrôle (ou avec pour propriétaire) un joueur qui a quitté la partie n'est pas créé.
   if (!fromMove && card.isToken && card.zone === "battlefield" && (g.players[card.controllerId]?.hasConceded || g.players[card.ownerId]?.hasConceded)) {
@@ -465,6 +498,7 @@ export function emitEnters(g: GameState, card: CardInstance, cast = false, x?: n
   }
   // Un jeton créé directement sur le champ de bataille (111.1) : les remplacements d'arrivée s'appliquent aussi (614.1c, 616.1b-c).
   if (!fromMove && card.isToken && card.zone === "battlefield" && !card.faceDown) {
+    detournerLeJeton(g, card);
     const e = entryReplacement(g, card, card.controllerId, card.cardId, card.faceIndex);
     if (e.dataId !== card.cardId) {
       card.copyBaseId = card.cardId;
@@ -495,6 +529,7 @@ export function emitEnters(g: GameState, card: CardInstance, cast = false, x?: n
     ...(castFromHand ? { castFromHand } : {}),
     ...(fromZone ? { fromZone } : {}),
     ...(card.tapped ? { tapped: true } : {}),
+    ...(V.terrainJoue === card.instanceId ? { jouee: true as const } : {}),
     ...(x !== undefined ? { x } : {}),
     ...(!card.faceDown && /\bLand\b/.test(currentTypeLine(g, card)) ? { land: true } : {}),
   });

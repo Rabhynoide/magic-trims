@@ -6,7 +6,7 @@ import type { CardInstanceId, CastRecord, PlayerId, Zone } from "./types.js";
 
 export type TriggerEvent =
   /** `cast` : le permanent arrive depuis la pile (il a été lancé). */
-  | { type: "enters"; cardId: CardInstanceId; controllerId: PlayerId; creature: boolean; /** Le premier jeton créé ce tour sous le contrôle de ce joueur (Akim). */ premierJeton?: true; cast?: boolean; /** Le sort devenu ce permanent a été lancé depuis la main. */ castFromHand?: boolean; /** La zone d'où le permanent arrive, si ce n'est ni la pile ni la main. */ fromZone?: string; land?: boolean; /** Amulet of Vigor : le permanent est arrivé engagé. */ tapped?: boolean; /** 107.3m : le X choisi pour le sort devenu ce permanent. */ x?: number }
+  | { type: "enters"; /** Le terrain a été joué (305.1), pas mis sur le champ de bataille par un effet. */ jouee?: true; cardId: CardInstanceId; controllerId: PlayerId; creature: boolean; /** Le premier jeton créé ce tour sous le contrôle de ce joueur (Akim). */ premierJeton?: true; cast?: boolean; /** Le sort devenu ce permanent a été lancé depuis la main. */ castFromHand?: boolean; /** La zone d'où le permanent arrive, si ce n'est ni la pile ni la main. */ fromZone?: string; land?: boolean; /** Amulet of Vigor : le permanent est arrivé engagé. */ tapped?: boolean; /** 107.3m : le X choisi pour le sort devenu ce permanent. */ x?: number }
   /** `granted` : capacités données à la créature jusqu'à la fin du tour (Malakir Rebirth). */
   /** `damagedBy` : les sources qui avaient blessé cette créature ce tour-ci (Rot Wolf). */
   | { type: "dies"; /** Partie parce que sacrifiée (701.21a). */ sacrifie?: boolean; /** Elle bloquait, elle était modifiée (700.9) en mourant (dernière information connue). */ blocking?: boolean; modified?: boolean; /** Kardur, Doomscourge : la créature attaquait quand elle est morte (dernière information connue). */ attacking?: boolean; /** Baeloth Barrityl : elle était provoquée (701.15) ; Thijarian Witness : elle attaquait ou bloquait seule (506.5). */ provoquee?: true; seulAuCombat?: true; cardId: CardInstanceId; controllerId: PlayerId; dataId: string; faceIndex: number; isToken: boolean; granted?: string[]; damagedBy?: CardInstanceId[]; /** Marqueurs qu'elle avait en partant (dernière information connue, 603.10a). */ counters?: Record<string, number>; /** Hateful Eidolon : les contrôleurs des Auras qui lui étaient attachées (dernière information connue). */ auraControllers?: PlayerId[]; /** Cass, Hand of Vengeance : les objets qui lui étaient attachés (dernière information connue). */ attachedIds?: CardInstanceId[]; /** Force et endurance en partant (dernière information connue). */ stats?: { power: number; toughness: number }; /** Sous-types en partant (dernière information connue : Otherworldly Escort « if it's not a Spirit »). */ subtypes?: string[]; /** Mots-clés de combat en partant (dernière information connue : Luminous Broodmoth « without flying »). */ keywords?: string[] }
@@ -253,6 +253,7 @@ type TriggerConditionBase =
    */
   | {
       on: "enters";
+      /** Deep Gnome Terramancer : « without being played ». */ sansEtreJouee?: true;
       /** Infinite Reflection : « ~ enters attached to a creature ». */ attachee?: true;
       self: boolean;
       another: boolean;

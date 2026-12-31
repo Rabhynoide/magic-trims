@@ -1,12 +1,15 @@
-import { addCounters, copiable, copyDataWith, copyTokenKind, copyTokenReplacement, arriverAttaquante, cardName, emitEnters, grantAbilityText, log, newInstance, tokenCount } from "../reducer.js";
+import { addCounters, copiable, copyDataWith, copyTokenKind, copyTokenReplacement, arriverAttaquante, cardName, currentTypeLine, emitEnters, grantAbilityText, log, newInstance, tokenCount } from "../reducer.js";
+import { isCreature } from "../combat.js";
+import { arriverBloquante } from "../reducer-combat.js";
 import { selfCopyEntry } from "../reducer-zones.js";
 import { addContinuousEffect } from "../layers.js";
 import { matchesPermanent } from "../effects-match.js";
 import { askReplacementChoice } from "../replacement.js";
 import type { CopyExcept, Effect } from "../effects-types.js";
 import type { Duration } from "../effects-types-condition.js";
-import type { CardInstance, PlayerId, PlayerState } from "../types.js";
+import type { CardInstance, CardInstanceId, PlayerId, PlayerState } from "../types.js";
 import type { EffectContext } from "./context.js";
+import { attachByEffect } from "./modifications.js";
 import { cartesLiees } from "./lancer-gratuit.js";
 
 /** Les valeurs copiables d'un objet (707.2). */
@@ -26,6 +29,10 @@ interface OptionsCopie {
   duration?: Duration;
   /** Capacité donnée au jeton jusqu'à la fin du tour (sacrifice à l'étape de fin). */
   donne?: string;
+  /** Mirror Match : l'attaquant que le jeton, s'il est une créature, bloque en arrivant (509.4) ; le jeton est exilé à la fin du combat. */
+  bloque?: CardInstanceId;
+  /** Three Dog : le jeton copie d'une Aura arrive attaché à ce permanent ; s'il ne peut pas l'enchanter, il n'est pas créé (303.4i). */
+  attache?: CardInstanceId;
 }
 
 /** Crée des jetons copies (707.2, exceptions 707.9), après les effets qui changent leur nombre ou les remplacent (614). */
@@ -64,6 +71,16 @@ export function creerJetonsCopies(c: EffectContext, valeurs: ValeursCopie, o: Op
     }
     if (o.donne) grantAbilityText(g, jeton, o.donne);
     createur.zones.battlefield.push(jeton.instanceId);
+    if (o.attache && /\bAura\b/.test(currentTypeLine(g, jeton)) && !(g.cards[o.attache] && attachByEffect(g, jeton, { kind: "card", card: g.cards[o.attache]! }))) {
+      createur.zones.battlefield.splice(createur.zones.battlefield.indexOf(jeton.instanceId), 1);
+      delete g.cards[jeton.instanceId];
+      log(g, null, `Le jeton copie de ${g.cardData[jeton.cardId]?.name ?? "l'Aura"} ne peut pas enchanter ${g.cards[o.attache] ? cardName(g, g.cards[o.attache]!) : "cette créature"} : il n'est pas créé.`);
+      continue;
+    }
+    if (o.bloque) {
+      if (isCreature(g, jeton)) arriverBloquante(g, jeton, o.bloque);
+      if (g.combat) (g.endOfCombatExile ??= []).push(jeton.instanceId);
+    }
     // 508.4 : « tapped and attacking » : il attaque sans avoir été déclaré attaquant, donc sans déclencheur « attacks ».
     const attaque = !!o.attaque && arriverAttaquante(g, jeton, ability?.sourceId ?? self?.instanceId, typeof o.attaque === "object" ? { joueur: o.attaque.joueur } : {});
     if (marqueurPlus) addCounters(g, jeton, marqueurPlus, 1);

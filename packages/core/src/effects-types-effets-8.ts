@@ -36,6 +36,7 @@ import { type EffectPart33 } from "./effects-types-effets-33.js";
 import { type EffectPart34 } from "./effects-types-effets-34.js";
 import { type EffectPart35 } from "./effects-types-effets-35.js";
 import { type EffectPart36 } from "./effects-types-effets-36.js";
+import { type EffectPart37 } from "./effects-types-effets-37.js";
 import { type EffectPart30 } from "./effects-types-effets-30.js";
 import { type EffectPart31 } from "./effects-types-effets-31.js";
 import { type EffectPart32 } from "./effects-types-effets-32.js";
@@ -368,6 +369,8 @@ export type EffectPart8 =
       random?: boolean;
       /** Les autres cartes (et celle qui n'est pas lancée) : « Put the rest on the bottom of your library in a random order », « … into your hand ». */
       rest?: "bottom" | "hand" | "graveyard" | /** Djinn of Wishes : « If you don't, exile it ». */ "exile";
+      /** Muse Vortex : avec `rest: "bottom"`, les cartes d'éphémère et de rituel non lancées vont en main, les autres dessous. */
+      sortsEnMain?: true;
       /** « If you don't [cast it], put that card into your hand / draw a card » : effets appliqués si aucun sort n'est lancé ainsi. */
       ifNotCast?: Effect[];
     }
@@ -460,4 +463,4 @@ export interface FiltreLancerGratuit {
 }
 
 
-export type EffectBase = EffectPart1 | EffectPart2 | EffectPart3 | EffectPart4 | EffectPart5 | EffectPart6 | EffectPart7 | EffectPart8 | EffectPart9 | EffectPart10 | EffectPart11 | EffectPart12 | EffectPart13 | EffectPart14 | EffectPart15 | EffectPart16 | EffectPart17 | EffectPart18 | EffectPart19 | EffectPart20 | EffectPart21 | EffectPart22 | EffectPart23 | EffectPart24 | EffectPart25 | EffectPart26 | EffectPart27 | EffectPart28 | EffectPart29 | EffectPart30 | EffectPart31 | EffectPart32 | EffectPart33 | EffectPart34 | EffectPart35 | EffectPart36;
+export type EffectBase = EffectPart1 | EffectPart2 | EffectPart3 | EffectPart4 | EffectPart5 | EffectPart6 | EffectPart7 | EffectPart8 | EffectPart9 | EffectPart10 | EffectPart11 | EffectPart12 | EffectPart13 | EffectPart14 | EffectPart15 | EffectPart16 | EffectPart17 | EffectPart18 | EffectPart19 | EffectPart20 | EffectPart21 | EffectPart22 | EffectPart23 | EffectPart24 | EffectPart25 | EffectPart26 | EffectPart27 | EffectPart28 | EffectPart29 | EffectPart30 | EffectPart31 | EffectPart32 | EffectPart33 | EffectPart34 | EffectPart35 | EffectPart36 | EffectPart37;

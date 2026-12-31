@@ -231,6 +231,7 @@ export function exilePermissionHolds(g: GameState, card: CardInstance): boolean 
     const holder = g.cards[p.whileControls];
     return card.zone === "exile" && holder?.zone === "battlefield" && holder.controllerId === (p.caster ?? card.ownerId);
   }
+  if (p.auCimetiere) return card.zone === "graveyard";
   if (p.until) return card.zone === "exile";
   if (p.foretell) return g.turn.number > p.turn;
   if (p.plotted || p.warped) return card.zone === "exile" && g.turn.number > p.turn;

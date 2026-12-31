@@ -28,7 +28,7 @@ export interface Assaut {
    * Ce qui est attaqué. « attacks a player » : le joueur lui-même, ni ses planeswalkers ni ses batailles (508.3e) ;
    * `joueurOuPw` : « a player or planeswalker », une fois par joueur ou planeswalker attaqué.
    */
-  cible?: /** « attacks you » : toi, pas tes planeswalkers. */ "toi" | "joueur" | "adversaire" | "enchante" | "joueurOuPw" | "tonPw";
+  cible?: /** « attacks you » : toi, pas tes planeswalkers. */ "toi" | "joueur" | "adversaire" | "enchante" | "joueurOuPw" | "tonPw" | /** Tenuous Truce : toi contre l'adversaire enchanté, ou lui contre toi ; ses planeswalkers et les tiens comptent. */ "treve";
   /** Une fois pour toute la déclaration, même si plusieurs joueurs sont attaqués (« one or more of your opponents »). */
   ensemble?: true;
   /** « attacks a player alone » : seule créature déclarée attaquante (506.5). */
@@ -61,6 +61,7 @@ export function lotsDAssaut(g: GameState, q: Assaut, event: Declaration, source:
       case "enchante": return !objet(id) && joueur === enchante;
       case "joueurOuPw": return !objet(id) || estPw(objet(id));
       case "tonPw": return joueur === moi && estPw(objet(id));
+      case "treve": return ((attaquant === moi && joueur === enchante) || (attaquant === enchante && joueur === moi)) && (!objet(id) || estPw(objet(id)));
     }
   };
   if (q.pasToi && Object.entries(event.attackers).some(([id, joueur]) => joueur === moi && !objet(id))) return [];
@@ -137,6 +138,8 @@ export function lireAssaut(t: string): Assaut | null {
     const toutes = filtre(`${m[1]!} you control`);
     return toutes && { ev: "assaut", qui: "you", toutes };
   }
+  // Une seule déclaration d'attaquants remplit au plus une des deux moitiés : un seul déclenchement.
+  if (/^you attack enchanted opponent or a planeswalker they control or when they attack you or a planeswalker you control$/i.test(t)) return { ev: "assaut", qui: "any", cible: "treve", ensemble: true };
   if (/^~ and another creature attack different players$/i.test(t)) return { ev: "assaut", qui: "any", differents: true };
   return null;
 }

@@ -752,10 +752,24 @@ interface TokenOriginal {
   creature: boolean;
   /** Ce sont des jetons d'artefact (Draconic Visitor). */
   artifact?: boolean;
+  /** Leurs sous-types (Fisher's Talent : « a Fish token »). */
+  sousTypes?: string[];
   /** Ce qui serait créé, pour la question posée au joueur (« 2 jetons Trésor », « un jeton copie de Ours »). */
   label: string;
   /** Les jetons d'origine valent mieux qu'un 2/2 (copie, grosse créature) : option conseillée aux bots. */
   valuable?: boolean;
+}
+
+/** Les sous-types d'un jeton décrit, ou d'un jeton dont les données sont déjà connues (copie). */
+export function sousTypesDuJeton(g: GameState, t: TokenSpec): string[] {
+  const d = t.dataId ? g.cardData[t.dataId] : undefined;
+  if (d) return sousTypesImprimes(d.faces?.[0]?.typeLine ?? d.typeLine, d.faces?.[0]?.oracleText ?? d.oracleText);
+  return t.keywords.some((k) => /^changeling$/i.test(k)) ? [...t.subtypes, TOUS_TYPES] : t.subtypes;
+}
+/** Changelin (702.73a) : tous les types de créature. */
+const TOUS_TYPES = "*";
+function sousTypesImprimes(ligne: string, texte: string | undefined): string[] {
+  return [...(ligne.split("—")[1] ?? "").trim().split(/\s+/).filter(Boolean), ...(/^Changeling\b/im.test(texte ?? "") ? [TOUS_TYPES] : [])];
 }
 
 /** « Chat 2/2 vert avec célérité » : un jeton décrit en français pour une question au joueur. */
@@ -774,14 +788,20 @@ function tokenLabel(t: TokenSpec): string {
  * À n'appeler que si au moins un jeton est vraiment créé (la question n'a pas lieu d'être sinon).
  */
 export function tokenReplacement(g: GameState, playerId: PlayerId, original: TokenOriginal = { creature: true, label: "des jetons" }): TokenSpec | undefined {
+  playerId = V.jetonsPour?.[playerId] ?? playerId;
   type TokenEvent = { token: TokenSpec | undefined };
+  /** Fisher's Talent : les jetons sont-ils de ce sous-type (Changelin : tous les types de créature, 702.73a) ? */
+  const estUn = (e: TokenEvent, sousType: string): boolean => {
+    const types = e.token ? sousTypesDuJeton(g, e.token) : (original.sousTypes ?? []);
+    return types.includes(sousType) || types.includes(TOUS_TYPES);
+  };
   const isCreatureToken = (e: TokenEvent) => (e.token ? !e.token.notCreature : original.creature);
   const effects: Replacement<TokenEvent>[] = [];
   const isArtifactToken = (e: TokenEvent) => (e.token ? e.token.artifact : !!original.artifact);
   for (const { s, id, nom, source } of statiquesActifs(g, playerId, "tokenReplace", "tokenSubstitute")) {
       if (s.kind === "tokenReplace") {
         const t = parseToken(s.token);
-        if (t) effects.push({ id, label: s.token, applies: s.of === "any" ? () => true : s.of === "artifact" ? isArtifactToken : isCreatureToken, apply: () => ({ token: t }) });
+        if (t) effects.push({ id, label: s.token, applies: s.of === "any" ? () => true : s.of === "sousType" ? (e) => estUn(e, s.sousType!) : s.of === "artifact" ? isArtifactToken : isCreatureToken, apply: () => ({ token: t }) });
       } else {
         if (s.premiere && (!V.premiersJetons || (s.premiere === "tonTour" && g.turn.activePlayerId !== playerId))) continue;
         const copies = s.copie === "hote" ? [source.attachedTo].map((x) => (x ? g.cards[x] : undefined)).filter((x): x is CardInstance => x?.zone === "battlefield") : s.copie ? battlefield(g).filter((x) => x.instanceId !== source.instanceId && isCreature(g, x)) : [];
@@ -871,7 +891,7 @@ export function createReplacedTokens(g: GameState, owner: PlayerState, n: number
 export function copyTokenReplacement(g: GameState, playerId: PlayerId, dataId: string): string | undefined {
   const data = g.cardData[dataId];
   const typeLine = data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "";
-  const token = tokenReplacement(g, playerId, { creature: /\bCreature\b/.test(typeLine), artifact: /\bArtifact\b/.test(typeLine), label: `un jeton copie de ${data?.faces?.[0]?.name ?? data?.name ?? "la carte"}`, valuable: true });
+  const token = tokenReplacement(g, playerId, { creature: /\bCreature\b/.test(typeLine), artifact: /\bArtifact\b/.test(typeLine), sousTypes: sousTypesImprimes(typeLine, data?.faces?.[0]?.oracleText ?? data?.oracleText), label: `un jeton copie de ${data?.faces?.[0]?.name ?? data?.name ?? "la carte"}`, valuable: true });
   return token ? registerTokenData(g, token).id : undefined;
 }
 

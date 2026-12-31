@@ -1,3 +1,4 @@
+import { terrainJoue } from "./reducer-variables.js";
 import { premierDuTour } from "./reducer-instances.js";
 import { assertPeutAgir } from "./declaration.js";
 import { objetInterdit } from "./interdits-objet.js";
@@ -65,7 +66,7 @@ export const actions_jeu: { [T in "playLand" | "foretell" | "revealMiracle" | "o
     const oneOf = card.castPermission?.oneOf;
     if (card.castPermission?.entersTapped || (fromExile && card.castPermission?.landsTapped)) card.entersTappedOnce = true;
     const zone = card.zone;
-    const played = moveCardTo(g, cardId, "battlefield", "top", { untapChoice: untap ?? false, ...(fromExile || exilDonne ? { controllerId: actor.id } : {}) });
+    const played = terrainJoue(cardId, () => moveCardTo(g, cardId, "battlefield", "top", { untapChoice: untap ?? false, ...(fromExile || exilDonne ? { controllerId: actor.id } : {}) }));
     consumeOneOf(g, oneOf, played.instanceId);
     actor.landsPlayed += 1;
     usePlayPermission(g, actor, played, topPlay, gyPlay, exilDonne);

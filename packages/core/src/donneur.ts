@@ -21,6 +21,11 @@ export function marquerLeDonneur(ligne: string, cardName: string): string {
   // Grothama, All-Devouring : « Other creatures have "Whenever this creature attacks, you may have it fight Grothama, All-Devouring." » : la capacité
   // donnée nomme celui qui la donne (201.5a).
   if (cardName && /^Other creatures have "Whenever this creature attacks, you may have it fight /i.test(ligne)) return ligne.split(cardName).join(MARQUE);
+  // Shifting Shadow, Animal Friend : une capacité déclenchée donnée qui parle de l'Aura qui la donne, et de la créature (« this creature ») pour le reste.
+  if (cardName && /^Enchanted creature has .*"(?:When|Whenever|At) [^"]+"/.test(ligne)) {
+    const marquee = ligne.split(`attach ${cardName} to it`).join(`attach ${MARQUE} to it`).split(`other than ${cardName}.`).join(`other than ${MARQUE}.`);
+    if (marquee !== ligne) return marquee;
+  }
   if (!cardName || !/^(?:Equipped|Enchanted) [a-z]+ .*"/.test(ligne)) return ligne;
   const noms = [cardName, cardName.split(",")[0]!].filter((n) => n.length > 2);
   return ligne.replace(/"([^"]+)"/g, (tout, cite: string) => {
