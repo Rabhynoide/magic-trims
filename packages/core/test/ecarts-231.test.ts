@@ -5,7 +5,7 @@ import { act, creature, essaie, partie, pose, resous, terrain, type Reponses } f
 import { parsePermanentAbilities } from "../src/triggers.js";
 import { ligneHorsChamp } from "../src/layers.js";
 import { stateOf } from "../src/statics.js";
-import { hasKeyword } from "../src/combat.js";
+import { hasKeyword, type CombatKeyword } from "../src/combat.js";
 import { ASSIGNS_NO_DAMAGE } from "../src/text.js";
 import { attackDutyBreach } from "../src/reducer-tour.js";
 import { fakeCard } from "./helpers.js";
@@ -234,10 +234,10 @@ describe("Autres écarts comblés", () => {
     let [g, maitre] = poser(partie(), [vraie("Master of Cruelties")]);
     g = resous(enCombat(g, [{ cardId: maitre, defender: "p2" }]));
     expect(pv(g, "p2")).toBe(1);
-    expect(hasKeyword(g, g.cards[maitre!]!, ASSIGNS_NO_DAMAGE)).toBe(true);
+    expect(hasKeyword(g, g.cards[maitre!]!, ASSIGNS_NO_DAMAGE as unknown as CombatKeyword)).toBe(true);
     g = resous(act(g, "p1", { type: "nextStep", to: "main2" } as GameAction));
     expect(pv(g, "p2")).toBe(1);
-    expect(hasKeyword(g, g.cards[maitre!]!, ASSIGNS_NO_DAMAGE)).toBe(false);
+    expect(hasKeyword(g, g.cards[maitre!]!, ASSIGNS_NO_DAMAGE as unknown as CombatKeyword)).toBe(false);
   });
 
   it("obligée d'attaquer sans pouvoir attaquer de joueur : elle attaque un planeswalker (508.1d)", () => {
