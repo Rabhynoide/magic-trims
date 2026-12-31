@@ -119,10 +119,10 @@ export function enArrivant(g: GameState, card: CardInstance, action: ActionEnArr
       for (const id of Object.values(g.players).flatMap((x) => x.zones.battlefield)) {
         const k = g.cards[id]!;
         if (!/\b(?:Artifact|Creature|Enchantment)\b/.test(currentTypeLine(g, k))) continue;
-        for (const [genre, n] of Object.entries(k.counters)) {
-          if (n <= 0 || !oui(`retirer ${n} marqueur(s) « ${genre} » de ${cardName(g, k)} ?`, k.controllerId === who ? "no" : "yes")) continue;
-          total += removeCounters(g, k, genre, n);
-        }
+        // « remove all counters from any number of … » : le choix porte sur le permanent, qui perd alors tous ses marqueurs.
+        const portes = Object.entries(k.counters).filter(([, n]) => n > 0);
+        if (portes.length === 0 || !oui(`retirer tous les marqueurs de ${cardName(g, k)} (${portes.map(([genre, n]) => `${n} « ${genre} »`).join(", ")}) ?`, k.controllerId === who ? "no" : "yes")) continue;
+        for (const [genre, n] of portes) total += removeCounters(g, k, genre, n);
       }
       if (total > 0) log(g, who, `${p.name} retire ${plural(total, "marqueur")} (${nom}).`);
       marqueurs("+1/+1", total * action.fois);
