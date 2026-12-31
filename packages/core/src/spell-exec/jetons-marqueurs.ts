@@ -1,3 +1,4 @@
+import { joueurDeLEvenement } from "../joueur-evenement.js";
 import { sourceContree } from "./de-cette-facon.js";
 import { actionsRemplacees, executerRemplacement } from "../remplacements-actifs.js";
 import { tapCard } from "../reducer-permanents.js";
@@ -66,7 +67,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
     }
     case "eachPutCounter": {
       const index = effects.indexOf(effect);
-      const eventPlayer = ability?.eventPlayerId ? g.players[ability.eventPlayerId] : undefined;
+      const eventPlayer = g.players[joueurDeLEvenement(g, source, effects) ?? ""];
       for (const { player: p, seat } of sacrificeOrder(g, effect.who, caster, eventPlayer, targets, legal, source)) {
         const chosen = (source.choices?.[eachCounterKey(index, seat)] ?? []).map((id) => g.cards[id]).filter((x): x is CardInstance => !!x && x.zone === "battlefield" && x.controllerId === p.id && isCreature(g, x));
         for (const x of chosen) {

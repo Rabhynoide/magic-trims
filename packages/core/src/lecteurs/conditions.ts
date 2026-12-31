@@ -508,7 +508,7 @@ export function lireConditions(c: Lecture): boolean {
     const not = !!m[1];
     // Rilsa Rael : « that creature also gets +5/+0 » : « also » ne change rien (la phrase précédente a déjà la même cible).
     let body = m[2]!.replace(/^(that creature|it) also (?=gets? |gains? |has |have )/i, "$1 ");
-    const instead = /^instead,? (.+)$/i.exec(body) ?? /^(.+?),? instead$/i.exec(body);
+    const instead = /^instead,? (?:only )?(.+)$/i.exec(body) ?? /^(.+?),? instead$/i.exec(body);
     if (instead) {
       body = instead[1]!;
       if (!not) for (const e of result.effects.slice(c.previousStart, c.sentenceStart)) e.ifDesignation = { which, not: true };

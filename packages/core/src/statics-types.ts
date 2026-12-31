@@ -1139,6 +1139,8 @@ export interface PermFilter {
   notColors?: string[];
   /** « creature and/or Vehicle » (Born to Drive) : ce sous-type convient aussi, sans le type exigé. */
   orSubtype?: string;
+  /** « a Ring-bearer » : le porteur de l'Anneau d'un joueur (701.54e). */
+  ringBearer?: true;
   /** « Nonbasic lands » : sans le supertype de base. */
   nonbasic?: boolean;
   /** « snow permanents », « nonsnow creatures » : supertype Snow (205.4a). */

@@ -1194,7 +1194,9 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
   // Painbringer, Corpseweft : « Exile any number of cards from your graveyard: … the number of cards exiled this way » : le nombre de cartes exilées en coût est le X de la capacité.
   // Metalworker, Sacellum Godspeaker : « Reveal any number of … cards from your hand. Add … for each card revealed this way » : de même, le nombre de cartes révélées en coût.
   const corps = cost.exileFromGraveyard?.countX ? body.replace(/\b(?:the number of )?cards? exiled this way\b/gi, "the amount of cost paid")
-    : cost.removeCounter?.min1 ? body.replace(/^Add that much \{([WUBRGC])\}/i, "Add X {$1}") : cost.revealCards ? body.replace(/\b(?:the number of )?cards? revealed this way\b/gi, "the amount of cost paid") : body;
+    : cost.removeCounter?.min1 ? body.replace(/^Add that much \{([WUBRGC])\}/i, "Add X {$1}") : cost.revealCards ? body.replace(/\b(?:the number of )?cards? revealed this way\b/gi, "the amount of cost paid")
+    // Rust Harvester : « Put a +1/+1 counter on this creature, then it deals damage equal to its power » : « it » est la source, pas la carte exilée en coût.
+    : body.replace(/(\bcounters? on (?:~|this (?:creature|permanent)), then )it (?=deals damage equal to its (?:power|toughness)\b)/i, "$1~ ");
   let effects = parseSpellEffects(cost.sacrificeSelf ? corps.replace(/^(?:[^—]+ — )?It deals damage equal to its (power|toughness) /i, "~ deals damage equal to its $1 ") : corps, "~");
   // « Regenerate enchanted creature », « Return enchanted creature to its owner's hand » : l'hôte lu comme l'objet de l'événement.
   // Goblin Skycutter, Fire Nation Turret, The Filigree Sylex : « Sacrifice ~: It deals … » : au début du corps, « it » est la source.

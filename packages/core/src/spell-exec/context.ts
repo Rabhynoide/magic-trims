@@ -1,3 +1,4 @@
+import { joueurDeLEvenement } from "../joueur-evenement.js";
 import { addContinuousEffect, forceDeBase } from "../layers.js";
 import { editCard } from "../etat-copie.js";
 import { playerCounterAmount } from "../counters.js";
@@ -221,10 +222,17 @@ export interface DebutCibles {
   proprietaires: (PlayerId | undefined)[];
   /** « that creature wasn't dealt damage this turn » : le permanent visé a déjà reçu des blessures ce tour (absent : cible illégale ou qui n'est pas une carte). */
   blessees: (boolean | undefined)[];
+  /** « the number of counters on that creature » : ceux qu'elle portait. */
+  marqueurs?: (Record<string, number> | undefined)[];
   /** « If it was a token » : la cible était un jeton. */
   jetons: (boolean | undefined)[];
   /** Saw in Half : ses valeurs copiables (707.2), notées seulement quand un effet en a besoin. */
   copiables?: ({ dataId: string; faceIndex: number } | undefined)[];
+}
+
+/** Les marqueurs d'un genre (`*` : tous). */
+function nombreDeMarqueurs(marqueurs: Record<string, number> | undefined, genre: string): number {
+  return genre === "*" ? Object.values(marqueurs ?? {}).reduce((n, v) => n + v, 0) : (marqueurs?.[genre] ?? 0);
 }
 
 export function debutDesCibles(g: GameState, targets: Target[], legal: boolean[]): DebutCibles {
@@ -248,6 +256,7 @@ export function debutDesCibles(g: GameState, targets: Target[], legal: boolean[]
     controleurs: targets.map((t) => (t.kind === "card" ? g.cards[t.id]?.controllerId : undefined)),
     proprietaires: targets.map((t) => (t.kind === "card" ? g.cards[t.id]?.ownerId : undefined)),
     blessees: legales.map((c) => (c ? c.lastDamagedTurn === g.turn.number : undefined)),
+    marqueurs: legales.map((c) => (c && c.zone === "battlefield" ? { ...c.counters } : undefined)),
     jetons: legales.map((c) => (c ? !!c.isToken : undefined)),
   };
 }
@@ -259,7 +268,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
   const sourceName = ability?.sourceName ?? cardName(g, source);
   const eventAmount = ability?.eventAmount ?? 0;
   // Choix scélérat (701.55a) : « that player » devient tour à tour chaque joueur qui a pris l'option (`villain`).
-  let eventPlayer = ability?.eventPlayerId ? g.players[ability.eventPlayerId] : undefined;
+  let eventPlayer = g.players[joueurDeLEvenement(g, source, effects) ?? ""];
   // D'où viennent les blessures : un éphémère ou un rituel, ou un permanent (pour les effets qui les modifient).
   const sourceLki = sourceLastKnown(g, source);
   const damageFrom: DamageSource = {
@@ -491,7 +500,14 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         // Guardian of the Gateless : « for each creature it's blocking » (les attaquants encore au combat, à la résolution).
         if ("blockedBySelf" in q) return self ? blockedBy(g.combat, self.instanceId).filter((a) => g.combat!.attackers[a] !== undefined && g.cards[a]?.zone === "battlefield").length : 0;
         if ("eventAuras" in q) return (ability?.eventAuraControllers ?? []).filter((id) => id === caster.id).length;
-        if ("eventCounters" in q) return q.eventCounters === "*" ? Object.values(ability?.eventCounters ?? {}).reduce((n, v) => n + v, 0) : (ability?.eventCounters?.[q.eventCounters] ?? 0);
+        // Un objet encore là compte ses marqueurs actuels (Spider-Man Noir), un objet parti ceux qu'il portait en partant (608.2h).
+        if ("eventCounters" in q) return nombreDeMarqueurs(ability?.eventCounters ?? (ability?.eventCardId ? g.cards[ability.eventCardId]?.counters : undefined), q.eventCounters);
+        if ("marqueursDe" in q) {
+          const { cible, genre } = q.marqueursDe;
+          const t = targets[cible];
+          const la = legal[cible] && t?.kind === "card" ? g.cards[t.id] : undefined;
+          return nombreDeMarqueurs(la?.zone === "battlefield" ? la.counters : debut.marqueurs?.[cible], genre);
+        }
         if ("drawnThisTurn" in q) return caster.drawsThisTurn?.turn === g.turn.number ? caster.drawsThisTurn.count : 0;
         if ("libraryOf" in q) return player(q.libraryOf)?.zones.library.length ?? 0;
         if ("countersAmongOf" in q) {
@@ -563,6 +579,10 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         }
         // Dying Wish : « target player loses X life and you gain X life, where X is its power » : un joueur ciblé n'a pas de force, « its » est l'objet de l'événement.
         if (q.of === "event" || targets[q.of]?.kind === "player") {
+          // Doomgape, Rupture, Momentous Fall : « sacrifice a creature. … equal to that creature's power » : aucun événement, mais une créature
+          // sacrifiée par cette résolution ou pour le coût (608.2h : telle qu'elle était).
+          const sacrifiee = ability?.eventCardId ? undefined : (state.sacrificedStats ?? ability?.sacrificedStats ?? source.sacrificedStats);
+          if (sacrifiee) return Math.max(0, sacrifiee[q.stat]);
           const e = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
           if (e && e.zone === "battlefield" && isCreature(g, e)) return Math.max(0, creatureStats(g, e)[q.stat]);
           // La créature est morte : sa dernière information connue (608.2h).

@@ -1272,7 +1272,12 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   // Rona, Disciple of Gix : « You may cast spells from among cards exiled with ~. » ; Kheru Mind-Eater : « You may look at cards exiled with ~, and you may play lands and cast spells from among those cards. »
   if (/^you may cast spells from among cards exiled with ~$/i.test(l)) return { kind: "playExiledLinked", anyColor: false, castOnly: true };
   if (/^you may look at cards exiled with ~, and you may play lands and cast spells from among those cards$/i.test(l)) return { kind: "playExiledLinked", anyColor: false, faceDown: true };
-  if ((m = /^you may play cards exiled with (?:~|.+?)(, and you may spend mana as though it were mana of any color to cast those spells)?$/i.exec(l))) return { kind: "playExiledLinked", anyColor: !!m[1] };
+  // Pick Up the Pace : « You may play cards exiled with ~ as long as you attacked this turn. »
+  if ((m = /^you may play cards exiled with ((?:(?! (?:as long as|if|during|until) ).)+?) (?:as long as|if) ([^,]+)$/i.exec(l))) {
+    const cond = parseStaticCondition(m[2]!);
+    return cond ? { kind: "playExiledLinked", anyColor: false, cond } : null;
+  }
+  if ((m = /^you may play cards exiled with (?:~|(?:(?! (?:as long as|if|during|until|this turn) ).)+?)(, and you may spend mana as though it were mana of any color to cast those spells)?$/i.exec(l))) return { kind: "playExiledLinked", anyColor: !!m[1] };
   if ((m = /^as ~ transforms into ~, it becomes a copy of a creature card exiled with it, except (.+?)\. Put a number of (\+1\/\+1) counters on ~ equal to the number of creature cards exiled with it$/i.exec(l))) {
     const except = parseCopyExceptHook(m[1]!);
     if (except) return { kind: "transformCopyExiled", except, counters: m[2]! };

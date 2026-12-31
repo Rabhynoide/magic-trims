@@ -26,6 +26,14 @@ interface Synonym {
 }
 
 export const LINE_SYNONYMS: Synonym[] = [
+  {
+    // « it » est la créature de l'événement (ici la créature équipée), pas un type de créature.
+    id: "elle-et-un-type-de-creature",
+    example: "Whenever equipped creature attacks or blocks, it and Zombies you control gain deathtouch until end of turn.",
+    from: /^(Whenever [^,."]+, )it and ([A-Z][a-z]+s) you control gain ([a-z ]+) until end of turn\.?$/,
+    to: "$1it gains $3 until end of turn. $2 you control gain $3 until end of turn.",
+    force: true,
+  },
   // --- Équipements ---
   {
     // 301.5a : « it » est la créature équipée (sacrifiée par son contrôleur seulement, 701.21a).

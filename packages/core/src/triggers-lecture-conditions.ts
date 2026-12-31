@@ -1,3 +1,4 @@
+import { singularSubtypeName } from "./effects-filters.js";
 import { parsePermanentFilterText } from "./effects.js";
 import { NUMBER_WORDS } from "./text.js";
 import { isCreatureSubtype, parseStaticCondition } from "./statics.js";
@@ -577,13 +578,13 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   // Malcolm, Ramirez DePietro, Francisco : « one or more Pirates you control deal (combat) damage to a player / your opponents » : une capacité par joueur blessé.
   if ((m = /^one or more (nontoken )?([A-Z][a-z]+)s you control deal (combat )?damage to (a player|your opponents|an opponent)$/.exec(t))) {
     return {
-      on: "combatDamage", self: false, creature: "you", player: m[4] === "a player" ? "any" : "opponent", batched: true, subtype: m[2]!,
+      on: "combatDamage", self: false, creature: "you", player: m[4] === "a player" ? "any" : "opponent", batched: true, subtype: singularSubtypeName(`${m[2]!}s`),
       ...(!m[3] ? { anyDamage: true } : {}), ...(m[1] ? { nontoken: true } : {}),
     };
   }
   // Hordewing Skaab : « one or more Zombies you control deal combat damage to one or more of your opponents » : une seule capacité pour le lot, `eventAmount` = adversaires blessés.
   if ((m = /^one or more ([A-Z][a-z]+)s you control deal combat damage to one or more of your opponents$/.exec(t))) {
-    return { on: "combatDamage", self: false, creature: "you", player: "opponent", batched: true, subtype: m[1]!, oncePerBatch: true };
+    return { on: "combatDamage", self: false, creature: "you", player: "opponent", batched: true, subtype: singularSubtypeName(`${m[1]!}s`), oncePerBatch: true };
   }
   // Forth Eorlingas! : « … deal combat damage to one or more players » : une seule capacité pour tout le lot (603.2c).
   if ((m = /^one or more creatures you control(?: with base power (\d+))? deal combat damage to (a player|one or more players)$/i.exec(t))) {

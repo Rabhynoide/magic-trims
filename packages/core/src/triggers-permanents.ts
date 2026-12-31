@@ -1,4 +1,5 @@
 import type { CastAltKind, ManaSpentCond } from "./effects-types-condition.js";
+import { marqueursDeLObjet } from "./objet-de-la-phrase.js";
 import { conditionManaDepense } from "./lecteurs/mana-depense.js";
 import { rewriteLine, rewriteLineForced } from "./effects-synonyms.js";
 import { parseActivatedLine } from "./activated.js";
@@ -607,6 +608,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       const notTheirTurn = /^if it(?: isn't|'s not) (?:that player's|their) turn, (.+)$/i.exec(body);
       if (notTheirTurn && condition?.on === "draw") {
         condition = { ...condition, notTheirTurn: true };
+        conditions = [condition, ...(conditions?.slice(1) ?? [])];
         body = notTheirTurn[1]!;
       }
       // Norn's Decree : « Whenever a player attacks, if one or more players being attacked are poisoned, the attacking player draws a card. » (603.4 : au déclenchement et à la résolution, parmi les joueurs attaqués).
@@ -908,6 +910,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       const enlistedIf = /^if it enlisted a creature this combat, (.+)$/i.exec(body);
       if (enlistedIf && condition?.on === "combat" && condition.attacks) {
         condition = { ...condition, enlisted: true };
+        conditions = [condition, ...(conditions?.slice(1) ?? [])];
         body = enlistedIf[1]!.replace(/^the creature that attacked\b/i, "that creature");
       }
       // ED-E, Lonesome Eyebot : « Whenever you attack, if … quest counters on ~, put a quest counter on it » : « it » est la source (aucun objet d'événement).
@@ -945,6 +948,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         // Fatal Attraction : « When ~ enters, it deals 2 damage to enchanted creature » : « it » est l'Aura.
         parsed = relireSurLHote(condition.on === "enters" ? body.replace(/^it (?=deals? )/i, "~ ") : body, (texte) => parseTriggerBody(texte)) ?? parsed;
       }
+      if (parsed) marqueursDeLObjet(m[2]!, body, parsed.effects);
       if (!condition || !parsed || parsed.effects.unknown.length > 0 || (parsed.effects.effects.length === 0 && !parsed.effects.modes)) {
         const relus = V.noLineRewrite ? null : relireDeclencheur(tilde, (texte) => parsePermanentAbilities(texte, cardName, typeLine));
         if (relus) result.triggers.push(...relus.map((t) => ({ ...t, text: line })));

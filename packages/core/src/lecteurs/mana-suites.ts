@@ -397,6 +397,10 @@ export function lireManaSuites(c: Lecture): boolean {
   if ((m = /^(.+ gets )([+-])1\/([+-])1 until end of turn for each (.+)$/i.exec(s)) && m[2] === m[3] && !/\bblocking it\b/i.test(m[4]!)) {
     s = c.s = `${m[1]!}${m[2]!}X/${m[2]!}X until end of turn, where X is the number of ${m[4]!}`;
   }
+  // Xenagos, Perrie : « another target creature you control gains haste and gets +X/+X until end of turn, where X is that creature's power » : l'ordre habituel.
+  if ((m = /^((?:another |up to one )?target .+?) gains ([a-z ,]+?) and gets ([+-]\w+\/[+-]\w+) until end of turn, where X is (.+)$/i.exec(s))) {
+    s = c.s = `${m[1]!} gets ${m[3]!} and gains ${m[2]!} until end of turn, where X is ${m[4]!}`;
+  }
   // Bast : « target attacking creature gets +X/+X until end of turn, where X is the number of creatures you control ».
   // Lys Alana Scarblade : « target creature gets -X/-X until end of turn, where X is the number of Elves you control ».
   c.pumpX = null;
@@ -404,7 +408,9 @@ export function lireManaSuites(c: Lecture): boolean {
     const pX = /x/i.test(m[3]!);
     const tX = /x/i.test(m[5]!);
     const signs = [pX ? m[2]! : null, tX ? m[4]! : null].filter((v): v is string => v !== null);
-    const q = signs.every((v) => v === signs[0]) ? quantityOf(m[7]!, result.targets.length - 1) : null;
+    // Xenagos, Fatal Frenzy : « its power », « that creature's power » : la créature ciblée par cette phrase, qui sera la prochaine cible.
+    const sienne = /^(?:its|that creature's) (?:power|toughness)$/i.test(m[7]!);
+    const q = signs.every((v) => v === signs[0]) ? quantityOf(m[7]!, sienne ? result.targets.length : result.targets.length - 1) : null;
     const signed = q !== null && typeof q !== "number" ? (signs[0] === "-" ? negate(q) : q) : null;
     if (signed !== null) {
       c.pumpX = { amount: signed, power: pX, toughness: tX };

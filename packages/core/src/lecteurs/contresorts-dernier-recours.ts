@@ -71,8 +71,12 @@ export function lireContresortsDernierRecours(c: Lecture): boolean {
       else if (/^activated$/i.test(part)) stackAbility.activated = true;
       else if (/^spell$/i.test(part)) spell = { types: [], notTypes: [] };
       else if (/ spell$/i.test(part)) {
-        spell = parseSpellFilter(part.replace(/ spell$/i, "")) ?? undefined;
-        if (!spell) ok = false;
+        // Sister of Silence : « instant spell, sorcery spell, activated ability, or triggered ability » : l'un ou l'autre type de sort.
+        const lu = parseSpellFilter(part.replace(/ spell$/i, ""));
+        if (!lu) ok = false;
+        else if (!spell) spell = lu;
+        else if ([spell, lu].every((f) => f.types.length > 0 && Object.keys(f).every((k) => k === "types" || (k === "notTypes" && f.notTypes.length === 0)))) spell = { ...spell, types: [...spell.types, ...lu.types] };
+        else ok = false;
       }
       else ok = false;
     }

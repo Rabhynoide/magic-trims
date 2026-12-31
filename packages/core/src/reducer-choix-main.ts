@@ -1,3 +1,4 @@
+import { joueurDeLEvenement } from "./joueur-evenement.js";
 import { counterLabel } from "./counters.js";
 import { matchesPermanent, matchesCardInHand, resoudreTypes, permanentLabel, type Effect, typeLineMatches } from "./effects.js";
 import { manaValueOfCost } from "./triggers.js";
@@ -17,7 +18,7 @@ import { type ContexteChoix } from "./reducer-choix-cartes.js";
  * Rend true si un choix est demandé (la résolution attend), false pour passer à l'effet suivant, undefined pour l'étape suivante.
  */
 export function choixMain(c: ContexteChoix, effect: Effect, index: number): boolean | undefined {
-  const { g, card, targets, legal, controller } = c;
+  const { g, card, effects, targets, legal, controller } = c;
   // Greater Good : « discard three cards » (choisies dans la main).
   if (effect.type === "discardChoose") {
     // Hordewing Skaab : « discard that many cards » (le nombre d'adversaires blessés, `eventAmount`).
@@ -225,7 +226,7 @@ export function choixMain(c: ContexteChoix, effect: Effect, index: number): bool
     // Mindclaw Shaman : les cartes de la main révélée du joueur ciblé (instants et rêves).
     if (effect.revealedOf) {
       const w = effect.revealedOf;
-      const victimId = w === "event" ? card.ability?.eventPlayerId : typeof w === "object" && "target" in w && legal[w.target] && targets[w.target]?.kind === "player" ? targets[w.target]!.id : undefined;
+      const victimId = w === "event" ? joueurDeLEvenement(g, card, effects) : typeof w === "object" && "target" in w && legal[w.target] && targets[w.target]?.kind === "player" ? targets[w.target]!.id : undefined;
       const victim = victimId ? g.players[victimId] : undefined;
       // 608.2c : la main est révélée avant le choix (« reveals their hand. You may cast … from among them ») : le lanceur
       // voit les cartes parmi lesquelles il choisit (interface, bot évalué). L'effet `revealHand` ne la révèle pas une 2e fois.

@@ -8,6 +8,7 @@ Dernière mise à jour : 2026-12-31. **30 506 cartes Commander « full »** (mot
 
 | Date | Lot | Moteur | Total full | Reste notable |
 |---|---|---|---|---|
+| 31/12 | Cartes mal lues, lot 2 (#845, PR 1233, Opus) : ≈ 110 cartes « full » jouées de travers corrigées (« it », « that player », « basic », +X, défausse, faux types de créature) ; contrôle en CI (`scripts/aller-retour/`, voir `etudes.md`) | 348 | TOTAL | Wings of Hubris ; effets muets hors préconstruits non triés |
 | 31/12 | Préconstruits, lot 5f (PR 1231), dernière partie du plan : 21 cartes sur 21 ; **186 préconstruits sur 186 à 100 %** (+4) ; K'rrik ({B} en PV), secteurs (702.158), Shared Fate, valeurs de mana paires | 347 | 30 485 → 30 506 (+21) | Préconstruits : aucun |
 | 31/12 | Préconstruits, lot 5e (PR 1230) : 18 cartes sur 18 (+ 6 Affaires, Crowd-Control Warden, Faceless One…) ; 182 préconstruits sur 186 à 100 % (+5) ; « as ~ is turned face up », Affaires (719), modes au hasard | 346 | 30 457 → 30 485 (+28) | Partie 5f du plan |
 | 31/12 | Préconstruits, lot 5d (PR 1229) : 25 cartes sur 25 (+ Benalish Commander, Fungal Behemoth) ; 177 préconstruits sur 186 à 100 % (+8) ; Fortification, suspension X, carte révélée en coût | 345 | 30 430 → 30 457 (+27) | Parties 5e et 5f du plan |

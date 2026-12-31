@@ -1,3 +1,4 @@
+import { parleDuJoueurDeLaCible } from "./joueur-evenement.js";
 import { ecrireLeDonneur } from "./donneur.js";
 import { lotsDAssaut } from "./evenement-assaut.js";
 import { poserHote } from "./hote-evenement.js";
@@ -679,7 +680,7 @@ export function flushTriggers(g: GameState): boolean {
     }
     if (ev.type === "dies" || ev.type === "leaves") instance.ability.eventControllerId = ev.controllerId;
     // « that creature's controller » (Burning Sands, Genesis Chamber) : le contrôleur de la créature disparue ou arrivée est « le joueur de l'événement ».
-    if ((ev.type === "dies" || ev.type === "leaves" || ev.type === "enters") && instance.ability.eventPlayerId === undefined && /\b(?:(?:that|the) (?:creature|permanent|artifact|land|planeswalker)'s|its) controller\b|\bthat (?:player|opponent)\b/i.test(trigger.text)) instance.ability.eventPlayerId = ev.controllerId;
+    if ((ev.type === "dies" || ev.type === "leaves" || ev.type === "enters") && instance.ability.eventPlayerId === undefined && /\b(?:(?:that|the) (?:creature|permanent|artifact|land|planeswalker)'s|its) controller\b|\bthat (?:player|opponent)\b/i.test(trigger.text) && !parleDuJoueurDeLaCible(trigger)) instance.ability.eventPlayerId = ev.controllerId;
     if ("playerId" in ev) instance.ability.eventPlayerId = ev.type === "unblocked" && trigger.condition.filter ? ev.defender : ev.playerId;
     // Najeela, Revenge of Ravens, Contaminated Bond : « its controller », « that creature's controller » d'un « Whenever a creature attacks / blocks » : le contrôleur de cette créature, pas le joueur attaqué.
     if ((ev.type === "attacks" || ev.type === "blocks") && trigger.condition.on === "combat" && trigger.condition.anyCreature && g.cards[ev.cardId] && /\b(?:its|that creature's) controller\b/i.test(trigger.text) && !/\b(?:that|defending) player\b/i.test(trigger.text)) instance.ability.eventPlayerId = g.cards[ev.cardId]!.controllerId;

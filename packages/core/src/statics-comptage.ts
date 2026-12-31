@@ -10,7 +10,7 @@ import { colorsAmongPermanents, goadersOf, partySize } from "./statics-divers.js
 import { porteLeNom, valeurDecompte } from "./statics-decomptes.js";
 import { estTransforme } from "./statics-conditions-en-plus.js";
 import { filtreParNom, nomsExilesPar } from "./statics-noms.js";
-import { CARD_TYPES, belowHalfStartingLife, thisTurn } from "./statics-conditions.js";
+import { CARD_TYPES, belowHalfStartingLife, isRingBearer, thisTurn } from "./statics-conditions.js";
 
 /** La ligne de type actuelle : la carte, puis les effets des couches 3 à 4 (613.1d). */
 export function cardTypeLine(g: GameState, card: CardInstance): string {
@@ -118,6 +118,7 @@ export function matchesFilterState(g: GameState, card: CardInstance, st: CardSta
   const has = (t: string) => wordRe(t).test(typeLine);
   if (!filter.types.every(has) && !(filter.orSubtype && stateHasCreatureType(st, filter.orSubtype))) return false;
   if (filter.notTypes?.some(has)) return false;
+  if (filter.ringBearer && !isRingBearer(g, card)) return false;
   if (filter.nonbasic && st.supertypes.includes("Basic")) return false;
   if (filter.basic && !st.supertypes.includes("Basic")) return false;
   if (filter.snow && !st.supertypes.includes("Snow")) return false;
