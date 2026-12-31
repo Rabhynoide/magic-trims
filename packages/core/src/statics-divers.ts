@@ -22,7 +22,7 @@ export function opponentSacrificeBlocked(g: GameState, victimId: PlayerId, actor
 }
 
 /** Assault Suit : « can't be sacrificed » : ni par un effet, ni comme coût. */
-export const insacrifiable = (g: GameState, card: CardInstance | undefined): boolean => card?.zone === "battlefield" && isCreature(g, card) && grantedTo(g, card).keywords.includes(CANT_BE_SACRIFICED);
+export const insacrifiable = (g: GameState, card: CardInstance | undefined): boolean => card?.zone === "battlefield" && ((isCreature(g, card) && grantedTo(g, card).keywords.includes(CANT_BE_SACRIFICED)) || staticsOf(g, card).some((s) => s.kind === "insacrifiable"));
 
 /** Les permanents que ce joueur peut sacrifier à cause d'un sort ou d'une capacité de `actorId` : aucun s'il en est protégé (Tajuru Preserver), même s'il le voudrait. */
 export function sacrifiables<T>(g: GameState, actorId: PlayerId, victimId: PlayerId, permanents: T[]): T[] {

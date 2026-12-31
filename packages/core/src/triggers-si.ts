@@ -327,6 +327,8 @@ function lireSi(texte: string, evenement: string, c: TriggerCondition): SiDeclen
   const soi = /^~ /.test(evenement);
   const arrivee = lireSiArrivee(t, evenement, c);
   if (arrivee) return arrivee;
+  // Ian the Reckless : « if it's modified » (700.9).
+  if (soi && /^it(?:'s| is) modified$/i.test(t)) return [{ de: "etat", cond: { kind: "self", state: "modified" } }];
   if ((m = /^~ is (?:in the command zone( or on the battlefield)?|on the battlefield or in the command zone)$/i.exec(t))) return [{ de: "zone", zones: /battlefield/i.test(t) ? ["command", "battlefield"] : ["command"] }];
   // --- Joueurs ---
   if ((AVEC_JOUEUR.has(c.on) || (c.on === "evenement" && c.quoi.ev === "mana")) && /^it(?:'s not| is not| isn't) (?:that player's|their) turn$/i.test(t)) return [{ de: "joueur", cond: { kind: "not", cond: { kind: "self", state: "yourTurn" } } }];

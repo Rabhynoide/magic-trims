@@ -259,6 +259,7 @@ function flashAllowedIn(g: GameState, playerId: PlayerId, spell: { typeLine: str
         if (s.kind !== "flashFor") continue;
         if (owner !== playerId && !s.everyone) continue;
         if (s.whileTapped && !g.cards[id]!.tapped) continue;
+        if (s.finTourAdverse && !(g.turn.step === "end" && g.turn.activePlayerId !== owner && !areTeammates(g, owner, g.turn.activePlayerId))) continue;
         if (s.when && !staticConditionHolds(g, s.when, g.cards[id]!)) continue;
         if (s.afterOpponentCast && !g.turnOrder.some((id) => id !== playerId && !areTeammates(g, id, playerId) && g.players[id]!.castHistory?.turn === g.turn.number && (g.players[id]!.castHistory?.spells.length ?? 0) > 0)) continue;
         if (s.classes && !s.classes.some((c) => spellClassMatches(c, spell))) continue;

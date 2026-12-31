@@ -1294,6 +1294,8 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
       return { kind: "uncounterable", noncreature: false, ...(m[2] || m[6] ? {} : { all: true }), ...(classes.length > 0 ? { classes } : {}), ...(m[3] ? (/power/i.test(m[3]) ? { forceMin: n } : { mvMin: n }) : {}), ...(m[5] ? { flash: true as const } : {}) };
     }
   }
+  // Taigam : « Instant, sorcery, and Dragon spells you control can't be countered. »
+  if ((m = /^instant, sorcery, and ([a-z]+) spells you control can't be countered$/i.exec(l))) return { kind: "uncounterable", noncreature: false, types: ["Instant", "Sorcery", m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase()] };
   if (/^spells can't be countered$/i.test(l)) return { kind: "uncounterable", noncreature: false, all: true };
   // Destiny Spinner : « Creature and enchantment spells you control can't be countered. »
   if ((m = /^((?:artifact|creature|enchantment|instant|sorcery|planeswalker|battle)(?:(?:, | and | or |, and |, or )(?:artifact|creature|enchantment|instant|sorcery|planeswalker|battle))+) spells you control can't be countered$/i.exec(l))) {
@@ -1304,6 +1306,23 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     const letter = color ? Object.entries(color).find(([, w]) => w === m![1]!.trim().toLowerCase())![0] : undefined;
     return { kind: "uncounterable", noncreature: /^noncreature/i.test(m[1] ?? ""), ...(/^creature/i.test(m[1] ?? "") ? { creature: true } : {}), ...(letter ? { color: letter } : {}) };
   }
+  // Hithlain Rope : « This artifact can't be sacrificed. »
+  if (/^(?:~|this artifact) can't be sacrificed$/i.test(l)) return { kind: "insacrifiable" };
+  // Myth Unbound : la taxe de commandant diminue.
+  if (/^your commander costs \{1\} less to cast for each time it's been cast from the command zone this game$/i.test(l)) return { kind: "commanderTaxLess" };
+  // Final-Word Phantom : le flash pendant l'étape de fin de chaque adversaire.
+  if (/^during each opponent's end step, you may cast spells as though they had flash$/i.test(l)) return { kind: "flashFor", types: [], finTourAdverse: true };
+  // Valiant Changeling : réduction par type de créature, plafonnée.
+  if ((m = /^(?:~|this spell) costs \{1\} less to cast for each creature type among creatures you control\. this effect can't reduce the amount of mana (?:~|this spell) costs by more than \{(\d+)\}$/i.exec(l))) {
+    const per = parseCount("creature types among creatures you control");
+    return per ? { kind: "selfCost", amount: 1, per, plafond: parseInt(m[1]!, 10) } : null;
+  }
+  // Righteous Authority : +1/+1 par carte de la main du contrôleur de la créature enchantée.
+  if (/^enchanted creature gets \+1\/\+1 for each card in its controller's hand$/i.test(l)) return { kind: "attached", keywords: [], power: 1, toughness: 1, perCount: { kind: "chez", joueur: "controleurHote", de: { kind: "cards", zones: ["hand"], whose: "you", card: {} } } };
+  // Ranar : le premier présage du tour est gratuit.
+  if (/^the first card you foretell each turn costs \{0\} to foretell$/i.test(l)) return { kind: "foretellPremierGratuit" };
+  // Omnath, Locus of the Void : +1/+1 par mana de la réserve.
+  if (/^(?:~|this creature) gets \+1\/\+1 for each unspent mana you have$/i.test(l)) return { kind: "conditionalSelf", perCount: { kind: "manaFlottant" }, condition: { kind: "self", state: "onBattlefield" }, power: 1, toughness: 1, keywords: [] };
   if (/^you may activate abilities of creatures you control as though those creatures had haste$/i.test(l)) return { kind: "abilitiesAsHaste" };
   if (/^you may look at the top card of your library any time$/i.test(l)) return { kind: "lookTop" };
   if (/^play with the top card of your library revealed$/i.test(l)) return { kind: "topRevealed" };
@@ -1983,7 +2002,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   }
   // « Affinity for artifacts » : {1} de moins par artefact que l'on contrôle.
   // Banish to Another Universe : « Affinity for historic permanents » (702.41a).
-  if ((m = /^affinity for ((?:historic |snow )?\w+)$/i.exec(l))) {
+  if ((m = /^affinity for ((?:historic |snow |artifact )?\w+)$/i.exec(l))) {
     const filter = parsePermanentSubject(`${m[1]!} you control`);
     return filter ? { kind: "selfCost", amount: 1, per: { kind: "permanents", filter } } : null;
   }

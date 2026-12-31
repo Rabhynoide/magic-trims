@@ -1,10 +1,11 @@
+import { premierDuTour } from "./reducer-instances.js";
 import { assertPeutAgir } from "./declaration.js";
 import { objetInterdit } from "./interdits-objet.js";
 import { grantedTo } from "./statics.js";
 import { editCardOf } from "./etat-copie.js";
 import { isActivePlayer } from "./modes.js";
 import { formatMana } from "./mana.js";
-import { plotCostReduction, cantPlayLands, landsFromGraveyard, castRestriction, morphInfo, faceUpCost, suspendInfo, topPlayOption, graveyardPlayOption, landPlaysAllowed, entersUntappedChoice, entersTappedForRad, chooseTypeOf, chooseOptionsOf, foretellCostFor, plotCost, costReductions, applyColoredReductions } from "./statics.js";
+import { plotCostReduction, cantPlayLands, landsFromGraveyard, castRestriction, morphInfo, faceUpCost, suspendInfo, topPlayOption, graveyardPlayOption, landPlaysAllowed, entersUntappedChoice, entersTappedForRad, chooseTypeOf, chooseOptionsOf, foretellCostFor, plotCost, costReductions, applyColoredReductions, controls } from "./statics.js";
 import { type CardInstance, type CastRecord } from "./types.js";
 import { ActionError, type Handler } from "./reducer-types.js";
 import { offerIgnoreMostPermanents, checkChosenType, payLife, sacrificePermanent } from "./reducer-permanents.js";
@@ -78,7 +79,8 @@ export const actions_jeu: { [T in "playLand" | "foretell" | "revealMiracle" | "o
     if (!cost) throw new ActionError("Cette carte n'a pas le présage.");
     if (!isActivePlayer(g, actor.id)) throw new ActionError("Tu ne peux présager que pendant ton tour.");
     assertPeutAgir(g, actor);
-    payMana(g, actor, "{2}", 0, 0, card.instanceId, "présager", { typeLine: "", oracleText: "", presager: true });
+    const gratuit = premierDuTour(g, "presage", actor.id) && controls(g, actor.id, "foretellPremierGratuit");
+    payMana(g, actor, gratuit ? "{0}" : "{2}", 0, 0, card.instanceId, "présager", { typeLine: "", oracleText: "", presager: true });
     const exiled = moveCardTo(g, cardId, "exile", "top", { faceDown: true });
     exiled.castPermission = { free: false, turn: g.turn.number, foretell: cost, reason: "présage" };
     log(g, actor.id, `${actor.name} présage une carte (exilée face cachée).`);

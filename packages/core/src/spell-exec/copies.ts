@@ -409,7 +409,7 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       if (effect.types) {
         caster.prochainSortGagne = [...(caster.prochainSortGagne ?? []).filter((x) => x.turn === g.turn.number), { turn: g.turn.number, types: effect.types, ...(effect.notTypes ? { notTypes: effect.notTypes } : {}), grant: effect.grant }];
         const quoi = effect.notTypes ? "Le prochain sort non-créature" : effect.types.length === 0 ? "Le prochain sort" : effect.types.includes("creature") ? "Le prochain sort de créature" : "Le prochain sort d'éphémère ou de rituel";
-        log(g, null, `${quoi} que ${caster.name} lance ce tour a ${effect.grant === "Cascade" ? "la cascade" : effect.grant === "Convoke" ? "la convocation" : "le déluge"} (${sourceName}).`);
+        log(g, null, `${quoi} que ${caster.name} lance ce tour a ${effect.grant === "Cascade" ? "la cascade" : effect.grant === "Convoke" ? "la convocation" : effect.grant === "Undaunted" ? "l'intrépidité" : "le déluge"} (${sourceName}).`);
         break;
       }
       const cur = caster.nextSpellGrants?.turn === g.turn.number ? caster.nextSpellGrants.grants : [];

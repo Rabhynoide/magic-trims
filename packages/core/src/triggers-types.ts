@@ -144,7 +144,7 @@ export type TriggerEvent =
   /** Un permanent revient en phase (702.26c). */
   | { type: "phasedIn"; cardId: CardInstanceId }
   /** Une carte ou un jeton est mis en exil depuis une autre zone. */
-  | { type: "putIntoExile"; cardId: CardInstanceId; /** La zone d'où vient la carte et son propriétaire (Laelia : « from your library and/or your graveyard »). */ from?: Zone; ownerId?: PlayerId }
+  | { type: "putIntoExile"; /** Le contrôleur du sort ou de la capacité qui exile (Ranar, Hero of Bretagard). */ par?: PlayerId; cardId: CardInstanceId; /** La zone d'où vient la carte et son propriétaire (Laelia : « from your library and/or your graveyard »). */ from?: Zone; ownerId?: PlayerId }
   /** Une créature est épuisée en attaquant (701.43). */
   | { type: "exerted"; cardId: CardInstanceId; playerId: PlayerId }
   /** Enrôlement (702.154a) : l'attaquant `cardId` a engagé une créature de force `amount` pour son coût d'enrôlement. */

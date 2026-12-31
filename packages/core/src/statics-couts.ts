@@ -236,7 +236,8 @@ export function selfCostReduction(g: GameState, playerId: PlayerId, card: CardIn
     if (s.bargained && !bargained) continue;
     if (s.duCimetiere && card.zone !== "graveyard") continue;
     if (s.colored) continue;
-    total += s.amount * (s.per ? countValue(g, s.per, source) : s.x ? countValue(g, s.x, source) : 1);
+    const n = s.amount * (s.per ? countValue(g, s.per, source) : s.x ? countValue(g, s.x, source) : 1);
+    total += s.plafond === undefined ? n : Math.min(n, s.plafond);
   }
   return total;
 }
