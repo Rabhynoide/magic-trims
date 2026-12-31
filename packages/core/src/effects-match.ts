@@ -972,11 +972,17 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
     if (f.fromBattlefieldThisTurn && (card.graveyardCause?.kind !== "battlefield" || card.graveyardCause.turn !== g.turn.number)) return false;
     if (f.putThisTurn && card.graveyardTurn !== g.turn.number) return false;
     if (f.milledThisTurn && (card.graveyardCause?.kind !== "mill" || card.graveyardCause.turn !== g.turn.number)) return false;
+    if (f.maxManaValueEventCounters) {
+      const id = sourceId ? g.cards[sourceId]?.ability?.eventCardId : undefined;
+      const mort = id ? g.cards[id] : undefined;
+      const n = Object.values(mort?.lastKnown?.counters ?? {}).reduce((a, b) => a + b, 0);
+      if (id === card.instanceId || (data?.manaValue ?? 0) > n) return false;
+    }
     if (f.threshold) {
       // Stir the Grave, Dune Drifter : valeur de mana, force ou endurance imprimée de la carte (« * » vaut ce que dit sa capacité : pas calculé, refusé).
       const face = data?.faces?.[0];
       const lu = f.threshold.stat === "manaValue" ? (data?.manaValue ?? 0) : /^-?\d+$/.test((face?.[f.threshold.stat] ?? data?.[f.threshold.stat]) ?? "") ? parseInt((face?.[f.threshold.stat] ?? data?.[f.threshold.stat])!, 10) : undefined;
-      if (lu === undefined || !respecteSeuil(lu, f.threshold.cmp, thresholdValue(g, f.threshold.amount, casterId, sourceId, xValue))) return false;
+      if (lu === undefined || !respecteSeuil(lu, f.threshold.cmp, thresholdValue(g, f.threshold.amount, casterId, sourceId, xValue, (sourceId ? g.cards[sourceId]?.ability?.eventAmount : 0) ?? 0))) return false;
     }
     if (f.manaValueX && (data?.manaValue ?? 0) !== (xValue ?? (sourceId ? g.cards[sourceId]?.xValue : undefined) ?? 0)) return false;
     if (f.memeNomQueLeSort || f.autreTypeQueLeSort) {

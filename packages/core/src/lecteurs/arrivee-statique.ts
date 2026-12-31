@@ -98,6 +98,8 @@ export function lireStatiquesArrivee(ligne: string, lire: LireLigne): StaticAbil
     if (m[1] && !si) return null;
     return [{ kind: "lancableDuCimetiere", ...(si ? { si } : {}) }, { kind: "entersWithCounters", counter: m[3]!.toLowerCase(), count: nombre(m[2]!), condition: "lanceDuCimetiere" }];
   }
+  // Agent's Toolkit : « enters with a +1/+1 counter, a flying counter, a deathtouch counter, and a shield counter on it ».
+  if ((m = new RegExp(`^~ enters with ((?:an? (?:${MARQUEUR}) counter(?:, and |, | and )){2,}an? (?:${MARQUEUR}) counter) on it$`, "i").exec(l))) return toutes(...m[1]!.split(/, and |, | and /).map((x) => `~ enters with ${x} on it`));
   // --- « As ~ enters, … » ---
   if (/^if it's neither day nor night, it becomes day as ~ enters$/i.test(l)) return [{ kind: "enArrivant", action: { a: "jour" } }];
   const action = lireAction(l);
@@ -131,6 +133,10 @@ export type ActionEnArrivant =
   | { a: "faceCachee" }
   /** Thief of Blood : tous les marqueurs de tous les permanents ; un marqueur +1/+1 pour chacun. */
   | { a: "retirerMarqueurs" }
+  /** Living Lore : « exile an instant or sorcery card from your graveyard » (la carte reste liée à la créature). */
+  | { a: "exilerDuCimetiere"; types: string[] }
+  /** Sin, Unending Cataclysm : les marqueurs retirés des permanents choisis donnent `fois` autant de marqueurs +1/+1. */
+  | { a: "retirerChoisis"; fois: number }
   /** Phyrexian Processor : « pay any amount of life » (`CardInstance.viePayeeEnArrivant`). */
   | { a: "payerVie" }
   /** Archangel of Strife : « each player chooses war or peace » (`CardInstance.choixDesJoueurs`). */
@@ -161,6 +167,10 @@ function lireAction(l: string): ActionEnArrivant | null {
   if ((m = /^you may put (\w+) cards your opponents own from exile into their owners' graveyards\. If you do, ~ enters with (\w+) \+1\/\+1 counters on it$/i.exec(s))) return { a: "traiter", n: nombre(m[1]!), marqueurs: nombre(m[2]!) };
   if ((m = /^choose an opponent\. ~ enters with an? (-1\/-1|\+1\/\+1) counter on it for each ([a-z]+) that player controls$/i.exec(s))) return { a: "adversaire", marqueur: m[1]!, types: [m[2]!.toLowerCase()] };
   if (/^turn all other nontoken creatures face down$/i.test(s)) return { a: "faceCachee" };
+  // Living Lore : la carte reste liée à la créature (« the exiled card »).
+  if (/^exile an instant or sorcery card from your graveyard$/i.test(s)) return { a: "exilerDuCimetiere", types: ["Instant", "Sorcery"] };
+  // Sin, Unending Cataclysm.
+  if (/^remove all counters from any number of artifacts, creatures, and enchantments\. ~ enters with X \+1\/\+1 counters on it, where X is twice the number of counters removed this way$/i.test(s)) return { a: "retirerChoisis", fois: 2 };
   if ((m = /^it becomes your choice of (.+?)(?: in addition to its other types)?$/i.exec(s))) {
     const formes = m[1]!.split(/, or |, /).map((f) => /^an? (\d+)\/(\d+) ([A-Za-z ]*?)creature(?: with ([a-z ]+))?$/.exec(f));
     if (formes.length < 2 || formes.some((f) => !f)) return null;

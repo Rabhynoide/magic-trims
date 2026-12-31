@@ -23,6 +23,8 @@ export type OpLot4 =
   | { op: "kathril"; mots: string[] }
   /** Aven Courier : copier un marqueur d'un permanent sur la cible qui n'en a pas de ce genre. */
   | { op: "copierUnMarqueur"; target: number }
+  | { op: "deplacerUnMarqueurVersEvenement" }
+  | { op: "donnerExhumation"; cost: string }
   /** Contractual Safeguard : un genre de marqueur choisi sur une de tes créatures, posé sur chacune des autres. */
   | { op: "partagerUnMarqueur" }
   /** Exotic Pets : pour chaque genre de marqueur sur tes créatures, un marqueur de ce genre sur l'un des deux jetons créés par les effets précédents. */
@@ -75,5 +77,11 @@ export type OpLot4 =
   | { op: "suspendreAvecCible"; target: number; marqueurs: number }
   /** Moorland Rescuer : des cartes de créature de force totale au plus X reviennent ; la source est exilée. */
   | { op: "secoursDeForce" }
+  /** Charnel Serenade : une carte de créature de ton cimetière revient avec un marqueur final. */
+  | { op: "revenirAvecFinalite" }
+  /** Nezumi Graverobber : exiler la carte ciblée, puis basculer si ce cimetière est vide (710). */
+  | { op: "exilerPuisBasculer"; target: number }
+  /** Skyclave Shade : la carte, encore au cimetière, peut être lancée ce tour. */
+  | { op: "relancerCeTour" }
   /** Doom's Time Platform : exiler une carte non-terrain avec des marqueurs temps ; elle gagne la suspension. */
   | { op: "exilerEnSuspension"; target: number; marqueurs: number };

@@ -124,7 +124,8 @@ function relireSi(mot: string, suite: string, lire: Lire): TriggeredAbility[] | 
   const conditions = parseTriggerConditions(evenement);
   const reste = suite.slice(debut + 5);
   for (const v of virgules(reste)) {
-    const si = reste.slice(0, v);
+    // Skyclave Shade : « this card is in your graveyard » est porté par la capacité (`fromGraveyard`, via son effet) ; reste le moment.
+    const si = reste.slice(0, v).replace(/^(?:this card|~) is in your graveyard and /i, "");
     if (/[."]/.test(si)) return null;
     let corps = sujetDeLaCondition(evenement, si, reste.slice(v + 2));
     if (corps !== null) corps = autantQueLaCondition(si, corps);

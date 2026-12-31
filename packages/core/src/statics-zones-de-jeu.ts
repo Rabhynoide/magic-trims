@@ -254,6 +254,7 @@ export function keywordAltCost(data: CardData | undefined, faceIndex: number, ki
   if (kind === "impending") return impendingInfo(data, faceIndex)?.cost ?? null;
   if (kind === "warp") return warpCost(text)?.mana ?? null;
   const word = { dash: "Dash", blitz: "Blitz", spectacle: "Spectacle", surge: "Surge", mutate: "Mutate", emerge: "Emerge", prowl: "Prowl", bestow: "Bestow", warp: "Warp" }[kind];
+  if (kind === "blitz" && blitzParts(text).length > 0) return /^Blitz\s*[—–-]\s*((?:\{[^}]+\})+)/m.exec(text)![1]!;
   return new RegExp(`^${word}\\s*((?:\\{[^}]+\\})+)(?:\\s*\\(.*\\))?$`, "m").exec(text)?.[1] ?? null;
 }
 
@@ -306,7 +307,33 @@ export function mutateTarget(): import("./effects-types.js").TargetSpec {
 /** Le coût de folie (« Madness {1}{R} », 702.35), ou `null`. */
 export function madnessCost(data: CardData | undefined, faceIndex = 0): string | null {
   const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
-  return /^Madness ((?:\{[^}]+\})+)/m.exec(text)?.[1] ?? null;
+  return /^Madness(?: |\s*[—–-]\s*)((?:\{[^}]+\})+)/m.exec(text)?.[1] ?? null;
+}
+
+/** La folie de cette carte, imprimée ou donnée par un permanent de son propriétaire (Falkenrath Gorger), avec les PV à payer. */
+export function madnessCostFor(g: GameState, card: CardInstance): { mana: string; life?: number } | null {
+  const data = g.cardData[card.cardId];
+  const face = data?.faces?.[card.faceIndex] ?? data;
+  const imprime = madnessCost(data, card.faceIndex);
+  if (imprime) {
+    const vie = /^Madness\s*[—–-]\s*(?:\{[^}]+\})+, Pay (\d+) life/m.exec(face?.oracleText ?? "");
+    return { mana: imprime, ...(vie ? { life: parseInt(vie[1]!, 10) } : {}) };
+  }
+  const typeLine = face?.typeLine ?? "";
+  const cout = face?.manaCost ?? "";
+  if (!cout || !/\bCreature\b/.test(typeLine)) return null;
+  const donnee = (g.players[card.ownerId]?.zones.battlefield ?? []).some((id) => staticsOf(g, g.cards[id]!).some((s) => s.kind === "madnessGrant" && typeLineHasCreatureType(typeLine, face?.oracleText ?? "", s.subtype)));
+  return donnee ? { mana: cout } : null;
+}
+
+/** Blitz (702.152a) à coût composé (Sabin : « Blitz—{2}{R}{R}, Discard a card ») : la défausse se paie avec le mana. */
+export function blitzParts(text: string): import("./effects-types-sorts.js").AltPart[] {
+  return /^Blitz\s*[—–-]\s*(?:\{[^}]+\})+, Discard a card/m.test(text) ? [{ kind: "discard", count: 1 }] : [];
+}
+
+/** Sabin : « You may cast this card from your graveyard using its blitz ability. » */
+export function blitzFromGraveyard(data: CardData | undefined, faceIndex = 0): boolean {
+  return /^You may cast this card from your graveyard using its blitz ability/m.test(data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "");
 }
 
 

@@ -10,7 +10,7 @@ import { matchesPermanent } from "./effects.js";
 import { thresholdValue, withThresholdBounds } from "./effects-match.js";
 import { sagaChapters } from "./triggers.js";
 import { manaSpentCondHolds } from "./statics-couts-alternatifs.js";
-import { type GraveyardReplace, goadersOf, handGrantedAbilities, cantEnterFrom, isModified, enterAsCopyOf, devourCount, marqueursDevores, marqueursDArrivee, marqueursDonnesAuSort, sharesCreatureType, playsTopRevealed, countersForbiddenOn, entersTapped, entersTappedForRad, entersPrepared, entersTappedByOthers, entersUntappedByOthers, extraEnterCounters, enterAsByOthers, entersInstead, entersWithCounters, kickConditionHolds, looksAtTop, staticsOf, staticsOfData, staticsOfKind, chooseTypeOf, choosePlayersOf, chooseOptionsOf, madnessCost, controls, mostCommonCreatureType, countValue, staticConditionHolds, typesDeCreature, typeChoisiEnCout } from "./statics.js";
+import { type GraveyardReplace, goadersOf, handGrantedAbilities, cantEnterFrom, isModified, enterAsCopyOf, devourCount, marqueursDevores, marqueursDArrivee, marqueursDonnesAuSort, sharesCreatureType, playsTopRevealed, countersForbiddenOn, entersTapped, entersTappedForRad, entersPrepared, entersTappedByOthers, entersUntappedByOthers, extraEnterCounters, enterAsByOthers, entersInstead, entersWithCounters, kickConditionHolds, looksAtTop, staticsOf, staticsOfData, staticsOfKind, chooseTypeOf, choosePlayersOf, chooseOptionsOf, madnessCostFor, controls, mostCommonCreatureType, countValue, staticConditionHolds, typesDeCreature, typeChoisiEnCout } from "./statics.js";
 import { addContinuousEffect, characteristics, grantedAbilityTexts, forgetEffectsOn, nextTimestamp } from "./layers.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
 import { colorsOf, COMBAT_KEYWORDS, creatureStats, forceHorsJeu, hasKeyword, isCreature, motsClesDeBlessures, objectInfo } from "./combat.js";
@@ -162,7 +162,7 @@ export function defausseDeCout(g: GameState, card: CardInstance): MoveRecord {
 export function discardCard(g: GameState, cardId: CardInstanceId, opts: { cost?: boolean; /** Défaussée pour payer son propre coût de recyclage (702.29a). */ recyclee?: boolean } = {}): CardInstanceId | undefined {
   const c = getCard(g, cardId);
   const playerId = c.ownerId;
-  const madness = c.zone === "hand" && !!madnessCost(g.cardData[c.cardId], c.faceIndex);
+  const madness = c.zone === "hand" && !!madnessCostFor(g, c);
   // « a spell or ability an opponent controls causes you to discard … » : l'effet en cours de résolution ; un coût ou la taille de main n'ont pas de cause.
   const cause = !opts.cost && V.countersActor ? { cause: V.countersActor } : {};
   // Library of Leng (614.1a) : « discard it, but you may put it on top of your library instead » ; avec la folie, le joueur choisit le remplacement appliqué (616.1).
@@ -1184,6 +1184,7 @@ export function moveCardTo(
     delete card.gainsRebound;
     delete card.foretold;
     delete card.suspendCast;
+    delete card.unearthGrant;
     if (to !== "battlefield") {
       delete card.evoked;
       delete card.castAlt;

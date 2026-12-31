@@ -73,6 +73,10 @@ const MOTIFS: Motif[] = [
     const r = lire("Create two 1/1 blue Fish creature tokens with \"This token can't be blocked.\"");
     return complet(r) ? lu([...r.effects, lot({ op: "marqueursSurJetons" })]) : null;
   }],
+  // Ghost Ark.
+  [/^each artifact creature card in your graveyard gains unearth ((?:\{[^}]+\})+) until end of turn\.$/i, (m) => lu([lot({ op: "donnerExhumation", cost: m[1]! })])],
+  // Agent's Toolkit.
+  [/^you may move a counter from ~ onto that creature\.$/i, () => lu([lot({ op: "deplacerUnMarqueurVersEvenement" })])],
   [/^put a hexproof counter on target creature\. Then move any number of counters from among creatures you control onto that creature\.$/i, (_m, lire) => {
     const r = lire("Put a hexproof counter on target creature.");
     return complet(r) && r.targets.length === 1 ? lu([...r.effects, lot({ op: "deplacerVersCible", target: 0 })], r.targets) : null;
@@ -92,7 +96,29 @@ const MOTIFS: Motif[] = [
     const r = lire(m[1]!);
     return complet(r) ? lu([...r.effects, lot({ op: "engagerEtMarquer", sousType: m[2]! })], r.targets) : null;
   }],
+  [/^([\s\S]+?) You may cast ~ from your graveyard\.$/i, (m, lire) => {
+    const r = lire(m[1]!);
+    return complet(r) ? r : null;
+  }],
+  [/^Surveil (\d+), then return a creature card from your graveyard to the battlefield with a finality counter on it\. (Exile ~ with \w+ time counters on it\.)$/i, (m, lire) => {
+    const s = lire(`Surveil ${m[1]!}.`);
+    const e = lire(m[2]!);
+    return complet(s) && complet(e) ? { ...e, effects: [...s.effects, lot({ op: "revenirAvecFinalite" })], targets: [], unknown: [] } : null;
+  }],
   // --- Capacités activées et déclenchées ---
+  [/^Put X charge counters on target artifact\.$/i, () => lu([{ type: "counterTarget", target: 0, kind: "charge", count: "X" } as unknown as Effect], [{ label: "artefact", permanent: { types: ["artifact"], notTypes: [] } }])],
+  [/^Exile target card from an opponent's graveyard\. If no cards are in that graveyard, flip ~\.$/i, (_m, lire) => {
+    const r = lire("Exile target card from an opponent's graveyard.");
+    return complet(r) && r.targets.length === 1 ? lu([lot({ op: "exilerPuisBasculer", target: 0 })], r.targets) : null;
+  }],
+  [/^you may return target creature card with mana value X or less from your graveyard to the battlefield, where X is the amount of damage (?:~|this creature) dealt to that player\.$/i, (_m, lire) => {
+    const r = lire("Return target creature card from your graveyard to the battlefield.");
+    const g = r.targets[0]?.graveyard;
+    return complet(r) && g ? lu(r.effects, [{ ...r.targets[0]!, upTo: true, label: "carte de créature (valeur de mana ≤ blessures) de ton cimetière", graveyard: { ...g, threshold: { stat: "manaValue", cmp: "le", amount: "event" } } }]) : null;
+  }],
+  [/^you may return another target permanent card with mana value less than or equal to the number of counters on that creature from your graveyard to your hand\.(?: Do this only once each turn\.)?$/i, () =>
+    lu([{ type: "fromGraveyard", target: 0, to: "hand" } as Effect], [{ label: "autre carte de permanent de ton cimetière", upTo: true, graveyard: { types: ["artifact", "creature", "enchantment", "land", "planeswalker", "battle"], whose: "you", permanent: "any", maxManaValueEventCounters: true } }])],
+  [/^you may cast it from your graveyard this turn\.$/i, () => lu([lot({ op: "relancerCeTour" })])],
   [/^Exile another target creature you control\. You may return that card to the battlefield under its owner's control\. If you don't, at the beginning of the next end step, return that card to the battlefield under its owner's control with a vigilance counter and a lifelink counter on it\.$/i, () =>
     lu([lot({ op: "exilerPuisRendre", target: 0 })], [mienne({ another: true })])],
   [/^you may distribute a number of \+1\/\+1 counters equal to the number of \+1\/\+1 counters on ~ among any number of creatures you control\.$/i, () => lu([lot({ op: "repartirMarqueursMorts" })])],
@@ -169,8 +195,8 @@ export function relirePreconsLot4(oracleText: string, cardName: string, lire: Li
   return null;
 }
 
-/** Corps d'une capacité déclenchée que `parseTriggerBody` ne lit pas : gardé seulement s'il est lu entier par les motifs de ce module. */
+/** Corps d'une capacité déclenchée que `parseTriggerBody` ne lit pas : seulement les motifs de ce module, lus sur le corps entier. */
 export function corpsPreconsLot4(texte: string): SpellEffects | null {
-  const res = parseSpellEffects(texte.charAt(0).toUpperCase() + texte.slice(1), "~");
-  return complet(res) && res.effects.some((e) => e.type === "preconsLot4" || (e.type === "reflexive" && e.afterCost && e.effects.effects.length > 1)) ? res : null;
+  const res = relirePreconsLot4(texte.charAt(0).toUpperCase() + texte.slice(1), "~", (t) => parseSpellEffects(t, "~"));
+  return res && complet(res) ? res : null;
 }

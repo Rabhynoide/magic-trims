@@ -9,7 +9,7 @@ import { coutAuChoix, overloadCost, overloadedText, parseAdditionalCost, parseOp
 import { type AdditionalCost, type SpellEffects, type TargetSpec, graveyardLabel, parseGraveyardTarget } from "./effects-types.js";
 import { AWAKEN_RE, parseSpellEffects } from "./effects.js";
 import { grantedManaAbility, manaOptions, manaTapEffect } from "./mana.js";
-import { escapeCost, warpCost, warpFromGraveyard, flashbackCompose, foretellCost, kickerInfo, morphInfo, parseStatics, printedEvoke, squadCost, offspringCost, type StaticAbility } from "./statics.js";
+import { escapeCost, warpCost, warpFromGraveyard, blitzParts, blitzFromGraveyard, flashbackCompose, foretellCost, kickerInfo, morphInfo, parseStatics, printedEvoke, squadCost, offspringCost, type StaticAbility } from "./statics.js";
 import { conditionDepuisCimetiere } from "./statics-zones-de-jeu.js";
 import { BLOCKS_EACH_ATTACKER, CAN_BLOCK_ANY, canBlockExtra, extraBlocksOf, CANT_BE_BLOCKED_BY_COLOR_OF_CHOICE, HEXPROOF_COLOR_OF_CHOICE, ASSIGNS_NO_DAMAGE, ASSIGNS_TOUGHNESS, ASSIGNS_TOUGHNESS_IF_GREATER, ALL_MUST_BLOCK, ATTACKS_A_PLAYER, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BE_REGENERATED, CAN_ATTACK_DESPITE_DEFENDER, CANT_BLOCK, CANT_BLOCK_THIS, CANT_BE_BLOCKED_POWER_LE_2, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, MUST_BE_BLOCKED, PROTECTION_COLOR_OF_CHOICE, PROTECTION_DE_SES_COULEURS, PROTECTION_CHOSEN_COLOR, HEXPROOF_CHOSEN_COLOR, RE_REGLE_DE_CONSTRUCTION, estPalierDeNiveau, joinModes, selfToTilde, MUST_BE_BLOCKED_BY_ONE } from "./text.js";
 import { keywordReminderLines, parsePermanentAbilities, parseWard } from "./triggers.js";
@@ -198,6 +198,9 @@ export function permanentLineStatus(line: string, typeLine: string, name: string
   // Distorsion à coût composé (Timeline Culler : « Warp—{B}, Pay 2 life. ») et sa permission depuis le cimetière.
   if (/^Warp\s*[—–-]/i.test(line) && warpCost(line)) return { title: "Distorsion", status: "auto" };
   if (warpFromGraveyard({ oracleText: line } as CardData)) return { title: "Distorsion", status: "auto" };
+  if (blitzParts(line).length > 0) return { title: "Blitz", status: "auto" };
+  if (blitzFromGraveyard({ oracleText: line } as CardData)) return { title: "Blitz", status: "auto" };
+  if (/^Madness\s*[—–-]\s*(?:\{[^}]+\})+, Pay \d+ life\.?$/i.test(line)) return { title: "Folie", status: "auto" };
   const m0 = /^(Dash|Blitz|Spectacle|Surge|Mutate|Emerge|Prowl|Bestow|Warp) (?:\{[^}]+\})+$/i.exec(line);
   if (m0) return { title: { dash: "Précipitation", blitz: "Blitz", spectacle: "Spectacle", surge: "Déferlement", mutate: "Mutation", emerge: "Émergence", prowl: "Rôder", bestow: "Grâce", warp: "Distorsion" }[m0[1]!.toLowerCase() as "dash"], status: "auto" };
   // Sournoiserie, chaos, course libre, lancer de toile (`statics-cout-mot-cle.ts`) ; « Mayhem » seul : terrain joué depuis le cimetière.

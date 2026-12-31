@@ -3,6 +3,7 @@ import type { Effect } from "../effects.js";
 import { editCard, editCardOf } from "../etat-copie.js";
 import { askReplacementChoice } from "../replacement.js";
 import { addCounters, applySpellEffects, cardName, changeLife, currentTypeLine, drawCards, log, moveCardTo, opponentsOf, plural, removeCounters } from "../reducer.js";
+import { basculer } from "../reducer-divers.js";
 import { gainEnergy, sacrificePermanent, spendEnergy } from "../reducer-permanents.js";
 import { addDelayedAction } from "../reducer-sorts.js";
 import { attacheInterdite, cardTypeLine, sacrifiables } from "../statics.js";
@@ -133,6 +134,24 @@ export function applyPreconsLot4(c: EffectContext, effect: Effect): boolean {
       if (connus.length === 0) return true;
       const genre = askReplacementChoice(caster.id, `${sourceName} : quel marqueur copier ?`, connus.map((x) => ({ id: x, label: x })), connus[0]!);
       addCounters(g, k, genre, 1);
+      return true;
+    }
+    case "deplacerUnMarqueurVersEvenement": {
+      const artefact = g.cards[porteur];
+      const vers = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+      if (artefact?.zone !== "battlefield" || vers?.zone !== "battlefield") return true;
+      const connus = genres(artefact);
+      if (connus.length === 0) return true;
+      const genre = askReplacementChoice(caster.id, `${sourceName} : quel marqueur déplacer sur ${cardName(g, vers)} ?`, [{ id: "non", label: "Aucun" }, ...connus.map((x) => ({ id: x, label: x }))], connus[0]!);
+      if (genre !== "non" && removeCounters(g, artefact, genre, 1) > 0) addCounters(g, vers, genre, 1);
+      return true;
+    }
+    case "donnerExhumation": {
+      for (const id of [...caster.zones.graveyard]) {
+        if (!/\bArtifact\b/.test(typeDe(id)) || !/\bCreature\b/.test(typeDe(id))) continue;
+        editCard(g, id).unearthGrant = { turn: g.turn.number, cost: op.cost };
+      }
+      log(g, null, `Les cartes de créature-artefact du cimetière de ${caster.name} gagnent l'exhumation ${op.cost} jusqu'à la fin du tour.`);
       return true;
     }
     case "partagerUnMarqueur": {
@@ -472,6 +491,34 @@ export function applyPreconsLot4(c: EffectContext, effect: Effect): boolean {
       carte.counters = { ...carte.counters, time: op.marqueurs };
       carte.gainsSuspend = true;
       log(g, null, `${n} est exilé(e) avec ${plural(op.marqueurs, "marqueur de temps", "marqueurs de temps")} et gagne la suspension.`);
+      return true;
+    }
+    case "revenirAvecFinalite": {
+      const ids = caster.zones.graveyard.filter((id) => /\bCreature\b/.test(typeDe(id)));
+      const pick = choisir(caster, ids, "quelle créature faire revenir avec un marqueur final ?", true, [...ids].sort((a, b) => mv(b) - mv(a))[0]);
+      if (!pick) return true;
+      const n = nom(pick);
+      editCard(g, pick).enterExtraCounters = [{ kind: "finality", n: 1 }];
+      moveCardTo(g, pick, "battlefield", "top", { controllerId: caster.id });
+      log(g, null, `${n} revient sur le champ de bataille avec un marqueur final.`);
+      return true;
+    }
+    case "exilerPuisBasculer": {
+      const k = cible(op.target);
+      if (!k || k.zone !== "graveyard") return true;
+      const proprio = g.players[k.ownerId]!;
+      const n = cardName(g, k);
+      moveCardTo(g, k.instanceId, "exile", "top");
+      log(g, null, `${n} est exilé(e) (${sourceName}).`);
+      const soi = g.cards[porteur];
+      if (proprio.zones.graveyard.length === 0 && soi?.zone === "battlefield") basculer(g, soi);
+      return true;
+    }
+    case "relancerCeTour": {
+      const soi = g.cards[porteur];
+      if (!soi || soi.zone !== "graveyard") return true;
+      editCard(g, porteur).castPermission = { free: false, turn: g.turn.number, reason: sourceName, caster: caster.id };
+      log(g, null, `${caster.name} peut lancer ${nom(porteur)} depuis son cimetière ce tour-ci.`);
       return true;
     }
     default: {

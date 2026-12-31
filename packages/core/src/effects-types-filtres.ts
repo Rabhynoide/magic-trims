@@ -30,6 +30,8 @@ export interface GraveyardFilter {
   maxToughness?: number;
   /** Winter Soldier : « mana value less than or equal to ~'s power » (la force de la source de la capacité). */
   maxManaValueSelfPower?: boolean;
+  /** Puca's Covenant : valeur de mana au plus égale au nombre de marqueurs de la créature morte (l'objet de l'événement, 608.2h) ; pas elle-même (« another »). */
+  maxManaValueEventCounters?: boolean;
   /** Scrap Trawler : « with lesser mana value » : valeur de mana inférieure à celle de l'objet de l'événement (dernière information connue). */
   lesserThanEvent?: boolean;
   /** Harness the Storm : « with the same name as that spell » (201.2a : le sort de l'événement). */

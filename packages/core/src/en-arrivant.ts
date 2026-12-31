@@ -104,6 +104,30 @@ export function enArrivant(g: GameState, card: CardInstance, action: ActionEnArr
       marqueurs("+1/+1", action.marqueurs);
       return undefined;
     }
+    case "exilerDuCimetiere": {
+      const possibles = p.zones.graveyard.filter((id) => id !== card.instanceId && action.types.some((t) => new RegExp(`\\b${t}\\b`).test(currentTypeLine(g, g.cards[id]!))));
+      if (possibles.length === 0) return undefined;
+      const pris = askReplacementChoice(who, `${nom} : quelle carte exiler de ton cimetière ?`, possibles.map((id) => ({ id, cardId: id, label: cardName(g, g.cards[id]!) })), [...possibles].sort((a, b) => mv(b) - mv(a))[0]!);
+      const quoi = cardName(g, g.cards[pris]!);
+      const exilee = moveCardTo(g, pris, "exile", "top");
+      if (exilee.zone === "exile") exilee.exiledWith = card.instanceId;
+      log(g, who, `${p.name} exile ${quoi} de son cimetière (${nom}).`);
+      return undefined;
+    }
+    case "retirerChoisis": {
+      let total = 0;
+      for (const id of Object.values(g.players).flatMap((x) => x.zones.battlefield)) {
+        const k = g.cards[id]!;
+        if (!/\b(?:Artifact|Creature|Enchantment)\b/.test(currentTypeLine(g, k))) continue;
+        for (const [genre, n] of Object.entries(k.counters)) {
+          if (n <= 0 || !oui(`retirer ${n} marqueur(s) « ${genre} » de ${cardName(g, k)} ?`, k.controllerId === who ? "no" : "yes")) continue;
+          total += removeCounters(g, k, genre, n);
+        }
+      }
+      if (total > 0) log(g, who, `${p.name} retire ${plural(total, "marqueur")} (${nom}).`);
+      marqueurs("+1/+1", total * action.fois);
+      return undefined;
+    }
     case "reveler":
       if (controle(action.type) || reveler(action.type)) marqueurs("+1/+1", action.marqueurs);
       return undefined;

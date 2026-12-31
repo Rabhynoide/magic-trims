@@ -11,7 +11,7 @@ import { thresholdValue, isLegalTarget, targetSetError, specAt, cibleDuMot, rang
 import { parsePermanentFilter } from "./effects-filters.js";
 import { colorsOfCost, manaValueOfCost, sagaChapters } from "./triggers.js";
 import { coutSupplementaireEnX } from "./effects-helpers.js";
-import { kickerDonne, typeLineHasCreatureType, prochainSortConvient, hasReadAhead, spellTypeLineFor, everyCreatureTypeSpells, typesDonnesAuxSorts, cantGainLife, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, castZoneRestriction, castOnlyFromGraveyard, kickerInfo, topPlayOption, graveyardPlayOption, evokeOptions, type EvokeCost, chooseTypeOf, chooseOptionsOf, grantedAltCosts, sortOffert, grantedSpellKeywords, casualtyPower, keywordAltCost, warpCost, warpFromGraveyard, mutateTarget, costReductions, selfCostColored, consumeNextReductions, applyColoredReductions, optionalLifeCosts, selfCostReduction, striveExtraCost } from "./statics.js";
+import { kickerDonne, typeLineHasCreatureType, prochainSortConvient, hasReadAhead, spellTypeLineFor, everyCreatureTypeSpells, typesDonnesAuxSorts, cantGainLife, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, castZoneRestriction, castOnlyFromGraveyard, kickerInfo, topPlayOption, graveyardPlayOption, evokeOptions, type EvokeCost, chooseTypeOf, chooseOptionsOf, grantedAltCosts, sortOffert, grantedSpellKeywords, casualtyPower, keywordAltCost, warpCost, warpFromGraveyard, blitzParts, blitzFromGraveyard, mutateTarget, costReductions, selfCostColored, consumeNextReductions, applyColoredReductions, optionalLifeCosts, selfCostReduction, striveExtraCost } from "./statics.js";
 import { askReplacementChoice } from "./replacement.js";
 import { colorsOf, creatureStats, isCreature, objectInfo, sacrificedInfo } from "./combat.js";
 import { noteFait } from "./statics-conditions-tour.js";
@@ -51,7 +51,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     // Etali : la permission peut aller à un autre joueur que le propriétaire de la carte.
     const permitted = (card.castPermission?.caster ?? card.ownerId) === actor.id;
     // Chaos (702.187b), Ninja Teen : la carte se lance depuis le cimetière pour ce mot-clé, sans autre permission.
-    const altGy = (isAltKeyword(castAlt) && altKeywordFromGraveyard(g, actor.id, card, face ?? 0, castAlt)) || (castAlt === "warp" && card.zone === "graveyard" && card.ownerId === actor.id && warpFromGraveyard(g.cardData[card.cardId], face ?? 0));
+    const altGy = (isAltKeyword(castAlt) && altKeywordFromGraveyard(g, actor.id, card, face ?? 0, castAlt)) || (castAlt === "warp" && card.zone === "graveyard" && card.ownerId === actor.id && warpFromGraveyard(g.cardData[card.cardId], face ?? 0)) || (castAlt === "blitz" && card.zone === "graveyard" && card.ownerId === actor.id && blitzFromGraveyard(g.cardData[card.cardId], face ?? 0));
     const permission = !altGy && (card.zone === "exile" || card.zone === "graveyard" || (card.zone === "hand" && card.castPermission?.fromHand) || (card.zone === "library" && card.castPermission?.fromLibrary) || (card.zone === "command" && card.castPermission?.fromCommand)) && permitted && exilePermissionHolds(g, card) ? card.castPermission : undefined;
     // Rétrospective, perturbation, échappée : lancer sa carte depuis son cimetière pour un autre coût (702.34, 702.146, 702.138).
     const gyCast = graveyardCastOption(g, card, actor, graveyardCast, permission, grantedCost);
@@ -97,6 +97,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       } else {
         altCost = keywordAltCost(g.cardData[card.cardId], face ?? 0, castAlt) ?? undefined;
         // Distorsion (702.185a) : « Warp—{B}, Pay 2 life » : les autres coûts se paient avec le mana.
+        if (castAlt === "blitz") altParts = blitzParts(g.cardData[card.cardId]?.faces?.[face ?? 0]?.oracleText ?? g.cardData[card.cardId]?.oracleText ?? "");
         if (castAlt === "warp") altParts = warpCost(g.cardData[card.cardId]?.faces?.[face ?? 0]?.oracleText ?? g.cardData[card.cardId]?.oracleText ?? "")?.parts ?? [];
       }
       if (!altCost) throw new ActionError(`${cardName(g, card)} n'a pas de coût de ${words[castAlt]}.`);
@@ -366,7 +367,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     const permEnergy = grant?.cost === "energy" ? (grant.energy ?? 0) : permission?.energyForMv ? (data.manaValue ?? 0) : 0;
     if (permEnergy > (actor.counters.energy ?? 0)) throw new ActionError(`Tu n'as pas assez d'énergie (${permEnergy} {E} à payer).`);
     // Noctis, Prince of Lucis : des PV en plus des autres coûts (601.2f).
-    const vieEnPlus = !topCast && gyPlay?.avec?.vie ? gyPlay.avec.vie : 0;
+    const vieEnPlus = (!topCast && gyPlay?.avec?.vie ? gyPlay.avec.vie : 0) + (permission?.lifeCost ?? 0);
     if (topLife + vieEnPlus > actor.life) throw new ActionError(`Tu n'as pas assez de points de vie (${topLife + vieEnPlus} à payer).`);
     // Squee, Dubious Monarch : un seul coût alternatif à la fois (118.9a).
     if (prixDonne?.mana && (grant || altCost || evokeCost || alternative)) throw new ActionError("Un seul coût alternatif à la fois (118.9a).");
@@ -1123,6 +1124,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     if (sacrificedStats ?? returnedStats ?? sacrificedTotal) cast.sacrificedStats = sacrificedStats && sacrificedTotal ? { ...sacrificedStats, count: sacrificedTotal.count } : (sacrificedStats ?? returnedStats ?? sacrificedTotal);
     if (bargained) cast.bargained = true;
     if (permission?.foretell) cast.foretold = true;
+    if (permission?.reason === "folie") cast.castAlt = "madness";
     if (permission?.marqueurSurSource && g.cards[permission.marqueurSurSource]?.zone === "battlefield") addCounters(g, g.cards[permission.marqueurSurSource]!, "+1/+1", 1);
     if (gyCast?.exile || permission?.exileInstead) cast.exileIfLeaves = true;
     if (gyCast) log(g, actor.id, `${actor.name} lance ${name} depuis son cimetière (${gyCast.reason}) pour ${gyCast.mana}${gyCast.escapeN ? ` et ${gyCast.escapeN} cartes exilées` : ""}.`);
