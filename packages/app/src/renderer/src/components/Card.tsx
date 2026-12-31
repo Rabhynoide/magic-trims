@@ -46,7 +46,7 @@ export function Card(props: {
   const nouveau = useNouveau(props.vignette ? id : null);
   const keywords = props.vignette ? (card.keywords ?? []) : [];
   // Sur une vignette, un mot-clé gagné est montré par son icône : pas de second badge écrit.
-  const effects = (card.hidden ? [] : (card.effects ?? [])).filter((e) => !(e.kind === "gain" && e.keyword && keywords.some((k) => k.id === keywordBadgeId(e.keyword!))));
+  const effects = (card.effects ?? []).filter((e) => !(e.kind === "gain" && e.keyword && keywords.some((k) => k.id === keywordBadgeId(e.keyword!))));
   const { targeting, boardPick, manaSel } = useUi();
   // Choix de permanents sur la table : la carte devient cliquable sans que chaque endroit qui l'affiche s'en occupe.
   const pickable = Boolean(id && boardPick?.ids.includes(id));

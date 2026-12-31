@@ -191,6 +191,7 @@ export function matchesFilterState(g: GameState, card: CardInstance, st: CardSta
     const v = st[filter.stat.stat];
     if (filter.stat.cmp === "ge" ? v < filter.stat.n : v > filter.stat.n) return false;
   }
+  if (filter.valeurPaire && valeurDe(g, card) % 2 !== 0) return false;
   if (filter.valeur && (filter.valeur.cmp === "ge" ? valeurDe(g, card) < filter.valeur.n : valeurDe(g, card) > filter.valeur.n)) return false;
   if (filter.plusGrandeValeur && battlefield(g).some((c) => c.instanceId !== card.instanceId && valeurDe(g, c) > valeurDe(g, card) && characteristicsBeforePT(g, c).types.includes("Creature"))) return false;
   if (filter.attaque) {

@@ -168,6 +168,12 @@ export function lirePermissionDeJouer(ligne: string): StaticAbility[] | null {
   if (!(m = /^you may (.+)$/i.exec(reste))) return null;
   reste = m[1]!;
   const extras: Partial<Permission> = {};
+  // Hedonist's Trove : la limite du tour, dite à part.
+  if ((m = /^(cast .+?)\. you can't cast more than one spell this way each turn$/i.exec(reste))) {
+    if (quand.quand) return null;
+    quand = { quand: "unParTour" };
+    reste = m[1]!;
+  }
   // Ce que la permission ajoute au sort, puis le prix en plus.
   if ((m = /^(.+?)\. if a spell cast this way would be put into your graveyard, exile it instead$/i.exec(reste))) {
     extras.exileSpell = true;

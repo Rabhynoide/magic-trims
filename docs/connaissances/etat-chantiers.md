@@ -1,6 +1,6 @@
 # État du moteur et des chantiers
 
-Dernière mise à jour : 2026-12-31. **30 485 cartes Commander « full »** (moteur 346).
+Dernière mise à jour : 2026-12-31. **30 506 cartes Commander « full »** (moteur 347), **186 préconstruits sur 186 à 100 %**.
 
 **Règle de mise à jour : une PR ajoute UNE ligne (≤ 300 caractères) au tableau ci-dessous** (date, lot, moteur, PR, total « Commander full » avant → après, reste éventuel) et remplace le total ci-dessus ; le détail va dans la PR et `changelog.d/`, pas ici. Au-delà d'une douzaine de lignes, supprimer les plus anciennes (les PR les gardent).
 
@@ -8,6 +8,7 @@ Dernière mise à jour : 2026-12-31. **30 485 cartes Commander « full »** (mot
 
 | Date | Lot | Moteur | Total full | Reste notable |
 |---|---|---|---|---|
+| 31/12 | Préconstruits, lot 5f (PR 1231), dernière partie du plan : 21 cartes sur 21 ; **186 préconstruits sur 186 à 100 %** (+4) ; K'rrik ({B} en PV), secteurs (702.158), Shared Fate, valeurs de mana paires | 347 | 30 485 → 30 506 (+21) | Préconstruits : aucun |
 | 31/12 | Préconstruits, lot 5e (PR 1230) : 18 cartes sur 18 (+ 6 Affaires, Crowd-Control Warden, Faceless One…) ; 182 préconstruits sur 186 à 100 % (+5) ; « as ~ is turned face up », Affaires (719), modes au hasard | 346 | 30 457 → 30 485 (+28) | Partie 5f du plan |
 | 31/12 | Préconstruits, lot 5d (PR 1229) : 25 cartes sur 25 (+ Benalish Commander, Fungal Behemoth) ; 177 préconstruits sur 186 à 100 % (+8) ; Fortification, suspension X, carte révélée en coût | 345 | 30 430 → 30 457 (+27) | Parties 5e et 5f du plan |
 | 31/12 | Préconstruits, lot 5c (PR 1228) : decks à trois cartes, 23 cartes sur 23 (+ Dwarven Catapult) ; 169 préconstruits sur 186 à 100 % (+8) ; morts face cachée (708.9), « that many » des attaquants | 344 | 30 406 → 30 430 (+24) | Parties 5d à 5f du plan |
@@ -29,7 +30,6 @@ Dernière mise à jour : 2026-12-31. **30 485 cartes Commander « full »** (mot
 | 30/12 | Bugs #1198 et #1169 (PR 1208) : une créature qui arrive attaquante peut viser un planeswalker ou une bataille ; le bot de test n'essaie plus que la carte tirée | 328 | 29 697 (inchangé) | #1207 : portée de calcul et métallurgie (couches) |
 | 30/12 | « Whenever … » aux événements rares, lot 1 (PR 1206) : exil, jetons, marqueurs, « first time each turn », blessures à la source ou au destinataire précis, Sagas, étapes du tour | 327 | 29 566 → 29 697 (+131) | ~200 isolées, voir la file (w) |
 | 30/12 | Capacités statiques, lot 1 (PR 1205) : groupes et couches, protections particulières, mots-clés donnés aux sorts, déclenchements doublés ou empêchés, jouer du cimetière, de l'exil ou du dessus de la bibliothèque | 326 | 29 364 → 29 565 (+201) | ~410 isolées, voir la file (v) |
-| 30/12 | « … dies / leaves the battlefield », lot 1 (PR 1204) : ce que l'objet était, Auras et cartes qui reviennent autrement, blessures reçues, déclencheurs d'état, seuils sur la créature morte | 325 | 29 253 → 29 364 (+111) | ~150 isolées, voir la file (u) |
 
 Les lots plus anciens, et les restes détaillés par famille (lettres (a) à (w) des colonnes « Reste notable »), sont dans [`archives/etat-chantiers-au-2026-12-30.md`](archives/etat-chantiers-au-2026-12-30.md) puis [`archives/reprises-2026-12-08-a-19.md`](archives/reprises-2026-12-08-a-19.md).
 

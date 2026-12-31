@@ -26,6 +26,8 @@ import { V } from "./reducer-variables.js";
 import { ActionError } from "./reducer-types.js";
 import { handlers } from "./reducer.js";
 import { arriveAttaquant, removeAttacker } from "./reducer-combat.js";
+import { noirsEnVie, sansNoirs } from "./noir-en-vie.js";
+import { askReplacementChoice, sansQuestions } from "./replacement.js";
 import { RE_EPHEMERE_RITUEL } from "./motifs-types.js";
 
 export function resolveTop(g: GameState, stackId?: CardInstanceId): void {
@@ -294,10 +296,56 @@ function activerConvertisseur(g: GameState, actor: PlayerState, card: CardInstan
 }
 
 /**
+ * Paie un coût de mana (601.2h). K'rrik : le joueur dit d'abord combien de {B} il paie en points de vie ; s'il a choisi ses sources, ce qu'elles ne
+ * couvrent pas. Le nombre le plus petit possible est cherché en essayant le paiement sur une copie de la partie.
+ */
+export function payMana(
+  g: GameState, actor: PlayerState, costText: string, xPaye: number, enPlus: number, excludeId: CardInstanceId | undefined, what: string,
+  spell?: CoutPaye, payWith?: ManaSource[], completer = false,
+): Depense {
+  const max = noirsEnVie(g, actor, costText, !!spell);
+  if (max === 0) return payerEnMana(g, actor, costText, xPaye, enPlus, excludeId, what, spell, payWith, completer);
+  // Essai sans copie : le refus n'est sûr qu'avec le plus de points de vie possible.
+  if (g === V.dryState) return payerEnMana(g, actor, sansNoirs(costText, max), xPaye, enPlus, excludeId, what, spell, payWith, completer);
+  const possible = (n: number): boolean => {
+    const essai = cloneState(g);
+    const lui = essai.players[actor.id]!;
+    const { paymentRecorder, moveJournal } = V;
+    V.paymentRecorder = null;
+    V.moveJournal = null;
+    try {
+      sansQuestions(() => payerEnMana(essai, lui, sansNoirs(costText, n), xPaye, enPlus, excludeId, what, spell, payWith, completer));
+      return lui.life >= 2 * n;
+    } catch (err) {
+      if (err instanceof ActionError) return false;
+      throw err;
+    } finally {
+      V.paymentRecorder = paymentRecorder;
+      V.moveJournal = moveJournal;
+    }
+  };
+  let min = 0;
+  while (min < max && !possible(min)) min++;
+  let n = min;
+  if (min < max && V.paiementImbrique === null && !payWith?.length) {
+    const options = Array.from({ length: max - min + 1 }, (_, i) => min + i).filter((k) => k === min || possible(k));
+    if (options.length > 1) {
+      n = Number(askReplacementChoice(actor.id, `Payer ${what} : combien de {B} payer 2 PV chacun ?`, options.map((k) => ({ id: String(k), label: k === 0 ? "Aucun : tout en mana" : `${k} : payer ${2 * k} PV` })), String(min)));
+    }
+  }
+  const paid = payerEnMana(g, actor, sansNoirs(costText, n), xPaye, enPlus, excludeId, what, spell, payWith, completer);
+  if (n > 0) {
+    payLife(g, actor, 2 * n);
+    log(g, actor.id, `${actor.name} paie ${2 * n} PV à la place de ${"{B}".repeat(n)} (${what}).`);
+  }
+  return paid;
+}
+
+/**
  * Paie un coût de mana avec la réserve, en engageant des sources de mana
  * quand il en manque. `extraGeneric` : taxe (positive) ou réduction (négative).
  */
-export function payMana(
+function payerEnMana(
   g: GameState,
   actor: PlayerState,
   costText: string,

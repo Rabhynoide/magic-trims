@@ -48,6 +48,17 @@ export function runWithReplacementAnswers<T>(answers: string[], fn: () => T): T 
   }
 }
 
+/** Exécute `fn` (un essai sur une copie de la partie) sans poser de question ni consommer de réponse : l'option recommandée est prise. */
+export function sansQuestions<T>(fn: () => T): T {
+  const previous = session;
+  session = null;
+  try {
+    return fn();
+  } finally {
+    session = previous;
+  }
+}
+
 /**
  * Une décision du joueur pendant un remplacement (« you may discard a land card instead », « sacrifice a Swamp instead ») :
  * la réponse déjà connue, sinon la question est posée (l'action est rejouée avec la réponse, comme pour l'ordre de 616.1).

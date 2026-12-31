@@ -3,6 +3,7 @@ import { editCard } from "./etat-copie.js";
 import { eliminationReason, areTeammates, teamOf } from "./modes.js";
 import { isLegalTarget, matchesPermanent, auraTarget } from "./effects.js";
 import { sagaChapters } from "./triggers.js";
+import { actionsDeSecteur } from "./secteurs.js";
 import { attacheInterdite, cantLoseGame, noLoseAtZeroLife, staticsOf, staticsOfKind, legendRuleApplies } from "./statics.js";
 import { withLayerScope, withReadOnlyLayers } from "./layers.js";
 import { protectedFromObject, creatureStats, hasLethalDamage, isCreature } from "./combat.js";
@@ -134,6 +135,7 @@ export function scanStateBasedActions(g: GameState): StateBasedScan {
   if (pending.length > 0) return { actions: [], legendPending: pending };
   illegalAttachmentActions(g, actions);
   roleRuleActions(g, actions);
+  actionsDeSecteur(g, actions);
   return { actions };
 }
 

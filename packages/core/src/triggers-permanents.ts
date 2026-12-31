@@ -604,7 +604,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         body = unique[1]!;
       }
       // Tataru Taru : « Whenever an opponent draws a card, if it isn't that player's turn, … » (le joueur qui pioche n'est pas le joueur actif).
-      const notTheirTurn = /^if it isn't (?:that player's|their) turn, (.+)$/i.exec(body);
+      const notTheirTurn = /^if it(?: isn't|'s not) (?:that player's|their) turn, (.+)$/i.exec(body);
       if (notTheirTurn && condition?.on === "draw") {
         condition = { ...condition, notTheirTurn: true };
         body = notTheirTurn[1]!;

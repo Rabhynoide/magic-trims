@@ -19,6 +19,7 @@ import { addRevealed, emit, newInstance, renameKey, shuffleLibrary } from "./red
 import { insertAt, moveCardTo, noterAuCimetiere, removeFromZone, zoneList } from "./reducer-zones.js";
 import { addCounters, copyDataWith } from "./reducer-marqueurs.js";
 import { emitTargeted } from "./reducer-cibles.js";
+import { changeLife } from "./reducer-degats.js";
 import { RE_EPHEMERE_RITUEL } from "./motifs-types.js";
 import { isMeldPair } from "./meld.js";
 import { V } from "./reducer-variables.js";
@@ -300,6 +301,24 @@ export function suiteDesCopies(g: GameState, offre: NonNullable<GameState["pendi
   }
   const joueur = g.players[copier.joueur];
   if (!joueur || joueur.hasConceded) return;
+  if (copier.perte) {
+    const pertes = new Map<PlayerId, number>();
+    for (const id of copier.lances) {
+      const sort = g.cards[id];
+      if (sort?.zone !== "stack") continue;
+      // 202.3e : le {X} d'un sort lancé sans payer son coût vaut 0 ; une carte double ou à double face ne compte que la moitié lancée.
+      const data = g.cardData[sort.cardId];
+      const face = data?.faces?.[sort.faceIndex];
+      const mv = sort.faceDown ? 0 : face && (sort.faceIndex === 0 || face.manaCost) ? manaValueOfCost(face.manaCost) : (data?.manaValue ?? 0);
+      pertes.set(sort.ownerId, (pertes.get(sort.ownerId) ?? 0) + mv);
+    }
+    for (const [id, n] of pertes) {
+      if (n <= 0 || g.players[id]?.hasConceded) continue;
+      changeLife(g, id, -n);
+      log(g, null, `${g.players[id]!.name} perd ${n} PV (${copier.perte.source}).`);
+    }
+    return;
+  }
   if (copier.lances.length === 0) {
     if (copier.sinonPioche) drawCards(g, joueur, copier.sinonPioche);
     return;
@@ -518,7 +537,7 @@ export function copySpellOnStack(g: GameState, spell: CardInstance, controllerId
   g.stack.push(copy.instanceId);
   const specs = spell.targets && spell.targets.length > 0 ? spellEffectsOf(g, copy)?.targets : undefined;
   if (newTargets && specs && specs.length > 0) copy.newTargets = true;
-  else emitTargeted(g, copy);
+  else emitTargeted(g, copy, null);
   // 707.10 : la copie n'est pas lancée, mais « cast or copy » (Magecraft) la voit.
   const data = g.cardData[spell.cardId];
   const face = data?.faces?.[spell.faceIndex];

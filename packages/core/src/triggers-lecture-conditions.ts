@@ -229,8 +229,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^(an opponent|a player) draws? a card except the first one they draw in each of their draw steps$/i.exec(t))) {
     return { on: "draw", whose: whose(m[1]!)!, exceptFirstInDrawStep: true };
   }
-  if ((m = /^(you|an opponent|a player) draws? (?:your|their|his or her) (second|third) card each turn$/i.exec(t))) {
-    return { on: "draw", whose: whose(m[1]!)!, nth: m[2]!.toLowerCase() === "second" ? 2 : 3 };
+  if ((m = /^(you|an opponent|a player) draws? (?:your|their|his or her) (first|second|third) card each turn$/i.exec(t))) {
+    return { on: "draw", whose: whose(m[1]!)!, nth: ["first", "second", "third"].indexOf(m[2]!.toLowerCase()) + 1 };
   }
   if ((m = /^(you|an opponent|a player) gains? life( for the first time each turn)?$/i.exec(t))) return { on: "lifeGain", whose: whose(m[1]!)!, ...(m[2] ? { nth: 1 } : {}) };
   // Ob Nixilis, Captive Kingpin : « one or more opponents each lose exactly 1 life » (603.2c : une seule capacité pour tous les adversaires qui perdent la vie en même temps).

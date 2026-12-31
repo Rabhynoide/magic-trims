@@ -597,6 +597,8 @@ export function unblockableBy(g: GameState, attacker: CardInstance, blocker?: Ca
     const vise = g.combat?.attackTargets?.[attacker.instanceId];
     if ((vise ? g.cards[vise]?.controllerId : g.combat?.attackers[attacker.instanceId]) !== attacker.ownerId) return true;
   }
+  // Space Beleren (702.158e) : dans deux secteurs différents, ou sans secteur en face.
+  if (blocker && g.blocageParSecteur?.turn === g.turn.number && attacker.secteur && blocker.secteur !== attacker.secteur) return true;
   // Verdant Outrider, Gingerbrute : « can't be blocked by creatures with power 2 or less this turn », « … except by creatures with haste ».
   if (blocker) {
     if (granted.some((k) => k.startsWith(CANT_BE_BLOCKED_BY_PLAYER_PREFIX) && k.slice(CANT_BE_BLOCKED_BY_PLAYER_PREFIX.length).toLowerCase() === blocker.controllerId.toLowerCase())) return true;

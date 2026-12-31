@@ -6,6 +6,7 @@ import { creatureStats, isCreature } from "./combat.js";
 import { editCardOf, liveCard } from "./etat-copie.js";
 import { parseManaCost } from "./mana.js";
 import type { CoutPaye } from "./mana-regle.js";
+import { noirsEnVie, sansNoirs } from "./noir-en-vie.js";
 import { currentTypeLine, manaSurelyShort, restrictionFits } from "./reducer-mana.js";
 import { addCounters, avecPoseur } from "./reducer-marqueurs.js";
 import { cardName, plural } from "./reducer-divers.js";
@@ -43,6 +44,8 @@ export function cartesMaitriseEau(g: GameState, actor: PlayerState, ids: CardIns
 
 /** Le mana de ce joueur ne suffit-il pas, à coup sûr, à payer ce coût (`extra` : taxe, ou réduction si négatif) ? */
 function manaInsuffisant(g: GameState, actor: PlayerState, cost: string, x: number, extra: number, exclude?: CardInstanceId): boolean {
+  // K'rrik : au mieux, chaque {B} payable en points de vie l'est.
+  cost = sansNoirs(cost, noirsEnVie(g, actor, cost, false));
   return manaSurelyShort(g, actor, { ...actor.manaPool }, parseManaCost(cost), x, extra, exclude ?? "", undefined, /\{X\}/.test(cost));
 }
 
@@ -92,7 +95,7 @@ export function manaEnPlusChoisi(g: GameState, actor: PlayerState, card: CardIns
     for (const r of actor.restrictedMana ?? []) if (restrictionFits(r, spell, /\{X\}/.test(cost))) pool[r.mana] += 1;
     return pool;
   };
-  const manque = (n: number) => manaSurelyShort(g, actor, reserve(), parseManaCost(cost), x, extra + n, card.instanceId, spell, /\{X\}/.test(cost));
+  const manque = (n: number) => manaSurelyShort(g, actor, reserve(), parseManaCost(sansNoirs(cost, noirsEnVie(g, actor, cost, true))), x, extra + n, card.instanceId, spell, /\{X\}/.test(cost));
   let total = 0;
   for (const id of actor.zones.battlefield) {
     for (let i = staticsOfKind(g, g.cards[id]!, "manaEnPlusCreature").length; i > 0; i--) {

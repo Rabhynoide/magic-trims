@@ -494,7 +494,7 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
         outer?.push(...journal);
       }
       // « Cards you exiled » (Haldan, Avid Arcanist) : le contrôleur de l'effet, noté sur la carte tant qu'elle reste en exil.
-      for (const m of journal) if (m.to === "exile" && g.cards[m.cardId]?.zone === "exile") editCard(g, m.cardId).exiledBy = caster.id;
+      for (const m of journal) if (m.to === "exile" && g.cards[m.cardId]?.zone === "exile") editCard(g, m.cardId).exiledBy ??= caster.id;
       if (V.scissions?.size) lierLesAutresCartes(g, c.state.exiledThisWay);
       c.state.moves[c.state.current] = [...(c.state.moves[c.state.current] ?? []), ...journal];
     };

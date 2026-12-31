@@ -304,6 +304,7 @@ export function chooseCopyTargets(g: GameState, actor: PlayerState, card: CardIn
       throw new ActionError("Il faut changer la cible : une autre cible légale existe (115.7a).");
     }
   }
+  const avant = card.targets ?? [];
   card = editCardOf(g, card);
   delete card.mustChange;
   card.targets = targets.map((t) => ({ ...t }));
@@ -312,7 +313,10 @@ export function chooseCopyTargets(g: GameState, actor: PlayerState, card: CardIn
   // Un sort échangé (Perplexing Chimera) ou redirigé n'est pas une copie.
   const redirected = card.retargetBy !== undefined || !(card.spellCopy || card.ability);
   delete card.retargetBy;
-  emitTargeted(g, card);
+  const saufNom = card.retargetSaufNom;
+  delete card.retargetSaufNom;
+  // Garder les mêmes cibles n'est pas en choisir (707.10c).
+  emitTargeted(g, card, fresh || targets.some((t, i) => !avant[i] || !sameTarget(t, avant[i]!)) ? { par: actor.id, ...(saufNom ? { saufNom } : {}) } : null);
   log(g, actor.id, `${actor.name} vise ${targets.map((t) => targetName(g, t)).join(", ")} avec ${redirected ? "" : "la copie de "}${cardName(g, card)}.`);
 }
 
@@ -457,7 +461,8 @@ export function assignAbilityTargets(g: GameState, instance: CardInstance, specs
 
 
 /** Garde (ward) : chaque permanent visé par ce sort ou cette capacité « devient la cible » (règle 702.21). */
-export function emitTargeted(g: GameState, instance: CardInstance): void {
+export function emitTargeted(g: GameState, instance: CardInstance, /** Le choix des cibles (Psychic Battle) ; `null` : personne n'a choisi (copie telle quelle, cibles gardées). */ choix: { par?: PlayerId; saufNom?: string } | null = {}): void {
+  if (choix && (instance.targets ?? []).length > 0) emit(g, { type: "action", action: "ciblesChoisies", playerId: choix.par ?? instance.ability?.targetChooser ?? instance.controllerId, cardId: instance.instanceId, ...(choix.saufNom ? { saufNom: choix.saufNom } : {}) });
   // 700.13 : commettre un crime : le sort ou la capacité (copies exclues) cible un adversaire, ce qu'il contrôle ou une carte de son cimetière.
   if (!instance.spellCopy && (instance.targets ?? []).some((t) => (t.kind === "player" ? t.id !== instance.controllerId && !areTeammates(g, t.id, instance.controllerId) && !g.players[t.id]?.hasConceded : (() => {
     const c = g.cards[t.id];

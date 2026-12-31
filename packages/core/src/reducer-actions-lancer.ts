@@ -1168,6 +1168,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     if (permission?.dessousInstead) cast.dessousSiCimetiere = true;
     if (gyCast) log(g, actor.id, `${actor.name} lance ${name} depuis son cimetière (${gyCast.reason}) pour ${gyCast.mana}${gyCast.escapeN ? ` et ${gyCast.escapeN} cartes exilées` : ""}.`);
     if (permission?.suspend) cast.suspendCast = true;
+    if (permission?.gainsSiCreature && /\bCreature\b/.test(typeLine)) cast.enterGains = structuredClone(permission.gainsSiCreature);
     if (permission?.entersTapped) cast.entersTappedOnce = true;
     if (gyCast?.escapeN) cast.escaped = true;
     if (spec?.maxWithCommander !== undefined && withCommander) cast.castWithCommander = true;
