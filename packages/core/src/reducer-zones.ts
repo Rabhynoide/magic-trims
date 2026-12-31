@@ -1343,7 +1343,9 @@ export function moveCardTo(
   }
   // The War Doctor : « one or more other cards are put into exile from anywhere ».
   if ((to === "hand" && from === "battlefield") || (to === "library" && from !== "library")) emit(g, { type: "mouvement", cardId: id, de: from, vers: to, controllerId: card.controllerId, typeLine: typeAvant, isToken: !!card.isToken });
-  if (to === "exile" && from !== "exile") emit(g, { type: "putIntoExile", cardId: id, from, ownerId: card.ownerId });
+  if (to === "exile" && from !== "exile") emit(g, { type: "putIntoExile", cardId: id, from, ownerId: card.ownerId, ...(V.countersActor ? { par: V.countersActor } : {}) });
+  // Myth Unbound : « your commander is put into the command zone from anywhere ».
+  if (to === "command" && from !== "command" && card.isCommander) emit(g, { type: "action", action: "commandantRentre", playerId: card.ownerId, cardId: id });
   if (to === "battlefield" && from !== "battlefield") {
     // « As ~ enters, choose a creature type » : sans choix (posée à la main, copie), le type le plus courant.
     const entered = g.cards[id]!;

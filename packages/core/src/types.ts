@@ -1112,6 +1112,8 @@ export interface PlayerState {
   enduringStory?: boolean;
   /** L'Anneau (701.54) : nombre de tentations (ses capacités jusqu'au niveau 4) et le porteur de l'Anneau choisi. */
   ring?: { tempted: number; bearer?: CardInstanceId };
+  /** Gollum, Obsessed Stalker : les noms des créatures qui ont infligé des blessures de combat à ce joueur pendant la partie. */
+  blesseParNoms?: string[];
   /** Donjon en cours (309) : la carte de donjon (dans la zone de commandement, hors des zones affichées) et la salle du marqueur. */
   dungeon?: { cardId: CardInstanceId; name: string; room: string };
   /** Donjons terminés (309.7), par nom. */

@@ -1,4 +1,5 @@
 import { corpsPreconsBibliotheque } from "./lecteurs/precons-bibliotheque.js";
+import { corpsPreconsLot2 } from "./lecteurs/precons-lot2.js";
 import { lireBlocImperatif } from "./lecteurs/blocs-imperatifs.js";
 import { corpsPeutPayer } from "./lecteurs/peut-payer.js";
 import { corpsChapitres } from "./lecteurs/chapitres.js";
@@ -87,9 +88,9 @@ export function parseWard(part: string): Unless | null {
     if (filter) return { payer: "event", permanent: { action: "sacrifice", filter, count: { two: 2, three: 3, four: 4 }[m[1]!.toLowerCase()]! } };
   }
   // Vein Ripper : « Ward—Sacrifice a creature. » ; Sauron, the Dark Lord : « … a legendary artifact or legendary creature. »
-  if ((m = /^ward\s*[—-]\s*sacrifice an? ((?:nonland |noncreature )?(?:legendary )?(?:permanent|creature|artifact|land)(?: or (?:an? )?(?:legendary )?(?:creature|artifact|land|planeswalker))?)$/i.exec(p))) {
+  if ((m = /^ward\s*[—-]\s*sacrifice an? ((?:nonland |noncreature )?(?:legendary )?(?:permanent|creature|artifact|land)(?: or (?:an? )?(?:legendary )?(?:creature|artifact|land|planeswalker))?)(?: with mana value (\d+) or greater)?$/i.exec(p))) {
     const filter = parsePermanentFilterText(`${m[1]!} you control`);
-    if (filter) return { payer: "event", permanent: { action: "sacrifice", filter, count: 1 } };
+    if (filter) return { payer: "event", permanent: { action: "sacrifice", filter: m[2] ? { ...filter, minManaValue: parseInt(m[2], 10) } : filter, count: 1 } };
   }
   return null;
 }
@@ -153,6 +154,8 @@ export function parseTriggerBody(text: string): ReturnType<typeof lireCorps> {
   // Lot 1 des préconstruits (lecteurs/precons-bibliotheque.ts) : le « may » est porté par les effets.
   const precons = corpsPreconsBibliotheque(text);
   if (precons) return { effects: precons, optional: false };
+  const lot2 = corpsPreconsLot2(text);
+  if (lot2) return { effects: lot2, optional: false };
   // Paiement proposé pendant la résolution que rien d'autre ne lit (lecteurs/peut-payer.ts).
   const paye = /\bmay pay\b/i.test(text) ? corpsPeutPayer(text) : null;
   if (paye) return { effects: paye, optional: false };

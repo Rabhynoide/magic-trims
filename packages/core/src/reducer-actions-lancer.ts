@@ -1,6 +1,6 @@
 import { assertPeutAgir } from "./declaration.js";
 import type { CoutDonne } from "./statics-zones-de-jeu.js";
-import { spellClassMatches } from "./statics.js";
+import { spellClassMatches, controls, staticsOf } from "./statics.js";
 import { RE_CHANGELIN } from "./motifs-phrases.js";
 import { editCardOf, liveCard } from "./etat-copie.js";
 import { counterLabel } from "./counters.js";
@@ -543,7 +543,8 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       }
     }
     const emergeReduction = castAlt === "emerge" && sacrificed && !sacrificed.faceDown ? (g.cardData[sacrificed.cardId]?.manaValue ?? 0) : 0;
-    let reduction = reductions.generic + selfReduction + emergeReduction + offeringGeneric + (permission?.undaunted ? comptesDeJoueurs(g, actor.id).adversaires : 0);
+    let reduction = reductions.generic + selfReduction + emergeReduction + offeringGeneric + (permission?.undaunted || gagnes.some((x) => x.grant === "Undaunted") ? comptesDeJoueurs(g, actor.id).adversaires : 0)
+      + (fromCommand && controls(g, actor.id, "commanderTaxLess") ? actor.zones.battlefield.filter((id) => staticsOf(g, g.cards[id]!).some((s) => s.kind === "commanderTaxLess")).length * (actor.commanderCasts[card.instanceId] ?? 0) : 0);
     // Morophon : retire du coût le mana coloré indiqué (une fois chaque symbole).
     // Spree : le coût supplémentaire de chaque mode choisi.
     let paidCost = costText + selfFlashExtra + modesCost(parsedEffects, earlyModes) + spliceCosts.join("") + striveExtraCost(g, card, faceIndex, chosen.length);

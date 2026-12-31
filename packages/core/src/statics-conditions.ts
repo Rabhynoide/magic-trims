@@ -1,3 +1,4 @@
+import { isModified } from "./statics-comptage.js";
 import { lireConditionNom } from "./statics-noms.js";
 import { conditionActivationHolds, parseConditionFait } from "./conditions-activation.js";
 import { conditionFinDeTourHolds, parseConditionFinDeTour } from "./conditions-fin-de-tour.js";
@@ -349,6 +350,8 @@ function lireCondition(text: string): StaticCondition | null {
     return n === undefined ? null : { kind: "count", count, min: n };
   }
   // Beza, the Bounding Spring : « an opponent has more life than you », « an opponent has more cards in hand than you ».
+  // Frodo, Adventurous Hobbit.
+  if ((m = /^(?:~|it) is your ring-bearer and the ring has tempted you (two|three|four) or more times this game$/i.exec(t))) return { kind: "all", conds: [{ kind: "self", state: "ringBearer" }, { kind: "anneauTente", min: { two: 2, three: 3, four: 4 }[m[1]!.toLowerCase() as "two" | "three" | "four"] }] };
   if ((m = /^an opponent has more (life|cards in hand) than you$/i.exec(t))) return { kind: "opponentHasMore", stat: /^life$/i.test(m[1]!) ? "life" : "hand" };
   // Hagra Mauling : « an opponent controls no basic lands ».
   if ((m = /^an opponent controls no (.+)$/i.exec(t))) {
@@ -442,7 +445,7 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
   if (cond.kind === "sourceCeTour" || cond.kind === "aBlesse" || cond.kind === "sourceABlesse" || cond.kind === "excesAdverse" || cond.kind === "autrePerteDeVie" || cond.kind === "sortDepuis" || cond.kind === "jouee" || cond.kind === "cimetiereHorsJeu" || cond.kind === "joueurSans" || cond.kind === "terrainsTous" || cond.kind === "laPlusForte") return conditionFinDeTourHolds(g, cond, source);
   if (cond.kind === "lanceNomme" || cond.kind === "soiValeurDeMana" || cond.kind === "couleurCommune" || cond.kind === "dessus" || cond.kind === "typesExiles" || cond.kind === "avecMarqueurs" || cond.kind === "transforme" || cond.kind === "attacheA" || cond.kind === "blessuresHorsCombat" || cond.kind === "attaquantsDuTour" || cond.kind === "lance" || cond.kind === "forceParite" || cond.kind === "sansBlessureDeCombat" || cond.kind === "bloquee" || cond.kind === "faceA") return conditionEnPlusHolds(g, cond, source);
   if (cond.kind === "tourPrecedent" || cond.kind === "sansBlessureDepuis" || cond.kind === "attaqueDernierTour" || cond.kind === "seulEnTete" || cond.kind === "preparee" || cond.kind === "laPlusEndurante" || cond.kind === "typesDeBase" || cond.kind === "typesEnTout" || cond.kind === "bibliothequeVide" || cond.kind === "nombreControle" || cond.kind === "mainVideAuDebut" || cond.kind === "combatDepuisEntretien" || cond.kind === "hoteAttache") return conditionEntretienHolds(g, cond, source);
-  const within = (n: number) => (cond.kind === "self" || cond.kind === "selfSubtype" || cond.kind === "controlsPowerAboveBase" || cond.kind === "designation" || cond.kind === "controlsEachColor" || cond.kind === "creatureDied" || cond.kind === "coven" || cond.kind === "selfSuspended" || cond.kind === "castOther" || cond.kind === "targets" || cond.kind === "opponentControlsMore" || cond.kind === "opponentHasMore" || cond.kind === "opponentControlsNo" || cond.kind === "all" || cond.kind === "any" || cond.kind === "compare" || cond.kind === "premiersTours" || cond.kind === "attackedWith" ? true : (cond.min === undefined || n >= cond.min) && (cond.max === undefined || n <= cond.max));
+  const within = (n: number) => (cond.kind === "self" || cond.kind === "selfSubtype" || cond.kind === "controlsPowerAboveBase" || cond.kind === "designation" || cond.kind === "controlsEachColor" || cond.kind === "creatureDied" || cond.kind === "coven" || cond.kind === "selfSuspended" || cond.kind === "castOther" || cond.kind === "targets" || cond.kind === "opponentControlsMore" || cond.kind === "opponentHasMore" || cond.kind === "opponentControlsNo" || cond.kind === "all" || cond.kind === "any" || cond.kind === "compare" || cond.kind === "anneauTente" || cond.kind === "premiersTours" || cond.kind === "attackedWith" ? true : (cond.min === undefined || n >= cond.min) && (cond.max === undefined || n <= cond.max));
   switch (cond.kind) {
     case "any":
       return cond.conds.some((c) => staticConditionHolds(g, c, source, castTargets));
@@ -535,6 +538,8 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
       const mine = stat(source.controllerId);
       return g.turnOrder.some((id) => id !== source.controllerId && !g.players[id]!.hasConceded && !areTeammates(g, id, source.controllerId) && stat(id) > mine);
     }
+    case "anneauTente":
+      return (g.players[source.controllerId]?.ring?.tempted ?? 0) >= cond.min;
     case "opponentControlsNo": {
       const count = (id: PlayerId) => countValue(g, { kind: "permanents", filter: cond.filter }, { ...source, controllerId: id } as CardInstance);
       return g.turnOrder.some((id) => id !== source.controllerId && !g.players[id]!.hasConceded && !areTeammates(g, id, source.controllerId) && count(id) === 0);
@@ -566,6 +571,8 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
         }
         case "ringBearer":
           return isRingBearer(g, source);
+        case "modified":
+          return isModified(g, g.cards[source.instanceId] ?? source);
         case "impendingPaid":
           return !!source.impending;
         case "harnessed":

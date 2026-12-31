@@ -29,7 +29,7 @@ import { sagaChapters } from "./triggers-acces.js";
 /** Un objet d'un événement : le filtre et les précisions communes de `trigger-pieces.ts`. */
 export type Objet = ConditionPieces & { filter: PermanentFilter };
 
-export type ActionSimple = "enquete" | "cadeau" | "entretienPaye" | "echoPaye" | "selleUne" | /** 714.2d : la capacité du dernier chapitre d'une Saga (`cardId`) s'est résolue. */ "chapitreFinal" | "presage" | "complote" | "dilemme" | "energie" | "pvPayes" | "melange" | "contre" | "pilote" | "selle" | /** 702.134c : une capacité de mentor se résout (`cardId` : sa source, `autreId` : sa cible). */ "mentore" | /** 701.14 : une créature se bat (un événement par créature). */ "bat" | /** Chira, All In : une défausse, une cible, un mode tirés au hasard, un lancer de pièces ou de dés (un événement par instruction). */ "hasard";
+export type ActionSimple = "commandantRentre" | "enquete" | "cadeau" | "entretienPaye" | "echoPaye" | "selleUne" | /** 714.2d : la capacité du dernier chapitre d'une Saga (`cardId`) s'est résolue. */ "chapitreFinal" | "presage" | "complote" | "dilemme" | "energie" | "pvPayes" | "melange" | "contre" | "pilote" | "selle" | /** 702.134c : une capacité de mentor se résout (`cardId` : sa source, `autreId` : sa cible). */ "mentore" | /** 701.14 : une créature se bat (un événement par créature). */ "bat" | /** Chira, All In : une défausse, une cible, un mode tirés au hasard, un lancer de pièces ou de dés (un événement par instruction). */ "hasard";
 
 export type Evenement =
   /**
@@ -94,7 +94,7 @@ export type Evenement =
   /** Warping Wurm, Teferi's Imp : « ~ phases in », « ~ phases out » (702.26, ce n'est pas un changement de zone). */
   | { ev: "phase"; sens: "in" | "out"; objet: Objet }
   /** Ketramose, Stonebinder's Familiar : « one or more cards are put into exile (from graveyards and/or the battlefield) » (`depuis` : zones de départ). Un jeton n'est pas une carte (111.6). */
-  | { ev: "exil"; depuis?: Zone[] }
+  | { ev: "exil"; depuis?: Zone[]; /** Ranar : de ta main, ou des permanents exilés par un de tes sorts ou capacités. */ deMaMain?: true }
   /** Tameshi : « one or more noncreature permanents are returned to hand » ; Dutiful Knowledge Seeker : « one or more cards are put into a library from anywhere ». */
   | { ev: "mouvement"; vers: "hand" | "library"; permanent?: PermanentFilter }
   /** Jokulmorder, Hidden Herd : « you play an Island », « an opponent plays a nonbasic land » (305.1 : joué, pas mis sur le champ de bataille). */
@@ -167,6 +167,11 @@ export function lireEvenement(t: string, lire: (t: string) => TriggerCondition |
   }
   // --- Étapes ---
   if ((m = /^the beginning of enchanted (?:player|opponent)'s (draw|end) step$/i.exec(t))) return { on: "step", step: m[1]!.toLowerCase() as "draw" | "end", whose: "any", enchanted: true };
+  if (/^the beginning of the draw step of enchanted creature's controller$/i.test(t)) return { on: "step", step: "draw", whose: "any", attachedController: true };
+  // Ranar, Hero of Bretagard : « une ou plusieurs cartes mises en exil de ta main, ou un de tes sorts ou capacités exile des permanents ».
+  if (/^one or more cards are put into exile from your hand or a spell or ability you control exiles one or more permanents from the battlefield$/i.test(t)) return evt({ ev: "exil", deMaMain: true });
+  // Myth Unbound.
+  if (/^your commander is put into the command zone from anywhere$/i.test(t)) return evt({ ev: "action", action: "commandantRentre", par: "you" });
   if (/^the beginning of the end step of enchanted creature's controller$/i.test(t)) return { on: "step", step: "end", whose: "any", attachedController: true };
   if (/^the beginning of each other player's draw step$/i.test(t)) return { on: "step", step: "draw", whose: "any", autreJoueur: true };
   // --- Jetons, vie, pioche, dés ---
@@ -626,6 +631,7 @@ export function evenementTient(g: GameState, c: Condition, event: TriggerEvent, 
       return Object.keys(event.attackers).filter((id) => id !== moiMeme && !!g.cards[id] && matchesPermanent(g, g.cards[id]!, q.autres, moi)).length >= q.min;
     }
     case "exil":
+      if (q.deMaMain) return event.type === "putIntoExile" && ((event.from === "hand" && event.ownerId === moi && !g.cards[event.cardId]?.isToken) || (event.from === "battlefield" && event.par === moi));
       return event.type === "putIntoExile" && !g.cards[event.cardId]?.isToken && (!q.depuis || (!!event.from && q.depuis.includes(event.from)));
     case "mouvement":
       if (event.type !== "mouvement" || event.vers !== q.vers) return false;

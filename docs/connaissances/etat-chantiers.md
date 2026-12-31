@@ -1,6 +1,6 @@
 # État du moteur et des chantiers
 
-Dernière mise à jour : 2026-12-30. **30 166 cartes Commander « full »** (moteur 338).
+Dernière mise à jour : 2026-12-31. **30 219 cartes Commander « full »** (moteur 339).
 
 **Règle de mise à jour : une PR ajoute UNE ligne (≤ 300 caractères) au tableau ci-dessous** (date, lot, moteur, PR, total « Commander full » avant → après, reste éventuel) et remplace le total ci-dessus ; le détail va dans la PR et `changelog.d/`, pas ici. Au-delà d'une douzaine de lignes, supprimer les plus anciennes (les PR les gardent).
 
@@ -8,6 +8,7 @@ Dernière mise à jour : 2026-12-30. **30 166 cartes Commander « full »** (mot
 
 | Date | Lot | Moteur | Total full | Reste notable |
 |---|---|---|---|---|
+| 31/12 | Préconstruits, lot 2 sur 5 : lancer et jouer autrement, quantités, destruction, blessures, 53 cartes ; Phantom Premonition et Subjective Reality à 100 % (109 sur 186) | 339 | 30 166 → 30 219 (+53) | 50 cartes reportées aux lots 3 et 5 |
 | 31/12 | Préconstruits, lot 1 sur 5 (PR 1222) : bibliothèque, jetons, Auras, Équipements, 41 cartes ; Virtue and Valor et Ruthless Regiment à 100 % (107 sur 186) | 338 | 30 125 → 30 166 (+41) | 20 cartes reportées aux lots 3 et 5 (`plan-lots-precons.txt`) |
 | 30/12 | Bug #1216 (PR 1221) : attaquants et bloqueurs déclarés avant que quiconque puisse agir (508.1, 509.1) ; les déclencheurs attendent la fin de la déclaration | 337 | 30 125 (inchangé) | |
 | 30/12 | Cartes seules des préconstruits, lot « délicates 3 » (PR 1220) : Illusionist's Gambit, Grishnákh, Abandoned Sarcophagus, Archangel of Strife ; 105 préconstruits sur 186 à 100 % | 336 | 30 121 → 30 125 (+4) | Peace Offering : Fisher's Talent, Tenuous Truce |

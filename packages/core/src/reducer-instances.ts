@@ -396,6 +396,11 @@ function noteBlessures(g: GameState, event: Extract<TriggerEvent, { type: "damag
   const cible = event.targetId ? g.cards[event.targetId] : undefined;
   const source = g.cards[event.cardId];
   if (!source || (event.targetId && !cible)) return;
+  if (event.combat && event.playerId) {
+    const joueur = g.players[event.playerId];
+    const n = g.cardData[source.cardId]?.name;
+    if (joueur && n && !joueur.blesseParNoms?.includes(n)) joueur.blesseParNoms = [...(joueur.blesseParNoms ?? []), n];
+  }
   const exces = !!cible && (isCreature(g, cible) ? (event.excess ?? 0) > 0 || blessuresEnExces(g, source, cible, event.amount) : !!cible.hasLoyalty && event.amount > (cible.counters.loyalty ?? 0));
   const fait: FaitDuTour = {
     k: "blesse",

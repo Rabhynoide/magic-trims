@@ -664,7 +664,7 @@ export function lireConditions(c: Lecture): boolean {
     }
   }
   // Amped Raptor : « Then if you cast it from your hand, … » (le permanent source a été lancé depuis la main).
-  if ((m = /^(?:then )?if you cast (?:it|~) from your hand, (.+)$/i.exec(s))) {
+  if ((m = /^(?:then )?if (?:you cast (?:it|~) from your hand|(?:~|this spell) was cast from your hand), (.+)$/i.exec(s))) {
     c.pendingFromHand = result.effects.length;
     s = c.s = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1);
   }

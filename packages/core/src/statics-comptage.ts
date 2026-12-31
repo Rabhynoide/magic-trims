@@ -336,6 +336,8 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
       return spec.n;
     case "sum":
       return spec.parts.reduce((n, p) => n + countValue(g, p, source), 0);
+    case "manaFlottant":
+      return Object.values(g.players[source.controllerId]?.manaPool ?? {}).reduce((n: number, v) => n + (typeof v === "number" ? v : 0), 0);
     case "permanents":
       return compterPermanents(g, spec.filter, source, () => battlefield(g)) ?? permanentsMatching(g, spec.filter, source).length;
     case "colors":
