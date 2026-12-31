@@ -735,6 +735,17 @@
   ]
  },
  {
+  "name": "Wings of Hubris",
+  "manaCost": "{2}",
+  "manaValue": 2,
+  "typeLine": "Artifact — Equipment",
+  "oracleText": "Equipped creature has flying.\nSacrifice this Equipment: Equipped creature can't be blocked this turn. Sacrifice it at the beginning of the next end step.\nEquip {1} ({1}: Attach to target creature you control. Equip only as a sorcery.)",
+  "colors": [],
+  "keywords": [
+   "Equip"
+  ]
+ },
+ {
   "name": "Xenagos, God of Revels",
   "manaCost": "{3}{R}{G}",
   "manaValue": 5,

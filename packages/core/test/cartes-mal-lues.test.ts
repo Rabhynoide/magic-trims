@@ -432,4 +432,13 @@ describe("« it », « that card » : l'objet nommé juste avant, pas celui de l
     [g, f] = cast(g, "The Black Arrow", "CCCRR", {}, { cibles: [[at(d)]] });
     expect([g.cards[d]!.zone, g.cards[f]!.zone]).toEqual(["graveyard", "battlefield"]);
   });
+  it("Wings of Hubris : la créature équipée est sacrifiée à l'étape de fin", () => {
+    let [g, c, f] = poser(main(), ["p1", creature("Ours", 2, 2)], ["p1", real("Wings of Hubris")]) as [GameState, string, string];
+    g = act(g, "p1", { type: "attach", cardId: f, targetId: c } as GameAction);
+    g = activate(g, f, "");
+    expect([g.cards[f]!.zone, g.cards[c]!.zone]).toEqual(["graveyard", "battlefield"]);
+    g = act(g, "p1", { type: "nextStep", to: "end" } as GameAction);
+    g = resolve(g);
+    expect(g.cards[c]!.zone).toBe("graveyard");
+  });
 });
