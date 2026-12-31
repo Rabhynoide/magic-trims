@@ -398,7 +398,8 @@ function noteBlessures(g: GameState, event: Extract<TriggerEvent, { type: "damag
   if (!source || (event.targetId && !cible)) return;
   if (event.combat && event.playerId) {
     const joueur = g.players[event.playerId];
-    const n = g.cardData[source.cardId]?.name;
+    // 708.2a : une créature face cachée n'a pas de nom (et l'état envoyé aux joueurs ne doit pas le dévoiler).
+    const n = source.faceDown ? undefined : g.cardData[source.cardId]?.name;
     if (joueur && n && !joueur.blesseParNoms?.includes(n)) joueur.blesseParNoms = [...(joueur.blesseParNoms ?? []), n];
   }
   const exces = !!cible && (isCreature(g, cible) ? (event.excess ?? 0) > 0 || blessuresEnExces(g, source, cible, event.amount) : !!cible.hasLoyalty && event.amount > (cible.counters.loyalty ?? 0));
