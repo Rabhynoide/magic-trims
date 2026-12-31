@@ -1028,6 +1028,11 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
   }
   // Gogo : « This ability can't be copied and X can't be 0. » : la première moitié est relue en copiant (`peutEtreCopie`, sur le texte de la capacité).
   body = body.replace(/\s*(?:~|This ability) can't be copied and (X can't be 0\.)$/i, " $1");
+  // Marath : la même interdiction dans chaque mode vaut pour l'activation (le X est annoncé une fois, 601.2b).
+  if (/^Choose [^.•]+ — •/i.test(body) && body.split("•").slice(1).every((mode) => /\bX can't be 0\.\s*$/i.test(mode))) {
+    cost.xMin = 1;
+    body = body.replace(/\s*X can't be 0\./gi, "");
+  }
   // Lair of the Hydra : « X can't be 0. » aussi en fin de capacité.
   if (/\s*X can't be 0\.(?=\s*(?:Activate only (?:as a sorcery|during your turn)\.?)?$)/i.test(body)) {
     cost.xMin = 1;

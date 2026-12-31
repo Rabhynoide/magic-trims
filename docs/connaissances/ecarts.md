@@ -16,7 +16,7 @@ Gravité : **G** = peut fausser une partie réelle ; **d** = détail (cas rare o
 | 6 | Mécaniques à moitié lues (Anneau, hors de la partie, relance…) | 7 | d | M | 4 |
 | 7 | Mana, coûts, réserve | 9 | d | S | 4 |
 | 8 | Interface et face cachée | 4 | d | S | 5 |
-| 9 | Divers (cartes isolées) | 33 | d | S | 5 |
+| 9 | Divers (cartes isolées) | 35 | d | S | 5 |
 
 Ordre conseillé : 1, puis 2 et 4 (même mécanisme : moment de la résolution), puis 3 par morceaux, le reste à la demande. Aucune de ces familles ne bloque un deck « full ».
 
@@ -128,6 +128,8 @@ Faits (PR 928) : objets désignés par l'effet précédent (« dealt damage this
 - 106 / 401 : voir `regles.md` pour les affichages liés.
 
 ## 9. Divers (cartes isolées, d, S)
+- Aboleth Spawn (707.10, 608.2h, PR 1228) : si la capacité d'arrivée a quitté la pile avant la résolution, aucune copie n'est créée (attendu : copie d'après la dernière information connue). d, S.
+- Wort, the Raidmother (601.2i, PR 1228) : sacrifier Wort pour payer le sort après avoir engagé deux créatures donne quand même la conspiration (attendu : le sort n'a plus la conspiration une fois lancé). d, S.
 - Obligation d'attaquer (508.1d, vu avec Illusionist's Gambit, PR 1220) : quand aucun joueur ne peut être attaqué, le moteur n'oblige pas à attaquer une bataille ou un planeswalker encore attaquable (attendu : obligé). d, S.
 - Hit the Mother Lode (701.57, PR 1211) : les Trésors sont créés avant que la carte découverte soit lancée ou mise en main (attendu : après). d, S.
 - Commander's Plate (903.4, PR 1211) : l'identité lue est celle du commandant du contrôleur de la créature équipée (attendu : celui de l'Équipement ; même joueur presque toujours). d, S.

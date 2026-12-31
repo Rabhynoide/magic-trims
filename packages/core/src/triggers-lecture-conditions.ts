@@ -222,6 +222,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     const controls = (m[1] ?? "").trim().toLowerCase();
     return { on: "dies", self: false, others: true, whose: controls === "you control" ? "you" : controls ? "opponent" : "any", keyword: { keywords: [m[3]!.toLowerCase()], ...(m[2]!.toLowerCase() === "without" ? { without: true } : {}) } };
   }
+  if ((m = /^a face-down creature( you control| an opponent controls)? dies$/i.exec(t))) return { on: "dies", self: false, others: true, whose: !m[1] ? "any" : /you/i.test(m[1]) ? "you" : "opponent", faceDown: true };
   // Thieving Amalgam : « a creature you control but don't own dies » (contrôlée, mais d'un autre propriétaire, 108.3).
   if ((m = /^a creature you control but don't own dies$/i.exec(t))) return { on: "dies", self: false, others: true, whose: "you", notOwned: true };
   if ((m = /^(you|an opponent|a player) draws? a card$/i.exec(t))) return { on: "draw", whose: whose(m[1]!)! };

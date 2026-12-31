@@ -132,6 +132,7 @@ export function conditionMatches(
       // Hantise : la source, en exil, hante la créature morte (choisie par `queueTriggers`).
       if (c.on === "hanteeMeurt") return g.cards[source.instanceId]?.zone === "exile";
       if (c.on !== "dies") return false;
+      if (c.faceDown && !event.faceDown) return false;
       if (c.putWithSource && !g.cards[source.instanceId]?.putWith?.some((x) => x.id === event.cardId && (g.cards[x.id]?.moves ?? x.moves + 1) === x.moves + 1)) return false;
       if (event.cardId !== source.instanceId && (c.legendary || c.nontoken)) {
         if (c.nontoken && event.isToken) return false;

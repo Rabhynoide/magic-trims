@@ -25,7 +25,9 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
       log(g, null, `Jusqu'à la fin du tour, les points de vie de ${caster.name} ne peuvent pas changer.`);
       break;
     case "playerUntilNextTurn": {
-      const shield = (caster.untilNextTurn ??= {});
+      const beneficiaire = effect.cible === undefined ? caster : legal[effect.cible] ? player(effect.cible) : undefined;
+      if (!beneficiaire) break;
+      const shield = (beneficiaire.untilNextTurn ??= {});
       if (effect.lifeCantChange) shield.lifeCantChange = true;
       if (effect.protection) shield.protection = true;
       if (effect.protectionFromOpponents) shield.protectionFromOpponents = true;
@@ -38,7 +40,7 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
         effect.hexproof ? "il a la défense talismanique" : "",
         effect.protectionFromOpponents ? "il a la protection contre chaque adversaire" : "",
       ].filter(Boolean);
-      log(g, null, `Jusqu'au prochain tour de ${caster.name}, ${parts.join(" et ")}.`);
+      log(g, null, `Jusqu'au prochain tour de ${beneficiaire.name}, ${parts.join(" et ")}.`);
       break;
     }
     case "siegeDefeated": {

@@ -148,7 +148,9 @@ export function conditionDepuisCimetiere(oracle: string): StaticCondition | null
  */
 export function graveyardPlayOption(g: GameState, card: CardInstance, playerId: PlayerId, faceIndex = 0): (Omit<OptionDeJeu, "exileIfLeaves"> & { exileIfLeaves: boolean; /** Serra Paragon : la capacité donnée au permanent joué ainsi. */ gift?: string; /** Muldrotha : les types de permanent encore libres pour cette carte (un seul sera utilisé, au choix du joueur). */ freeTypes?: string[] }) | null {
   if (card.zone === "exile") return permissionDeSoi(g, card, playerId, faceIndex) ?? permissionPour(g, card, playerId, faceIndex, "exilAvec");
-  if (card.zone !== "graveyard" || card.ownerId !== playerId) return null;
+  if (card.zone !== "graveyard") return null;
+  // Coram : une carte du cimetière d'un autre joueur, seulement si la permission le dit.
+  if (card.ownerId !== playerId) return permissionPour(g, card, playerId, faceIndex, "cimetiere");
   const data = g.cardData[card.cardId];
   // Haakon : « You may cast this card from your graveyard, but not from anywhere else. » (l'interdiction ailleurs : `castOnlyFromGraveyard`).
   if (castOnlyFromGraveyard(data, faceIndex)) return { sourceId: card.instanceId, exileIfLeaves: false, self: true };

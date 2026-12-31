@@ -571,6 +571,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       if (effect.player !== undefined && !chez) break;
       for (const c of allMatching(effect.filter)) if ((!chez || c.controllerId === chez.id) && !keep(c) && !spared.has(c.instanceId)) hit.set(c.instanceId, c);
       for (const f of effect.also ?? []) for (const c of allMatching(f)) hit.set(c.instanceId, c);
+      if (effect.exceptSelf) hit.delete(ability?.sourceId ?? source.instanceId);
       state.exiledPower = {};
       for (const c of hit.values()) if (c.zone === "battlefield" && isCreature(g, c)) state.exiledPower[c.controllerId] = (state.exiledPower[c.controllerId] ?? 0) + creatureStats(g, c).power;
       for (const listed of hit.values()) {

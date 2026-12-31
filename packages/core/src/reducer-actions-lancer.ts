@@ -62,7 +62,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     const gyPlay = (card.zone === "graveyard" || card.zone === "exile") && !permission && !gyCast && !altGy ? graveyardPlayOption(g, card, actor.id, face ?? 0) : null;
     /** Le prix que demande la permission (Falco Spara, Squee, Dubious Monarch) : coûts en plus, coût alternatif, taxe. */
     const prixDonne = topCast ? topCast.prix : gyPlay;
-    if ((card.ownerId !== actor.id && !permission && !(gyPlay && card.zone === "exile")) || (card.zone !== "hand" && !fromCommand && !permission && !gyCast && !topCast && !gyPlay && !altGy)) {
+    if ((card.ownerId !== actor.id && !permission && !gyPlay) || (card.zone !== "hand" && !fromCommand && !permission && !gyCast && !topCast && !gyPlay && !altGy)) {
       if (castAlt === "mayhem") throw new ActionError(altKeywordError(g, actor.id, card, castAlt) ?? "Chaos : cette carte n'est pas dans ton cimetière.");
       // Une autorisation notée sur la carte mais plus valable (Conduit of Worlds : valable seulement à l'étape où elle a été donnée).
       const expired = card.castPermission;
@@ -1157,6 +1157,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     if (spec?.maxWithCommander !== undefined && withCommander) cast.castWithCommander = true;
     // « If you controlled a Faerie as you cast this spell » (601.2i) : la réponse est donnée maintenant, et gardée jusqu'à la résolution.
     for (const e of effects?.effects ?? []) if (e.ifCond && e.condNote?.startsWith(NOTE_AU_LANCEMENT)) (cast.condLancement ??= {})[e.condNote] = staticConditionHolds(g, e.ifCond, { ...cast, controllerId: actor.id });
+    if (effects?.effects.some((e) => e.type === "preconsLot5c" && e.op.op === "piocherSelonLancement")) cast.nombreAuLancement = thresholdValue(g, { q: { greatest: "power", filter: { types: ["creature"], notTypes: [], controller: "you" } } }, actor.id, cast.instanceId);
     if (earlyModes) {
       cast.modes = { chosen: earlyModes };
       // « Whenever you face a dilemma » : choisir un ou plusieurs modes d'un sort ou d'une capacité.

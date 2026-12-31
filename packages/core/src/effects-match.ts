@@ -805,6 +805,7 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
       if (!perm?.crewedBy?.includes(card.instanceId)) return false;
     }
     if (spec.plusPetiteValeur && spec.permanent && Object.values(g.cards).some((k) => k.zone === "battlefield" && objectInfo(g, k).manaValue < objectInfo(g, card).manaValue && matchesPermanent(g, k, spec.permanent!, casterId))) return false;
+    if (spec.mvAuPlusCimetiere && objectInfo(g, card).manaValue > (g.players[card.controllerId]?.zones.graveyard.length ?? 0)) return false;
     if (spec.eventPlayer && card.controllerId !== (sourceId ? g.cards[sourceId]?.ability?.eventPlayerId : undefined)) return false;
     if (spec.permanent.defendingPlayer && joueurDefenseur(g, sourceId ? g.cards[sourceId] : undefined) !== card.controllerId) return false;
     if (spec.permanent.powerAtMostSource) {
@@ -893,6 +894,11 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
     if (spec.spell.monocolored && colorsOf(g, card).length !== 1) return false;
     if (spec.spell.colors && !colorsOf(g, card).some((x) => spec.spell!.colors!.includes(x))) return false;
     if (spec.spell.notColors && colorsOf(g, card).some((x) => spec.spell!.notColors!.includes(x))) return false;
+    if (spec.mvAuPlusCimetiere) {
+      // 202.3e : sur la pile, X vaut ce qui a été choisi.
+      const xs = (faceData(g, card).data?.manaCost?.match(/\{X\}/g) ?? []).length;
+      if ((g.cardData[card.cardId]?.manaValue ?? 0) + xs * (card.xValue ?? 0) > (g.players[card.controllerId]?.zones.graveyard.length ?? 0)) return false;
+    }
     if (spec.spell.maxManaValue !== undefined) {
       const face = faceData(g, card);
       const xs = (face.data?.manaCost?.match(/\{X\}/g) ?? []).length;

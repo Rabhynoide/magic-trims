@@ -18,7 +18,7 @@ import { hasSuspend, isSuspended, morphInfo, kickConditionHolds, manaSpentHolds,
 import { INITIATIVE_TEXT, dungeonRooms, roomTriggerText } from "./dungeons.js";
 import { withLayerScope, characteristics, layeredAbilityLines, textBoxOf } from "./layers.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, type Zone } from "./types.js";
-import { CIPHER_TEXT, DISGUISE_WARD, GRANTED_KEY, MADNESS_CAST, MAX_TRIGGERS_PER_ACTION, MIRACLE_CAST, SUSPEND_CAST, SUSPEND_TICK, TRIGGER_KEY, damageBatchKey, extraTriggers, newInstance, priorityUnits, triggerIdentity } from "./reducer-instances.js";
+import { CIPHER_TEXT, DISGUISE_WARD, GRANTED_KEY, MADNESS_CAST, MAX_TRIGGERS_PER_ACTION, MIRACLE_CAST, SUSPEND_CAST, SUSPEND_TICK, TRIGGER_KEY, damageBatchKey, extraTriggers, emit, newInstance, priorityUnits, triggerIdentity } from "./reducer-instances.js";
 import { RADIATION_TEXT, SPEED_TEXT, designationCard, log } from "./reducer-divers.js";
 import { opponentsOf } from "./reducer-degats.js";
 import { enResolution } from "./reducer-effets.js";
@@ -545,12 +545,17 @@ export function flushTriggers(g: GameState): boolean {
   let added = 0;
   // Ce qui est mis sur la pile ce coup-ci, par joueur, avec de quoi reconnaître deux capacités identiques.
   const putOn: { id: CardInstanceId; controllerId: PlayerId }[] = [];
+  /** Aboleth Spawn : les capacités d'une créature qui se sont déclenchées parce qu'elle arrivait, et sous le contrôle de qui. */
+  const arrivees: Extract<TriggerEvent, { type: "capaciteDArrivee" }>[] = [];
+  let arrivante: PlayerId | undefined;
   const pushTrigger = (instance: CardInstance) => {
     g.stack.push(instance.instanceId);
     putOn.push({ id: instance.instanceId, controllerId: instance.controllerId });
+    if (arrivante) arrivees.push({ type: "capaciteDArrivee", cardId: instance.instanceId, playerId: arrivante });
   };
   for (const p of pending) {
     if (g.players[p.controllerId]?.hasConceded) continue;
+    arrivante = p.event.type === "enters" && p.event.creature && p.event.cardId === p.source.instanceId ? p.event.controllerId : undefined;
     if (added >= MAX_TRIGGERS_PER_ACTION) {
       log(g, null, `Trop de capacités déclenchées d'un coup : les suivantes sont ignorées (à gérer à la main).`);
       break;
@@ -652,9 +657,12 @@ export function flushTriggers(g: GameState): boolean {
       if (ev.isToken) instance.ability.eventWasToken = true;
     }
     // Sabotage Strategist, Angelic Guardian : « those creatures », « they » d'une attaque : les attaquants déclarés (contre toi, pour « attack you »).
-    if (ev.type === "attackDeclared" && !p.batch && trigger.condition.on === "attack" && /\b(?:those creatures|they|their)\b/i.test(trigger.text)) {
+    // The Ur-Dragon, The Ur-Sphinx : « whenever one or more Dragons you control attack, draw that many cards » : le nombre de ces attaquants.
+    const enNombre = /^whenever one or more [^,]*\battack\b[^,]*,.*\bthat (?:many|much)\b/i.test(trigger.text);
+    if (ev.type === "attackDeclared" && !p.batch && trigger.condition.on === "attack" && (enNombre || /\b(?:those creatures|they|their)\b/i.test(trigger.text))) {
       const contreMoi = trigger.condition.defender === "you";
       instance.ability.batch = Object.entries(ev.attackers).filter(([id, d]) => !contreMoi || (d === instance.controllerId && !(trigger.condition.on === "attack" && trigger.condition.playerOnly && g.combat?.attackTargets?.[id]))).map(([id]) => id).filter((id) => !trigger.condition.filter || (!!g.cards[id] && matchesPermanent(g, g.cards[id]!, trigger.condition.filter, instance.controllerId)));
+      if (enNombre) instance.ability.eventAmount = instance.ability.batch.length;
     }
     if (p.batch) instance.ability.batch = [...p.batch];
     if (p.sortCopie) instance.ability.sortParti = structuredClone(p.sortCopie);
@@ -790,6 +798,7 @@ export function flushTriggers(g: GameState): boolean {
     const apnap = priorityUnits(g).flat();
     g.triggerOrder.sort((a, b) => apnap.indexOf(a.playerId) - apnap.indexOf(b.playerId));
   }
+  for (const e of arrivees) emit(g, e);
   // Les capacités mises sur la pile ont pu viser un permanent avec la garde.
   if ((g.events as TriggerEvent[] | undefined)?.length) flushTriggers(g);
   return added > 0;

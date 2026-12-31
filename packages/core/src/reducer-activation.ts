@@ -489,6 +489,7 @@ export function activateAbility(
     const types = ["artifact", "creature", "land", "enchantment", "planeswalker"].filter((t) => new RegExp(`\\b${t}\\b`, "i").test(asSpell.typeLine));
     actor.activatedTypes = { turn: g.turn.number, types: [...new Set([...seen, ...types])] };
   }
+  if (targets.some((t) => t.kind === "card" && g.cards[t.id]?.zone === "battlefield" && g.cards[t.id]!.controllerId === actor.id && isCreature(g, g.cards[t.id]!))) actor.activationSurMaCreature = g.turn.number;
   if (compte) actor.activationsMotCle = { ...faites, [compte]: faites[compte] + 1 };
   if (ability.equip) actor.equipActivations = { turn: g.turn.number, count: (actor.equipActivations?.turn === g.turn.number ? actor.equipActivations.count : 0) + 1 };
   card = editCard(g, cardId);

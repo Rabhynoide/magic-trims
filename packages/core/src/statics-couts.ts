@@ -328,6 +328,7 @@ export function abilityCostMods(g: GameState, actorId: PlayerId, card: CardInsta
         if (s.activator === "you" && actorId !== pid) continue;
         if (s.activator === "opponents" && (actorId === pid || areTeammates(g, actorId, pid))) continue;
         if (s.turn === "yours" && !(isActivePlayer(g, pid))) continue;
+        if (s.premiereSurMaCreature && g.players[actorId]?.activationSurMaCreature === g.turn.number) continue;
         if (s.nomChoisi && !nomsDeCarte(g, card).some((n) => memeNomQue(n, source.chosenType))) continue;
         if (s.enchanted && card.attachedTo !== source.instanceId && source.attachedTo !== card.instanceId) continue;
         if (s.sourceZone === "graveyard" ? card.zone !== "graveyard" : card.zone === "graveyard") continue;

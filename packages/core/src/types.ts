@@ -531,6 +531,8 @@ export interface CardInstance {
   /** `perPlayer` : une carte au plus par joueur (contrôleur) — The Eternal Wanderer. */
   /** One with the Multiverse, Demon of Fate's Design : tour où son coût alternatif « once during each of your turns » a servi. */
   altGrantTurn?: number;
+  /** Coram : ce que sa permission a déjà fait jouer ce tour. */
+  sortesJouees?: { turn: number; sortes: ("terrain" | "sort")[] };
   /** Muldrotha : les types de permanent déjà joués depuis le cimetière grâce à ce permanent, ce tour. */
   graveyardTypesUsed?: { turn: number; types: string[] };
   /** Psychic Paper : le dernier nom de carte de créature et le dernier type de créature choisis. */
@@ -569,6 +571,8 @@ export interface CardInstance {
   modes?: { chosen?: number[]; atStack?: boolean };
   /** Steer Clear : les conditions « as you cast this spell » (`Effect.condNote`), telles qu'elles étaient en lançant le sort. */
   condLancement?: Record<string, boolean>;
+  /** Lifestream's Blessing : le nombre noté en lançant ce sort (601.2i), repris par ses copies. */
+  nombreAuLancement?: number;
   /** Akroma's Will : son lanceur contrôlait un commandant en le lançant. */
   castWithCommander?: boolean;
   /** Commandant que son propriétaire a laissé au cimetière ou en exil (903.9a) : on ne le redemande pas. */
@@ -891,6 +895,8 @@ export interface CardInstance {
   chosenNames?: string[];
   /** Sower of Discord : les joueurs choisis en arrivant. */
   chosenPlayers?: PlayerId[];
+  /** Guardian Archon : protection contre ces joueurs jusqu'à la fin de ce tour (702.16k). */
+  protectionJoueursTour?: { turn: number; joueurs: PlayerId[] };
   /** Stalking Leonin : l'adversaire choisi en secret (seul le contrôleur le voit, `viewFor`) ; `secretRevealed` une fois révélé. */
   secretPlayer?: PlayerId;
   secretRevealed?: boolean;
@@ -1300,6 +1306,10 @@ export interface PlayerState {
   loyauteDoubleTour?: number;
   /** Capacités à mot-clé activées ce tour (Gavi : la première carte recyclée ; Advancing the Spirit : la première power-up). */
   activationsMotCle?: { turn: number; cycling: number; powerUp: number };
+  /** Guardian Archon : protection contre ces joueurs jusqu'à la fin de ce tour (702.16k). */
+  protectionJoueursTour?: { turn: number; joueurs: PlayerId[] };
+  /** Professor Hojo : le dernier tour où ce joueur a activé une capacité qui ciblait une créature qu'il contrôle. */
+  activationSurMaCreature?: number;
   /** Archway of Innovation, Mistrise Village : « the next spell you cast this turn has improvise / can't be countered » : mots-clés donnés au prochain sort lancé ce tour (`spellGrants`). */
   nextSpellGrants?: { turn: number; grants: string[] };
   /** Storm, Force of Nature : ce que gagne le prochain sort de l'un de ces types lancé ce tour (un seul par entrée). */
@@ -1734,6 +1744,8 @@ export interface GameState {
     totalMv?: number;
     /** Plargg and Nassari : « up to two spells » : nombre de sorts encore permis (celui-ci compris). */
     left?: number;
+    /** The Ur-Sphinx : « for each player, you may cast a card that player milled » : un sort lancé retire les autres cartes du même propriétaire. */
+    unParProprietaire?: true;
     /** Spelltwine : « Cast the copies if able » : le joueur n'y renonce que si aucun lancer n'est possible (101.3 ; `lancerObligatoire`). */
     must?: boolean;
     /** I Am Duskmourn : « If you do, abandon this scheme » : effets appliqués (même résolution) une fois la carte lancée. */

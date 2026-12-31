@@ -184,6 +184,8 @@ function protectedFromObjectIn(g: GameState, card: CardInstance, source: CardIns
   if (protectedFrom(g, card, colorsOf(g, source))) return true;
   // True-Name Nemesis (702.16k) : tout ce que contrôle le joueur choisi, ou ce qui lui appartient sans être contrôlé par personne.
   if (g.players[card.controllerId]?.untilNextTurn?.protectionDe?.some((x) => x.joueur === controllerId && x.planeswalkers.includes(card.instanceId))) return true;
+  // Guardian Archon : protection contre un joueur jusqu'à la fin du tour.
+  if (card.protectionJoueursTour?.turn === g.turn.number && card.protectionJoueursTour.joueurs.includes(controllerId)) return true;
   if (card.chosenPlayers?.includes(controllerId) && staticsOfKind(g, card, "protectionJoueurChoisi").length > 0) return true;
   // Stonecoil Serpent : « Reach, trample, protection from multicolored » : la protection peut suivre d'autres mots-clés sur la ligne.
   const texts = [...(card.faceDown ? "" : faceOf(g, card).oracleText).split("\n").flatMap((l) => l.replace(/\([^)]*\)/g, "").trim().split(/,\s*(?=protection from )/i)), ...grantedTo(g, card).keywords];
@@ -322,6 +324,8 @@ export function playerProtectedFrom(g: GameState, playerId: PlayerId, controller
       if (s.contre === "adversaires" ? isOpponent(g, playerId, controllerId) : !!source && !!g.cards[id]!.chosenType && stateOf(g, source).types.some((t) => t.toLowerCase() === g.cards[id]!.chosenType!.toLowerCase())) return true;
     }
   }
+  const duTour = g.players[playerId]?.protectionJoueursTour;
+  if (duTour?.turn === g.turn.number && duTour.joueurs.includes(controllerId)) return true;
   const shield = g.players[playerId]?.untilNextTurn;
   if (!shield) return false;
   if (shield.protectionDe?.some((x) => x.joueur === controllerId)) return true;
