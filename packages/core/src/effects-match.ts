@@ -13,6 +13,7 @@ import { parseSpellEffects } from "./effects.js";
 import { attaquantsDe, joueurDefenseur } from "./defenseur.js";
 import { objetsLies } from "./face-a-face.js";
 import { areTeammates, isActivePlayer } from "./modes.js";
+import { crochetMana } from "./crochet-mana.js";
 import { battlefield } from "./statics-acces.js";
 import { abilitiesOfCard } from "./triggers-acces.js";
 import { isRingBearer, staticsOfKind } from "./statics.js";
@@ -382,6 +383,7 @@ function matchesPermanentIn(g: GameState, card: CardInstance, filter: PermanentF
   if (filter.withAnyKeyword && !filter.withAnyKeyword.some((k) => hasKeyword(g, card, kwOf(k)))) return false;
   if (filter.withAllKeywords && !filter.withAllKeywords.every((k) => hasKeyword(g, card, kwOf(k)))) return false;
   if (filter.withoutAnyKeyword?.some((k) => hasKeyword(g, card, (k.charAt(0).toUpperCase() + k.slice(1)) as CombatKeyword))) return false;
+  if (filter.sansCapaciteDeMana && aUneCapaciteDeMana(g, card)) return false;
   if (filter.withoutKeyword && hasKeyword(g, card, (filter.withoutKeyword.charAt(0).toUpperCase() + filter.withoutKeyword.slice(1)) as CombatKeyword)) return false;
   // « enchanted creature and other creatures that share a creature type with it » : l'objet lui-même, même sans type de créature.
   if (filter.typesResolus?.ouId === card.instanceId) filter = { ...filter, typesResolus: {} };
@@ -520,6 +522,8 @@ export function thresholdValue(g: GameState, amount: Amount, casterId: PlayerId,
     const infos = reprise?.armee ?? (armee?.zone === "battlefield" ? objectInfo(g, armee) : undefined);
     v = infos && (q.objet.value === "power" || q.objet.value === "toughness") ? infos[q.objet.value] : 0;
   }
+  // Avacyn's Judgment : pendant le lancer (601.2c, 601.2d), la permission de folie ; sur la pile, le coût payé.
+  else if ("selonFolie" in q) v = porteur?.castAlt === "madness" || (porteur?.zone !== "stack" && porteur?.castPermission?.reason === "folie") ? (xValue ?? porteur?.xValue ?? 0) : q.selonFolie.sinon;
   else if ("kicks" in q) v = porteur?.kickCount ?? (porteur?.kicked ? 1 : 0);
   else if ("timesMutated" in q) v = porteur?.timesMutated ?? 0;
   else if ("opponentsCount" in q) v = g.turnOrder.filter((id) => id !== casterId && !g.players[id]!.hasConceded && !areTeammates(g, id, casterId)).length;
@@ -969,6 +973,13 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
     if (f.typeOrMaxMv && !new RegExp(`\\b${f.typeOrMaxMv.type}\\b`).test(typeLine) && (data?.manaValue ?? 0) > f.typeOrMaxMv.maxManaValue) return false;
     if (f.discardedOrMilledThisTurn && card.graveyardCause?.turn !== g.turn.number) return false;
     if (f.ownerPoison !== undefined && (g.players[card.ownerId]?.poison ?? 0) < f.ownerPoison) return false;
+    if (f.forceSousLaSource) {
+      const src = sourceId ? g.cards[sourceId] : undefined;
+      const perm = src?.ability ? g.cards[src.ability.sourceId] : src;
+      const force = perm?.zone === "battlefield" ? creatureStats(g, perm).power : (perm?.lastKnown?.stats?.power ?? -Infinity);
+      const imprimee = data?.faces?.[0]?.power ?? data?.power ?? "0";
+      if ((/^-?\d+$/.test(imprimee) ? parseInt(imprimee, 10) : 0) >= force) return false;
+    }
     if (f.fromBattlefieldThisTurn && (card.graveyardCause?.kind !== "battlefield" || card.graveyardCause.turn !== g.turn.number)) return false;
     if (f.putThisTurn && card.graveyardTurn !== g.turn.number) return false;
     if (f.milledThisTurn && (card.graveyardCause?.kind !== "mill" || card.graveyardCause.turn !== g.turn.number)) return false;
@@ -1285,4 +1296,11 @@ function descriptionDeCible(texte: string): EtatDeCible | null {
     return ou.every((f) => !!f) ? { ou: ou.map((permanent) => ({ permanent: permanent! })) } : null;
   }
   return null;
+}
+
+/** 605.1 : le permanent a-t-il une capacité de mana, activée (605.1a) ou déclenchée (605.1b : « Whenever you tap a land for mana, add … ») ? */
+function aUneCapaciteDeMana(g: GameState, card: CardInstance): boolean {
+  if (crochetMana.produitDuMana(g, card)) return true;
+  const { activated, triggers } = abilitiesOfCard(g, card);
+  return activated.some((a) => a.mana) || triggers.some((t) => /\btaps? .+ for mana\b|\bis tapped for mana\b/i.test(t.text) && /\badds?\b/i.test(t.text));
 }

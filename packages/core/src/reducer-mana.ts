@@ -1,3 +1,4 @@
+import { crochetMana } from "./crochet-mana.js";
 import type { PermanentFilter } from "./effects-types.js";
 import { activationRestriction, activationsRestreintes, flashAllowed, grantedTo, selfFlashCost } from "./statics.js";
 import { CANT_ACTIVATE, DETAINED } from "./text.js";
@@ -763,3 +764,5 @@ export function openResponseWindow(g: GameState, request: PendingAdvance): boole
   log(g, null, `${names(responder.map((id) => g.players[id]!))} peut répondre (${STEP_LABELS[g.turn.step]}).`);
   return true;
 }
+
+crochetMana.produitDuMana = (g, card) => cardManaOptions(g, card).length > 0;

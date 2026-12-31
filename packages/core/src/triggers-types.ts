@@ -398,6 +398,8 @@ type TriggerConditionBase =
   | { on: "playerLost"; whose: Whose }
   /** Khârn : « When you lose control of ~ » (contrôlée par le joueur qui l'a perdu). */
   | { on: "lostControl" }
+  /** Risky Move : « When you gain control of ~ from another player ». */
+  | { on: "controleGagne" }
   /** Zidane, Tantalus Thief : « an opponent gains control of a permanent from you » (regarde en arrière, 603.10a : vaut aussi pour la source elle-même). */
   | { on: "controlePris"; filtre: PermanentFilter }
   /** « When ~ exploits a creature ». */

@@ -43,9 +43,12 @@ export function resolveTop(g: GameState, stackId?: CardInstanceId): void {
   if (RE_EPHEMERE_RITUEL.test(typeLine)) {
     const effects = card.targets ? spellEffectsOf(g, card) : null;
     if (!effects || (effects.effects.length === 0 && !effects.modes)) {
-      if (exileResolvedAdventure(g, card, `${name} se résout (appliquez son effet à la main).`)) return;
+      // Throes of Chaos : tout le texte est en mots-clés déjà appliqués (cascade, retracer) : rien ne reste à la main.
+      const donnees = g.cardData[card.cardId];
+      const main = donnees && cardSupport(donnees).level === "full" ? "" : " (appliquez son effet à la main)";
+      if (exileResolvedAdventure(g, card, `${name} se résout${main}.`)) return;
       moveCardTo(g, id, "graveyard", "top");
-      log(g, null, `${name} se résout et va au cimetière (appliquez son effet à la main).`);
+      log(g, null, `${name} se résout et va au cimetière${main}.`);
       return;
     }
     const choisies = card.targets!;
@@ -370,7 +373,7 @@ export function payMana(
   // 601.2h : le joueur choisit quel mana de sa réserve il dépense, quand il en reste et que ce reste peut différer.
   const creatureSpell = !!spell && !spell.ability && /\bCreature\b/.test(spell.typeLine);
   const useful = (r: NonNullable<PlayerState["manaRiders"]>[number]) =>
-    r.rider === "creatureHaste" || r.rider === "creatureCounter" ? creatureSpell : !!spell?.commander;
+    r.rider === "copier" ? !!spell : r.rider === "creatureHaste" || r.rider === "creatureCounter" ? creatureSpell : !!spell?.commander;
   const paid = depenserMana(actor, usable(), { cost, x, extraGeneric, snowAnyColor: !!spell?.snowAnyColor }, payment, what, useful, /\{S\}/.test(spell?.oracleText ?? ""), g === V.dryState || !!actor.autoMana || imbrique === "auto");
   if (paid.life > 0) payLife(g, actor, paid.life);
   return paid;

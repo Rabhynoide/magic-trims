@@ -233,6 +233,11 @@ export function applyManaEffect(c: EffectContext, effect: Effect): boolean {
         else if (prev?.type === "manaAny" && ability?.color) (caster.manaRiders ??= []).push({ mana: ability.color, rider: "creatureCounter", sourceId: ability?.sourceId ?? "", sourceName });
         break;
       }
+      if (effect.rider === "copier") {
+        const prev = effects[effects.indexOf(effect) - 1];
+        if (prev?.type === "mana") for (const m of prev.mana) (caster.manaRiders ??= []).push({ mana: m as ManaType, rider: "copier", sourceId: ability?.sourceId ?? "", sourceName });
+        break;
+      }
       if (effect.rider === "creatureHaste") {
         // Le mana ajouté par l'effet précédent (couleurs fixes) porte l'effet s'il sert à lancer un sort de créature.
         const prev = effects[effects.indexOf(effect) - 1];

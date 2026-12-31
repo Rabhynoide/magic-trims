@@ -140,6 +140,12 @@ export function costReductions(g: GameState, playerId: PlayerId, spell: { /** La
       }
     }
   }
+  // Seal of the Guildpact : par couleur choisie qu'a le sort (105.2), pour les sorts de son contrôleur.
+  for (const id of g.players[playerId]?.zones.battlefield ?? []) {
+    const sceau = g.cards[id]!;
+    if (!sceau.couleursChoisies?.length) continue;
+    for (const s of staticsOfKind(g, sceau, "moinsCherParCouleurChoisie")) if (s.kind === "moinsCherParCouleurChoisie") generic += s.montant * sceau.couleursChoisies.filter((c) => spell.colors.includes(c)).length;
+  }
   // The Pieces Are Coming Together : réductions du joueur jusqu'à la fin du tour (effet d'un sort ou d'une capacité résolus).
   const turnOnes = g.players[playerId]?.costReductionsTurn;
   if (turnOnes?.turn === g.turn.number) {

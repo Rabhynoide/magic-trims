@@ -110,6 +110,8 @@ export interface TargetSpec {
   choisieParAttaquant?: true;
   /** Karplusan Minotaur : « any target of an opponent's choice » : le contrôleur désigne l'adversaire, qui choisit la cible. */
   parAdversaire?: true;
+  /** Mogg Assassin : avec `parAdversaire`, « that opponent » : celui qui contrôle la cible de ce rang. */
+  parControleurDe?: number;
   /** Bronzebeak Foragers : « target card with mana value X exiled with this creature » (carte en exil liée à la source, `exiledWith`) ; `manaValueX` : de valeur de mana égale au X payé. */
   exiledWithSource?: { /** Jester's Scepter : les cartes exilées face cachée sont aussi permises (coût). */ faceCachee?: true; manaValueX?: boolean; /** The Darkness Crystal : « target creature card exiled with ~ » (types imprimés de la carte). */ types?: string[] };
   /** « for each opponent, … up to one target … that player controls » : un exemplaire de cette cible par adversaire (une cible par adversaire au plus). */
@@ -181,7 +183,7 @@ export function expandTargetSpecs(specs: TargetSpec[], opponents: number, anySlo
       ? Array.from({ length: Math.max(1, s.perPlayer ? players : opponents) }, () => s)
       : s.anyNumber
         ? // « Any number of target » : autant d'emplacements facultatifs et distincts que d'objets qui pourraient être visés.
-          Array.from({ length: Math.max(1, s.repeatable && s.max !== undefined ? s.max : s.repeatable && s.maxX ? Math.max(anySlots, 40) : Math.min(s.max ?? anySlots, anySlots)) }, (_, i) => ({ ...s, upTo: !(s.auMoinsUne && i === 0), distinct: !s.repeatable }))
+          Array.from({ length: Math.max(1, s.repeatable && s.max !== undefined ? s.max : s.repeatable && (s.maxX || s.maxOf !== undefined) ? Math.max(anySlots, 40) : Math.min(s.max ?? anySlots, anySlots)) }, (_, i) => ({ ...s, upTo: !(s.auMoinsUne && i === 0), distinct: !s.repeatable }))
         : [s],
   );
 }

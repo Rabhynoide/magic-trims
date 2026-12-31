@@ -352,6 +352,7 @@ export function conditionMatches(
       return whoseMatches(g, c.whose, source.controllerId, event.controllerId);
     case "controlChanged":
       if (c.on === "lostControl") return event.cardId === source.instanceId && event.previousControllerId !== undefined && event.previousControllerId === source.controllerId;
+      if (c.on === "controleGagne") return event.cardId === source.instanceId && event.controllerId === source.controllerId && event.previousControllerId !== undefined && event.previousControllerId !== event.controllerId;
       if (c.on === "controlePris") {
         const pris = g.cards[event.cardId];
         return event.previousControllerId === source.controllerId && !!pris && whoseMatches(g, "opponent", source.controllerId, event.controllerId) && matchesPermanent(g, pris, c.filtre, source.controllerId);

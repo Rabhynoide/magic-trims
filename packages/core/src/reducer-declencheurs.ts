@@ -455,6 +455,7 @@ export function flushTriggers(g: GameState): boolean {
     // Galvanic Iteration : la capacité retardée « next cast » ne dure que ce tour.
     g.delayedTriggers = g.delayedTriggers.filter((d) => (d.step !== "cast" && d.step !== "event") || (d.untilNextTurn ? !(g.turn.number > (d.turn ?? 0) && g.turn.activePlayerId === d.controllerId) : d.turn === g.turn.number) || !!d.untilTurnOf || !!d.forever);
     g.delayedTriggers = g.delayedTriggers.filter((d) => !d.ceCombat || !!g.combat);
+    g.delayedTriggers = g.delayedTriggers.filter((d) => d.objetSource === undefined || (g.cards[d.sourceId]?.moves ?? 0) === d.objetSource);
     g.delayedTriggers = g.delayedTriggers.filter((d) => d.ceTour === undefined || d.ceTour === g.turn.number);
     // Final Fortune : le tour supplémentaire a fini sans étape de fin (723.1) : plus rien à attendre.
     g.delayedTriggers = g.delayedTriggers.filter((d) => !d.extraTurn || d.turn === undefined || d.turn >= g.turn.number);
@@ -681,7 +682,8 @@ export function flushTriggers(g: GameState): boolean {
     if (p.delayedPlayerId) instance.ability.eventPlayerId = p.delayedPlayerId;
     // Rona : « that source's controller » (la source de blessures de l'événement).
     if (ev.type === "damaged" && trigger.condition.on === "damaged" && trigger.condition.sourceController && ev.sourceControllerId) instance.ability.eventPlayerId = ev.sourceControllerId;
-    if (ev.type === "combatDamage" && trigger.condition.on === "combatDamage" && (trigger.condition.perController || /\b(?:its|that creature's) controller\b/i.test(trigger.text))) instance.ability.eventPlayerId = ev.controllerId;
+    // Turf War : la condition « if that player controls … » parle du joueur blessé, qui reste celui de l'événement.
+    if (ev.type === "combatDamage" && trigger.condition.on === "combatDamage" && (trigger.condition.perController || /\b(?:its|that creature's) controller\b/i.test(trigger.text) && !trigger.si?.some((s) => "de" in s && s.de === "joueur"))) instance.ability.eventPlayerId = ev.controllerId;
     // Brainstealer Dragon : « they lose life » : le propriétaire (adverse) du permanent arrivé sous votre contrôle.
     if (ev.type === "enters" && trigger.condition.on === "enters" && trigger.condition.ownedByOpponent && g.cards[ev.cardId]) instance.ability.eventPlayerId = g.cards[ev.cardId]!.ownerId;
     if ("amount" in ev) instance.ability.eventAmount = ev.type === "damageDealt" && trigger.condition.on === "dealsDamage" && trigger.condition.excess ? (ev.excess ?? 0) : ev.amount;

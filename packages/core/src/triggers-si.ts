@@ -57,6 +57,8 @@ export type SiDeclencheur = (
   | { de: "zone"; zones: ("command" | "battlefield")[] }
   /** Suppressor Skyguard : « if that player has another opponent who isn't being attacked » (508.1b : un planeswalker ou une bataille attaqués ne comptent pas). */
   | { de: "adversaireNonAttaque" }
+  /** O-Kagachi : « that player attacked you during their last turn » (`attaquesDernierTour`). */
+  | { de: "joueurAttaqueDernierTour" }
   /** Sword Coast Sailor : « Whenever this creature attacks a player, if no opponent has more life than that player, … » : aucun adversaire du contrôleur n'a plus de PV que le joueur attaqué. */
   | { de: "attaqueLePlusHaut"; /** Scourge of the Throne : « the player with the most life or tied for most life » : parmi tous les joueurs. */ tous?: true }
   /** Breena : « if that opponent has more life than another of your opponents ». */
@@ -345,6 +347,7 @@ function lireSi(texte: string, evenement: string, c: TriggerCondition): SiDeclen
     const filtre = parsePermanentFilterText(m[1]!.replace(/^an? /i, ""));
     return filtre && [{ de: "pilotee", filtre }];
   }
+  if (AVEC_JOUEUR.has(c.on) && /^that player attacked you during their last turn$/i.test(t)) return [{ de: "joueurAttaqueDernierTour" }];
   if (/^(?:that player|they) /i.test(t) && !/\bopponents?\b/i.test(t)) {
     if (!AVEC_JOUEUR.has(c.on)) return null;
     const cond = parseStaticCondition(enVous(t));
@@ -455,7 +458,7 @@ function lireSi(texte: string, evenement: string, c: TriggerCondition): SiDeclen
 /** Un filtre que la dernière information connue sait vérifier (types, couleur, jeton, force…). */
 function filtreParti(texte: string): PermanentFilter | null {
   const f = /^token$/i.test(texte) ? { types: [], notTypes: [], token: true } : parsePermanentFilterText(texte);
-  const exclus: (keyof PermanentFilter)[] = ["withKeyword", "withoutKeyword", "withoutAnyKeyword", "withAnyKeyword", "withAllKeywords", "modified", "state", "commander", "named", "status", "enchanted", "equipped", "attackingYou", "threshold", "chosenType", "faceDown"];
+  const exclus: (keyof PermanentFilter)[] = ["withKeyword", "sansCapaciteDeMana", "withoutKeyword", "withoutAnyKeyword", "withAnyKeyword", "withAllKeywords", "modified", "state", "commander", "named", "status", "enchanted", "equipped", "attackingYou", "threshold", "chosenType", "faceDown"];
   return f && !exclus.some((k) => f[k] !== undefined) ? f : null;
 }
 
@@ -509,6 +512,8 @@ function unSiTient(g: GameState, s: SiDeclencheur, ctx: ContexteSi): boolean {
       return pour(ctx.eventPlayerId, s.cond);
     case "defenseur":
       return pour(ctx.eventCardId ? (g.combat?.attackers[ctx.eventCardId] ?? g.combat?.formerAttackers?.[ctx.eventCardId]) : undefined, s.cond);
+    case "joueurAttaqueDernierTour":
+      return !!g.players[ctx.eventPlayerId ?? ""]?.attaquesDernierTour?.includes(ctx.controllerId);
     case "attaqueLePlusHaut": {
       const attaquant = ctx.eventCardId ?? ctx.sourceId;
       const attaque = g.players[g.combat?.attackers[attaquant] ?? g.combat?.formerAttackers?.[attaquant] ?? ""];

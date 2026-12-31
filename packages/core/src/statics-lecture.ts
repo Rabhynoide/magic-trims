@@ -1430,12 +1430,13 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if (raidCopie && (whenCopy = parseStaticCondition(raidCopie[1]!) ?? undefined)) lc = raidCopie[2]!;
   // Undercover Operative : « except it enters with a shield counter on it if you control that creature » ; Dominion Saboteur : « If you do, it enters with additional counters on it equal to the same number
   // and kinds of counters the copied permanent has on it » ; Hulking Metamorph : « its power and toughness are equal to this creature's power and toughness » (les siennes, imprimées).
-  const copieExtra: { embaume?: true; shieldIfControl?: true; copyCounters?: true; ptDeSoi?: true } = {};
+  const copieExtra: { embaume?: true; shieldIfControl?: true; copyCounters?: true; ptDeSoi?: true; gelerCopie?: true } = {};
   if (/^you may have .+ enter as a copy of /i.test(lc)) {
     lc = lc
       .replace(/, except if (?:~|this creature) was embalmed, the token has no mana cost, it's white, and it's a zombie in addition to its other types$/i, () => ((copieExtra.embaume = true), ""))
       .replace(/, except it enters with a shield counter on it if you control that creature$/i, () => ((copieExtra.shieldIfControl = true), ""))
       .replace(/\. if you do, it enters with additional counters on it equal to the same number and kinds of counters the copied permanent has on it$/i, () => ((copieExtra.copyCounters = true), ""))
+      .replace(/\. when you do, tap the copied creature and it doesn't untap during its controller's untap step for as long as you control (?:~|this creature)$/i, () => ((copieExtra.gelerCopie = true), ""))
       .replace(/,? and its power and toughness are equal to (?:this creature's|~'s) power and toughness$/i, () => ((copieExtra.ptDeSoi = true), ""));
   }
   const extraCopie = Object.keys(copieExtra).length > 0 ? { extra: copieExtra } : {};

@@ -10,6 +10,7 @@ import { attackTaxFor, cardTypeLine, handGrantedAbilities, morphInfo, noLoseAtZe
 import { buildRecap, type GameRecap } from "./recap.js";
 import { areTeammates, evaluateOutcome, type Outcome } from "./modes.js";
 import { activeTurnControl, controlledToAct } from "./clock.js";
+import { MANA_LABELS, type ManaType } from "./mana.js";
 import { canSee, cardName, handSizeDiscards, trueCardName } from "./reducer.js";
 import {
   HIDDEN_ORDERED_ZONES,
@@ -203,6 +204,13 @@ function buildView(g: GameState, viewerId: PlayerId): GameView {
       if (card.chosenPlayers?.length && (card.zone === "battlefield" || card.zone === "command")) {
         const who = card.chosenPlayers.map((id) => g.players[id]?.name ?? "?").join(", ");
         effects.push({ temporary: false, kind: "other", badge: who, label: `Joueur choisi : ${who}`, duration: card.zone === "command" ? "tant que cette machination est face visible" : "tant que ce permanent reste sur le champ de bataille" });
+      }
+      if (card.couleursChoisies?.length && card.zone === "battlefield") {
+        const couleurs = card.couleursChoisies.map((c) => MANA_LABELS[c as ManaType]).join(", ");
+        effects.push({ temporary: false, kind: "other", badge: "Couleurs", label: `Couleurs choisies : ${couleurs}`, duration: "tant que ce permanent reste sur le champ de bataille" });
+      }
+      if (card.directionChoisie && card.zone === "battlefield") {
+        effects.push({ temporary: false, kind: "other", badge: card.directionChoisie === "left" ? "Gauche" : "Droite", label: `Direction choisie : ${card.directionChoisie === "left" ? "gauche" : "droite"}`, duration: "tant que ce permanent reste sur le champ de bataille" });
       }
       // Archangel of Strife : ce que chaque joueur a choisi pendant son arrivée.
       if (card.choixDesJoueurs && card.zone === "battlefield") {

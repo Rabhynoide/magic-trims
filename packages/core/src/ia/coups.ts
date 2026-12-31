@@ -40,7 +40,7 @@ import { auraTarget, printedAdditionalCost } from "../effects-support.js";
 import { paiementsAltPay } from "../cout-mot-cle-paiement.js";
 import { ALT_KEYWORDS, altKeywordCosts, altKeywordError, altKeywordFromGraveyard, isAltKeyword, type AltKeyword, type AltKeywordCost } from "../statics-cout-mot-cle.js";
 import { CANT_CREW } from "../restrictions-combat.js";
-import { coutsDeLaPermission, graveyardPlayOption, grantedTo, typeLineHasCreatureType, crewCost, crewPower, flashbackCompose, kickerInfo, mutateTarget } from "../statics.js";
+import { blitzDonne, coutsDeLaPermission, graveyardPlayOption, grantedTo, typeLineHasCreatureType, crewCost, crewPower, flashbackCompose, kickerInfo, mutateTarget } from "../statics.js";
 import { abilitiesOfCard, stackAbilityEffects, stackTrigger } from "../triggers.js";
 import { damageToAssign, defaultNameType, waitingForDamage, mustDeclareBlockers, waitingForBlockers } from "../bot.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "../types.js";
@@ -682,6 +682,8 @@ function castVariants(ctx: Ctx, card: CardInstance): void {
   if (/\bEvoke\b/.test(text)) ways.push({ evoke: true });
   if (/\bKicker\b|\bMultikicker\b/.test(text)) ways.push({ kicked: true });
   for (const [alt, re] of Object.entries(ALT_KEYWORDS_SIMPLES)) if (re.test(text)) ways.push({ castAlt: alt as Cast["castAlt"] });
+  // Henzie : le blitz donné (X compris dans la valeur de mana).
+  if (blitzDonne(g, playerId, data.faces?.[0]?.typeLine ?? data.typeLine ?? "", data.faces?.[0]?.manaCost ?? data.manaCost ?? "", 9)) ways.push({ castAlt: "blitz", ...(ALT_KEYWORDS_SIMPLES.blitz.test(text) ? { grantedCost: true } : {}) });
   // Sneak, mayhem, freerunning, web-slinging : coût imprimé, puis coût donné par un permanent, si la condition tient maintenant.
   for (const kind of ALT_KEYWORDS) {
     if ((card.zone === "graveyard" && !altKeywordFromGraveyard(g, playerId, card, card.faceIndex, kind)) || altKeywordError(g, playerId, card, kind)) continue;

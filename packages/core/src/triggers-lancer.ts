@@ -347,17 +347,7 @@ export function colorsOfCost(cost: string): string[] {
 }
 
 
-/** Valeur de mana d'un coût imprimé (X compte pour 0). */
-export function manaValueOfCost(cost: string): number {
-  let total = 0;
-  for (const [, sym] of cost.matchAll(/\{([^}]+)\}/g)) {
-    if (/^\d+$/.test(sym!)) total += parseInt(sym!, 10);
-    else if (/^[XYZ]$/i.test(sym!)) continue;
-    else if (/^2\//.test(sym!)) total += 2;
-    else total += 1;
-  }
-  return total;
-}
+export { manaValueOfCost } from "./mana.js";
 
 
 export interface TriggeredAbility {
