@@ -40,6 +40,10 @@ Les lots plus anciens, et les restes détaillés par famille (lettres (a) à (w)
 
 Tests d'un lot : générés après la mesure (`npx tsx scripts/outils/tests-lot/generer.mts --lot <famille>-<n>`, section de **moteur-mesure**).
 
+## Benchmark du 31/12 (moteur 347, 9360 parties, 234 decks)
+
+0 plantage, 0 état impossible, 91 gels, 53 blocages, 132 parties sans fin. Dossier : `benchmark/2026-12-31/` des fichiers du projet. À corriger pour les joueurs : #1235 (Anikthea, 135 cas), #1236 (Mazemind Tome), #1237 (paiement impossible proposé), #1238 (Time Reaper), #1239 (gel des blocs obligatoires), #1241, #1242. Bot seul : #1240, #1167. Lenteur : #848 (Scute Swarm).
+
 ## Bots et vitesse du moteur
 
 Détail : [`archives/bots-et-vitesse.md`](archives/bots-et-vitesse.md) et l'archive du 30/12. `npm run bots` (parties bot contre bot), `scripts/bots/` (benchmark, duel, classement, profil). Un état passé au bot est gelé : rien ne le modifie en place.
