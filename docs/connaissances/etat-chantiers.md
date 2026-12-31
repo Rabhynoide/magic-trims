@@ -1,6 +1,6 @@
 # État du moteur et des chantiers
 
-Dernière mise à jour : 2026-12-31. **30 430 cartes Commander « full »** (moteur 344).
+Dernière mise à jour : 2026-12-31. **30 457 cartes Commander « full »** (moteur 345).
 
 **Règle de mise à jour : une PR ajoute UNE ligne (≤ 300 caractères) au tableau ci-dessous** (date, lot, moteur, PR, total « Commander full » avant → après, reste éventuel) et remplace le total ci-dessus ; le détail va dans la PR et `changelog.d/`, pas ici. Au-delà d'une douzaine de lignes, supprimer les plus anciennes (les PR les gardent).
 
@@ -8,6 +8,7 @@ Dernière mise à jour : 2026-12-31. **30 430 cartes Commander « full »** (mot
 
 | Date | Lot | Moteur | Total full | Reste notable |
 |---|---|---|---|---|
+| 31/12 | Préconstruits, lot 5d (PR 1229) : 25 cartes sur 25 (+ Benalish Commander, Fungal Behemoth) ; 177 préconstruits sur 186 à 100 % (+8) ; Fortification, suspension X, carte révélée en coût | 345 | 30 430 → 30 457 (+27) | Parties 5e et 5f du plan |
 | 31/12 | Préconstruits, lot 5c (PR 1228) : decks à trois cartes, 23 cartes sur 23 (+ Dwarven Catapult) ; 169 préconstruits sur 186 à 100 % (+8) ; morts face cachée (708.9), « that many » des attaquants | 344 | 30 406 → 30 430 (+24) | Parties 5d à 5f du plan |
 | 31/12 | Préconstruits, lot 5b (PR 1227) : decks à deux cartes, 26 cartes sur 26 ; 161 préconstruits sur 186 à 100 % (+13) | 343 | 30 381 → 30 406 (+25) | Parties 5c à 5f du plan |
 | 31/12 | Préconstruits, lot 5a (PR 1226) : cartes qui manquaient seules ou à deux, 28 cartes sur 28 ; 148 préconstruits sur 186 à 100 % (+27) | 342 | 30 348 → 30 381 (+33) | Parties 5b à 5f du plan |

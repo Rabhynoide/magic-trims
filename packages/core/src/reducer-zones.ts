@@ -608,6 +608,7 @@ export function moveCardTo(
         if (holder && then) suites.push({ source: { ...holder }, effets: then, ...(from === "battlefield" && isCreature(g, card) ? { stats: creatureStats(g, card) } : {}) });
       } });
     const own = from === "battlefield" ? staticsOf(g, card) : staticsOfData(g.cardData[card.cardId], card.faceIndex);
+    if (from === "stack" && card.dessousSiCimetiere) push("dessous-à-la-place", `${cardName(g, card)} : sous la bibliothèque de son propriétaire à la place`, "libraryBottom", false);
     if (!card.isToken && own.some((s) => s.kind === "exileInsteadOfGraveyard")) push("exil-à-la-place", `${cardName(g, card)} : exilé(e) à la place`, "exile", true);
     // « If that creature would die this turn, exile it instead » (Puncturing Blow, Anger of the Gods : 614.1a, dans la file 616.1).
     if (from === "battlefield" && card.exileIfDiesTurn === g.turn.number && !card.faceDown && isCreature(g, card)) push("exil-si-meurt", `${cardName(g, card)} : exilé(e) s'il meurt ce tour`, "exile", false);
@@ -1118,6 +1119,7 @@ export function moveCardTo(
         ...(modifieeEnPartant ? { modified: true } : {}),
         ...(dyingDoublers > 0 ? { dyingDoublers } : {}),
         ...(empecheLesMorts ? { empecheLesMorts } : {}),
+        ...(card.ownerId !== card.controllerId ? { ownerId: card.ownerId } : {}),
         batch: zoneBatchOf(g),
       });
     }
@@ -1205,6 +1207,8 @@ export function moveCardTo(
     delete card.castWithCommander;
     delete card.condLancement;
     delete card.nombreAuLancement;
+    delete card.revelee;
+    delete card.dessousSiCimetiere;
     delete card.alternative;
     delete card.castFromHand;
     if (to !== "battlefield") delete card.castFromGraveyard;
@@ -1287,6 +1291,7 @@ export function moveCardTo(
     delete card.castPermission;
     delete card.exiledWith;
     delete card.exiledWithMoves;
+    delete card.jetonsLies;
     delete card.hante;
     delete card.exiledBy;
     delete card.rebound;

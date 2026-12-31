@@ -168,7 +168,7 @@ export type GameAction =
   /** Miracle (702.94a) : révéler la première carte piochée ce tour (choix caché du joueur). */
   | { type: "revealMiracle"; cardId: CardInstanceId }
   /** Suspension (« Suspend 2—{G} », règle 702.62) : action spéciale, la carte de la main part en exil avec des marqueurs de temps. */
-  | { type: "suspend"; cardId: CardInstanceId }
+  | { type: "suspend"; cardId: CardInstanceId; /** Aeon Chronicler : « Suspend X » (au moins 1). */ x?: number }
   /** Face cachée (« Morph », « Megamorph », règle 702.37) : lancer la carte face cachée comme une créature 2/2 pour {3}. */
   | { type: "castMorph"; cardId: CardInstanceId; payWith?: ManaSource[] }
   /** Retourner face visible une créature face cachée en payant son coût de morph (action spéciale, règle 702.37e). */

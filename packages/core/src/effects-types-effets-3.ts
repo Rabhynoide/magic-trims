@@ -98,7 +98,7 @@ export type EffectPart3 =
   /** Koma, Cosmos Serpent : « Its activated abilities can't be activated this turn » (capacités de mana comprises, jusqu'à la fin du tour). */
   | { type: "noActivationsTurn"; target: number }
   /** Zimone, Mystery Unraveler : « you may turn a permanent you control face up » (choisi à la résolution, 701.40g pour un éphémère / rituel). */
-  | { type: "turnFaceUpChoose"; optional: boolean }
+  | { type: "turnFaceUpChoose"; optional: boolean; /** Ugin's Mastery : « a face-down creature ». */ creature?: true }
   /** Hauntwoods Shrieker : « Reveal target face-down permanent. If it's a creature card, you may turn it face up. » */
   | { type: "revealFaceDown"; target: number; mayTurnUpIfCreature: boolean }
   /** Brine Elemental : « each opponent skips their next untap step ». */

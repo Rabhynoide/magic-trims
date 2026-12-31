@@ -947,7 +947,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       break;
     }
     case "turnFaceUpChoose": {
-      const options = caster.zones.battlefield.filter((id) => g.cards[id]?.faceDown);
+      const options = caster.zones.battlefield.filter((id) => g.cards[id]?.faceDown && (!effect.creature || isCreature(g, g.cards[id]!)));
       if (options.length === 0) break;
       const none = "aucun";
       const pick = askReplacementChoice(caster.id, `${sourceName} : retourner face visible un de tes permanents face cachée ?`, [...(effect.optional ? [{ id: none, label: "Aucun" }] : []), ...options.map((id) => ({ id, label: trueCardName(g, g.cards[id]!) }))], effect.optional ? none : options[0]!, true);

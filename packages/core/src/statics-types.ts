@@ -370,7 +370,9 @@ export type StaticAbility =
       marqueurs?: number;
       exileSpell?: true;
       avec?: AvecPermission;
-      toutMana?: "type";
+      toutMana?: "type" | "couleur";
+      /** Share the Spoils : « When they do, exile the top card of their library. » */
+      puisExiler?: true;
       /** Maralen : exilée ce tour, et le coût de mana remplacé (« without paying its mana cost »). */
       exileeCeTour?: true;
       mana?: string;
@@ -1375,6 +1377,8 @@ export type CountSpec =
   | { kind: "devotion"; colors: string[] }
   /** « differently named lands you control » (Field of the Dead, Myriad Landscape). */
   | { kind: "namedLands" }
+  /** Impact Resonance : « the greatest amount of damage dealt by a source to a permanent or player this turn ». */
+  | { kind: "plusGrandesBlessures" }
   /** Liliana's Contract : « four or more Demons with different names » (noms distincts parmi les permanents du filtre). */
   | { kind: "namedPermanents"; filter: PermFilter }
   /** « card you've drawn this turn » (Inspired Fire). */
@@ -1572,7 +1576,7 @@ export type StaticCondition =
   /** « you've cast another spell this turn », « another green spell » (Illusory Angel, Talara's Battalion) : un autre sort lancé ce tour par ce joueur (de cette couleur). */
   | { kind: "castOther"; color?: string }
   /** « if it targets a tapped creature » (Fate of the Sun-Cryst) : une des cibles choisies en lançant le sort correspond au filtre. */
-  | { kind: "targets"; /** Wayta : « it targets two creatures you control » : au moins autant de cibles. */ nombre?: number; filter?: PermanentFilter; /** Ce que `filter` ne dit pas : un sort, une carte de cimetière, un de plusieurs états. */ etat?: EtatDeCible }
+  | { kind: "targets"; /** Not of This World : « a spell or ability that targets » un tel permanent. */ viseParmi?: PermanentFilter; /** Wayta : « it targets two creatures you control » : au moins autant de cibles. */ nombre?: number; filter?: PermanentFilter; /** Ce que `filter` ne dit pas : un sort, une carte de cimetière, un de plusieurs états. */ etat?: EtatDeCible }
   /** Verge Rangers : « an opponent controls more lands than you » (un adversaire suffit). */
   | { kind: "opponentControlsMore"; filter: PermFilter; /** Isolated Watchtower : « at least two more lands than you » (écart minimal ; 1 par défaut). */ by?: number }
   /** Beza, the Bounding Spring : « an opponent has more life than you », « an opponent has more cards in hand than you » (un adversaire suffit). */

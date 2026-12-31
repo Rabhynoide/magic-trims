@@ -182,7 +182,7 @@ export function permanentLineStatus(line: string, typeLine: string, name: string
   }
   // Toski : « This spell can't be countered. » (appliqué par `cantBeCountered`, qui lit le texte de la carte sur la pile).
   if (/^(?:This spell|~) can't be countered\.?$/i.test(line)) return { title: "Ne peut pas être contrecarré", status: "auto" };
-  if (/^Suspend \d+\s*[—–-]\s*(?:\{[^}]+\})+$/i.test(line)) return { title: "Suspension", status: "auto" };
+  if (/^Suspend (?:\d+\s*[—–-]\s*(?:\{[^}]+\})+|X\s*[—–-]\s*(?:\{[^}]+\})+\. X can't be 0\.)$/i.test(line)) return { title: "Suspension", status: "auto" };
   if (/^Madness (?:\{[^}]+\})+$/i.test(line)) return { title: "Folie", status: "auto" };
   if (/^Miracle (?:\{[^}]+\})+$/i.test(line)) return { title: "Miracle", status: "auto" };
   if (/^Casualty (?:\d+|X)$/i.test(line)) return { title: "Victime", status: "auto" };

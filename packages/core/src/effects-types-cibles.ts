@@ -110,6 +110,8 @@ export interface TargetSpec {
   choisieParAttaquant?: true;
   /** Karplusan Minotaur : « any target of an opponent's choice » : le contrôleur désigne l'adversaire, qui choisit la cible. */
   parAdversaire?: true;
+  /** Volcanic Offering : avec `parAdversaire`, l'adversaire est désigné pour cette cible-là (le même ou un autre), et peut viser tout ce que le lanceur pourrait viser. */
+  adversaireAuChoix?: true;
   /** Mogg Assassin : avec `parAdversaire`, « that opponent » : celui qui contrôle la cible de ce rang. */
   parControleurDe?: number;
   /** Bronzebeak Foragers : « target card with mana value X exiled with this creature » (carte en exil liée à la source, `exiledWith`) ; `manaValueX` : de valeur de mana égale au X payé. */

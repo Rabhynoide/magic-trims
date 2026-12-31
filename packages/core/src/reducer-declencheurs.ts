@@ -428,6 +428,12 @@ export function flushTriggers(g: GameState): boolean {
             }
           }
           const once = trigger.oncePerTurn || ((((trigger.condition.on === "dies" || trigger.condition.on === "enters" || trigger.condition.on === "leftGraveyard" || trigger.condition.on === "leaves" || trigger.condition.on === "toGraveyard") && trigger.condition.batched) || trigger.condition.on === "massZone" || (trigger.condition.on === "lifeLoss" && trigger.condition.batched)));
+          // Spirit of Resilience : « from among those cards » : toutes les cartes parties en même temps.
+          if (once && event.type === "leftGraveyard") {
+            const memeLot = pending.filter((p) => p.source.instanceId === card.instanceId && p.index === index);
+            for (const p of memeLot) p.batch?.push(event.cardId);
+            if (memeLot.length > 0) return;
+          }
           if (once && pending.some((p) => p.source.instanceId === card.instanceId && p.index === index)) return;
           if (trigger.uneSeuleFois) {
             const live = g.cards[card.instanceId];
@@ -444,7 +450,7 @@ export function flushTriggers(g: GameState): boolean {
           // « Whenever a time counter is removed » : une fois par marqueur retiré.
           const perCounter = trigger.condition.on === "countersRemoved" && trigger.condition.perCounter && event.type === "countersRemoved" ? event.amount : 1;
           const copies = repetitions(trigger.condition, event) * perCounter * (1 + extraTriggers(g, permanents, card, dataId, faceIndex, event, events, trigger.condition));
-          for (let i = 0; i < copies; i++) pending.push({ source: card, dataId, faceIndex, index, controllerId: card.controllerId, event, trigger, ...(grantedText ? { grantedText } : {}), ...(damageKey !== undefined ? { damageKey } : {}), ...(cle !== undefined ? { damageKey: cle, montant: montantDe(event, trigger.condition), batch: [objetDuLot(event)].filter((x): x is CardInstanceId => !!x) } : {}) });
+          for (let i = 0; i < copies; i++) pending.push({ source: card, dataId, faceIndex, index, controllerId: card.controllerId, event, trigger, ...(once && event.type === "leftGraveyard" ? { batch: [event.cardId] } : {}), ...(grantedText ? { grantedText } : {}), ...(damageKey !== undefined ? { damageKey } : {}), ...(cle !== undefined ? { damageKey: cle, montant: montantDe(event, trigger.condition), batch: [objetDuLot(event)].filter((x): x is CardInstanceId => !!x) } : {}) });
         });
       }
     }
@@ -739,6 +745,7 @@ export function flushTriggers(g: GameState): boolean {
       instance.ability.eventCardId = ev.cardId;
     }
     if ((ev.type === "dies" || ev.type === "leaves") && ev.stats) instance.ability.eventStats = { ...ev.stats };
+    if (ev.type === "leaves" && ev.ownerId) instance.ability.eventOwnerId = ev.ownerId;
     // 702.110b : « the exploited creature's toughness / power ».
     if (ev.type === "exploits" && ev.victime?.stats && instance.ability) instance.ability.sacrificedStats = ev.victime.stats;
     // Struggle for Project Purity : « attacks you with one or more creatures, … twice that many » : les attaquants du lot.

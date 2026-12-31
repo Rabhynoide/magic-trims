@@ -66,7 +66,7 @@ export function extraCostLabel(cost: AdditionalCost): string {
     case "payLife":
       return `Payer ${cost.amount} PV`;
     case "reveal":
-      return `Révéler une carte ${cost.subtype} de ta main`;
+      return `Révéler une carte ${cost.incolore ? "de créature incolore" : cost.subtype} de ta main`;
     case "beholdExile":
       return `Exiler un(e) ${cost.subtype} (permanent que tu contrôles ou carte de ta main)`;
     case "behold":
@@ -97,7 +97,7 @@ export function extraCostSpec(cost: AdditionalCost): TargetSpec | null {
     case "discard":
       return cost.random ? null : { label: "carte de ta main à défausser", hand: true, choice: true };
     case "reveal":
-      return { label: `carte ${cost.subtype} de ta main à révéler`, hand: true, choice: true };
+      return { label: `carte ${cost.incolore ? "de créature incolore" : cost.subtype} de ta main à révéler`, hand: true, choice: true };
     case "beholdExile":
       return { label: `${cost.subtype} à exiler (permanent que tu contrôles ou carte de ta main)`, hand: true, permanent: { types: [], notTypes: [], subtype: cost.subtype, controller: "you" }, choice: true };
     case "bounce":

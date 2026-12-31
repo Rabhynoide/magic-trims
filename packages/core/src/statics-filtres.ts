@@ -427,6 +427,7 @@ function parseCountDeBase(text: string): CountSpec | null {
     const letter: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
     return { kind: "devotion", colors: [m[1]!, m[2]].filter((c): c is string => !!c).map((c) => letter[c.toLowerCase()]!) };
   }
+  if (/^the greatest amount of damage dealt by a source to a permanent or player this turn$/i.test(t)) return { kind: "plusGrandesBlessures" };
   if (/^differently named lands you control$/i.test(t)) return { kind: "namedLands" };
   if (RE_CARTES_PIOCHEES_CE_TOUR.test(t)) return { kind: "drawnThisTurn" };
   if ((m = /^(Auras?|Equipment)(?: and (Auras?|Equipment))? attached to (?:it|~)$/.exec(t))) {

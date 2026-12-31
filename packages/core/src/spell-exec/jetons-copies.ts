@@ -4,6 +4,7 @@ import { arriverBloquante } from "../reducer-combat.js";
 import { selfCopyEntry } from "../reducer-zones.js";
 import { addContinuousEffect } from "../layers.js";
 import { matchesPermanent } from "../effects-match.js";
+import { editCard } from "../etat-copie.js";
 import { askReplacementChoice } from "../replacement.js";
 import type { CopyExcept, Effect } from "../effects-types.js";
 import type { Duration } from "../effects-types-condition.js";
@@ -37,11 +38,12 @@ interface OptionsCopie {
 }
 
 /** Crée des jetons copies (707.2, exceptions 707.9), après les effets qui changent leur nombre ou les remplacent (614). */
-export function creerJetonsCopies(c: EffectContext, valeurs: ValeursCopie, o: OptionsCopie): void {
+export function creerJetonsCopies(c: EffectContext, valeurs: ValeursCopie, o: OptionsCopie): CardInstanceId[] {
   const { g, caster, ability, self, noteObject } = c;
   const createur = o.createur ?? caster;
   const voulus = o.nombre ?? 1;
-  if (voulus <= 0) return;
+  if (voulus <= 0) return [];
+  const crees: CardInstanceId[] = [];
   // 707.9a : « except it has haste » fait partie des valeurs copiables, sans durée.
   const { haste, marqueurPlus, ...autres } = o.except ?? {};
   const except: CopyExcept = haste ? { ...autres, keywords: [...(autres.keywords ?? []), "haste"] } : autres;
@@ -87,10 +89,12 @@ export function creerJetonsCopies(c: EffectContext, valeurs: ValeursCopie, o: Op
     if (marqueurPlus) addCounters(g, jeton, marqueurPlus, 1);
     for (const m of enPlus ?? []) if (!m.ifType || new RegExp(`\\b${m.ifType}\\b`).test(g.cardData[jeton.cardId]?.typeLine ?? "")) addCounters(g, jeton, m.kind, m.n);
     noteObject(jeton.instanceId);
+    crees.push(jeton.instanceId);
     choixDArrivee(g, jeton);
     emitEnters(g, jeton);
     log(g, null, `${createur.name} crée un jeton copie de ${cardName(g, jeton)}${attaque ? ", engagé et attaquant" : ""}.`);
   }
+  return crees;
 }
 
 /** La carte de l'événement : ses données quand elle est partie (dernière information connue, 608.2h), sinon les siennes. */
@@ -186,9 +190,15 @@ export function applyJetonsCopiesEffect(c: EffectContext, effect: Effect): boole
   }
   const nombre = effect.nombre === undefined ? 1 : amountOf(effect.nombre);
   const attaques: OptionsCopie["attaque"][] = typeof effect.attaque === "object" ? whoOf(effect.attaque.joueurs).map((p) => ({ joueur: p.id })) : [effect.attaque];
+  const crees: CardInstanceId[] = [];
   for (const v of copies) {
     const createurs = effect.qui === "controleur" ? [g.players[v.controleur ?? caster.id]!] : effect.qui !== undefined ? whoOf(effect.qui) : [caster];
-    for (const createur of createurs) for (const attaque of attaques) creerJetonsCopies(c, v, { createur, nombre, except: effect.except, tapped: effect.tapped, attaque, haste: effect.haste, duration: effect.duration });
+    for (const createur of createurs) for (const attaque of attaques) crees.push(...creerJetonsCopies(c, v, { createur, nombre, except: effect.except, tapped: effect.tapped, attaque, haste: effect.haste, duration: effect.duration }));
+  }
+  // Hofri Ghostforge : « the exiled card » de la capacité donnée est celle que cette résolution a exilée (607.2, 607.3) ; une copie du jeton n'a pas ce lien.
+  if (effect.siExile && effect.except?.abilities?.some((a) => /\bthe exiled card\b/i.test(a))) {
+    const exilee = Object.values(state.moves).flat().find((m) => m.to === "exile")?.cardId;
+    if (exilee && g.cards[exilee]?.zone === "exile") editCard(g, exilee).jetonsLies = crees;
   }
   return true;
 }

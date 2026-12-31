@@ -111,7 +111,7 @@ export type AdditionalCost = (
   /** March of Otherworldly Light : « exile any number of white cards from your hand » (de zéro à toutes, lettre de la couleur). */
   | { kind: "exileHand"; count: "any"; color?: string }
   | { kind: "payLife"; amount: number }
-  | { kind: "reveal"; subtype: string }
+  | { kind: "reveal"; subtype: string; /** Titan's Presence : « a colorless creature card ». */ incolore?: true }
   /** Champion of the Path (701.4a) : « behold an Elemental and exile it » : une carte de la main ou un permanent que tu contrôles de ce type, exilé(e) (lié(e) au sort par `exiledWith`). */
   | { kind: "beholdExile"; subtype: string }
   /** Mudbutton Cursetosser (701.4a) : « behold a Goblin » : choisir un permanent de ce type que tu contrôles ou en révéler un de ta main (rien n'est exilé). */

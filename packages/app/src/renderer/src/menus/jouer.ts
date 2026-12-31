@@ -1,7 +1,7 @@
 import { de } from "../francais";
 import { type AltKeyword, type AltKeywordCost, type CardView, type GameView, type Target } from "@magic-trims/core";
 import { ALT_KEYWORD_FR, ALT_KEYWORDS, altKeywordCosts, altKeywordError, altKeywordFromGraveyard } from "@magic-trims/core";
-import { blitzDonne, reductionDeBlitz, kickerDonne, coutsDeLaPermission, colorsOfCost, manaValueOfCost, modesSelonCout, optionalCostOf, areTeammates, coutSupplementaireEnX, flashbackCompose, type AdditionalCost, printedAlternativeLine, flashTapNeeded, CHOOSABLE_CARD_TYPES, CREATURE_TYPES, kickerEffects, formatMana, hasX, parseSpellEffects, auraTarget, evokeOptions, chooseTypeOf, chooseOptionsOf, entersUntappedChoice, entersTappedForRad, grantedAltCosts, raccordPossible, spliceCost, libelleRaccord, aftermathFace, kickerInfo, parsePermanentFilterText, printedAdditionalCost, flashbackCost, grantedFlashbackCost, grantedRetrace, harmonizeCost, graveyardCounterCost, disturbCost, escapeGranted, escapeCost, keywordAltCost, warpCost, warpFromGraveyard, mutateTarget, casualtyPower, hasReadAhead, grantedSpellKeywords, morphInfo, flattenModes, giftEffects, modesAtCast, modesMax, mostCommonCreatureType, stateFromView, suggestPayment, sagaChapters, permanentLabel, libelleAltPart, altPartChoix, type AltPart, TERRAINS_DE_BASE_FR, type GameAction, type ManaSource } from "@magic-trims/core";
+import { ciblesDeLActivateur, blitzDonne, reductionDeBlitz, kickerDonne, coutsDeLaPermission, colorsOfCost, manaValueOfCost, modesSelonCout, optionalCostOf, areTeammates, coutSupplementaireEnX, flashbackCompose, type AdditionalCost, printedAlternativeLine, flashTapNeeded, CHOOSABLE_CARD_TYPES, CREATURE_TYPES, kickerEffects, formatMana, hasX, parseSpellEffects, auraTarget, evokeOptions, chooseTypeOf, chooseOptionsOf, entersUntappedChoice, entersTappedForRad, grantedAltCosts, raccordPossible, spliceCost, libelleRaccord, aftermathFace, kickerInfo, parsePermanentFilterText, printedAdditionalCost, flashbackCost, grantedFlashbackCost, grantedRetrace, harmonizeCost, graveyardCounterCost, disturbCost, escapeGranted, escapeCost, keywordAltCost, warpCost, warpFromGraveyard, mutateTarget, casualtyPower, hasReadAhead, grantedSpellKeywords, morphInfo, flattenModes, giftEffects, modesAtCast, modesMax, mostCommonCreatureType, stateFromView, suggestPayment, sagaChapters, permanentLabel, libelleAltPart, altPartChoix, type AltPart, TERRAINS_DE_BASE_FR, type GameAction, type ManaSource } from "@magic-trims/core";
 import { cardData, cardManaOptions, cardName, manaPickOptions } from "../cards";
 import { storage } from "../storage";
 import { ui, type MenuItem } from "../ui-store";
@@ -117,8 +117,8 @@ export function graveyardCastItems(view: GameView, card: CardView): MenuItem[] {
     const extraCosts = composed ? await chooseExtraCosts(view, name, name, id, composed.extra, x) : [];
     if (!extraCosts) return;
     let targets: Target[] | undefined;
-    if (parsed && parsed.targets.length > 0) {
-      const chosen = await ui.chooseTargets(name, id, emplacementsVue(view, parsed.targets));
+    if (parsed && ciblesDeLActivateur(parsed.targets).length > 0) {
+      const chosen = await ui.chooseTargets(name, id, emplacementsVue(view, ciblesDeLActivateur(parsed.targets)));
       if (!chosen) return;
       targets = chosen;
     }
@@ -454,7 +454,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
           const kickedNow = !!kicked && kicked !== "casualty" && kicked !== "conspire" && kicked !== "offering";
           const aimed = effects ? kickerEffects(effects, { extraPaid: !!payOptional, kicked: kickedNow, kickCount: kickedNow ? kickCount ?? (Array.isArray(kicked) ? kicked.length : 1) : 0, ...(kickOptions && Array.isArray(kicked) ? { kickedWith: kicked.flatMap((i) => (kickOptions[i] ? [kickOptions[i]!] : [])) } : {}) }) : effects;
           if (aimed && aimed.targets.length > 0) {
-            const chosen = await ui.chooseTargets(cardName(view, card), id, emplacementsVue(view, aimed.targets));
+            const chosen = await ui.chooseTargets(cardName(view, card), id, emplacementsVue(view, ciblesDeLActivateur(aimed.targets)));
             if (!chosen) return;
             targets = chosen;
           }

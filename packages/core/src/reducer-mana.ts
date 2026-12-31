@@ -52,7 +52,7 @@ export function tapForMana(g: GameState, actor: PlayerState, card: CardInstance,
     if (lifeLocked(g, owner.id)) throw new ActionError("Tes points de vie ne peuvent pas changer : tu ne peux pas payer de points de vie.");
     if (detail.life > owner.life) throw new ActionError(`Tu n'as pas assez de points de vie pour engager ${cardName(g, card)}.`);
   }
-  tapCard(g, card, true);
+  tapCard(g, card, [...new Set<string>(mana)].filter((m) => /^[WUBRG]$/.test(m)));
   // Mogg Hollows, Thalakos Lowlands : le terrain ne se dégage pas à la prochaine étape de dégagement de son contrôleur (502.3).
   card = editCardOf(g, card);
   if (detail?.noUntapNext) card.skipUntap = { player: owner.id, steps: (card.skipUntap?.player === owner.id ? card.skipUntap.steps : 0) + 1 };

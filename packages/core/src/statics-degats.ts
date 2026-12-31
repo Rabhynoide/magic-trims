@@ -366,6 +366,7 @@ function effetsSurBlessures(g: GameState, source: DamageSource, target: { player
       if (s.controller === "you" && source.controllerId !== ctrl) return false;
       if (s.controller === "notYou" && source.controllerId === ctrl) return false;
       if (s.controller === "opponents" && !isOpp(ctrl, source.controllerId)) return false;
+      if (s.controller === "choisi" && (!holder?.chosenPlayers?.includes(source.controllerId) || (target.player ?? target.card?.controllerId) === source.controllerId)) return false;
       if (s.chosenColor && (!holder?.chosenType || !srcColors.includes(holder.chosenType))) return false;
       if (s.nomChoisi && !(srcPerm && nomsDeCarte(g, srcPerm).some((n) => memeNomQue(n, holder?.chosenType)))) return false;
       if (s.filter && (!srcPerm || source.spell || !matchesPermanent(g, srcPerm, s.filter, ctrl))) return false;

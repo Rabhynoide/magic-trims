@@ -426,6 +426,8 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
         }, devotionBonus(g, me.id));
     case "namedPermanents":
       return new Set(permanentsMatching(g, spec.filter, source).map((c) => stateOf(g, c).name ?? g.cardData[c.cardId]?.faces?.[c.faceIndex]?.name ?? g.cardData[c.cardId]?.name ?? c.instanceId)).size;
+    case "plusGrandesBlessures":
+      return g.blessuresParPaire?.turn === g.turn.number ? Math.max(0, ...Object.values(g.blessuresParPaire.montants)) : 0;
     case "namedLands":
       return new Set(battlefield(g).filter((c) => c.controllerId === me.id && stateTypeLine(stateOf(g, c)).includes("Land")).map((c) => stateOf(g, c).name ?? g.cardData[c.cardId]?.faces?.[c.faceIndex]?.name ?? g.cardData[c.cardId]?.name ?? c.instanceId)).size;
     case "drawnThisTurn":

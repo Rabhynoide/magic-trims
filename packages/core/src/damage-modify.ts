@@ -21,7 +21,7 @@ export interface DamageModify {
   /** La source, du point de vue du contrôleur de l'effet. */
   source: {
     /** « you control », « an opponent controls », « sources you don't control ». */
-    controller?: "you" | "opponents" | "notYou";
+    controller?: "you" | "opponents" | "notYou" | /** Bitter Feud : un des joueurs choisis, quand les blessures vont à l'autre. */ "choisi";
     /** Préventions (615) : un permanent de ce filtre (« by Walls », « by creatures with first strike »). */
     filter?: PermanentFilter;
     /** « of the chosen color » (Prismatic Ward) : la couleur choisie par le permanent qui porte l'effet (`chosenType`). */

@@ -1062,6 +1062,14 @@ export function usePlayPermission(g: GameState, actor: PlayerState, played: Card
   if (gy?.exileIfLeaves) played.exileIfLeavesBattlefield = true;
   if (gy?.exileSpell) played.exileIfLeaves = true;
   if (gy?.gift) played.graveyardGift = gy.gift;
+  if (!top && gy?.puisExiler) {
+    poserReflexe(g, source, {
+      sourceId: source.instanceId, sourceName: cardName(g, source), controllerId: source.controllerId, eventPlayerId: actor.id, sourceMoves: source.moves ?? 0,
+      text: "When they do, exile the top card of their library.",
+      effects: [{ type: "preconsLot5d", op: { op: "exilerSonDessus" } }],
+    });
+    log(g, source.controllerId, `${cardName(g, source)} se déclenche.`);
+  }
   if (top?.whenYouDo) {
     const parsed = parseSpellEffects(top.whenYouDo, cardName(g, source));
     const trigger = newInstance(g, source.cardId, actor.id, "stack");

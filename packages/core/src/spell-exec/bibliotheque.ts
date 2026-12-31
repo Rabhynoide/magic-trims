@@ -12,7 +12,7 @@ import { nextRandom, shuffleInPlace } from "../rng.js";
 import { askReplacementChoice } from "../replacement.js";
 import { lifeLocked } from "../reducer-permanents.js";
 import { nomsDeCarte } from "../statics-noms.js";
-import { stateOf, cardTypeLine, sharesCreatureType, hasCreatureType, hasSuspend, fouillable, sacrifiables, searchHijacker, typeLineHasCreatureType } from "../statics.js";
+import { staticsOfData, stateOf, cardTypeLine, sharesCreatureType, hasCreatureType, hasSuspend, fouillable, sacrifiables, searchHijacker, typeLineHasCreatureType } from "../statics.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "../types.js";
 import { attachByEffect, enchanter, peutEnchanter } from "./modifications.js";
 import type { EffectContext } from "./context.js";
@@ -1964,7 +1964,12 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
           const c = moveCardTo(g, effect.dessous ? p.zones.library.at(-1)! : p.zones.library[0]!, "exile", "top", effect.faceDown && p.id !== caster.id ? { faceDown: true } : {});
           // 406.6, 607.2a : une carte exilée par une capacité d'un permanent lui est liée (« cards exiled with ~ », Tibalt).
           if (effect.linked) c.exiledWith = ability?.sourceId ?? source.instanceId;
-          else if (ability && c.zone === "exile") c.exiledWith = ability.sourceId;
+          else if (ability && c.zone === "exile") {
+            c.exiledWith = ability.sourceId;
+            // Share the Spoils : revenu en jeu, il ne retrouve pas les cartes exilées avant (400.7).
+            const deLaSource = g.cards[ability.sourceId];
+            if (deLaSource && staticsOfData(g.cardData[deLaSource.cardId], deLaSource.faceIndex).some((s) => s.kind === "permissionDeJouer" && s.zone === "exilAvec")) c.exiledWithMoves = ability.sourceMoves ?? deLaSource.moves ?? 0;
+          }
           if (effect.faceDown) c.revealedTo = [caster.id];
           else addRevealed(g, c, g.turnOrder);
           state.exiledThisWay.push(c.instanceId);

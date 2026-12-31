@@ -90,6 +90,8 @@ export interface GameView {
   archenemyId?: PlayerId;
   /** Le monarque, s'il y en a un. */
   monarch?: PlayerId;
+  /** Impact Resonance : les blessures du tour par source et destinataire (publiques), pour savoir combien de cibles proposer. */
+  blessuresParPaire?: GameState["blessuresParPaire"];
   /** Dernière révélation publique à ce joueur (#366) : cartes montrées, avec le joueur qui les révèle. */
   reveal?: { seq: number; playerId: PlayerId; label?: string; cards: VisibleCardView[] };
   /** L'initiative (725). */
@@ -294,6 +296,7 @@ function buildView(g: GameState, viewerId: PlayerId): GameView {
   }
   if (g.archenemyId) view.archenemyId = g.archenemyId;
   if (g.monarch) view.monarch = g.monarch;
+  if (g.blessuresParPaire?.turn === g.turn.number) view.blessuresParPaire = structuredClone(g.blessuresParPaire);
   if (g.reveal && g.reveal.to.includes(viewerId)) {
     for (const c of g.reveal.cards) {
       const data = g.cardData[c.cardId];

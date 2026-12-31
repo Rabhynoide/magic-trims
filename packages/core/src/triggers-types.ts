@@ -165,7 +165,7 @@ export type TriggerEvent =
   /** Mutation (702.140d) : un sort qui mute a fusionné avec ce permanent. */
   | { type: "mutated"; cardId: CardInstanceId; controllerId: PlayerId }
   /** Un permanent devient engagé (coût {T}, attaque, effet). */
-  | { type: "tapped"; cardId: CardInstanceId; controllerId: PlayerId; /** Premier engagement de ce permanent ce tour. */ premier?: true; /** Engagée en étant déclarée attaquante (508.1f ; Verity Circle). */ enAttaquant?: true; /** Engagé pour une capacité de mana (Forbidden Orchard : « Whenever you tap ~ for mana »). */ forMana?: boolean; /** Le joueur dont le sort, la capacité ou le coût l'engage (« you tap an untapped creature … »). */ by?: PlayerId }
+  | { type: "tapped"; cardId: CardInstanceId; controllerId: PlayerId; /** Avec `forMana` : les couleurs du mana produit. */ couleurs?: string[]; /** Premier engagement de ce permanent ce tour. */ premier?: true; /** Engagée en étant déclarée attaquante (508.1f ; Verity Circle). */ enAttaquant?: true; /** Engagé pour une capacité de mana (Forbidden Orchard : « Whenever you tap ~ for mana »). */ forMana?: boolean; /** Le joueur dont le sort, la capacité ou le coût l'engage (« you tap an untapped creature … »). */ by?: PlayerId }
   /** Un Véhicule est piloté (« Whenever this Vehicle becomes crewed »). */
   /** Une Classe monte au niveau `level` (« When this Class becomes level 2 »). */
   | { type: "classLevel"; cardId: CardInstanceId; level: number }
@@ -195,6 +195,8 @@ export type TriggerEvent =
   /** `auras` : les auras attachées au permanent quand il est parti (Kaya's Ghostform). */
   | {
       type: "leaves";
+      /** Son propriétaire, si ce n'est pas son contrôleur (un jeton n'existe plus quand la capacité se résout). */
+      ownerId?: PlayerId;
       /** Zurgo Stormrender : attaquait ou bloquait en partant ; sacrifié (Urza's Miter : « if it wasn't sacrificed »). */
       attacking?: boolean;
       blocking?: boolean;

@@ -1,0 +1,5 @@
+// Généré par scripts/outils/tests-lot/generer.mts : tests du lot « precons-lot5d-1 » (cartes et lectures dans precons-lot5d-1.json).
+import lot from "./precons-lot5d-1.json" with { type: "json" };
+import { testerLot, type FichierLot } from "./lot.js";
+
+testerLot(lot as unknown as FichierLot);

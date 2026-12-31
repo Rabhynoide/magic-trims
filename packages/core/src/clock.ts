@@ -66,9 +66,26 @@ export function activeTurnControl(g: GameState): { controllerId: PlayerId; contr
  * et que son contrôleur n'a rien à décider pour lui-même ; sinon `null`.
  */
 export function controlledToAct(g: GameState): PlayerId | null {
+  if (essaiPour !== undefined) return essaiPour;
   const c = activeTurnControl(g);
-  if (!c || ownTimeoutAction(g, c.controllerId)) return null;
-  return ownTimeoutAction(g, c.controlledId) ? c.controlledId : null;
+  if (!c || attendu(g, c.controllerId, null)) return null;
+  return attendu(g, c.controlledId, c.controlledId) ? c.controlledId : null;
+}
+
+/**
+ * Réponse de `controlledToAct` pendant qu'on cherche ce que la partie attend d'un joueur : la recherche essaie des actions
+ * (capacité facultative, paiement), et chaque essai repose la même question, sans fin.
+ */
+let essaiPour: PlayerId | null | undefined;
+
+/** La partie attend-elle quelque chose de ce joueur ? Les actions essayées le sont en son nom (`agit` : le joueur contrôlé, ou `null` pour le contrôleur). */
+function attendu(g: GameState, playerId: PlayerId, agit: PlayerId | null): boolean {
+  essaiPour = agit;
+  try {
+    return ownTimeoutAction(g, playerId) !== null;
+  } finally {
+    essaiPour = undefined;
+  }
 }
 
 function ownTimeoutAction(g: GameState, playerId: PlayerId): GameAction | null {

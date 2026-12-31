@@ -489,6 +489,7 @@ export function copySpellOnStack(g: GameState, spell: CardInstance, controllerId
   if (spell.castWithCommander) copy.castWithCommander = true;
   if (spell.condLancement) copy.condLancement = { ...spell.condLancement };
   if (spell.nombreAuLancement !== undefined) copy.nombreAuLancement = spell.nombreAuLancement;
+  if (spell.revelee) copy.revelee = { ...spell.revelee };
   // 707.10 : la copie reprend le cadeau promis (coût supplémentaire payé).
   if (spell.giftTo) copy.giftTo = spell.giftTo;
   if (spell.extraPaid) copy.extraPaid = true;

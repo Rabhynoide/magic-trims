@@ -573,6 +573,12 @@ export interface CardInstance {
   condLancement?: Record<string, boolean>;
   /** Lifestream's Blessing : le nombre noté en lançant ce sort (601.2i), repris par ses copies. */
   nombreAuLancement?: number;
+  /** Titan's Presence : la carte révélée comme coût supplémentaire, telle qu'elle était (reprise par les copies). */
+  revelee?: { power: number; manaValue: number };
+  /** Hofri Ghostforge : les jetons dont la capacité renvoie cette carte exilée à son cimetière (607.2). */
+  jetonsLies?: CardInstanceId[];
+  /** Quintorius, Loremaster : en quittant la pile pour un cimetière, le sort va sous la bibliothèque de son propriétaire à la place (614.1a). */
+  dessousSiCimetiere?: true;
   /** Akroma's Will : son lanceur contrôlait un commandant en le lançant. */
   castWithCommander?: boolean;
   /** Commandant que son propriétaire a laissé au cimetière ou en exil (903.9a) : on ne le redemande pas. */
@@ -657,6 +663,10 @@ export interface CardInstance {
     suspend?: boolean;
     /** Power Pack : si le sort lancé ainsi allait au cimetière, il est exilé à la place. */
     exileInstead?: boolean;
+    /** Quintorius, Loremaster : s'il allait au cimetière, il est mis sous la bibliothèque de son propriétaire à la place. */
+    dessousInstead?: true;
+    /** Commander Spock : seulement un sort dont la valeur de mana ne dépasse pas ce nombre (la face lancée). */
+    mvMax?: number;
     /** Helmut Zemo : « If you cast a spell this way, put a +1/+1 counter on ~ » : la source, qui reçoit le marqueur au lancement. */
     marqueurSurSource?: CardInstanceId;
     /** The Ruinous Powers : la capacité réflexe de cette source quand le sort est lancé ainsi (son propriétaire perd des PV). */
@@ -1080,6 +1090,10 @@ export interface StackAbility {
   eventHote?: { moves: number; copie: { dataId: string; faceIndex: number } };
   /** Force et endurance de la créature morte (dernière information connue, 608.2h) : « equal to its power ». */
   eventStats?: { power: number; toughness: number; typesCreature?: string[] };
+  /** Dead Man's Chest : le propriétaire du permanent parti, si ce n'était pas son contrôleur. */
+  eventOwnerId?: PlayerId;
+  /** C.A.M.P. : les couleurs du mana que ce terrain vient de produire. */
+  eventCouleurs?: string[];
   /** Le contrôleur doit encore choisir les cibles. */
   needsTargets?: boolean;
   /** Nombre de cibles déjà fixé (« X target creatures »), par rang de spécification, tant que le contrôleur les choisit. */
@@ -1672,6 +1686,8 @@ export interface GameState {
   designationCardIds?: Record<string, CardInstanceId>;
   /** Faits publics du tour en cours (« if a permanent you controlled left the battlefield this turn »), remis à zéro au premier fait du tour suivant. */
   journalTour?: { turn: number; faits: FaitDuTour[] };
+  /** Impact Resonance : ce tour, le total des blessures infligées par chaque source (objet) à chaque permanent (objet) ou joueur. */
+  blessuresParPaire?: { turn: number; montants: Record<string, number> };
   /** Le tour qui vient de finir, tel que « … last turn » le regarde (`conditions-entretien.ts`). */
   tourPasse?: { turn: number; faits: FaitDuTour[]; joueurs: Record<PlayerId, Pick<PlayerState, "lifeLost" | "damageTakenThisTurn">> };
   /** Aura que la capacité en cours de résolution va déplacer (Kudzu) : elle reste en jeu sans hôte jusque-là (704.4). */
@@ -1762,6 +1778,8 @@ export interface GameState {
     copier?: { joueur: PlayerId; fois: number; lances: CardInstanceId[]; sinonPioche?: number };
     /** Chandra, Torch of Defiance : « If you don't, … » : effets de la source (`sourceId`) appliqués si le joueur renonce. */
     onDecline?: { sourceId: CardInstanceId; effects: Effect[] };
+    /** Commander Spock : non lancée, « if that card is still on top of your library, draw a card ». */
+    sinonPiocher?: true;
   };
   /** Événements de l'action en cours, en attente de déclencher des capacités (vidé après chaque action). */
   events?: TriggerEvent[];

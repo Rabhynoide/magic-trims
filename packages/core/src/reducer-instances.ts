@@ -396,6 +396,9 @@ function noteBlessures(g: GameState, event: Extract<TriggerEvent, { type: "damag
   const cible = event.targetId ? g.cards[event.targetId] : undefined;
   const source = g.cards[event.cardId];
   if (!source || (event.targetId && !cible)) return;
+  const paire = `${event.cardId}:${source.moves ?? 0}>${cible ? `${cible.instanceId}:${cible.moves ?? 0}` : (event.playerId ?? "")}`;
+  if (g.blessuresParPaire?.turn !== g.turn.number) g.blessuresParPaire = { turn: g.turn.number, montants: {} };
+  g.blessuresParPaire.montants[paire] = (g.blessuresParPaire.montants[paire] ?? 0) + event.amount;
   if (event.combat && event.playerId) {
     const joueur = g.players[event.playerId];
     // 708.2a : une créature face cachée n'a pas de nom (et l'état envoyé aux joueurs ne doit pas le dévoiler).

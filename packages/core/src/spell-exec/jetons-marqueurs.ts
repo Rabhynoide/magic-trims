@@ -296,7 +296,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
     }
     case "countersDivided": {
       // Comme `damageDivided` : chaque emplacement valide vaut un marqueur ; ceux d'un même objet s'additionnent ; le reste va à la première cible (601.2d).
-      const total = amountOf(effect.amount);
+      const total = !ability && typeof effect.amount === "object" && source.nombreAuLancement !== undefined ? source.nombreAuLancement : amountOf(effect.amount);
       let left = total;
       const shares = new Map<string, number>();
       for (const i of rangsDepuis(targets, effect.from)) {

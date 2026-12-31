@@ -350,10 +350,10 @@ export function faceUpCost(data: CardData | undefined, card: { faceIndex?: numbe
 
 
 /** « Suspend 2—{G} » : le nombre de marqueurs de temps et le coût de suspension, ou `null`. */
-export function suspendInfo(data: CardData | undefined, faceIndex = 0): { count: number; cost: string } | null {
+export function suspendInfo(data: CardData | undefined, faceIndex = 0): { count: number; cost: string; /** « Suspend X—{X}{3}{U}. X can't be 0. » : X, payé, est le nombre de marqueurs (`count` vaut 1, son minimum). */ x?: true } | null {
   const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
-  const m = /^Suspend (\d+)\s*[—–-]\s*((?:\{[^}]+\})+)/m.exec(text);
-  return m ? { count: parseInt(m[1]!, 10), cost: m[2]! } : null;
+  const m = /^Suspend (\d+|X(?=.*\bX can't be 0\b))\s*[—–-]\s*((?:\{[^}]+\})+)/m.exec(text);
+  return m ? (m[1] === "X" ? { count: 1, cost: m[2]!, x: true } : { count: parseInt(m[1]!, 10), cost: m[2]! }) : null;
 }
 
 
