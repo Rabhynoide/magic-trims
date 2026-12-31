@@ -1,7 +1,7 @@
 {
  "lot": "statiques-3",
  "titre": "Capacités statiques, lot 1 (3 sur 3)",
- "moteur": 324,
+ "moteur": 346,
  "cartes": [
   {
    "carte": {
@@ -1342,17 +1342,24 @@
         "targets": [],
         "effects": [
          {
-          "type": "transformSelf",
-          "ifGraveyard": {
-           "types": [],
-           "atLeast": 14
-          }
+          "type": "transformSelf"
          }
         ],
         "unknown": []
        },
        "ifUntapped": false,
-       "optional": true
+       "optional": true,
+       "ifState": {
+        "condition": {
+         "kind": "count",
+         "count": {
+          "kind": "graveyard",
+          "types": [],
+          "whose": "you"
+         },
+         "min": 14
+        }
+       }
       }
      ],
      "activated": [],
