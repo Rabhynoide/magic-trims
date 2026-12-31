@@ -123,8 +123,8 @@ export function cardMenu(view: GameView, card: CardView): MenuItem[] {
       // Conduit of Worlds : jouer un terrain depuis son cimetière.
       const play = playItems(view, card).filter((item) => !item.separator).map((item) => ({ ...item, label: `${item.label} (depuis le cimetière)` }));
       if (play.length > 0) items.push(...play, { separator: true, label: "" });
-    } else if (zone === "graveyard" && instance && instance.ownerId === me) {
-      // The Eighth Doctor : un terrain ou un sort de permanent historique, une fois pendant chacun de ses tours.
+    } else if (zone === "graveyard" && instance) {
+      // The Eighth Doctor : un terrain ou un sort de permanent historique, une fois pendant chacun de ses tours ; Coram : depuis n'importe quel cimetière.
       const option = graveyardPlayOption(state, instance, me);
       const play = option ? playItems(view, card).filter((item) => !item.separator).map((item) => ({ ...item, label: `${item.label} (depuis le cimetière${prixDePermission(option)}${option.freeTypes || option.sansLimite || option.self ? "" : ", une fois par tour"})` })) : [];
       if (play.length > 0) items.push(...play, { separator: true, label: "" });

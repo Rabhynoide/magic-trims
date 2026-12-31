@@ -35,6 +35,8 @@ export interface OptionDeJeu {
   taxe?: number;
   /** « mana of any type can be spent to cast it ». */
   toutMana?: "type";
+  /** L'usage du tour que cette carte consomme (Coram : un terrain et un sort). */
+  sorte?: "terrain" | "sort";
 }
 
 const caracteristiques = (g: GameState, card: CardInstance, faceIndex: number) => {
@@ -61,9 +63,11 @@ export function sortPermis(g: GameState, s: SortPermis, card: CardInstance, face
   return !s.motCle || !!data?.keywords.some((k) => k.toLowerCase() === s.motCle);
 }
 
+const sorteDe = (g: GameState, card: CardInstance, faceIndex: number): "terrain" | "sort" => (/\bLand\b/.test(caracteristiques(g, card, faceIndex).typeLine) ? "terrain" : "sort");
+
 function permise(g: GameState, st: Permission, source: CardInstance, card: CardInstance, playerId: PlayerId, faceIndex: number): boolean {
   if (st.quand === "tonTour" || st.quand === "unParTonTour") if (!isActivePlayer(g, playerId)) return false;
-  if ((st.quand === "unParTour" || st.quand === "unParTonTour") && source.altGrantTurn === g.turn.number) return false;
+  if ((st.quand === "unParTour" || st.quand === "unParTonTour") && (st.parSorte ? !!source.sortesJouees && source.sortesJouees.turn === g.turn.number && source.sortesJouees.sortes.includes(sorteDe(g, card, faceIndex)) : source.altGrantTurn === g.turn.number)) return false;
   if (st.when && !staticConditionHolds(g, st.when, source)) return false;
   if (st.arrivee) {
     const cause = card.graveyardCause?.turn === g.turn.number ? card.graveyardCause.kind : undefined;
@@ -94,10 +98,11 @@ export function permissionPour(g: GameState, card: CardInstance, playerId: Playe
     const source = g.cards[id];
     if (source?.zone !== "battlefield") continue;
     for (const st of staticsOfKind(g, source, "permissionDeJouer")) {
-      if (st.zone !== zone || (source.controllerId !== playerId && !st.chacun) || !permise(g, st, source, card, playerId, faceIndex)) continue;
+      if (st.zone !== zone || (source.controllerId !== playerId && !st.chacun) || (zone === "cimetiere" && card.ownerId !== playerId && !st.tousLesCimetieres) || !permise(g, st, source, card, playerId, faceIndex)) continue;
       const option: OptionDeJeu = {
         sourceId: source.instanceId, exileIfLeaves: false,
         ...(st.quand === "unParTour" || st.quand === "unParTonTour" ? {} : { sansLimite: true as const }),
+        ...(st.parSorte ? { sorte: sorteDe(g, card, faceIndex) } : {}),
         ...(st.avec ? { avec: st.avec } : {}), ...(st.exileSpell ? { exileSpell: true as const } : {}), ...(st.extra ? { extra: st.extra } : {}),
         ...(st.marqueurs ? { marqueurs: st.marqueurs } : {}), ...(st.mana ? { mana: st.mana } : {}), ...(st.toutMana ? { toutMana: st.toutMana } : {}),
       };

@@ -4,6 +4,7 @@ import { corpsPreconsLot3 } from "./lecteurs/precons-lot3.js";
 import { corpsPreconsLot4 } from "./lecteurs/precons-lot4.js";
 import { corpsPreconsLot5a } from "./lecteurs/precons-lot5a.js";
 import { corpsPreconsLot5b } from "./lecteurs/precons-lot5b.js";
+import { corpsPreconsLot5c } from "./lecteurs/precons-lot5c.js";
 import { lireBlocImperatif } from "./lecteurs/blocs-imperatifs.js";
 import { corpsPeutPayer } from "./lecteurs/peut-payer.js";
 import { corpsChapitres } from "./lecteurs/chapitres.js";
@@ -170,6 +171,8 @@ export function parseTriggerBody(text: string): ReturnType<typeof lireCorps> {
   if (lot5a) return { effects: lot5a, optional: false };
   const lot5b = corpsPreconsLot5b(text);
   if (lot5b) return { effects: lot5b, optional: false };
+  const lot5c = corpsPreconsLot5c(text);
+  if (lot5c) return { effects: lot5c, optional: false };
   // Paiement proposé pendant la résolution que rien d'autre ne lit (lecteurs/peut-payer.ts).
   const paye = /\bmay pay\b/i.test(text) ? corpsPeutPayer(text) : null;
   if (paye) return { effects: paye, optional: false };

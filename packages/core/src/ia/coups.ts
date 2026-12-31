@@ -609,6 +609,8 @@ function spellsAndAbilities(ctx: Ctx): void {
     ...me.zones.hand,
     ...me.zones.command.filter((id) => g.cards[id]?.isCommander),
     ...me.zones.graveyard,
+    // Coram : une carte du cimetière d'un autre joueur, si un permanent le permet.
+    ...g.turnOrder.flatMap((id) => (id === playerId ? [] : g.players[id]!.zones.graveyard.filter((k) => !!graveyardPlayOption(g, g.cards[k]!, playerId)))),
     ...Object.values(g.cards).filter((c) => c.zone === "exile" && ((c.castPermission && (c.castPermission.caster ?? c.ownerId) === playerId) || !!graveyardPlayOption(g, c, playerId))).map((c) => c.instanceId),
     ...(me.zones.library[0] ? [me.zones.library[0]] : []),
   ];
@@ -616,7 +618,7 @@ function spellsAndAbilities(ctx: Ctx): void {
     const card = g.cards[id]!;
     const data = g.cardData[card.cardId];
     const land = /\bLand\b/.test(data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "");
-    if (card.zone === "hand" || card.zone === "library" || card.zone === "exile") {
+    if (card.zone === "hand" || card.zone === "library" || card.zone === "exile" || (card.zone === "graveyard" && land && !!graveyardPlayOption(g, card, playerId))) {
       if (land || data?.faces?.some((f) => /\bLand\b/.test(f.typeLine))) landVariants(ctx, card);
     }
     if (!land || data?.faces?.some((f) => !/\bLand\b/.test(f.typeLine))) castVariants(ctx, card);

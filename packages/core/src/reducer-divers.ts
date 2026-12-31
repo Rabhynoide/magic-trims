@@ -1055,8 +1055,9 @@ export function usePlayPermission(g: GameState, actor: PlayerState, played: Card
     return;
   }
   const sansLimite = !top && gy?.sansLimite;
-  if (!sansLimite) source.altGrantTurn = g.turn.number;
-  const where = exil ? "exilée" : top ? "du dessus de sa bibliothèque" : "de son cimetière";
+  if (!top && gy?.sorte) source.sortesJouees = { turn: g.turn.number, sortes: [...(source.sortesJouees?.turn === g.turn.number ? source.sortesJouees.sortes : []), gy.sorte] };
+  else if (!sansLimite) source.altGrantTurn = g.turn.number;
+  const where = exil ? "exilée" : top ? "du dessus de sa bibliothèque" : played.ownerId !== actor.id ? `du cimetière de ${g.players[played.ownerId]!.name}` : "de son cimetière";
   log(g, actor.id, `${cardName(g, source)} : ${actor.name} joue ${cardName(g, played)} ${where}${sansLimite ? "" : " (une fois par tour)"}.`);
   if (gy?.exileIfLeaves) played.exileIfLeavesBattlefield = true;
   if (gy?.exileSpell) played.exileIfLeaves = true;

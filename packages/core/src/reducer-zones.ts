@@ -458,6 +458,15 @@ function attachesDe(g: GameState, card: CardInstance): { attaches?: CardInstance
   return liste.length > 0 ? { attaches: liste } : {};
 }
 
+/** 708.2a : les données d'un permanent face cachée tel qu'il était (ni nom, ni coût, ni texte), pour les capacités qui regardent en arrière (603.10a). */
+function donneesFaceCachee(g: GameState, card: CardInstance): string {
+  const typeLine = currentTypeLine(g, card);
+  const { power, toughness } = card.faceDownAs ?? {};
+  const id = `cachee:${typeLine}:${power ?? 2}/${toughness ?? 2}`;
+  g.cardData[id] ??= { id, oracleId: id, commanderLegality: "legal", set: "", collectorNumber: "", name: "Permanent face cachée", manaCost: "", manaValue: 0, colors: [], colorIdentity: [], typeLine, oracleText: "", keywords: [], power: String(power ?? 2), toughness: String(toughness ?? 2) };
+  return id;
+}
+
 /** « Counters remain on ~ as it moves to any zone other than a player's hand or library » : la capacité vaut depuis toutes les zones (113.6). */
 function gardeSesMarqueurs(g: GameState, card: CardInstance): boolean {
   if (card.faceDown || !Object.values(card.counters).some((n) => n > 0)) return false;
@@ -853,12 +862,14 @@ export function moveCardTo(
   const enCombat = { attaque: from === "battlefield" && g.combat?.attackers?.[card.instanceId] !== undefined, bloque: from === "battlefield" && g.combat?.blockers?.[card.instanceId] !== undefined };
   // « Meurt » : une créature va du champ de bataille au cimetière (règle 700.4).
   const dies =
-    from === "battlefield" && to === "graveyard" && !card.faceDown && isCreature(g, card)
+    from === "battlefield" && to === "graveyard" && isCreature(g, card)
       ? ({
           type: "dies",
           cardId: card.instanceId,
           controllerId: card.controllerId,
-          dataId: lastDataId,
+          ...(card.faceDown ? { faceDown: true as const } : {}),
+          // 708.2a : face cachée, elle n'avait ni nom, ni sous-type, ni capacité imprimée.
+          dataId: card.faceDown ? donneesFaceCachee(g, card) : lastDataId,
           faceIndex: card.faceIndex,
           isToken: card.isToken,
           ...(g.combat?.attackers?.[card.instanceId] !== undefined ? { attacking: true } : {}),
@@ -879,7 +890,7 @@ export function moveCardTo(
   // Sous-types de la créature qui meurt (dernière information connue) : « Zubera that died this turn ».
   const diedSubtypes = dies ? (currentTypeLine(g, card).split("—")[1] ?? "").trim().split(/\s+/).filter(Boolean) : [];
   // Dernière information connue d'une créature qui quitte le champ de bataille (Captain Marvel : « gain life equal to its power »).
-  const leavingStats = from === "battlefield" && !card.faceDown && isCreature(g, card) ? { ...creatureStats(g, card), typesCreature: typesDeCreature(g, card) } : undefined;
+  const leavingStats = from === "battlefield" && isCreature(g, card) ? { ...creatureStats(g, card), typesCreature: typesDeCreature(g, card) } : undefined;
   const motsClesEnPartant = dies ? dies.keywords : leavingStats ? COMBAT_KEYWORDS.filter((k) => hasKeyword(g, card, k)).map((k) => k.toLowerCase()) : undefined;
   const modifieeEnPartant = dies ? !!dies.modified : !!leavingStats && isModified(g, card);
   // Teysa Karlov qui part en même temps que d'autres créatures voit encore ces morts (603.10a) : ses statiques tels qu'ils étaient.
@@ -1084,7 +1095,7 @@ export function moveCardTo(
       const back = moveCardTo(g, other.instanceId, "battlefield", "top", { controllerId: other.ownerId });
       log(g, null, `${cardName(g, back)} revient sur le champ de bataille.`);
     }
-    if (!card.faceDown) {
+    {
       const auras = Object.values(g.cards)
         .filter((o) => o.attachedTo === card.instanceId && o.zone === "battlefield" && !o.faceDown)
         .map((o) => ({ cardId: o.instanceId, controllerId: o.controllerId, dataId: o.cardId, faceIndex: o.faceIndex }));
@@ -1092,7 +1103,7 @@ export function moveCardTo(
         type: "leaves",
         cardId: card.instanceId,
         controllerId: card.controllerId,
-        dataId: lastDataId,
+        dataId: card.faceDown ? donneesFaceCachee(g, card) : lastDataId,
         faceIndex: card.faceIndex,
         to,
         ...(enCombat.attaque ? { attacking: true } : {}),
@@ -1193,6 +1204,7 @@ export function moveCardTo(
     delete card.modes;
     delete card.castWithCommander;
     delete card.condLancement;
+    delete card.nombreAuLancement;
     delete card.alternative;
     delete card.castFromHand;
     if (to !== "battlefield") delete card.castFromGraveyard;
@@ -1221,6 +1233,8 @@ export function moveCardTo(
     delete card.castFromGraveyard;
     delete card.imprinted;
     delete card.chosenPlayers;
+    delete card.protectionJoueursTour;
+    delete card.sortesJouees;
     delete card.fouilleesCartes;
     delete card.directionChoisie;
     delete card.couleursChoisies;

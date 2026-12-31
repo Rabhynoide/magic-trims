@@ -64,7 +64,7 @@ export type Evenement =
       lot: "source" | "destinataire" | "tout";
     }
   /** « a -1/-1 counter is put on a creature » (`parMarqueur` : une fois par marqueur) ; `lot` : « on one or more Humans you control ». */
-  | { ev: "marqueurs"; genre: string; objet: Objet; par?: "you"; parMarqueur?: true; lot?: true; /** Stalwart Successor, Botanical Brawler : la première fois ce tour que ce permanent en reçoit (de cette sorte). */ premier?: true }
+  | { ev: "marqueurs"; genre: string; objet: Objet; par?: "you" | /** Bold Plagiarist : un adversaire, sur une créature qu'il contrôle lui-même. */ "adversaireChezLui"; parMarqueur?: true; lot?: true; /** Stalwart Successor, Botanical Brawler : la première fois ce tour que ce permanent en reçoit (de cette sorte). */ premier?: true }
   /** Manabarbs : « a player taps a land for mana » (106.12a). */
   | { ev: "mana"; par: Whose; objet: Objet }
   /** Cockatrice : « ~ blocks or becomes blocked by a non-Wall creature » : `autre` est la créature d'en face ; `lot` : « by one or more … ». */
@@ -100,7 +100,7 @@ export type Evenement =
   /** Jokulmorder, Hidden Herd : « you play an Island », « an opponent plays a nonbasic land » (305.1 : joué, pas mis sur le champ de bataille). */
   | { ev: "joue"; par: Whose; terrain: PermanentFilter }
   /** Surrak, Dormant Gomazoa, Leyline of Combustion, Loki : ce qui devient la cible (115.1) ; `lot` : une fois par sort ou capacité (« you and/or at least one permanent you control »). */
-  | { ev: "cible"; source: "sort" | "capacite" | "tous"; par: Whose; moi?: true; joueur?: true; permanent?: Objet; sortCreature?: true; lot?: true }
+  | { ev: "cible"; source: "sort" | "capacite" | /** Professor Hojo : « an activated ability » (602.1). */ "activee" | "tous"; par: Whose; moi?: true; joueur?: true; permanent?: Objet; sortCreature?: true; lot?: true }
   /** Valiant Rescuer : « you cycle another card for the first time each turn ». */
   | { ev: "recycle"; par: Whose; autre?: true; premier?: true }
   /** Skull Skaab, Henry Wu : « a creature you control exploits a nontoken creature ». */
@@ -109,6 +109,8 @@ export type Evenement =
   | { ev: "chapitreFinal"; quand: "declenche" | "resolu" }
   /** Orcish Mine, Divine Intervention, Veiling Oddity : « the last ore counter is removed from ~ » ; `exil` : « while it's exiled ». */
   | { ev: "dernierMarqueur"; genre: string; exil?: true }
+  /** Aboleth Spawn : « a creature entering under an opponent's control causes a triggered ability of that creature to trigger ». */
+  | { ev: "capaciteDArrivee"; chez: Whose }
   /** Neyith : « one or more creatures you control fight or become blocked ». */
   | { ev: "batOuBloquee"; objet: Objet }
   /** Akim : « you create one or more tokens for the first time each turn ». */
@@ -274,6 +276,11 @@ function lireRares(t: string): TriggerCondition | null {
     const terrain = parsePermanentFilter(m[2]!);
     return terrain ? evt({ ev: "joue", par: quiFait(m[1]!), terrain }) : null;
   }
+  if ((m = /^one or more (.+) become the target of an activated ability$/i.exec(t))) {
+    const o = objet(`one or more ${m[1]!}`);
+    return o && !o.subject ? evt({ ev: "cible", source: "activee", par: "any", permanent: sansPluriel(o), lot: true }) : null;
+  }
+  if (/^a creature entering under an opponent's control causes a triggered ability of that creature to trigger$/i.test(t)) return evt({ ev: "capaciteDArrivee", chez: "opponent" });
   const parQui = (x: string | undefined): Whose => (!x ? "any" : /^you/i.test(x) ? "you" : "opponent");
   if ((m = /^(.+?) becomes? the target of an? (spell or ability|spell|ability)(?: (you control|an opponent controls))?$/i.exec(t))) {
     const source = /^spell$/i.test(m[2]!) ? "sort" : /^ability$/i.test(m[2]!) ? "capacite" : "tous";
@@ -335,6 +342,7 @@ function lireMarqueurs(t: string): TriggerCondition | null {
     const lu = lireMarqueurs(t.replace(/ for the first time each turn$/i, ""));
     return lu?.on === "evenement" && lu.quoi.ev === "marqueurs" && !lu.quoi.parMarqueur ? { ...lu, quoi: { ...lu.quoi, premier: true } } : null;
   }
+  if (/^an opponent puts one or more counters on a creature they control$/i.test(t)) return evt({ ev: "marqueurs", genre: "*", objet: { filter: { types: ["creature"], notTypes: [] } }, par: "adversaireChezLui" });
   const G = "(\\+1\\/\\+1|-1\\/-1|(?!more\\b)[a-z]+)";
   const m =
     new RegExp(`^(an?|one or more) (?:${G} )?counters? (?:is|are) put on (.+)$`, "i").exec(t) ??
@@ -577,7 +585,7 @@ export function evenementTient(g: GameState, c: Condition, event: TriggerEvent, 
     case "blessures":
       return event.type === "damageDealt" && blessuresTiennent(g, q, event, source);
     case "marqueurs":
-      return event.type === "countersPut" && (q.genre === "*" || event.kind === q.genre) && (!q.par || event.by === moi) && (!q.premier || !!(q.genre === "*" ? event.first : event.premierDuGenre)) && objetOk(g, q.objet, event.cardId, source);
+      return event.type === "countersPut" && (q.genre === "*" || event.kind === q.genre) && (!q.par || (q.par === "you" ? event.by === moi : !!event.by && joueurOk(g, "opponent", moi, event.by) && g.cards[event.cardId]?.controllerId === event.by)) && (!q.premier || !!(q.genre === "*" ? event.first : event.premierDuGenre)) && objetOk(g, q.objet, event.cardId, source);
     case "phase":
       return event.type === (q.sens === "in" ? "phasedIn" : "phasedOut") && objetOk(g, q.objet, event.cardId, source);
     case "attaques":
@@ -650,7 +658,7 @@ export function evenementTient(g: GameState, c: Condition, event: TriggerEvent, 
       return event.type === "landPlayed" && !!event.cardId && joueurOk(g, q.par, moi, event.playerId) && objetOk(g, { filter: q.terrain }, event.cardId, source);
     case "cible": {
       if (event.type !== "targeted" || !joueurOk(g, q.par, moi, event.playerId)) return false;
-      if (q.source !== "tous" && !!g.cards[event.spellId]?.ability !== (q.source === "capacite")) return false;
+      if (q.source === "activee" ? !g.cards[event.spellId]?.ability?.activated : q.source !== "tous" && !!g.cards[event.spellId]?.ability !== (q.source === "capacite")) return false;
       if (event.targetPlayerId) return !!q.joueur || (!!q.moi && event.targetPlayerId === moi);
       const visee = g.cards[event.cardId];
       if (visee?.zone === "stack") return !!q.sortCreature && visee.controllerId === moi && !visee.ability && /\bCreature\b/.test(cardTypeLine(g, visee));
@@ -672,6 +680,8 @@ export function evenementTient(g: GameState, c: Condition, event: TriggerEvent, 
       const reste = g.cards[event.cardId]?.zone === event.zone ? (g.cards[event.cardId]!.counters[q.genre] ?? 0) : 0;
       return reste === 0;
     }
+    case "capaciteDArrivee":
+      return event.type === "capaciteDArrivee" && joueurOk(g, q.chez, moi, event.playerId);
     case "batOuBloquee":
       return ((event.type === "action" && event.action === "bat") || event.type === "blocked") && objetOk(g, q.objet, event.cardId, source);
     case "jetons":
@@ -850,6 +860,9 @@ export function referentsEvenement(g: GameState, c: Condition, event: TriggerEve
   } else if (q.ev === "face") {
     carte(event.type === "blocks" ? event.attackerId : event.type === "blockedBy" ? event.blockerId : undefined);
   } else if (q.ev === "marqueurs" && event.type === "countersPut") {
+    carte(event.cardId);
+    if (q.par === "adversaireChezLui" && event.by) ability.eventPlayerId = event.by;
+  } else if (q.ev === "capaciteDArrivee" && event.type === "capaciteDArrivee") {
     carte(event.cardId);
   } else if ((q.ev === "defausse" || q.ev === "cimetiere") && "cardId" in event) {
     carte(event.cardId as CardInstanceId, q.ev === "cimetiere" && q.quitte ? undefined : "graveyard");

@@ -48,8 +48,9 @@ export interface DamageModify {
   noncombat?: boolean;
   /** Le destinataire ; absent : tout permanent ou joueur. */
   to?: {
-    player?: "you" | "opponents" | "any" | "enchanted";
-    card?: { types?: string[]; controller?: "you" | "opponents"; self?: boolean; attached?: boolean; /** Préventions : le permanent touché correspond à ce filtre. */ filter?: PermanentFilter; /** « another » : pas le permanent qui porte l'effet. */ other?: boolean };
+    /** `choisi` : Sawhorn Nemesis, « the chosen player » (`chosenPlayers` du porteur). */
+    player?: "you" | "opponents" | "any" | "enchanted" | "choisi";
+    card?: { types?: string[]; controller?: "you" | "opponents" | "choisi"; self?: boolean; attached?: boolean; /** Préventions : le permanent touché correspond à ce filtre. */ filter?: PermanentFilter; /** « another » : pas le permanent qui porte l'effet. */ other?: boolean };
   };
   /** Seulement à partir de ce nombre de blessures (Divine Presence : « 4 or more damage »). */
   min?: number;
@@ -213,6 +214,10 @@ function parseRecipient(text: string): DamageModify["to"] | null {
       return { player: "enchanted" };
     case "an opponent or a permanent an opponent controls":
       return { player: "opponents", card: { controller: "opponents" } };
+    case "the chosen player":
+      return { player: "choisi" };
+    case "the chosen player or a permanent they control":
+      return { player: "choisi", card: { controller: "choisi" } };
     case "a permanent":
       return { card: {} };
     case "a creature":

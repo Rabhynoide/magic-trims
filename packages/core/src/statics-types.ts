@@ -358,6 +358,10 @@ export type StaticAbility =
       chacun?: true;
       /** Kagha, Banon : cartes arrivées au cimetière ce tour. */
       arrivee?: "bibliotheque" | "pasDuChamp";
+      /** Coram : « cards in graveyards », celles de tous les joueurs. */
+      tousLesCimetieres?: true;
+      /** Coram : « a land and a spell » : un usage du tour pour chacun. */
+      parSorte?: true;
       /** « cards you own / they don't own exiled with ~ ». */
       possede?: "toi" | "autre";
       when?: StaticCondition;
@@ -582,7 +586,7 @@ export type StaticAbility =
    */
   /** Diligent Farmhand : « effects from spells named X count it as a card named X » (dans un cimetière). */
   | { kind: "compteeCommeNommee"; named: string }
-  | { kind: "abilityCostMod"; amount: number; /** « of sources with the chosen name ». */ nomChoisi?: true; more?: boolean; keyword?: "equip" | "boast" | "cycling" | "ninjutsu" | "powerUp" | "exhaust" | "loyalty"; activator?: "you" | "opponents"; source?: PermFilter; sourceZone?: "graveyard"; enchanted?: boolean; per?: CountSpec; minOne?: boolean; turn?: "yours"; when?: StaticCondition; /** « Equip abilities you activate that target this creature » (Dwarven Mauler), « … that target enchanted creature », « … that target a Merfolk you control » (Kopala) : une cible de la capacité doit correspondre. */ targeting?: { filter?: PermanentFilter; source?: boolean; enchanted?: boolean } }
+  | { kind: "abilityCostMod"; amount: number; /** Professor Hojo : seulement la première capacité du tour activée par ce joueur qui cible une créature qu'il contrôle. */ premiereSurMaCreature?: true; /** « of sources with the chosen name ». */ nomChoisi?: true; more?: boolean; keyword?: "equip" | "boast" | "cycling" | "ninjutsu" | "powerUp" | "exhaust" | "loyalty"; activator?: "you" | "opponents"; source?: PermFilter; sourceZone?: "graveyard"; enchanted?: boolean; per?: CountSpec; minOne?: boolean; turn?: "yours"; when?: StaticCondition; /** « Equip abilities you activate that target this creature » (Dwarven Mauler), « … that target enchanted creature », « … that target a Merfolk you control » (Kopala) : une cible de la capacité doit correspondre. */ targeting?: { filter?: PermanentFilter; source?: boolean; enchanted?: boolean } }
   /** Tezzeret : « The first activated ability of an artifact you activate each turn costs {2} less to activate. » */
   | { kind: "abilityCostReduction"; type: string; amount: number; /** Forensic Gadgeteer : « Activated abilities of artifacts you control cost {1} less to activate. This effect can't reduce the mana in that cost to less than one mana. » : chaque activation, jamais sous un mana. */ each?: boolean }
   /**

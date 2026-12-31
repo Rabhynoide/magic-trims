@@ -1,4 +1,4 @@
-import { cardSharing, cloneState, isFrozenWrite, thawCards } from "./etat-copie.js";
+import { cardSharing, cloneState, editCard, isFrozenWrite, thawCards } from "./etat-copie.js";
 import { activeTurnControl, controlledToAct } from "./clock.js";
 import { lancerObligatoire } from "./ia/coups.js";
 import { type ActionEnvelope, type GameAction } from "./actions.js";
@@ -363,7 +363,11 @@ function applyActionBody(state: GameState, envelope: ActionEnvelope, extra?: Ext
       if (!draft.players[done.playerId]!.hasConceded) {
         // Le sort proposé vient d'être lancé : sa valeur de mana (X = 0, 202.3e) et son rang sont déduits de ce qui reste permis.
         const cast = draft.cards[done.cardId];
-        promoteCastQueue(draft, done.playerId, done.queue, done.stackBefore, {
+        // The Ur-Sphinx : une seule carte par joueur ; les autres cartes de ce propriétaire ne sont plus proposées.
+        const ecartees = done.unParProprietaire && cast?.zone === "stack" ? (done.queue ?? []).filter((id) => draft.cards[id]?.ownerId === cast.ownerId) : [];
+        for (const id of ecartees) if (draft.cards[id]?.castPermission) delete editCard(draft, id).castPermission;
+        promoteCastQueue(draft, done.playerId, done.queue?.filter((id) => !ecartees.includes(id)), done.stackBefore, {
+          ...(done.unParProprietaire ? { unParProprietaire: true } : {}),
           ...(done.totalMv !== undefined ? { totalMv: done.totalMv - (cast?.zone === "stack" ? (draft.cardData[cast.cardId]?.manaValue ?? 0) : 0) } : {}),
           ...(done.left !== undefined ? { left: done.left - (cast?.zone === "stack" ? 1 : 0) } : {}),
           ...(done.must ? { must: true } : {}),

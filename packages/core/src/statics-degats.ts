@@ -392,7 +392,7 @@ function effetsSurBlessures(g: GameState, source: DamageSource, target: { player
       if (!to) return true;
       if (target.player !== undefined) {
         const p = target.player;
-        return to.player === "any" || (to.player === "you" && p === ctrl) || (to.player === "opponents" && isOpp(ctrl, p)) || (to.player === "enchanted" && holder?.attachedPlayer === p);
+        return to.player === "any" || (to.player === "you" && p === ctrl) || (to.player === "opponents" && isOpp(ctrl, p)) || (to.player === "enchanted" && holder?.attachedPlayer === p) || (to.player === "choisi" && !!holder?.chosenPlayers?.includes(p));
       }
       const tc = target.card;
       if (!tc || !to.card) return false;
@@ -402,6 +402,7 @@ function effetsSurBlessures(g: GameState, source: DamageSource, target: { player
       if (k.other && tc.instanceId === holder?.instanceId) return false;
       if (k.controller === "you" && tc.controllerId !== ctrl) return false;
       if (k.controller === "opponents" && !isOpp(ctrl, tc.controllerId)) return false;
+      if (k.controller === "choisi" && !holder?.chosenPlayers?.includes(tc.controllerId)) return false;
       if (k.self && tc.instanceId !== holder?.instanceId) return false;
       if (k.attached && (!holder || holder.attachedTo !== tc.instanceId)) return false;
       return true;

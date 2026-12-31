@@ -154,6 +154,8 @@ export interface TargetSpec {
   eventPlayer?: boolean;
   /** Culling Scales : aucun permanent de ce genre sur le champ de bataille n'a une valeur de mana plus petite. */
   plusPetiteValeur?: true;
+  /** Drown in the Loch : valeur de mana au plus égale au nombre de cartes du cimetière de son contrôleur. */
+  mvAuPlusCimetiere?: true;
   /** Les serments (Oath of Druids…) : un adversaire du joueur de l'événement qui a plus que lui de points de vie, de cartes en main, de permanents de ce filtre, ou moins de cartes de créature au cimetière. */
   serment?: "vie" | "main" | "moinsDeCreaturesAuCimetiere" | PermanentFilter;
   /** Dans une liste développée par `expandTargetSpecs` où un mot « target » en vaut plusieurs sans être le dernier : le rang de ce mot dans la liste d'origine. */
