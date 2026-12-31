@@ -1,7 +1,7 @@
 {
  "lot": "de-cette-facon-1",
  "titre": "« … de cette façon » (this way), lot 1 (PR 1200)",
- "moteur": 321,
+ "moteur": 348,
  "cartes": [
   {
    "carte": {
@@ -5599,7 +5599,8 @@
           "amount": 3
          },
          {
-          "type": "destroyEvent",
+          "type": "destroy",
+          "target": 0,
           "ifTargetIs": {
            "target": 0,
            "filtre": {
@@ -6357,7 +6358,8 @@
           "amount": 1
          },
          {
-          "type": "destroyEvent",
+          "type": "destroy",
+          "target": 0,
           "ifTargetIs": {
            "target": 0,
            "filtre": {

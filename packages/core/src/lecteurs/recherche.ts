@@ -652,7 +652,8 @@ export function lireRecherche(c: Lecture): boolean {
     ).exec(s))
   ) {
     const words = m[2]!.toLowerCase().split(/,? or |, /).map((w) => w.trim()).filter(Boolean);
-    const basic = words.every((w) => w.startsWith("basic "));
+    // Bant Panorama : « a basic Forest, Plains, or Island card » : « basic » porte sur toute la liste.
+    const basic = words[0]!.startsWith("basic ");
     const types = words.every((w) => w === "basic land") ? ["land"] : words.map((w) => w.replace(/^basic /, ""));
     // Sporocyst : « up to X basic land cards » (le X de la capacité, lu à la résolution).
     const upToX = /^up to X$/.test(m[1]!);

@@ -175,19 +175,24 @@ export const COLORS: Record<string, string> = { white: "W", blue: "U", black: "B
 export const CARD_TYPES = ["artifact", "battle", "creature", "enchantment", "land", "planeswalker"];
 
 /** Phrases sans effet de jeu à appliquer (rappels, précisions). */
-export const HARMLESS = [/^[a-z]+ offering\.?$/i, /^dredge \d+\.?$/i, /^reinforce \w+\s*[—–-]\s*(?:\{[^}]+\})+\.?$/i, /^bargain\.?$/i, /^cipher\.?$/i, /^devoid\.?$/i, /^compleated\.?$/i, /^changeling\.?$/i, /^rebound\.?$/i, /^improvise\.?$/i, /^delve\.?$/i, /^retrace\.?$/i, /^casualty (?:\d+|X)\.?$/i, /^replicate (?:\{[^}]+\})+\.?$/i, /^replicate\s*[—–-]\s*tap an untapped [A-Za-z -]+?(?: you control)?\.?$/i, /^conspire\.?$/i, /^transmute (?:\{[^}]+\})+\.?$/i, /^jump-start\.?$/i, /^convoke\.?$/i, /^split second\.?$/i, /^flashback (?:\{[^}]+\})+\.?$/i, /^harmonize (?:\{[^}]+\})+\.?$/i, /^foretell (?:\{[^}]+\})+\.?$/i, /^plot (?:\{[^}]+\})+\.?$/i, /^aftermath\.?$/i, /^fuse\.?$/i, /^miracle (?:\{[^}]+\})+\.?$/i, /^assist\.?$/i, /^splice onto arcane (?:\{[^}]+\})+\.?$/i, /^cycling (?:\{[^}]+\})+\.?$/i, /^(?:basic land|[a-z]+)cycling (?:\{[^}]+\})+\.?$/i, /^kicker (?:\{[^}]+\})+\.?$/i, /^kicker (?:\{[^}]+\})+ and\/or (?:\{[^}]+\})+\.?$/i, /^multikicker (?:\{[^}]+\})+\.?$/i, /^buyback (?:\{[^}]+\})+\.?$/i, /^buyback\s*[—–-]\s*sacrifice (?:a|an) [A-Za-z -]+\.?$/i, /^buyback\s*[—–-]\s*(?:(?:discard (?:a|two|three) cards?(?: at random)?|pay \d+ life|sacrifice (?:two|three|four) [A-Za-z ]+?)(?:, )?)+\.?$/i, /^madness (?:\{[^}]+\})+\.?$/i, /^madness\s*[—–-]\s*(?:\{[^}]+\})+, pay \d+ life\.?$/i, /^blitz\s*[—–-]\s*(?:\{[^}]+\})+, discard a card\.?$/i, /^you may cast (?:~|this card) from your graveyard using its blitz ability\.?$/i, /^(?:dash|blitz|spectacle|surge|mutate|emerge|prowl|sneak|mayhem|freerunning|web-slinging) (?:\{[^}]+\})+\.?$/i, /^freerunning\s*[—–]\s*return an? \w+ creature you control to its owner's hand\.?$/i, /^escape\s*[—–-]\s*(?:\{[^}]+\})+, exile \w+ other cards from your graveyard\.?$/i, /^kicker\s*[—–-]\s*(?:sacrifice (?:a|an) [A-Za-z -]+|tap an untapped [A-Za-z -]+?(?: you control)?)\.?$/i, /^kicker\s*[—–-]\s*(?:(?:\{[^}]+\})+, )?(?:sacrifice (?:a|an|two|three|four) [A-Za-z -]+|pay \d+ life|return an? [a-z]+ you control to its owner's hand)\.?$/i, /^suspend \d+\s*[—–-]\s*(?:\{[^}]+\})+\.?$/i, /^suspend X\s*[—–-]\s*(?:\{[^}]+\})+\.? X can't be 0\.?$/i, /^cascade(?:, cascade)*\.?$/i, /^(it|they) can't be regenerated\.?$/i, /^~ can't be countered\.?$/i, /^round up each time\.?$/i];
+export const HARMLESS = [/^[a-z]+ offering\.?$/i, /^dredge \d+\.?$/i, /^reinforce \w+\s*[—–-]\s*(?:\{[^}]+\})+\.?$/i, /^bargain\.?$/i, /^cipher\.?$/i, /^devoid\.?$/i, /^compleated\.?$/i, /^changeling\.?$/i, /^rebound\.?$/i, /^improvise\.?$/i, /^delve\.?$/i, /^retrace\.?$/i, /^casualty (?:\d+|X)\.?$/i, /^replicate (?:\{[^}]+\})+\.?$/i, /^replicate\s*[—–-]\s*tap an untapped [A-Za-z -]+?(?: you control)?\.?$/i, /^conspire\.?$/i, /^transmute (?:\{[^}]+\})+\.?$/i, /^jump-start\.?$/i, /^convoke\.?$/i, /^split second\.?$/i, /^flashback (?:\{[^}]+\})+\.?$/i, /^harmonize (?:\{[^}]+\})+\.?$/i, /^foretell (?:\{[^}]+\})+\.?$/i, /^plot (?:\{[^}]+\})+\.?$/i, /^aftermath\.?$/i, /^fuse\.?$/i, /^miracle (?:\{[^}]+\})+\.?$/i, /^assist\.?$/i, /^splice onto arcane (?:\{[^}]+\})+\.?$/i, /^cycling (?:\{[^}]+\})+\.?$/i, /^(?:basic land|[a-z]+)cycling (?:\{[^}]+\})+\.?$/i, /^kicker (?:\{[^}]+\})+\.?$/i, /^kicker (?:\{[^}]+\})+ and\/or (?:\{[^}]+\})+\.?$/i, /^multikicker (?:\{[^}]+\})+\.?$/i, /^buyback (?:\{[^}]+\})+\.?$/i, /^buyback\s*[—–-]\s*sacrifice (?:a|an) [A-Za-z -]+\.?$/i, /^buyback\s*[—–-]\s*(?:(?:discard (?:a|two|three) cards?(?: at random)?|pay \d+ life|sacrifice (?:two|three|four) [A-Za-z ]+?)(?:, )?)+\.?$/i, /^madness (?:\{[^}]+\})+\.?$/i, /^madness\s*[—–-]\s*(?:\{[^}]+\})+, pay \d+ life\.?$/i, /^blitz\s*[—–-]\s*(?:\{[^}]+\})+, discard a card\.?$/i, /^you may cast (?:~|this card) from your graveyard using its blitz ability\.?$/i, /^(?:dash|blitz|spectacle|surge|mutate|emerge|prowl|sneak|mayhem|freerunning|web-slinging) (?:\{[^}]+\})+\.?$/i, /^freerunning\s*[—–]\s*return an? \w+ creature you control to its owner's hand\.?$/i, /^escape\s*[—–-]\s*(?:\{[^}]+\})+, exile \w+ other cards from your graveyard\.?$/i, /^kicker\s*[—–-]\s*(?:sacrifice (?:a|an) [A-Za-z -]+|tap an untapped [A-Za-z -]+?(?: you control)?)\.?$/i, /^kicker\s*[—–-]\s*(?:(?:\{[^}]+\})+, )?(?:sacrifice (?:a|an|two|three|four) [A-Za-z -]+|pay \d+ life|return an? [a-z]+ you control to its owner's hand)\.?$/i, /^suspend \d+\s*[—–-]\s*(?:\{[^}]+\})+\.?$/i, /^suspend X\s*[—–-]\s*(?:\{[^}]+\})+\.? X can't be 0\.?$/i, /^cascade(?:, cascade)*\.?$/i, /^~ can't be countered\.?$/i, /^round up each time\.?$/i];
 
 /**
  * « creature », « nonland permanent an opponent controls », « artifact or
  * enchantment », « attacking creature »… ; `null` si le texte n'est pas compris.
  */
-const IRREGULAR_SUBTYPES: Record<string, string> = { Elves: "Elf", Dwarves: "Dwarf", Wolves: "Wolf", Werewolves: "Werewolf", Octopuses: "Octopus", Heroes: "Hero", Kavus: "Kavu", Caribous: "Caribou", Lammasus: "Lammasu" };
+const IRREGULAR_SUBTYPES: Record<string, string> = { Elves: "Elf", Dwarves: "Dwarf", Wolves: "Wolf", Werewolves: "Werewolf", Octopuses: "Octopus", Heroes: "Hero", Kavus: "Kavu", Caribous: "Caribou", Lammasus: "Lammasu", Mice: "Mouse", Oxen: "Ox", Fungi: "Fungus" };
+
+/** Mots de liaison qui portent une majuscule en début de phrase : jamais un sous-type (205.3). */
+const PAS_UN_SOUS_TYPE = /^(?:the|that|then|it|they|those|these|this|all|each|every|only|both|instead|if|when|until|non[a-z]+|multicolored|monocolored|snow)$/i;
 
 /** « Elves » → « Elf », « Zombies » → « Zombie », « Sphinxes » → « Sphinx ». */
 export function singularSubtypeName(word: string): string {
   if (IRREGULAR_SUBTYPES[word]) return IRREGULAR_SUBTYPES[word]!;
   // Locus, Octopus, Fungus : le « s » final n'est pas un pluriel.
   if (/us$/.test(word)) return word;
+  // « Nautiluses », « Walruses ».
+  if (/uses$/.test(word)) return word.slice(0, -2);
   // « Allies » → « Ally », « Harpies » → « Harpy » ; Zombie et Faerie sont les seuls sous-types en « -ie ».
   if (/ies$/.test(word) && !/^(?:Zombies|Faeries)$/i.test(word)) return `${word.slice(0, -3)}y`;
   if (/(x|ch|sh)es$/.test(word)) return word.slice(0, -2);
@@ -199,8 +204,8 @@ export function singularSubtypeName(word: string): string {
  * enchantements, « Locus » des terrains, « Bobblehead » des artefacts (et non des créatures de ce type).
  */
 const NONCREATURE_SUBTYPES: Record<string, "artifact" | "enchantment" | "land"> = {
-  ...Object.fromEntries(["Equipment", "Treasure", "Food", "Clue", "Blood", "Gold", "Map", "Powerstone", "Junk", "Incubator", "Bobblehead", "Fortification", "Contraption", "Attraction", "Lander", "Spacecraft"].map((s) => [s, "artifact" as const])),
-  ...Object.fromEntries(["Aura", "Shrine", "Saga", "Class", "Case", "Curse", "Room", "Rune", "Background", "Role", "Cartouche", "Shard"].map((s) => [s, "enchantment" as const])),
+  ...Object.fromEntries(["Equipment", "Treasure", "Food", "Clue", "Blood", "Gold", "Map", "Powerstone", "Junk", "Incubator", "Bobblehead", "Fortification", "Contraption", "Attraction", "Lander", "Spacecraft", "Mutagen", "Vibranium", "Book", "Infinity", "Stone"].map((s) => [s, "artifact" as const])),
+  ...Object.fromEntries(["Aura", "Shrine", "Saga", "Class", "Case", "Curse", "Room", "Rune", "Background", "Role", "Cartouche", "Shard", "Plan"].map((s) => [s, "enchantment" as const])),
   ...Object.fromEntries(["Locus", "Gate", "Desert", "Lair", "Mine", "Tower", "Cave", "Sphere", "Town", "Planet"].map((s) => [s, "land" as const])),
 };
 
@@ -221,6 +226,11 @@ function parsePermanentFilterCore(text: string): PermanentFilter | null {
   }
   // Valley Floodcaller : « Birds, Frogs, Otters, and Rats you control » (liste de types de créature au pluriel).
   const list = /^([A-Z][a-z]+s(?:, (?:and )?[A-Z][a-z]+s)+|[A-Z][a-z]+s,? and [A-Z][a-z]+s)( you control)?$/.exec(text.trim());
+  // Boom Scholar : « Creatures and Vehicles you control » (un type de carte dans la liste n'est pas un sous-type).
+  if (list && /\b(?:Artifact|Creature|Enchantment|Land|Planeswalker|Permanent)s\b/.test(list[1]!)) {
+    const choix = list[1]!.split(/,\s*(?:and )?|\s+and\s+/).map((mot) => (CARD_TYPES.includes(mot.toLowerCase().slice(0, -1)) ? parsePermanentFilter(mot.toLowerCase()) : { types: [], notTypes: [], subtype: singularSubtypeName(mot) }));
+    return choix.every((x) => x !== null) ? { types: [], notTypes: [], ...(list[2] ? { controller: "you" as const } : {}), anyOf: choix as PermanentFilter[] } : null;
+  }
   if (list) {
     return { types: ["creature"], notTypes: [], ...(list[2] ? { controller: "you" as const } : {}), anySubtype: list[1]!.split(/,\s*(?:and )?|\s+and\s+/).map(singularSubtypeName) };
   }
@@ -619,10 +629,11 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
   // « the chosen creatures », réécrit par `lecteurs/permanents-choisis.ts`.
   if (/^chosen (?:creature|permanent)s in question$/i.test(text.trim())) return { types: /^chosen c/i.test(text.trim()) ? ["creature"] : [], notTypes: [], objets: ["choisis"] };
   // Brave the Elements : « White creatures you control gain … » : au début d'une phrase, le mot de couleur porte une majuscule (ce n'est pas un sous-type).
-  text = text.replace(/^(White|Blue|Black|Red|Green|Colorless) (?=(?:creatures?|permanents?|artifacts?|lands?|enchantments?|nontoken|nonland)\b)/, (w) => w.toLowerCase());
+  text = text.replace(/^(White|Blue|Black|Red|Green|Colorless|Multicolored|Monocolored|Snow|Non(?:white|blue|black|red|green|artifact)) (?=(?:creatures?|permanents?|artifacts?|lands?|enchantments?|nontoken|nonland)\b)/, (w) => w.toLowerCase());
   const core = parsePermanentFilterCore(text);
   // « the creature gets … » (Slab Hammer), « that creature has … » : un objet déjà nommé, pas un type de créature « The ».
-  if (core?.subtype && /^(?:the|that)$/i.test(core.subtype)) return null;
+  // « Then creatures you control … », « it and Zombies you control … », « All creatures … » : un mot de liaison en début de phrase non plus.
+  if (core?.subtype && PAS_UN_SOUS_TYPE.test(core.subtype)) return null;
   if (core) return core;
   const t = text.trim();
   // Mistford River Turtle : « attacking non-Human creature ».

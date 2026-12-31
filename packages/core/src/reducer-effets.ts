@@ -1,3 +1,4 @@
+import { joueurDeLEvenement } from "./joueur-evenement.js";
 import { conditionTirage } from "./spell-exec/des-et-pieces.js";
 import { regardRemplace } from "./remplacements-actifs.js";
 import type { ObjetsVote } from "./effects-types-effets-10.js";
@@ -12,7 +13,7 @@ import { askReplacementChoice } from "./replacement.js";
 import { sortSurLaPile } from "./spell-exec/copies-sorts.js";
 import { colorsOf, creatureStats, forceHorsJeu, hasKeyword, isCreature, objectInfo, type CombatKeyword } from "./combat.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PlayerState } from "./types.js";
-import { countThisWay, debutDesCibles, makeEffectContext, type EffectContext, type MoveRecord } from "./spell-exec/context.js";
+import { countThisWay, debutDesCibles, makeEffectContext, type EffectContext, type EffectState, type MoveRecord } from "./spell-exec/context.js";
 import { V } from "./reducer-variables.js";
 import { currentTypeLine } from "./reducer-mana.js";
 import { nommer, substituerNom } from "./spell-exec/noms.js";
@@ -29,6 +30,9 @@ import { appliquerJusquA, appliquerTantQue } from "./spell-exec/tant-que.js";
 import { conditionDessus } from "./spell-exec/dessus.js";
 import { PROLIFERATE_PLAYER } from "./reducer-cibles.js";
 import { hasDesignation } from "./reducer-marqueurs.js";
+
+/** Outil de contrôle (`scripts/aller-retour/effets-muets.mts`) : entoure l'exécution de chaque effet ; jamais posé pendant une partie. */
+export const observation: { effet?: (g: GameState, resolution: EffectState, source: CardInstance, effet: Effect, executer: () => void) => void } = {};
 
 /**
  * `tranche` : la résolution même du sort ou de la capacité (et non des effets imbriqués). Elle reprend après les effets déjà
@@ -511,7 +515,8 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
       }
       continue;
     }
-    run();
+    if (observation.effet) observation.effet(g, c.state, source, effect, run);
+    else run();
   }
   if (tranche?.jusqua !== undefined) editCardOf(g, source).pause = { avant: tranche.jusqua, legal: [...legal], etat: c.state, debut: c.debut, exces: V.excessDamage };
 }
@@ -778,7 +783,7 @@ export function villainFacingPlayers(g: GameState, card: CardInstance, facing: V
   else if (facing === "opponents") players = opponentsOf(g, controller.id);
   else if (facing === "you") players = [controller];
   else if (facing === "all") players = g.turnOrder.map((id) => g.players[id]!).filter((p) => !p.hasConceded);
-  else if (facing === "event") players = live(card.ability?.eventPlayerId ? g.players[card.ability.eventPlayerId] : undefined);
+  else if (facing === "event") players = live(g.players[joueurDeLEvenement(g, card) ?? ""]);
   else if (facing === "defending") {
     const d = defendingPlayerOf(g, card, controller.id);
     players = live(d ? g.players[d] : undefined);
@@ -1032,6 +1037,12 @@ export function sacrificeOrder(g: GameState, who: Who, caster: PlayerState, even
     const start = Math.max(0, g.turnOrder.indexOf(g.turn.activePlayerId));
     const ids = [...g.turnOrder.slice(start), ...g.turnOrder.slice(0, start)];
     return ids.map((id, seat) => ({ player: g.players[id]!, seat })).filter(({ player }) => !player.hasConceded && !areTeammates(g, player.id, caster.id) && !(t?.kind === "player" && player.id === t.id));
+  }
+  // Nicol Bolas, Planeswalker, Desecrated Earth : « that planeswalker's controller », « its controller » (au début de la résolution, 608.2h).
+  if (typeof who === "object" && "controllerOf" in who) {
+    const t = legal[who.controllerOf] ? targets[who.controllerOf] : undefined;
+    const p = g.players[(t?.kind === "card" ? (card?.pause?.debut.controleurs[who.controllerOf] ?? g.cards[t.id]?.controllerId) : t?.id) ?? ""];
+    return p && !p.hasConceded ? [{ player: p, seat: 0 }] : [];
   }
   if (typeof who === "object") {
     const t = "target" in who && legal[who.target] ? targets[who.target] : undefined;

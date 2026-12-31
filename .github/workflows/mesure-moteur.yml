@@ -8,6 +8,7 @@ on:
     paths:
       - "packages/core/src/**"
       - "scripts/photo-moteur/**"
+      - "scripts/aller-retour/**"
       - ".github/workflows/mesure-moteur.yml"
   workflow_dispatch:
 
@@ -41,6 +42,30 @@ jobs:
           if [ "$APRES" -eq "$AVANT" ] && [ -n "$CHANGES" ]; then
             echo "::warning title=ENGINE_VERSION non augmentée::Cette PR modifie packages/core/src sans augmenter ENGINE_VERSION. Si le comportement des règles change, l'augmenter de 1 (CLAUDE.md, « Version du moteur »)."
           fi
+
+  # Cartes annoncées gérées mais mal lues (#845) : un mot du texte d'une carte
+  # des préconstruits ignoré par la lecture, ou un faux type de créature.
+  # Échec seulement pour une alerte absente de reference-precons.txt.
+  mots-ignores:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    concurrency:
+      group: mots-ignores-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      - name: Mots ignorés sur les préconstruits
+        run: npx tsx scripts/aller-retour/mutations.mts
+        env:
+          PRECONS: "1"
+          REFERENCE: scripts/aller-retour/reference-precons.txt
 
   mesure:
     runs-on: ubuntu-latest

@@ -1,7 +1,7 @@
 {
  "lot": "jusqu-au-tour-1",
  "titre": "Jusqu'à votre prochain tour, lot 1",
- "moteur": 307,
+ "moteur": 348,
  "cartes": [
   {
    "carte": {
@@ -2204,7 +2204,8 @@
         "targets": [],
         "effects": [
          {
-          "type": "destroyEvent"
+          "type": "destroyEvent",
+          "noRegen": true
          }
         ],
         "unknown": []

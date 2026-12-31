@@ -1,3 +1,4 @@
+import { joueurDeLEvenement } from "./joueur-evenement.js";
 import { actionsRemplacees } from "./remplacements-actifs.js";
 import { matchesPermanent, type Effect } from "./effects.js";
 import { countValue, sacrifiables } from "./statics.js";
@@ -18,7 +19,7 @@ import { type ContexteChoix } from "./reducer-choix-cartes.js";
  * Rend true si un choix est demandé (la résolution attend), false pour passer à l'effet suivant, undefined pour l'étape suivante.
  */
 export function choixSanctions(c: ContexteChoix, effect: Effect, index: number): boolean | undefined {
-  const { g, card, targets, legal, controller } = c;
+  const { g, card, effects, targets, legal, controller } = c;
   // Ad Nauseam : chaque passe (révéler, mettre en main, perdre des PV) se joue ici, suivie d'une question « répéter ? ».
   if (effect.type === "revealTopLoseLifeRepeat") {
     const answer = card.choices?.[index];
@@ -121,7 +122,7 @@ export function choixSanctions(c: ContexteChoix, effect: Effect, index: number):
     if (!st.players) {
       // Starseer Mentor : seul l'adversaire visé (si la cible est devenue illégale, personne : 608.2b).
       const tgt = effect.target !== undefined ? targets[effect.target] : undefined;
-      st.players = effect.event ? (card.ability?.eventPlayerId ? [card.ability.eventPlayerId] : []) : effect.target !== undefined ? (tgt?.kind === "player" && legal[effect.target] ? [tgt.id] : []) : effect.each ? [...g.turnOrder].sort((a, b) => apnapRank(g, a) - apnapRank(g, b)) : opponentsOf(g, controller.id).map((p) => p.id);
+      st.players = effect.event ? [joueurDeLEvenement(g, card, effects)].filter((id) => id !== undefined) : effect.target !== undefined ? (tgt?.kind === "player" && legal[effect.target] ? [tgt.id] : []) : effect.each ? [...g.turnOrder].sort((a, b) => apnapRank(g, a) - apnapRank(g, b)) : opponentsOf(g, controller.id).map((p) => p.id);
     }
     // Tomb Blade : la perte se compte chez le joueur qui choisit, au moment où elle a lieu (608.2h).
     const perte = (id: PlayerId) => (effect.lifeCount ? Math.max(0, countValue(g, effect.lifeCount, { ...(g.cards[card.ability?.sourceId ?? ""] ?? card), controllerId: id })) : effect.life);

@@ -1,7 +1,7 @@
 {
  "lot": "cout-capacites-activees-1",
  "titre": "Coût des capacités activées, lot 1",
- "moteur": 286,
+ "moteur": 348,
  "cartes": [
   {
    "carte": {
@@ -583,14 +583,21 @@
          {
           "type": "grantAll",
           "filter": {
-           "types": [
-            "creature"
-           ],
+           "types": [],
            "notTypes": [],
            "controller": "you",
-           "anySubtype": [
-            "Creature",
-            "Vehicle"
+           "anyOf": [
+            {
+             "types": [
+              "creature"
+             ],
+             "notTypes": []
+            },
+            {
+             "types": [],
+             "notTypes": [],
+             "subtype": "Vehicle"
+            }
            ]
           },
           "keywords": [

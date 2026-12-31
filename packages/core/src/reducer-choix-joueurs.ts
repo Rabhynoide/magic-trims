@@ -1,3 +1,4 @@
+import { joueurDeLEvenement } from "./joueur-evenement.js";
 import { areTeammates } from "./modes.js";
 import { matchesPermanent, permanentLabel, type Effect } from "./effects.js";
 import { halve } from "./effects-match.js";
@@ -49,7 +50,7 @@ export function choixJoueurs(c: ContexteChoix, effect: Effect, index: number): b
       w === "you" ? [controller]
       : w === "opponents" ? opponentsOf(g, controller.id)
       : w === "all" ? g.turnOrder.map((id) => g.players[id]!)
-      : w === "event" ? (card.ability?.eventPlayerId ? [g.players[card.ability.eventPlayerId]!] : [])
+      : w === "event" ? [g.players[joueurDeLEvenement(g, card, effects) ?? ""]].filter((p) => !!p)
       : typeof w === "object" && "target" in w && legal[w.target] && targets[w.target]?.kind === "player" ? [g.players[targets[w.target]!.id]!]
       // Sonic Shrieker : « they discard a card » : les effets d'avant ont eu lieu, la résolution en pause sait qui a été blessé (608.2c).
       : w === "dealtThisWay" ? (card.pause?.etat.playersDealt ?? []).map((id) => g.players[id]!)
@@ -57,6 +58,8 @@ export function choixJoueurs(c: ContexteChoix, effect: Effect, index: number): b
       : typeof w === "object" && "targetsFrom" in w ? sacrificeOrder(g, w, controller, undefined, targets, legal).map(({ player }) => player)
       // Archenemy : « each of your other opponents » (sauf le joueur ciblé).
       : typeof w === "object" && "opponentsExcept" in w ? opponentsOf(g, controller.id).filter((p) => !(targets[w.opponentsExcept]?.kind === "player" && p.id === targets[w.opponentsExcept]!.id))
+      // Blightning (« That player or that planeswalker's controller discards »), Desecrated Earth (« Its controller »), The Haunt of Hightower (« defending player »).
+      : w === "defending" || (typeof w === "object" && ("controllerOf" in w || "villain" in w)) ? sacrificeOrder(g, w, controller, undefined, targets, legal, card).map(({ player }) => player)
       : [];
     // Plaguecrafter : seuls ceux qui n'avaient rien à sacrifier (les choix de sacrifice sont déjà faits, rien n'est encore sacrifié).
     const sac = effect.ifCantSacrifice ? effects[index - 1] : undefined;
@@ -207,7 +210,7 @@ export function choixJoueurs(c: ContexteChoix, effect: Effect, index: number): b
   }
   // Midnight Crusader Shuttle : le contrôleur choisit une créature de chaque joueur concerné.
   if (effect.type === "takeControlChosen") {
-    const eventPlayer = card.ability?.eventPlayerId ? g.players[card.ability.eventPlayerId] : undefined;
+    const eventPlayer = g.players[joueurDeLEvenement(g, card, effects) ?? ""];
     for (const { player: p, seat } of sacrificeOrder(g, effect.who, controller, eventPlayer, targets, legal, card)) {
       const key = sacrificeKey(index, seat);
       if (card.choices?.[key]) continue;
@@ -223,7 +226,7 @@ export function choixJoueurs(c: ContexteChoix, effect: Effect, index: number): b
   }
   // This Is How It Ends : chaque joueur concerné choisit une créature qu'il possède à mélanger dans sa bibliothèque.
   if (effect.type === "shuffleOwnCreature") {
-    const eventPlayer = card.ability?.eventPlayerId ? g.players[card.ability.eventPlayerId] : undefined;
+    const eventPlayer = g.players[joueurDeLEvenement(g, card, effects) ?? ""];
     for (const { player: p, seat } of sacrificeOrder(g, effect.who, controller, eventPlayer, targets, legal, card)) {
       const key = sacrificeKey(index, seat);
       if (card.choices?.[key]) continue;

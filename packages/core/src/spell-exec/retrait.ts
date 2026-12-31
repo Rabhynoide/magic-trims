@@ -391,8 +391,15 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       // 603.7 : la capacité retardée suit chaque objet (la source, la carte de l'événement, les objets de l'effet précédent, une cible) ;
       // un objet qui a cessé d'exister (jeton parti, 400.7) n'en a plus.
       const of = effect.of;
+      // Zirilan of the Claw (« put that card onto the battlefield … Exile it »), Dark Maze (« This creature can attack … Exile it ») : sans carte
+      // d'événement, « it » est le permanent que cette résolution vient de mettre sur le champ de bataille, sinon la source.
+      const objetDeIl = (id: CardInstanceId | undefined): CardInstanceId[] => {
+        if (id) return [id];
+        const arrives = Object.values(state.moves).flat().filter((m) => m.to === "battlefield").map((m) => m.cardId);
+        return arrives.length > 0 ? arrives : ability ? [ability.sourceId] : [];
+      };
       const ids: CardInstanceId[] =
-        of === "self" ? [ability?.sourceId ?? source.instanceId] : of === "event" ? (ability?.eventCardId ? [ability.eventCardId] : []) : typeof of === "object" && "avant" in of ? objetsAvant(of.avant) : of === "last" ? (state.lastObjectsEffect === state.current - 1 || state.lastObjectsEffect === state.current ? [...state.lastObjects] : []) : legal[of.target] ? [card(of.target)?.instanceId].filter((id): id is CardInstanceId => !!id) : [];
+        of === "self" ? [ability?.sourceId ?? source.instanceId] : of === "event" ? objetDeIl(ability?.eventCardId) : typeof of === "object" && "avant" in of ? objetsAvant(of.avant) : of === "last" ? (state.lastObjectsEffect === state.current - 1 || state.lastObjectsEffect === state.current ? [...state.lastObjects] : []) : legal[of.target] ? [card(of.target)?.instanceId].filter((id): id is CardInstanceId => !!id) : [];
       if (effect.siObjets && objetsAvant(effect.siObjets).length === 0) break;
       const inEnd = g.turn.step === "end" || g.turn.step === "cleanup";
       const entretien = effect.step === "yourUpkeep" || effect.step === "ownerUpkeep" || effect.step === "upkeep";
@@ -1174,7 +1181,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         shuffleLibrary(g, owner);
         log(g, null, `${owner.name} mélange ${name} dans sa bibliothèque.`);
       } else if (effect.action === "destroy") {
-        if (destroy(host)) log(g, null, `${name} est détruit(e).`);
+        if (destroy(host, effect.noRegen)) log(g, null, `${name} est détruit(e).`);
       } else {
         moveCardTo(g, host.instanceId, "exile", "top");
         log(g, null, `${name} est exilé(e).`);
@@ -1533,6 +1540,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       const infos = sacrificedInfo(g, chosen);
       const typeSacrifie = currentTypeLine(g, chosen);
       if (!sacrificePermanent(g, chosen)) break;
+      state.sacrificedStats = infos;
       if (ability) ability.sacrificedStats = infos;
       // Victimize : « Sacrifice a creature. If you do, … » (`ifPaid`).
       state.paid = state.optionalDone = true;

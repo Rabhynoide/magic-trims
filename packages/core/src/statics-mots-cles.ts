@@ -213,6 +213,8 @@ export function enterAsCopyOf(data: CardData | undefined, faceIndex = 0): Extrac
 
 
 /** « You have no maximum hand size » : d'un permanent de ce joueur, ou donné à une créature qu'il contrôle (Nerd Rage). */
+/** « outlaw » (700.12). */
+const HORS_LA_LOI = ["Assassin", "Mercenary", "Pirate", "Rogue", "Warlock"];
 const sansTailleMax = (g: GameState, playerId: PlayerId): boolean =>
   battlefield(g).some((c) => staticsOfKind(g, c, "noMaxHandSize").some((s) => s.kind === "noMaxHandSize" && (s.hote ? (c.attachedTo ? g.cards[c.attachedTo] : undefined) : c)?.controllerId === playerId));
 
@@ -517,7 +519,7 @@ export function graveyardGrantedAbilities(g: GameState, card: CardInstance): str
     for (const st of staticsOf(g, g.cards[id]!)) {
       if (st.kind === "graveyardUnearth" && /\bCreature\b/i.test(typeLine) && st.subtypes.some((t) => typeLineHasCreatureType(typeLine, face?.oracleText ?? "", t))) out.push(`Unearth ${st.cost}`);
       if (st.kind === "graveyardEncore" && st.artefact && /\bArtifact\b/.test(typeLine) && /\bCreature\b/.test(typeLine)) out.push(`Encore ${cost}`);
-      if (st.kind !== "graveyardEncore" || !st.subtype || !/\bCreature\b/i.test(typeLine) || !typeLineHasCreatureType(typeLine, face?.oracleText ?? "", st.subtype)) continue;
+      if (st.kind !== "graveyardEncore" || !st.subtype || !/\bCreature\b/i.test(typeLine) || !(/^outlaw$/i.test(st.subtype) ? HORS_LA_LOI : [st.subtype]).some((t) => typeLineHasCreatureType(typeLine, face?.oracleText ?? "", t))) continue;
       const mv = [...cost.matchAll(/\{([^}]+)\}/g)].reduce((n, [, x]) => n + (/^\d+$/.test(x!) ? parseInt(x!, 10) : /^[XYZ]$/.test(x!) ? 0 : /^2\//.test(x!) ? 2 : 1), 0);
       const text = `Encore {${mv}}`;
       if (!out.includes(text)) out.push(text);

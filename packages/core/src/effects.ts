@@ -7,6 +7,7 @@
  * vie, créer des jetons, contrer un sort. Ce qu'il ne reconnaît pas reste à
  * appliquer à la main, et le journal le rappelle.
  */
+import { marqueursDeLaCible, objetDeLaPhrasePrecedente } from "./objet-de-la-phrase.js";
 import { lireNoms, relireNoms } from "./lecteurs/noms.js";
 import { lireCiblesEnNombre } from "./lecteurs/cibles-en-nombre.js";
 import { lireAttaque } from "./lecteurs/attaque.js";
@@ -75,6 +76,13 @@ export { AWAKEN_RE } from "./lecteurs/outils.js";
  * brique « dessus » en premier (`lecteurs/dessus.ts`), gardée seulement si tout est alors lu : une lecture complète n'est jamais remplacée.
  */
 export function parseSpellEffects(oracleText: string, cardName: string, options: OptionsLecture = {}): SpellEffects {
+  const lu = lireOuRelire(oracleText, cardName, options);
+  // Pas pendant une relecture : les lecteurs qui relisent une phrase comparent les effets à leur forme d'origine (Splash Portal).
+  if (!options.relecture) objetDeLaPhrasePrecedente(lu);
+  return lu;
+}
+
+function lireOuRelire(oracleText: string, cardName: string, options: OptionsLecture): SpellEffects {
   const lu = lireTexte(oracleText, cardName, options);
   // « …, where X is Q » non lu : le texte réécrit dans des tournures connues (lecteurs/ou-x-est.ts), gardé seulement s'il est lu entier.
   if (lu.unknown.length > 0 && !options.relecture) {
@@ -389,7 +397,16 @@ function lireTexte(oracleText: string, cardName: string, options: { alternative?
     c.s = stripAbilityWord(sentence.replace(/\.$/, ""));
     const effectsBefore = result.effects.length;
     const targetsBefore = result.targets.length;
+    c.pumpX = c.pumpSelfX = null;
     for (const lire of LECTEURS) if (lire(c)) break;
+    // « gets +X/+X …, where X is … » : la quantité, mise de côté par `lireManaSuites`, doit se retrouver dans l'effet ; sinon la phrase n'est pas lue (#845).
+    const { pumpX, pumpSelfX } = c as ReturnType<typeof nouvelleLecture>;
+    const quantite = pumpX ?? pumpSelfX;
+    if (quantite && result.effects.length > effectsBefore && !porteLaQuantite(result.effects.slice(effectsBefore), quantite)) {
+      result.effects.length = effectsBefore;
+      result.targets.length = targetsBefore;
+      result.unknown.push(sentence);
+    }
     bindThatPlayer(c.s, result, effectsBefore, targetsBefore);
   }
   flushIf();
@@ -430,7 +447,14 @@ function lireTexte(oracleText: string, cardName: string, options: { alternative?
       result.targets[i] = premiere;
     }
   }
+  if (!options.relecture) marqueursDeLaCible(oracleText.replaceAll(cardName, "~"), result);
   return result;
+}
+
+/** Un des effets (ou un effet imbriqué) porte-t-il cette quantité mise de côté ? (même objet, pas une copie) */
+function porteLaQuantite(o: unknown, quantite: { amount: unknown }): boolean {
+  if (o === quantite || o === quantite.amount) return true;
+  return !!o && typeof o === "object" && Object.values(o).some((v) => porteLaQuantite(v, quantite));
 }
 
 const FAMILLES_SUCCESSIVES = [/^(?:damage(?!Modify|Unprev)|bite|fight)/, /^(?:counter(?!$|All$|AllSpells|Ability)|counterAll$|proliferate$|bolster$|support$)/];

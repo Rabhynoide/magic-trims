@@ -1,7 +1,7 @@
 {
  "lot": "decomptes-etat-1",
  "titre": "Décomptes de l'état de la partie, lot 1",
- "moteur": 237,
+ "moteur": 348,
  "cartes": [
   {
    "carte": {
@@ -557,7 +557,26 @@
        "toughness": 0,
        "keywords": [
         "trample"
-       ]
+       ],
+       "x": {
+        "amount": {
+         "q": {
+          "count": {
+           "kind": "cards",
+           "zones": [
+            "graveyard"
+           ],
+           "whose": "you",
+           "card": {
+            "named": "~"
+           }
+          }
+         },
+         "plus": 1
+        },
+        "power": true,
+        "toughness": false
+       }
       },
       {
        "type": "draw",
@@ -4985,7 +5004,22 @@
           "toughness": 0,
           "keywords": [
            "trample"
-          ]
+          ],
+          "x": {
+           "amount": {
+            "q": {
+             "count": {
+              "kind": "counterKinds",
+              "filter": {
+               "types": [],
+               "whose": "you"
+              }
+             }
+            }
+           },
+           "power": true,
+           "toughness": true
+          }
          }
         ],
         "unknown": []

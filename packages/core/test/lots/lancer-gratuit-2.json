@@ -1,7 +1,7 @@
 {
  "lot": "lancer-gratuit-2",
  "titre": "Lancer gratuitement, lot 2 (#915)",
- "moteur": 320,
+ "moteur": 348,
  "cartes": [
   {
    "carte": {
@@ -511,7 +511,7 @@
         {
          "types": [],
          "whose": "you",
-         "subtype": "Oxen"
+         "subtype": "Ox"
         }
        ],
        "keywords": [

@@ -205,8 +205,8 @@ export function plotCostReduction(g: GameState, playerId: PlayerId): number {
 
 
 /** Types de terrain de base : un changelin n'en a aucun (seulement des types de créature). */
-const AUTRES_SUBTYPES = /^(aura|background|cartouche|case|class|curse|room|rune|saga|shard|shrine|attraction|blood|bobblehead|clue|contraption|equipment|food|fortification|gold|incubator|infinity|junk|lander|map|mutagen|powerstone|spacecraft|stone|treasure|vehicle|adventure|arcane|lesson|omen|trap)$/i;
-const LAND_SUBTYPES = /^(plains|island|swamp|mountain|forest|desert|gate|locus|cave|sphere|town|lair|mine|power-plant|tower|urza's)$/i;
+const AUTRES_SUBTYPES = /^(aura|background|book|plan|vibranium|cartouche|case|class|curse|room|rune|saga|shard|shrine|attraction|blood|bobblehead|clue|contraption|equipment|food|fortification|gold|incubator|infinity|junk|lander|map|mutagen|powerstone|spacecraft|stone|treasure|vehicle|adventure|arcane|lesson|omen|trap)$/i;
+const LAND_SUBTYPES = /^(plains|island|swamp|mountain|forest|desert|gate|locus|cave|sphere|town|planet|lair|mine|power-plant|tower|urza's)$/i;
 
 
 /** Ce sous-type peut-il être un type de créature (et donc venir d'un changelin) ? */

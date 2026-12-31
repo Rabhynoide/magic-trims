@@ -1,7 +1,7 @@
 {
  "lot": "declencheurs-2",
  "titre": "Déclencheurs, lot 2 : événements",
- "moteur": 237,
+ "moteur": 348,
  "cartes": [
   {
    "carte": {
@@ -7045,7 +7045,8 @@
          {
           "type": "returnEventCard",
           "tapped": false,
-          "owner": true
+          "owner": true,
+          "exilee": true
          }
         ],
         "unknown": []

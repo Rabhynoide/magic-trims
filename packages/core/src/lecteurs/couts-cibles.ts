@@ -433,7 +433,7 @@ export function lireCoutsCibles(c: Lecture): boolean {
     result.effects.push({ type: "putFromHand", haste: false, sacrificeAtEnd: false, upTo: amount(m[1]!) as number, ...(m[2] ? { subtype: m[2].charAt(0).toUpperCase() + m[2].slice(1).toLowerCase() } : {}) });
     return true;
   }
-  if ((m = /^(?:you may )?put (an?|any number of) (?:((?!(?:non)?(?:white|blue|black|red|green|artifact|land|legendary|basic|token)\b)\w+) )?creature cards? (with lesser power )?from your hand onto the battlefield( tapped and attacking)?$/i.exec(s))) {
+  if ((m = /^(?:you may )?put (an?|any number of) (?:((?!(?:non)?(?:white|blue|black|red|green|artifact|land|legendary|basic|token)\b|(?:multi|mono)colored\b|colorless\b)\w+) )?creature cards? (with lesser power )?from your hand onto the battlefield( tapped and attacking)?$/i.exec(s))) {
     // Soulstoke (« an Elemental creature card »), Last March (« any number of creature cards »), Shadowfax (« with lesser power … tapped and attacking »).
     const any = /^any/i.test(m[1]!);
     const prev = result.effects.at(-1);

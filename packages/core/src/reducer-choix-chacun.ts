@@ -1,3 +1,4 @@
+import { joueurDeLEvenement } from "./joueur-evenement.js";
 import { fouillable, opponentSacrificeBlocked, sacrifiables } from "./statics.js";
 import { counterLabel } from "./counters.js";
 import { filtreVuDe } from "./effects-match.js";
@@ -59,7 +60,7 @@ export function choixChacun(c: ContexteChoix, effect: Effect, index: number): bo
   // Annihilateur : le joueur défenseur choisit ses permanents à sacrifier.
   // Tergrid's Shadow, Ruthless Winnower : chaque joueur concerné choisit ses sacrifices, dans l'ordre du tour.
   if (effect.type === "sacrificeMany") {
-    const eventPlayer = card.ability?.eventPlayerId ? g.players[card.ability.eventPlayerId] : undefined;
+    const eventPlayer = g.players[joueurDeLEvenement(g, card, effects) ?? ""];
     for (const { player: p, seat } of sacrificeOrder(g, effect.who, controller, eventPlayer, targets, legal, card)) {
       const key = sacrificeKey(index, seat);
       if (card.choices?.[key]) continue;
@@ -164,7 +165,7 @@ export function choixChacun(c: ContexteChoix, effect: Effect, index: number): bo
   }
   // Agitator Ant, Promise of Loyalty : chaque joueur choisit (APNAP, 101.4) la créature qui reçoit les marqueurs ; « may » : il peut n'en choisir aucune.
   if (effect.type === "eachPutCounter") {
-    const eventPlayer = card.ability?.eventPlayerId ? g.players[card.ability.eventPlayerId] : undefined;
+    const eventPlayer = g.players[joueurDeLEvenement(g, card, effects) ?? ""];
     for (const { player: p, seat } of sacrificeOrder(g, effect.who, controller, eventPlayer, targets, legal, card)) {
       const key = eachCounterKey(index, seat);
       if (card.choices?.[key]) continue;
@@ -205,7 +206,7 @@ export function choixChacun(c: ContexteChoix, effect: Effect, index: number): bo
   }
   // Cataclysm : chaque joueur choisit ce qu'il garde, dans l'ordre du tour ; le reste est sacrifié à la résolution.
   if (effect.type === "sacrificeKeep") {
-    const eventPlayer = card.ability?.eventPlayerId ? g.players[card.ability.eventPlayerId] : undefined;
+    const eventPlayer = g.players[joueurDeLEvenement(g, card, effects) ?? ""];
     for (const { player: p, seat } of sacrificeOrder(g, effect.who, controller, eventPlayer, targets, legal, card)) {
       const protege = !effect.bounce && !effect.destroy && opponentSacrificeBlocked(g, p.id, controller.id);
       for (const [gi, group] of effect.groups.entries()) {

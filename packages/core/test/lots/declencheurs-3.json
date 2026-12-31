@@ -1,7 +1,7 @@
 {
  "lot": "declencheurs-3",
  "titre": "Déclencheurs, lot 3",
- "moteur": 320,
+ "moteur": 348,
  "cartes": [
   {
    "carte": {
@@ -12302,7 +12302,7 @@
            "amount": {
             "q": {
              "stat": "power",
-             "of": "event"
+             "of": 0
             }
            },
            "power": true,

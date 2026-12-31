@@ -1,7 +1,7 @@
 {
  "lot": "azusa-simples-1",
  "titre": "Azusa, cartes simples (#51, #68, #87)",
- "moteur": 268,
+ "moteur": 348,
  "cartes": [
   {
    "carte": {
@@ -1690,7 +1690,8 @@
       {
        "type": "returnEventCard",
        "tapped": false,
-       "owner": true
+       "owner": true,
+       "exilee": true
       },
       {
        "type": "draw",
@@ -2232,8 +2233,7 @@
             "creature"
            ],
            "notTypes": [],
-           "controller": "you",
-           "subtype": "All"
+           "controller": "you"
           },
           "keywords": [
            "deathtouch"

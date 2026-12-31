@@ -13,7 +13,7 @@ export const COLOR_WORDS: Record<string, string> = { white: "W", blue: "U", blac
 export const PERMANENT_TYPES = ["creature", "artifact", "enchantment", "land", "planeswalker", "battle"];
 
 /** Pluriels irréguliers des types de créature. */
-const IRREGULAR_PLURALS: Record<string, string> = { heroes: "Hero", elves: "Elf", dwarves: "Dwarf", wolves: "Wolf", werewolves: "Werewolf", fungi: "Fungus", homunculi: "Homunculus", mice: "Mouse", octopi: "Octopus", pegasi: "Pegasus", cacti: "Cactus", aurochs: "Aurochs", allies: "Ally", kavus: "Kavu", caribous: "Caribou", lammasus: "Lammasu" };
+const IRREGULAR_PLURALS: Record<string, string> = { heroes: "Hero", elves: "Elf", dwarves: "Dwarf", wolves: "Wolf", werewolves: "Werewolf", fungi: "Fungus", homunculi: "Homunculus", mice: "Mouse", octopi: "Octopus", pegasi: "Pegasus", cacti: "Cactus", aurochs: "Aurochs", allies: "Ally", kavus: "Kavu", caribous: "Caribou", oxen: "Ox", lammasus: "Lammasu" };
 
 
 export function capitalize(w: string): string {
@@ -28,6 +28,7 @@ export function singularSubtype(word: string): string {
   if (/(x|ch|sh|us)es$/.test(low)) return capitalize(low.slice(0, -2));
   // « Harpies » → « Harpy », mais « Zombies », « Faeries » ; « Plains », « Pegasus », « Cyclops » sont déjà au singulier.
   if (/ies$/.test(low) && !/^(?:zombies|faeries)$/.test(low)) return capitalize(`${low.slice(0, -3)}y`);
+  if (/uss$/.test(low)) return capitalize(low.slice(0, -1));
   if (/us$|^(?:plains|cyclops|astartes|thalakos)$/.test(low)) return capitalize(low);
   if (/s$/.test(low) && !/ss$/.test(low)) return capitalize(low.slice(0, -1));
   return capitalize(low);
@@ -69,6 +70,7 @@ export function parsePermanentGroup(text: string, whose: PermFilter["whose"]): P
   else if (low === "permanents" || low === "permanent") {
     /* tout permanent */
   } else if (low === "tokens" || low === "token") filter.token = true;
+  else if (/^ring-bearers?$/.test(low)) filter.ringBearer = true;
   else if (low === "outlaws") filter.anySubtype = ["Assassin", "Mercenary", "Pirate", "Rogue", "Warlock"];
   else if (/^[A-Z]/.test(noun) && !NOT_SUBTYPES.test(noun)) filter.subtype = singularSubtype(noun);
   else return null;

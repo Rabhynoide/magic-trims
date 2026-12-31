@@ -1,0 +1,790 @@
+[
+ {
+  "name": "Bant Panorama",
+  "manaCost": "",
+  "manaValue": 0,
+  "typeLine": "Land",
+  "oracleText": "{T}: Add {C}.\n{1}, {T}, Sacrifice this land: Search your library for a basic Forest, Plains, or Island card, put it onto the battlefield tapped, then shuffle.",
+  "colors": [],
+  "keywords": []
+ },
+ {
+  "name": "Become the Avalanche",
+  "manaCost": "{4}{G}{G}",
+  "manaValue": 6,
+  "typeLine": "Sorcery",
+  "oracleText": "Draw a card for each creature you control with power 4 or greater. Then creatures you control get +X/+X until end of turn, where X is the number of cards in your hand.",
+  "colors": [
+   "G"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Blightning",
+  "manaCost": "{1}{B}{R}",
+  "manaValue": 3,
+  "typeLine": "Sorcery",
+  "oracleText": "Blightning deals 3 damage to target player or planeswalker. That player or that planeswalker's controller discards two cards.",
+  "colors": [
+   "B",
+   "R"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Blossoming Bogbeast",
+  "manaCost": "{4}{G}",
+  "manaValue": 5,
+  "typeLine": "Creature — Beast",
+  "oracleText": "Whenever this creature attacks, you gain 2 life. Then creatures you control gain trample and get +X/+X until end of turn, where X is the amount of life you gained this turn.",
+  "power": "3",
+  "toughness": "3",
+  "colors": [
+   "G"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Boom Scholar",
+  "manaCost": "{1}{R}{G}",
+  "manaValue": 3,
+  "typeLine": "Creature — Goblin Advisor",
+  "oracleText": "Exhaust abilities of other permanents you control cost {2} less to activate.\nExhaust — {4}{R}{G}: Creatures and Vehicles you control gain trample until end of turn. Put two +1/+1 counters on this creature. (Activate each exhaust ability only once.)",
+  "power": "3",
+  "toughness": "3",
+  "colors": [
+   "G",
+   "R"
+  ],
+  "keywords": [
+   "Exhaust"
+  ]
+ },
+ {
+  "name": "Chimeric Coils",
+  "manaCost": "{1}",
+  "manaValue": 1,
+  "typeLine": "Artifact",
+  "oracleText": "{X}{1}: This artifact becomes an X/X Construct artifact creature. Sacrifice it at the beginning of the next end step.",
+  "colors": [],
+  "keywords": []
+ },
+ {
+  "name": "Choking Sands",
+  "manaCost": "{1}{B}{B}",
+  "manaValue": 3,
+  "typeLine": "Sorcery",
+  "oracleText": "Destroy target non-Swamp land. If that land was nonbasic, Choking Sands deals 2 damage to the land's controller.",
+  "colors": [
+   "B"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Cleopatra, Exiled Pharaoh",
+  "manaCost": "{2}{B}{G}",
+  "manaValue": 4,
+  "typeLine": "Legendary Creature — Human Noble",
+  "oracleText": "Allies — At the beginning of your end step, put a +1/+1 counter on each of up to two other target legendary creatures.\nBetrayal — Whenever a legendary creature with counters on it dies, draw a card for each counter on it. You lose 2 life.",
+  "power": "2",
+  "toughness": "4",
+  "colors": [
+   "B",
+   "G"
+  ],
+  "keywords": [
+   "Allies",
+   "Betrayal"
+  ]
+ },
+ {
+  "name": "Compelling Deterrence",
+  "manaCost": "{1}{U}",
+  "manaValue": 2,
+  "typeLine": "Instant",
+  "oracleText": "Return target nonland permanent to its owner's hand. Then that player discards a card if you control a Zombie.",
+  "colors": [
+   "U"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Dalek Drone",
+  "manaCost": "{3}{B}{B}",
+  "manaValue": 5,
+  "typeLine": "Artifact Creature — Dalek",
+  "oracleText": "Flying, menace\nExterminate! — When this creature enters, destroy target creature an opponent controls. That player loses 3 life.",
+  "power": "3",
+  "toughness": "3",
+  "colors": [
+   "B"
+  ],
+  "keywords": [
+   "Flying",
+   "Exterminate!",
+   "Menace"
+  ]
+ },
+ {
+  "name": "Dark Maze",
+  "manaCost": "{4}{U}",
+  "manaValue": 5,
+  "typeLine": "Creature — Wall",
+  "oracleText": "Defender (This creature can't attack.)\n{0}: This creature can attack this turn as though it didn't have defender. Exile it at the beginning of the next end step.",
+  "power": "4",
+  "toughness": "5",
+  "colors": [
+   "U"
+  ],
+  "keywords": [
+   "Defender"
+  ]
+ },
+ {
+  "name": "Death Pits of Rath",
+  "manaCost": "{3}{B}{B}",
+  "manaValue": 5,
+  "typeLine": "Enchantment",
+  "oracleText": "Whenever a creature is dealt damage, destroy it. It can't be regenerated.",
+  "colors": [
+   "B"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Desecrated Earth",
+  "manaCost": "{4}{B}",
+  "manaValue": 5,
+  "typeLine": "Sorcery",
+  "oracleText": "Destroy target land. Its controller discards a card.",
+  "colors": [
+   "B"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Dinrova Horror",
+  "manaCost": "{4}{U}{B}",
+  "manaValue": 6,
+  "typeLine": "Creature — Horror",
+  "oracleText": "When this creature enters, return target permanent to its owner's hand, then that player discards a card.",
+  "power": "4",
+  "toughness": "4",
+  "colors": [
+   "B",
+   "U"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Displacer Kitten",
+  "manaCost": "{3}{U}",
+  "manaValue": 4,
+  "typeLine": "Creature — Cat Beast",
+  "oracleText": "Avoidance — Whenever you cast a noncreature spell, exile up to one target nonland permanent you control, then return that card to the battlefield under its owner's control.",
+  "power": "2",
+  "toughness": "2",
+  "colors": [
+   "U"
+  ],
+  "keywords": [
+   "Avoidance"
+  ]
+ },
+ {
+  "name": "Divination",
+  "manaCost": "{2}{U}",
+  "manaValue": 3,
+  "typeLine": "Sorcery",
+  "oracleText": "Draw two cards.",
+  "colors": [
+   "U"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Doomgape",
+  "manaCost": "{4}{B/G}{B/G}{B/G}",
+  "manaValue": 7,
+  "typeLine": "Creature — Elemental",
+  "oracleText": "Trample\nAt the beginning of your upkeep, sacrifice a creature. You gain life equal to that creature's toughness.",
+  "power": "10",
+  "toughness": "10",
+  "colors": [
+   "B",
+   "G"
+  ],
+  "keywords": [
+   "Trample"
+  ]
+ },
+ {
+  "name": "Dragon Arch",
+  "manaCost": "{5}",
+  "manaValue": 5,
+  "typeLine": "Artifact",
+  "oracleText": "{2}, {T}: You may put a multicolored creature card from your hand onto the battlefield.",
+  "colors": [],
+  "keywords": []
+ },
+ {
+  "name": "Dúnedain Rangers",
+  "manaCost": "{3}{G}",
+  "manaValue": 4,
+  "typeLine": "Creature — Human Ranger",
+  "oracleText": "Landfall — Whenever a land you control enters, if you don't control a Ring-bearer, the Ring tempts you.",
+  "power": "4",
+  "toughness": "4",
+  "colors": [
+   "G"
+  ],
+  "keywords": [
+   "Landfall"
+  ]
+ },
+ {
+  "name": "Fatal Frenzy",
+  "manaCost": "{2}{R}",
+  "manaValue": 3,
+  "typeLine": "Instant",
+  "oracleText": "Until end of turn, target creature you control gains trample and gets +X/+0, where X is its power. Sacrifice it at the beginning of the next end step.",
+  "colors": [
+   "R"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Festergloom",
+  "manaCost": "{2}{B}",
+  "manaValue": 3,
+  "typeLine": "Sorcery",
+  "oracleText": "Nonblack creatures get -1/-1 until end of turn.",
+  "colors": [
+   "B"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Frightful Delusion",
+  "manaCost": "{2}{U}",
+  "manaValue": 3,
+  "typeLine": "Instant",
+  "oracleText": "Counter target spell unless its controller pays {1}. That player discards a card.",
+  "colors": [
+   "U"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Geth, Lord of the Vault",
+  "manaCost": "{4}{B}{B}",
+  "manaValue": 6,
+  "typeLine": "Legendary Creature — Phyrexian Zombie",
+  "oracleText": "Intimidate (This creature can't be blocked except by artifact creatures and/or creatures that share a color with it.)\n{X}{B}: Put target artifact or creature card with mana value X from an opponent's graveyard onto the battlefield tapped under your control. Then that player mills X cards.",
+  "power": "5",
+  "toughness": "5",
+  "colors": [
+   "B"
+  ],
+  "keywords": [
+   "Mill",
+   "Intimidate"
+  ]
+ },
+ {
+  "name": "Golden Demise",
+  "manaCost": "{1}{B}{B}",
+  "manaValue": 3,
+  "typeLine": "Sorcery",
+  "oracleText": "Ascend (If you control ten or more permanents, you get the city's blessing for the rest of the game.)\nAll creatures get -2/-2 until end of turn. If you have the city's blessing, instead only creatures your opponents control get -2/-2 until end of turn.",
+  "colors": [
+   "B"
+  ],
+  "keywords": [
+   "Ascend"
+  ]
+ },
+ {
+  "name": "Graywater's Fixer",
+  "manaCost": "{2}{B}{R}",
+  "manaValue": 4,
+  "typeLine": "Creature — Lizard Mercenary",
+  "oracleText": "Each outlaw creature card in your graveyard has encore {X}, where X is its mana value. (Exile it and pay its encore cost: For each opponent, create a token copy that attacks that opponent this turn if able. They gain haste. Sacrifice them at the beginning of the next end step. Activate only as a sorcery.)",
+  "power": "4",
+  "toughness": "4",
+  "colors": [
+   "B",
+   "R"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Heroes' Bane",
+  "manaCost": "{3}{G}{G}",
+  "manaValue": 5,
+  "typeLine": "Creature — Hydra",
+  "oracleText": "This creature enters with four +1/+1 counters on it.\n{2}{G}{G}: Put X +1/+1 counters on this creature, where X is its power.",
+  "power": "0",
+  "toughness": "0",
+  "colors": [
+   "G"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Invasion Tactics",
+  "manaCost": "{4}{G}",
+  "manaValue": 5,
+  "typeLine": "Enchantment",
+  "oracleText": "When this enchantment enters, creatures you control get +2/+2 until end of turn.\nWhenever one or more Allies you control deal combat damage to a player, draw a card.",
+  "colors": [
+   "G"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Kitnap",
+  "manaCost": "{2}{U}{U}",
+  "manaValue": 4,
+  "typeLine": "Enchantment — Aura",
+  "oracleText": "Gift a card (You may promise an opponent a gift as you cast this spell. If you do, when it enters, they draw a card.)\nEnchant creature\nWhen this Aura enters, tap enchanted creature. If the gift wasn't promised, put three stun counters on it.\nYou control enchanted creature.",
+  "colors": [
+   "U"
+  ],
+  "keywords": [
+   "Gift",
+   "Enchant"
+  ]
+ },
+ {
+  "name": "Lifebane Zombie",
+  "manaCost": "{1}{B}{B}",
+  "manaValue": 3,
+  "typeLine": "Creature — Zombie Warrior",
+  "oracleText": "Intimidate (This creature can't be blocked except by artifact creatures and/or creatures that share a color with it.)\nWhen this creature enters, target opponent reveals their hand. You choose a green or white creature card from it and exile that card.",
+  "power": "3",
+  "toughness": "1",
+  "colors": [
+   "B"
+  ],
+  "keywords": [
+   "Intimidate"
+  ]
+ },
+ {
+  "name": "Momentous Fall",
+  "manaCost": "{2}{G}{G}",
+  "manaValue": 4,
+  "typeLine": "Instant",
+  "oracleText": "As an additional cost to cast this spell, sacrifice a creature.\nYou draw cards equal to the sacrificed creature's power, then you gain life equal to its toughness.",
+  "colors": [
+   "G"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Ox Drover",
+  "manaCost": "{3}{W}",
+  "manaValue": 4,
+  "typeLine": "Creature — Human Peasant",
+  "oracleText": "Vigilance\nThis creature can't be blocked by Oxen.\nWhenever this creature enters or attacks, target opponent creates a 2/4 white Ox creature token and you draw a card.",
+  "power": "4",
+  "toughness": "4",
+  "colors": [
+   "W"
+  ],
+  "keywords": [
+   "Vigilance"
+  ]
+ },
+ {
+  "name": "Parting Thoughts",
+  "manaCost": "{2}{B}",
+  "manaValue": 3,
+  "typeLine": "Sorcery",
+  "oracleText": "Destroy target creature. You draw X cards and you lose X life, where X is the number of counters on that creature.",
+  "colors": [
+   "B"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Perrie, the Pulverizer",
+  "manaCost": "{1}{G}{W}{U}",
+  "manaValue": 4,
+  "typeLine": "Legendary Creature — Rhino Soldier",
+  "oracleText": "When Perrie enters, put a shield counter on target creature. (If it would be dealt damage or destroyed, remove a shield counter from it instead.)\nWhenever Perrie attacks, target creature you control gains trample and gets +X/+X until end of turn, where X is the number of different kinds of counters among permanents you control.",
+  "power": "3",
+  "toughness": "3",
+  "colors": [
+   "G",
+   "U",
+   "W"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Phabine, Boss's Confidant",
+  "manaCost": "{3}{R}{G}{W}",
+  "manaValue": 6,
+  "typeLine": "Legendary Creature — Cat Advisor",
+  "oracleText": "Creature tokens you control have haste.\nParley — At the beginning of combat on your turn, each player reveals the top card of their library. For each land card revealed this way, you create a 1/1 green and white Citizen creature token. Then creatures you control get +1/+1 until end of turn for each nonland card revealed this way. Then each player draws a card.",
+  "power": "3",
+  "toughness": "6",
+  "colors": [
+   "G",
+   "R",
+   "W"
+  ],
+  "keywords": [
+   "Parley"
+  ]
+ },
+ {
+  "name": "Phage the Untouchable",
+  "manaCost": "{3}{B}{B}{B}{B}",
+  "manaValue": 7,
+  "typeLine": "Legendary Creature — Avatar Minion",
+  "oracleText": "When Phage enters, if you didn't cast it from your hand, you lose the game.\nWhenever Phage deals combat damage to a creature, destroy that creature. It can't be regenerated.\nWhenever Phage deals combat damage to a player, that player loses the game.",
+  "power": "4",
+  "toughness": "4",
+  "colors": [
+   "B"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Pick Up the Pace",
+  "manaCost": "{1}{R}",
+  "manaValue": 2,
+  "typeLine": "Enchantment",
+  "oracleText": "Whenever a creature you control that entered this turn attacks, exile the top card of your library.\nYou may play cards exiled with this enchantment as long as you attacked this turn.",
+  "colors": [
+   "R"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Recoil",
+  "manaCost": "{1}{U}{B}",
+  "manaValue": 3,
+  "typeLine": "Instant",
+  "oracleText": "Return target permanent to its owner's hand. Then that player discards a card.",
+  "colors": [
+   "B",
+   "U"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Red Death, Shipwrecker",
+  "manaCost": "{U}{R}",
+  "manaValue": 2,
+  "typeLine": "Legendary Creature — Crab Mutant",
+  "oracleText": "Alluring Eyes — {T}: Goad target creature an opponent controls. That player draws a card. You add {R}. (Until your next turn, that creature attacks each combat if able and attacks a player other than you if able.)",
+  "power": "1",
+  "toughness": "3",
+  "colors": [
+   "R",
+   "U"
+  ],
+  "keywords": [
+   "Alluring Eyes",
+   "Goad"
+  ]
+ },
+ {
+  "name": "Restoration Angel",
+  "manaCost": "{3}{W}",
+  "manaValue": 4,
+  "typeLine": "Creature — Angel",
+  "oracleText": "Flash\nFlying\nWhen this creature enters, you may exile target non-Angel creature you control, then return that card to the battlefield under your control.",
+  "power": "3",
+  "toughness": "4",
+  "colors": [
+   "W"
+  ],
+  "keywords": [
+   "Flying",
+   "Flash"
+  ]
+ },
+ {
+  "name": "Rupture",
+  "manaCost": "{2}{R}",
+  "manaValue": 3,
+  "typeLine": "Sorcery",
+  "oracleText": "Sacrifice a creature. Rupture deals damage equal to that creature's power to each creature without flying and each player.",
+  "colors": [
+   "R"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Rust Harvester",
+  "manaCost": "{R}",
+  "manaValue": 1,
+  "typeLine": "Artifact Creature — Robot",
+  "oracleText": "Menace\n{2}, {T}, Exile an artifact card from your graveyard: Put a +1/+1 counter on this creature, then it deals damage equal to its power to any target.",
+  "power": "1",
+  "toughness": "1",
+  "colors": [
+   "R"
+  ],
+  "keywords": [
+   "Menace"
+  ]
+ },
+ {
+  "name": "Sandstone Oracle",
+  "manaCost": "{7}",
+  "manaValue": 7,
+  "typeLine": "Artifact Creature — Sphinx",
+  "oracleText": "Flying\nWhen this creature enters, choose an opponent. If that player has more cards in hand than you, draw cards equal to the difference.",
+  "power": "4",
+  "toughness": "4",
+  "colors": [],
+  "keywords": [
+   "Flying"
+  ]
+ },
+ {
+  "name": "Shadowheart, Dark Justiciar",
+  "manaCost": "{3}{B}",
+  "manaValue": 4,
+  "typeLine": "Legendary Creature — Human Elf Cleric",
+  "oracleText": "{1}{B}, {T}, Sacrifice another creature: Draw X cards, where X is that creature's power.\nChoose a Background (You can have a Background as a second commander.)",
+  "power": "3",
+  "toughness": "4",
+  "colors": [
+   "B"
+  ],
+  "keywords": [
+   "Choose a background"
+  ]
+ },
+ {
+  "name": "Sister of Silence",
+  "manaCost": "{4}{U}",
+  "manaValue": 5,
+  "typeLine": "Creature — Human Knight",
+  "oracleText": "Flash\nPsychic Abomination — When this creature enters, counter target instant spell, sorcery spell, activated ability, or triggered ability.",
+  "power": "3",
+  "toughness": "3",
+  "colors": [
+   "U"
+  ],
+  "keywords": [
+   "Psychic Abomination",
+   "Flash"
+  ]
+ },
+ {
+  "name": "Spider-Man Noir",
+  "manaCost": "{4}{B}",
+  "manaValue": 5,
+  "typeLine": "Legendary Creature — Spider Human Hero",
+  "oracleText": "Menace\nWhenever a creature you control attacks alone, put a +1/+1 counter on it. Then surveil X, where X is the number of counters on it. (Look at the top X cards of your library, then put any number of them into your graveyard and the rest on top of your library in any order.)",
+  "power": "4",
+  "toughness": "4",
+  "colors": [
+   "B"
+  ],
+  "keywords": [
+   "Surveil",
+   "Menace"
+  ]
+ },
+ {
+  "name": "Study the Classics",
+  "manaCost": "{2}{G}",
+  "manaValue": 3,
+  "typeLine": "Sorcery",
+  "oracleText": "Put a +1/+1 counter on target creature, then double the number of +1/+1 counters on it. You gain life equal to the number of +1/+1 counters on that creature.",
+  "colors": [
+   "G"
+  ],
+  "keywords": [
+   "Double"
+  ]
+ },
+ {
+  "name": "Suspended Sentence",
+  "manaCost": "{3}{B}",
+  "manaValue": 4,
+  "typeLine": "Instant",
+  "oracleText": "Destroy target creature an opponent controls. That player loses 3 life. Exile Suspended Sentence with three time counters on it.\nSuspend 3—{1}{B} (Rather than cast this card from your hand, you may pay {1}{B} and exile it with three time counters on it. At the beginning of your upkeep, remove a time counter. When the last is removed, you may cast it without paying its mana cost.)",
+  "colors": [
+   "B"
+  ],
+  "keywords": [
+   "Suspend"
+  ]
+ },
+ {
+  "name": "Syr Ginger, the Meal Ender",
+  "manaCost": "{2}",
+  "manaValue": 2,
+  "typeLine": "Legendary Artifact Creature — Food Knight",
+  "oracleText": "Syr Ginger has trample, hexproof, and haste as long as an opponent controls a planeswalker.\nWhenever another artifact you control is put into a graveyard from the battlefield, put a +1/+1 counter on Syr Ginger and scry 1.\n{2}, {T}, Sacrifice Syr Ginger: You gain life equal to its power.",
+  "power": "3",
+  "toughness": "1",
+  "colors": [],
+  "keywords": [
+   "Scry"
+  ]
+ },
+ {
+  "name": "Tataru Taru",
+  "manaCost": "{1}{W}",
+  "manaValue": 2,
+  "typeLine": "Legendary Creature — Dwarf Advisor",
+  "oracleText": "When Tataru Taru enters, you draw a card and target opponent may draw a card.\nScions' Secretary — Whenever an opponent draws a card, if it isn't that player's turn, create a tapped Treasure token. This ability triggers only once each turn.",
+  "power": "0",
+  "toughness": "3",
+  "colors": [
+   "W"
+  ],
+  "keywords": [
+   "Scions' Secretary",
+   "Treasure"
+  ]
+ },
+ {
+  "name": "The Black Arrow",
+  "manaCost": "{3}",
+  "manaValue": 3,
+  "typeLine": "Legendary Artifact — Equipment",
+  "oracleText": "Flash\nWhen The Black Arrow enters, it deals 1 damage to any target. If a Dragon is dealt damage this way, destroy it.\nEquipped creature gets +1/+1 and has reach.\nEquip {1} ({1}: Attach to target creature you control. Equip only as a sorcery.)",
+  "colors": [],
+  "keywords": [
+   "Equip",
+   "Flash"
+  ]
+ },
+ {
+  "name": "The Haunt of Hightower",
+  "manaCost": "{4}{B}{B}",
+  "manaValue": 6,
+  "typeLine": "Legendary Creature — Vampire",
+  "oracleText": "Flying, lifelink\nWhenever The Haunt of Hightower attacks, defending player discards a card.\nWhenever a card is put into an opponent's graveyard from anywhere, put a +1/+1 counter on The Haunt of Hightower.",
+  "power": "3",
+  "toughness": "3",
+  "colors": [
+   "B"
+  ],
+  "keywords": [
+   "Flying",
+   "Lifelink"
+  ]
+ },
+ {
+  "name": "Valley Questcaller",
+  "manaCost": "{1}{W}",
+  "manaValue": 2,
+  "typeLine": "Creature — Rabbit Warrior",
+  "oracleText": "Whenever one or more other Rabbits, Bats, Birds, and/or Mice you control enter, scry 1.\nOther Rabbits, Bats, Birds, and Mice you control get +1/+1.",
+  "power": "2",
+  "toughness": "3",
+  "colors": [
+   "W"
+  ],
+  "keywords": [
+   "Scry"
+  ]
+ },
+ {
+  "name": "Varchild, Betrayer of Kjeldor",
+  "manaCost": "{2}{R}",
+  "manaValue": 3,
+  "typeLine": "Legendary Creature — Human Knight",
+  "oracleText": "Whenever Varchild deals combat damage to a player, that player creates that many 1/1 red Survivor creature tokens.\nSurvivors your opponents control can't block, and they can't attack you or planeswalkers you control.\nWhen Varchild leaves the battlefield, gain control of all Survivors.",
+  "power": "3",
+  "toughness": "3",
+  "colors": [
+   "R"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Venom Connoisseur",
+  "manaCost": "{1}{G}",
+  "manaValue": 2,
+  "typeLine": "Creature — Human Druid",
+  "oracleText": "Alliance — Whenever another creature you control enters, this creature gains deathtouch until end of turn. If this is the second time this ability has resolved this turn, all creatures you control gain deathtouch until end of turn.",
+  "power": "2",
+  "toughness": "2",
+  "colors": [
+   "G"
+  ],
+  "keywords": [
+   "Alliance"
+  ]
+ },
+ {
+  "name": "Wand of Orcus",
+  "manaCost": "{2}{B}",
+  "manaValue": 3,
+  "typeLine": "Legendary Artifact — Equipment",
+  "oracleText": "Whenever equipped creature attacks or blocks, it and Zombies you control gain deathtouch until end of turn.\nWhenever equipped creature deals combat damage to a player, create that many 2/2 black Zombie creature tokens.\nEquip {3}",
+  "colors": [
+   "B"
+  ],
+  "keywords": [
+   "Equip"
+  ]
+ },
+ {
+  "name": "Wings of Hubris",
+  "manaCost": "{2}",
+  "manaValue": 2,
+  "typeLine": "Artifact — Equipment",
+  "oracleText": "Equipped creature has flying.\nSacrifice this Equipment: Equipped creature can't be blocked this turn. Sacrifice it at the beginning of the next end step.\nEquip {1} ({1}: Attach to target creature you control. Equip only as a sorcery.)",
+  "colors": [],
+  "keywords": [
+   "Equip"
+  ]
+ },
+ {
+  "name": "Xenagos, God of Revels",
+  "manaCost": "{3}{R}{G}",
+  "manaValue": 5,
+  "typeLine": "Legendary Enchantment Creature — God",
+  "oracleText": "Indestructible\nAs long as your devotion to red and green is less than seven, Xenagos isn't a creature.\nAt the beginning of combat on your turn, another target creature you control gains haste and gets +X/+X until end of turn, where X is that creature's power.",
+  "power": "6",
+  "toughness": "5",
+  "colors": [
+   "G",
+   "R"
+  ],
+  "keywords": [
+   "Indestructible"
+  ]
+ },
+ {
+  "name": "Zirilan of the Claw",
+  "manaCost": "{3}{R}{R}",
+  "manaValue": 5,
+  "typeLine": "Legendary Creature — Lizard Shaman",
+  "oracleText": "{1}{R}{R}, {T}: Search your library for a Dragon permanent card, put that card onto the battlefield, then shuffle. That Dragon gains haste until end of turn. Exile it at the beginning of the next end step.",
+  "power": "3",
+  "toughness": "4",
+  "colors": [
+   "R"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Zurzoth, Chaos Rider",
+  "manaCost": "{2}{R}",
+  "manaValue": 3,
+  "typeLine": "Legendary Creature — Devil",
+  "oracleText": "Whenever an opponent draws their first card each turn, if it's not their turn, you create a 1/1 red Devil creature token with \"When this token dies, it deals 1 damage to any target.\"\nWhenever one or more Devils you control attack one or more players, you and those players each draw a card, then discard a card at random.",
+  "power": "2",
+  "toughness": "3",
+  "colors": [
+   "R"
+  ],
+  "keywords": []
+ }
+]

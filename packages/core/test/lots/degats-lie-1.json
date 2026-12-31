@@ -1,7 +1,7 @@
 {
  "lot": "degats-lie-1",
  "titre": "Dégâts au joueur ou contrôleur lié, lot 1",
- "moteur": 255,
+ "moteur": 348,
  "cartes": [
   {
    "carte": {
@@ -914,7 +914,8 @@
        },
        "ifTargetIs": {
         "target": 0,
-        "subtype": "nonbasic"
+        "cardType": "basic",
+        "not": true
        }
       }
      ],

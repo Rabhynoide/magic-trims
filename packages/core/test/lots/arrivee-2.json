@@ -1,7 +1,7 @@
 {
  "lot": "arrivee-2",
  "titre": "Capacités d'arrivée, lot 1 (partie 2)",
- "moteur": 324,
+ "moteur": 348,
  "cartes": [
   {
    "carte": {
@@ -1391,7 +1391,8 @@
          {
           "type": "returnEventCard",
           "tapped": false,
-          "owner": true
+          "owner": true,
+          "exilee": true
          }
         ],
         "unknown": []

@@ -1,7 +1,7 @@
 {
  "lot": "mots-cles-cout-1",
  "titre": "Sneak, mayhem, freerunning et web-slinging, lot 1",
- "moteur": 257,
+ "moteur": 348,
  "cartes": [
   {
    "carte": {
@@ -3733,12 +3733,13 @@
     {
      "targets": [
       {
-       "label": "capacité déclenchée ou sort sort de rituel",
+       "label": "capacité déclenchée ou sort sort d'éphémère ou de rituel",
        "stackAbility": {
         "triggered": true
        },
        "spell": {
         "types": [
+         "instant",
          "sorcery"
         ],
         "notTypes": []
