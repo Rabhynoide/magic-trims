@@ -297,7 +297,7 @@ function activerConvertisseur(g: GameState, actor: PlayerState, card: CardInstan
 
 /** Essaie un paiement sur une copie de la partie, sans poser de question ; `null` s'il est refusé. */
 export function essaiDePaiement<T>(g: GameState, actor: PlayerState, payer: (essai: GameState, lui: PlayerState) => T): T | null {
-  const essai = cloneState(g);
+  const essai = cloneState(g, true);
   const { paymentRecorder, moveJournal } = V;
   V.paymentRecorder = null;
   V.moveJournal = null;

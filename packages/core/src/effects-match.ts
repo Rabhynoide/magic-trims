@@ -914,6 +914,8 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
   }
   // Clockspinning : une carte suspendue en exil (702.62b).
   if (card.zone === "exile") {
+    // 800.4a : les cartes d'un joueur parti ont quitté la partie (le moteur les range en exil) : aucune n'est une cible (Time Reaper, #1238).
+    if (g.players[card.ownerId]?.hasConceded) return false;
     if (spec.suspended && isSuspended(g, card)) return true;
     // Bronzebeak Foragers : une carte exilée avec la source (607.2a), de valeur de mana X si demandé.
     if (spec.exiledWithSource) {

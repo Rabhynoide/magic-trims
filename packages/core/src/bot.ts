@@ -199,6 +199,8 @@ export function stackDecision(g: GameState, botId: PlayerId): GameAction | null 
       // sans elles, le bot ne trouvait aucune cible et la partie se bloquait.
       ...g.turnOrder.flatMap((id) => g.players[id]!.zones.graveyard).map((id) => ({ kind: "card", id }) as Target),
       ...g.stack.filter((id) => id !== waiting.instanceId).map((id) => ({ kind: "card", id }) as Target),
+      // Cartes en exil (Time Reaper : « target face-up card they own in exile », #1238).
+      ...g.turnOrder.flatMap((id) => g.players[id]!.zones.exile).map((id) => ({ kind: "card", id }) as Target),
     ];
     // Les cibles facultatives qui manquent ne bloquent pas (« up to », « any number of » : le bot n'en choisit aucune de plus).
     const picked: Target[] = [];

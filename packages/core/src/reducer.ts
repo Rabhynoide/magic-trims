@@ -227,6 +227,17 @@ function applyActionOnce(state: GameState, original: ActionEnvelope, extra?: Ext
     delete base.replacementChoice;
     const replay = applyActionWithAnswers(base, pending.envelope, [...pending.answers, optionId], extra);
     if (replay.ok) return replay;
+    // Pendant une résolution, l'action annulée (un passage de priorité) reposerait la même question sans fin (#1237) : la question reste
+    // posée sans la réponse impossible (118.3), tant qu'il en reste une autre.
+    const reste = pending.options.filter((o) => o.id !== optionId);
+    if (pending.envelope.action.type === "passPriority" && reste.length > 0) {
+      const waiting = cloneState(state);
+      const refus = reste.find((o) => o.id === "no" || o.id === "non" || o.id === "0");
+      waiting.replacementChoice = { ...pending, options: reste, recommended: reste.some((o) => o.id === pending.recommended) ? pending.recommended : (refus ?? reste.at(-1)!).id };
+      waiting.version += 1;
+      log(waiting, null, `${state.players[pending.playerId]?.name ?? "Un joueur"} ne peut pas choisir « ${pending.options.find((o) => o.id === optionId)!.label} » (${replay.error}).`);
+      return { ok: true, state: waiting };
+    }
     // 733 : l'action interrompue par la question se révèle illégale (paiement impossible découvert après la question, #505) :
     // la partie revient au moment d'avant l'action, sans question en attente, au lieu de rester bloquée.
     base.version += 1;

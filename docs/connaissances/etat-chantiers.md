@@ -1,6 +1,6 @@
 # État du moteur et des chantiers
 
-Dernière mise à jour : 2026-12-31. **30 506 cartes Commander « full »** (moteur 349), **186 préconstruits sur 186 à 100 %**.
+Dernière mise à jour : 2026-12-31. **30 506 cartes Commander « full »** (moteur 350), **186 préconstruits sur 186 à 100 %**.
 
 **Règle de mise à jour : une PR ajoute UNE ligne (≤ 300 caractères) au tableau ci-dessous** (date, lot, moteur, PR, total « Commander full » avant → après, reste éventuel) et remplace le total ci-dessus ; le détail va dans la PR et `changelog.d/`, pas ici. Au-delà d'une douzaine de lignes, supprimer les plus anciennes (les PR les gardent).
 
@@ -8,6 +8,7 @@ Dernière mise à jour : 2026-12-31. **30 506 cartes Commander « full »** (mot
 
 | Date | Lot | Moteur | Total full | Reste notable |
 |---|---|---|---|---|
+| 31/12 | Gels du benchmark, cartes délicates (#1235, #1237, #1238, #1239, PR 1245) : copie de la carte exilée, paiement impossible, cibles d'un joueur parti, blocs obligatoires | 350 | 30 506 (=, 0 baisse) | Suite (Sonnet) : #1236, #1241, #1242 ; bot : #1240 |
 | 31/12 | Écarts aux règles (#231, PR 1234) : événements simultanés, 615.7, 107.4f, types hors du champ de bataille, 400.7, 508.1d | 349 | 30 506 (=, 0 baisse) | Restes par famille : `ecarts.md` |
 | 31/12 | Cartes mal lues, lot 2 (#845, PR 1233, Opus) : ≈ 110 cartes « full » jouées de travers corrigées ; contrôle en CI (`etudes.md`) | 348 | 30 506 (=, 0 baisse) | Effets muets hors préconstruits non triés |
 | 31/12 | Préconstruits, lot 5f (PR 1231), dernière partie du plan : 21 cartes sur 21 ; **186 préconstruits sur 186 à 100 %** (+4) ; K'rrik ({B} en PV), secteurs (702.158), Shared Fate, valeurs de mana paires | 347 | 30 485 → 30 506 (+21) | Préconstruits : aucun |

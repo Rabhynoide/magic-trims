@@ -11,7 +11,8 @@ import { moveCardTo } from "./reducer-zones.js";
 import { resolveTop, syncControl } from "./reducer-pile.js";
 import { removeAttacker } from "./reducer-combat.js";
 import { startTurn } from "./reducer-etapes.js";
-import { PROLIFERATE_PLAYER, resolveAbility } from "./reducer-cibles.js";
+import { abilityEffects, emplacementsCibles, legalTargets, obligatoires, PROLIFERATE_PLAYER, resolveAbility } from "./reducer-cibles.js";
+import { fixerNombresDeCibles } from "./effects-types.js";
 import { askReplacementChoice } from "./replacement.js";
 import { opponentsOf } from "./reducer-degats.js";
 import { applySpellEffects } from "./reducer-effets.js";
@@ -92,6 +93,11 @@ export function leaveGame(g: GameState, leaving: PlayerState[]): void {
     // Un objet peut cesser d'exister en route (un jeton, une copie ou une capacité liée à une carte déjà partie) : on ne le revoit pas.
     card = liveCard(g, card);
     if (g.cards[card.instanceId] !== card) continue;
+    if (card.zone === "exile" && ids.has(card.ownerId) && card.castPermission) {
+      // 800.4a : ses cartes en exil quittent aussi la partie : plus personne ne peut les jouer.
+      card = editCardOf(g, card);
+      delete card.castPermission;
+    }
     if (card.zone === "exile" || card.zone === "planarDeck" || card.zone === "plane") continue;
     if (ids.has(card.ownerId)) {
       // Ses capacités et copies sur la pile cessent d'exister plus bas (dites dans le journal).
@@ -165,6 +171,17 @@ export function settleLeftChoices(g: GameState): void {
     const card = editCardOf(g, c);
     card.ability = { ...card.ability!, targetChooser: next };
     log(g, null, `${g.players[chooser]!.name} a quitté la partie : ${g.players[next]!.name} choisit les cibles de la capacité de ${card.ability.sourceName} à sa place (800.4g).`);
+  }
+  // 603.3d : une capacité déclenchée qui attend ses cibles et n'en a plus aucune de légale (les objets du joueur parti) est retirée de la pile.
+  for (const id of g.turnOrder.some((p) => g.players[p]!.hasConceded) ? [...g.stack] : []) {
+    const c = g.cards[id];
+    if (!c?.ability?.needsTargets || g.players[c.controllerId]?.hasConceded) continue;
+    const effects = abilityEffects(g, c);
+    const specs = emplacementsCibles(g, fixerNombresDeCibles(effects?.targets ?? [], c.ability.nombresDeCibles), c.controllerId);
+    if (obligatoires(specs).every((i) => legalTargets(g, specs[i]!, c.controllerId, id).length > 0)) continue;
+    log(g, null, `Capacité de ${c.ability.sourceName} : plus aucune cible légale, elle est retirée de la pile (603.3d).`);
+    g.stack = g.stack.filter((x) => x !== id);
+    delete g.cards[id];
   }
   const retried = new Set<string>();
   for (let guard = 0; guard < 20; guard++) {

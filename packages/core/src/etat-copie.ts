@@ -140,6 +140,13 @@ function shareCards(cards: GameState["cards"]): GameState["cards"] {
   return { ...cards };
 }
 
+/** Les cartes d'un essai au milieu d'une action : celles que l'action a déjà copiées restent modifiables (copiées pour l'essai, pas gelées). */
+function cartesPourEssai(cards: GameState["cards"]): GameState["cards"] {
+  const out: GameState["cards"] = {};
+  for (const [id, card] of Object.entries(cards)) out[id] = !Object.isFrozen(card) ? structuredClone(card) : cardSharing.strict ? watch(rawCard(card)) : card;
+  return out;
+}
+
 /** Mode `strict` (tests) : remplace les cartes partagées de l'état par des copies modifiables, comme la copie complète. */
 export function thawCards(g: GameState): void {
   if (Object.isFrozen(g.cards)) return;
@@ -182,14 +189,15 @@ function copyTree<T>(value: T): T {
   return out as T;
 }
 
-export function cloneState(state: GameState): GameState {
+/** `essai` : copie prise pendant une action (essai d'un paiement) ; les références que l'action tient sur ses cartes restent modifiables. */
+export function cloneState(state: GameState, essai = false): GameState {
   const { cardData, log } = state;
   // Même ordre de clés qu'avant (celles de l'état, puis `cardData` et `log`) : les sauvegardes et empreintes n'en changent pas.
   const out: Record<string, unknown> = {};
   for (const k in state) {
     if (k === "cardData" || k === "log") continue;
     const v = (state as unknown as Record<string, unknown>)[k];
-    out[k] = v === null || typeof v !== "object" ? v : k === "cards" ? (cardSharing.enabled ? shareCards(v as GameState["cards"]) : structuredClone(v)) : copyTree(v);
+    out[k] = v === null || typeof v !== "object" ? v : k === "cards" ? (cardSharing.enabled ? (essai ? cartesPourEssai : shareCards)(v as GameState["cards"]) : structuredClone(v)) : copyTree(v);
   }
   const copy = out as unknown as GameState;
   for (const data of Object.values(cardData)) if (!Object.isFrozen(data)) freezeDeep<CardData>(data);
