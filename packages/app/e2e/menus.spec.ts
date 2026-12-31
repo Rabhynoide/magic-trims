@@ -1480,3 +1480,22 @@ test("adversaire agrandi au clic (cinq joueurs) puis réduit ; aide des touches"
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("aide-touches")).toHaveCount(0);
 });
+
+test("pile : la carte qui arrive n'anime pas sans fin (la colonne ne doit pas défiler pendant l'animation)", async () => {
+  appli = await lancer(cadeau());
+  const { page, ids } = appli;
+  // Fenêtre haute : la pile tient dans sa colonne, seule la carte en route pourrait la faire déborder.
+  await appli.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1920, 1300));
+  await page.waitForTimeout(500);
+  await page.evaluate(() => {
+    document.addEventListener("animationstart", (e) => {
+      if (e.animationName.startsWith("stack-in")) document.body.dataset.arrivees = String(Number(document.body.dataset.arrivees ?? 0) + 1);
+    });
+  });
+  await menuDeCarte(page, ids.sort!);
+  await page.getByTestId("menu-entree").filter({ hasText: /Lancer Wear Down/ }).first().click();
+  await page.locator(`[data-instance-id="${ids.a}"]`).first().click();
+  await expect(page.locator(".center-stack-item")).toHaveCount(1);
+  await page.waitForTimeout(2000);
+  expect(Number(await page.evaluate(() => document.body.dataset.arrivees ?? 0))).toBeLessThanOrEqual(2);
+});

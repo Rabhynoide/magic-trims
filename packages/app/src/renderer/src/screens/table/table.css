@@ -575,6 +575,9 @@ button.puce:hover {
   width: 100%;
   max-width: 100%;
   padding: 8px;
+  /* La carte qui arrive part de loin : rognée ici, elle n'agrandit pas la colonne. Sinon une barre de défilement
+     apparaît, la mise en page change et l'animation d'arrivée repart sans fin. */
+  overflow: clip;
 }
 /* Plan actif : bandeau illustré, sur toute la largeur de la colonne. */
 .colonne-haut .shared-zones {
