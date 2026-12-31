@@ -1,7 +1,7 @@
 {
  "lot": "archenemy-4",
  "titre": "Archenemy, lot 4 (listes de cibles, jetons qui attaquent chaque adversaire)",
- "moteur": 178,
+ "moteur": 349,
  "cartes": [
   {
    "carte": {
@@ -73,11 +73,13 @@
          },
          {
           "type": "destroy",
-          "target": 1
+          "target": 1,
+          "ensemble": true
          },
          {
           "type": "destroy",
-          "target": 2
+          "target": 2,
+          "ensemble": true
          }
         ],
         "unknown": []
@@ -168,15 +170,18 @@
       },
       {
        "type": "destroy",
-       "target": 1
+       "target": 1,
+       "ensemble": true
       },
       {
        "type": "destroy",
-       "target": 2
+       "target": 2,
+       "ensemble": true
       },
       {
        "type": "destroy",
-       "target": 3
+       "target": 3,
+       "ensemble": true
       }
      ],
      "unknown": []
@@ -237,7 +242,8 @@
       },
       {
        "type": "exile",
-       "target": 1
+       "target": 1,
+       "ensemble": true
       }
      ],
      "unknown": []
@@ -309,7 +315,8 @@
          },
          {
           "type": "destroy",
-          "target": 1
+          "target": 1,
+          "ensemble": true
          }
         ],
         "unknown": []

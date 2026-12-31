@@ -1,7 +1,7 @@
 {
  "lot": "activees-1",
  "titre": "Capacités activées, lot 1",
- "moteur": 322,
+ "moteur": 349,
  "cartes": [
   {
    "carte": {
@@ -2616,7 +2616,8 @@
          {
           "type": "exile",
           "target": 0,
-          "ifPaid": false
+          "ifPaid": false,
+          "ensemble": true
          }
         ],
         "unknown": []
@@ -3694,7 +3695,8 @@
          {
           "type": "damage",
           "amount": 1,
-          "target": 1
+          "target": 1,
+          "ensemble": true
          }
         ],
         "unknown": []
@@ -7276,7 +7278,8 @@
          },
          {
           "type": "exile",
-          "target": 0
+          "target": 0,
+          "ensemble": true
          }
         ],
         "unknown": [],

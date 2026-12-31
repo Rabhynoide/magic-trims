@@ -162,7 +162,7 @@ export function parsePumpSentence(sentence: string, target: (spec: TargetSpec) =
     const plural = !/^(?:~|(?:enchanted|equipped) creature|(?:up to one (?:other )?|another )?target [^,]*)$/i.test(subj) || /^(?:up to )?(?:two|three|four|five|\d+) target /i.test(subj);
     return `${subj} ${plural ? "each get" : "gets"} +0/+0 and gains ${ASSIGNS_TOUGHNESS}${lead ? "" : " until end of turn"}`;
   });
-  // Master of Cruelties : « ~ assigns no combat damage this combat » : lu comme un bonus +0/+0 qui donne ce pseudo-mot-clé (510.1a). Approximation : jusqu'à la fin du tour (un seul combat par tour, hors phases de combat supplémentaires).
+  // Master of Cruelties : « ~ assigns no combat damage this combat » : lu comme un bonus +0/+0 qui donne ce pseudo-mot-clé (510.1a). « This combat » : la durée est posée par `parseSpellEffects`.
   if (!/\bgets? [+-]/i.test(s)) s = s.replace(/^(.+?) assigns no combat damage this (?:combat|turn)$/i, (_m, subj: string) => {
     const plural = !/^(?:~|(?:enchanted|equipped) creature|(?:up to one (?:other )?|another )?target [^,]*)$/i.test(subj) || /^(?:up to )?(?:two|three|four|five|\d+) target /i.test(subj);
     return `${subj} ${plural ? "each get" : "gets"} +0/+0 and gains ${ASSIGNS_NO_DAMAGE} until end of turn`;

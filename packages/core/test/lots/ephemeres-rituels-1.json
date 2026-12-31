@@ -1,7 +1,7 @@
 {
  "lot": "ephemeres-rituels-1",
  "titre": "Éphémères et rituels, lot 1, partie 1",
- "moteur": 324,
+ "moteur": 349,
  "cartes": [
   {
    "carte": {
@@ -721,7 +721,8 @@
           "permanents": [],
           "players": {
            "controllerOf": 0
-          }
+          },
+          "ensemble": true
          }
         ],
         "unknown": []
@@ -758,7 +759,8 @@
          {
           "type": "damageCreaturesOf",
           "target": 0,
-          "amount": 10
+          "amount": 10,
+          "ensemble": true
          }
         ],
         "unknown": []
@@ -3252,7 +3254,8 @@
       {
        "type": "damageCreaturesOf",
        "target": 0,
-       "amount": 1
+       "amount": 1,
+       "ensemble": true
       }
      ],
      "unknown": []

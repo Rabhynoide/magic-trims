@@ -1,4 +1,5 @@
 import { joueurDeLEvenement } from "./joueur-evenement.js";
+import { ligneHorsChamp } from "./layers.js";
 import { counterLabel } from "./counters.js";
 import { matchesPermanent, matchesCardInHand, resoudreTypes, permanentLabel, type Effect, typeLineMatches } from "./effects.js";
 import { manaValueOfCost } from "./triggers.js";
@@ -167,7 +168,7 @@ export function choixMain(c: ContexteChoix, effect: Effect, index: number): bool
     const type = effect.chosenType ? card.chosenType : undefined;
     const options = controller.zones.graveyard.filter((id) => {
       const d = g.cardData[g.cards[id]!.cardId];
-      const t = d?.faces?.[0]?.typeLine ?? d?.typeLine ?? "";
+      const t = ligneHorsChamp(g, g.cards[id]!);
       if (effect.permanents) {
         const mv = manaValueOfCost(d?.faces?.[0]?.manaCost ?? d?.manaCost ?? "");
         return (/\bArtifact\b/.test(t) || (/\bEnchantment\b/.test(t) && !/\bAura\b/.test(t))) && mv <= (card.xValue ?? 0);
@@ -261,7 +262,7 @@ export function choixMain(c: ContexteChoix, effect: Effect, index: number): bool
     const options = effect.ifX !== undefined && (card.xValue ?? 0) < effect.ifX ? [] : controller.zones.hand.filter((id) => {
       if (effect.drawnOnly && !card.drawnForCast?.includes(id)) return false;
       const d = g.cardData[g.cards[id]!.cardId];
-      const t = d?.faces?.[0]?.typeLine ?? d?.typeLine ?? "";
+      const t = ligneHorsChamp(g, g.cards[id]!);
       return !!d && !/\bLand\b/.test(t) && (effect.maxMv === undefined || d.manaValue <= effect.maxMv) && (!effect.subtype || typeLineHasCreatureType(t, d.faces?.[0]?.oracleText ?? d.oracleText ?? "", effect.subtype)) && (!effect.suspendCost || !!suspendInfo(d, 0)) && (!effect.types || effect.types.some((ty) => new RegExp(`\\b${ty}\\b`, "i").test(t)));
     });
     if (options.length === 0) {
@@ -299,7 +300,7 @@ export function choixMain(c: ContexteChoix, effect: Effect, index: number): bool
     };
     const options = (effect.fromDefenderHand ? defenderHand() : controller.zones.hand).filter((id) => {
       const d = g.cardData[g.cards[id]!.cardId];
-      const t = d?.faces?.[0]?.typeLine ?? d?.typeLine ?? "";
+      const t = ligneHorsChamp(g, g.cards[id]!);
       if (effect.maxMvSelfPower && (d?.manaValue ?? 0) > (source?.zone === "battlefield" && isCreature(g, source) ? creatureStats(g, source).power : 0)) return false;
       if (effect.maxMvEvent && (d?.manaValue ?? 0) > (card.ability?.eventAmount ?? 0)) return false;
       // « permanent card » : un éphémère ou un rituel n'est jamais une carte de permanent (110.1, 400.4a).

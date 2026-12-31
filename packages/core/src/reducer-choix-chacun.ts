@@ -1,4 +1,5 @@
 import { joueurDeLEvenement } from "./joueur-evenement.js";
+import { ligneHorsChamp } from "./layers.js";
 import { fouillable, opponentSacrificeBlocked, sacrifiables } from "./statics.js";
 import { counterLabel } from "./counters.js";
 import { filtreVuDe } from "./effects-match.js";
@@ -30,7 +31,7 @@ export function choixChacun(c: ContexteChoix, effect: Effect, index: number): bo
       const aLeType = (carte: string, type: string) => {
         const d = g.cardData[g.cards[carte]!.cardId];
         const face = d?.faces?.[0];
-        return typeLineHasCreatureType(face?.typeLine ?? d?.typeLine ?? "", face?.oracleText ?? d?.oracleText ?? "", type);
+        return typeLineHasCreatureType(ligneHorsChamp(g, g.cards[carte]!), face?.oracleText ?? d?.oracleText ?? "", type);
       };
       const cleType = typeReturnKey(index, seat, 0);
       if (!card.choices?.[cleType]) {

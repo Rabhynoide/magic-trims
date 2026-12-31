@@ -202,7 +202,7 @@ const BLOCS: [RegExp, (m: RegExpExecArray, lire: Lu) => SpellEffects | null][] =
     const [vises, jeton] = [lire("For each opponent, destroy up to one target creature that player controls."), lire(cap(point(m[1]!)))];
     return vises && jeton && { ...vises, effects: [{ type: "blesserEtCompter", premier: 0, montant: "X", effets: jeton.effects }] };
   }],
-  // Hit the Mother Lode : approximation, les Trésors arrivent avant que la carte découverte soit lancée ou prise en main.
+  // Hit the Mother Lode : les Trésors arrivent une fois la carte découverte lancée ou prise en main.
   [/^(Discover (\d+)\.) If the discovered card's mana value is less than \2, create a number of tapped Treasure tokens equal to the difference\.$/i, (m, lire) => suite(lire(m[1]!), bloc({ type: "tresorsSelonDecouverte", plafond: parseInt(m[2]!, 10) }))],
   [/^Roll the planar die\.$/i, () => bloc({ type: "lancerDePlanaire" })],
   // --- Attaques imposées, arrivées marquées, liens entre deux objets ---

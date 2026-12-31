@@ -1,7 +1,7 @@
 {
  "lot": "ephemeres-rituels-4",
  "titre": "Éphémères et rituels, lot 2 (1)",
- "moteur": 348,
+ "moteur": 349,
  "cartes": [
   {
    "carte": {
@@ -391,7 +391,8 @@
        "tapped": false,
        "who": {
         "target": 40
-       }
+       },
+       "ensemble": true
       },
       {
        "type": "choisirEnCible",
@@ -1633,12 +1634,14 @@
       {
        "type": "damage",
        "target": 1,
-       "amount": 2
+       "amount": 2,
+       "ensemble": true
       },
       {
        "type": "damage",
        "target": 2,
-       "amount": 3
+       "amount": 3,
+       "ensemble": true
       }
      ],
      "unknown": []
@@ -2179,7 +2182,8 @@
       },
       {
        "type": "exile",
-       "target": 1
+       "target": 1,
+       "ensemble": true
       },
       {
        "type": "revealUntil",
@@ -3686,7 +3690,8 @@
        ],
        "ifManaSpent": {
         "symbols": "G"
-       }
+       },
+       "ensemble": true
       }
      ],
      "unknown": []
@@ -4301,7 +4306,8 @@
       {
        "type": "damage",
        "target": "you",
-       "amount": 1
+       "amount": 1,
+       "ensemble": true
       },
       {
        "type": "damageGroup",
@@ -4314,7 +4320,8 @@
          "notTypes": [],
          "controller": "you"
         }
-       ]
+       ],
+       "ensemble": true
       }
      ],
      "unknown": []
@@ -4418,23 +4425,28 @@
       },
       {
        "type": "destroy",
-       "target": 1
+       "target": 1,
+       "ensemble": true
       },
       {
        "type": "destroy",
-       "target": 2
+       "target": 2,
+       "ensemble": true
       },
       {
        "type": "destroy",
-       "target": 3
+       "target": 3,
+       "ensemble": true
       },
       {
        "type": "destroy",
-       "target": 4
+       "target": 4,
+       "ensemble": true
       },
       {
        "type": "destroy",
-       "target": 5
+       "target": 5,
+       "ensemble": true
       }
      ],
      "unknown": []
@@ -5601,7 +5613,8 @@
           "G"
          ]
         }
-       ]
+       ],
+       "ensemble": true
       }
      ],
      "unknown": []

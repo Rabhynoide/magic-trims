@@ -1,7 +1,7 @@
 {
  "lot": "activation-1",
  "titre": "Activate only, lot 1",
- "moteur": 317,
+ "moteur": 349,
  "cartes": [
   {
    "carte": {
@@ -877,7 +877,8 @@
          },
          {
           "type": "bounce",
-          "target": 0
+          "target": 0,
+          "ensemble": true
          }
         ],
         "unknown": []
@@ -4212,7 +4213,8 @@
          },
          {
           "type": "bounce",
-          "target": 0
+          "target": 0,
+          "ensemble": true
          }
         ],
         "unknown": []

@@ -1,7 +1,7 @@
 {
  "lot": "objets-resolution-2",
  "titre": "Quantités, lot 2 : valeurs d'un objet de l'effet (2)",
- "moteur": 315,
+ "moteur": 349,
  "cartes": [
   {
    "carte": {
@@ -3601,11 +3601,13 @@
          },
          {
           "type": "destroy",
-          "target": 1
+          "target": 1,
+          "ensemble": true
          },
          {
           "type": "destroy",
-          "target": 2
+          "target": 2,
+          "ensemble": true
          },
          {
           "type": "token",
@@ -4552,7 +4554,8 @@
       },
       {
        "type": "bounce",
-       "target": 1
+       "target": 1,
+       "ensemble": true
       },
       {
        "type": "token",

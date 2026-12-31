@@ -1,7 +1,7 @@
 {
  "lot": "jusqu-au-tour-1",
  "titre": "Jusqu'à votre prochain tour, lot 1",
- "moteur": 348,
+ "moteur": 349,
  "cartes": [
   {
    "carte": {
@@ -3075,7 +3075,8 @@
             "notTypes": [],
             "controller": "you"
            }
-          }
+          },
+          "ensemble": true
          }
         ],
         "unknown": []

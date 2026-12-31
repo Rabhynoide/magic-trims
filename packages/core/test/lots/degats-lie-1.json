@@ -1,7 +1,7 @@
 {
  "lot": "degats-lie-1",
  "titre": "Dégâts au joueur ou contrôleur lié, lot 1",
- "moteur": 348,
+ "moteur": 349,
  "cartes": [
   {
    "carte": {
@@ -105,7 +105,8 @@
           "type": "damageGroup",
           "amount": 3,
           "permanents": [],
-          "players": "eventController"
+          "players": "eventController",
+          "ensemble": true
          }
         ],
         "unknown": []
@@ -171,7 +172,8 @@
          {
           "type": "damage",
           "target": "you",
-          "amount": 3
+          "amount": 3,
+          "ensemble": true
          }
         ],
         "unknown": []
@@ -973,7 +975,8 @@
        "permanents": [],
        "players": {
         "controllerOf": 0
-       }
+       },
+       "ensemble": true
       },
       {
        "type": "draw",

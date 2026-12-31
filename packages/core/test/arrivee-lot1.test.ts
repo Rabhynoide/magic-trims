@@ -284,7 +284,7 @@ describe("effets d'arrivée", () => {
       const vues: string[] = [];
       [g, id] = arrive(g, vraie("Vexing Devil"), "p1", { vues, choix: () => (accepte ? "yes" : "no") });
       expect(zone(g, id)).toBe(accepte ? "graveyard" : "battlefield");
-      expect([vie(g, "p2"), vie(g, "p3")]).toEqual(accepte ? [36, 40] : [40, 40]);
+      expect([vie(g, "p2"), vie(g, "p3")]).toEqual(accepte ? [36, 36] : [40, 40]); // chaque adversaire peut accepter
       expect(vues.some((v) => v.startsWith("p1 "))).toBe(false);
     }
   });

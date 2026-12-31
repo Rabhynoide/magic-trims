@@ -1,4 +1,5 @@
 import { cardSharing, cloneState, editCard, isFrozenWrite, thawCards } from "./etat-copie.js";
+import { romprLiensDExil } from "./liens-d-exil.js";
 import { activeTurnControl, controlledToAct } from "./clock.js";
 import { lancerObligatoire } from "./ia/coups.js";
 import { type ActionEnvelope, type GameAction } from "./actions.js";
@@ -394,6 +395,7 @@ function applyActionBody(state: GameState, envelope: ActionEnvelope, extra?: Ext
     settleLeftChoices(draft);
     // 724.1f : ce qui s'est déclenché pendant la fin du tour va sur la pile au nettoyage, suivi d'une nouvelle étape de nettoyage.
     if (flushTriggers(draft) && tourFini) draft.turn.cleanupAgain = true;
+    if (draft.sourcesDExilParties) romprLiensDExil(draft);
     if (envelope.action.type !== "passPriority") updatePriority(state, draft, actor);
     // Des capacités déclenchées à la résolution : le joueur actif reçoit la priorité.
     else if (draft.stack.length > 0 && !draft.priority) draft.priority = { playerId: turnDriverId(draft), passed: [] };

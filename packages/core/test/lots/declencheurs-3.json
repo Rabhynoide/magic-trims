@@ -1,7 +1,7 @@
 {
  "lot": "declencheurs-3",
  "titre": "Déclencheurs, lot 3",
- "moteur": 348,
+ "moteur": 349,
  "cartes": [
   {
    "carte": {
@@ -8416,7 +8416,8 @@
          },
          {
           "type": "exile",
-          "target": 1
+          "target": 1,
+          "ensemble": true
          }
         ],
         "unknown": []

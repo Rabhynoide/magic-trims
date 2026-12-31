@@ -2,6 +2,7 @@ import { NUMBER_WORDS } from "./text.js";
 import type { ManaOrigin } from "./mana.js";
 import type { AdditionalCost } from "./effects-types-sorts.js";
 import type { CardData, CardInstance, GameState, PlayerId } from "./types.js";
+import { arriveEnsemble } from "./lot-simultane.js";
 import { type KickerInfo } from "./statics-mots-cles.js";
 import { battlefield, commandObjectsOf, emblems, staticsOf, staticsOfKind, staticsOfData, staticsOfOrEmblem } from "./statics-acces.js";
 import { type PermFilter, type StaticAbility, filterHooks, parsePermanentFilter } from "./statics-types.js";
@@ -305,7 +306,7 @@ export function extraEnterCounters(g: GameState, card: CardInstance, from?: stri
   };
   const out: { counter: string; count: number }[] = [];
   for (const other of [...battlefield(g), ...emblems(g)]) {
-    if (other.instanceId === card.instanceId) continue;
+    if (other.instanceId === card.instanceId || arriveEnsemble(g, other.instanceId)) continue;
     for (const s of staticsOfOrEmblem(g, other)) if (s.kind === "othersEnterWithCounters" && !s.duCimetiere && convient(s.arrivant) && (!s.soifDeSang || adversaireBlesse(g, card.controllerId)) && !(s.sauf && matchesFilter(g, card, s.sauf, other)) && (!s.when || staticConditionHolds(g, s.when, other)) && matchesFilter(g, card, s.filter, other)) out.push({ counter: s.counter, count: s.originSpent ? s.count * (card.originSpentCast?.[s.originSpent] ?? 0) : s.per ? s.count * countValue(g, s.per, other) : s.count });
   }
   // Dearly Departed : la source est dans le cimetière de son propriétaire.
@@ -321,7 +322,7 @@ export function extraEnterCounters(g: GameState, card: CardInstance, from?: stri
 /** Horizon Explorer, Gond Gate : « Lands you control enter untapped ». */
 export function entersUntappedByOthers(g: GameState, card: CardInstance): boolean {
   if (card.faceDown) return false;
-  const sources = battlefield(g);
+  const sources = battlefield(g).filter((o) => !arriveEnsemble(g, o.instanceId));
   if (!sources.some((o) => o.instanceId === card.instanceId)) sources.push(card);
   return sources.some((other) => staticsOfKind(g, other, "othersEnterUntapped").some((s) => s.kind === "othersEnterUntapped" && (!s.when || staticConditionHolds(g, s.when, other)) && matchesFilter(g, card, s.filter, other)));
 }
@@ -331,7 +332,7 @@ export function entersUntappedByOthers(g: GameState, card: CardInstance): boolea
 export function enterAsByOthers(g: GameState, card: CardInstance): { power?: number; toughness?: number; subtypes: string[] }[] {
   const out: { power?: number; toughness?: number; subtypes: string[] }[] = [];
   for (const other of battlefield(g)) {
-    if (other.instanceId === card.instanceId) continue;
+    if (other.instanceId === card.instanceId || arriveEnsemble(g, other.instanceId)) continue;
     for (const s of staticsOf(g, other)) if (s.kind === "othersEnterAs" && matchesFilter(g, card, s.filter, other)) out.push({ power: s.power, toughness: s.toughness, subtypes: s.subtypes });
   }
   return out;
@@ -341,7 +342,7 @@ export function enterAsByOthers(g: GameState, card: CardInstance): { power?: num
 export function entersTappedByOthers(g: GameState, card: CardInstance): boolean {
   // Cone of Cold : « Until your next turn, creatures your opponents control enter tapped » (effet d'un sort, porté par le joueur).
   if (Object.values(g.players).some((p) => p.untilNextTurn?.opponentsCreaturesEnterTapped && p.id !== card.controllerId && !areTeammates(g, p.id, card.controllerId) && /\bCreature\b/.test(cardTypeLine(g, card)))) return true;
-  const sources = battlefield(g);
+  const sources = battlefield(g).filter((o) => !arriveEnsemble(g, o.instanceId));
   // Orb of Dreams : « Permanents enter tapped » s'applique aussi à elle-même (614.12), même si elle n'est pas encore sur le champ de bataille.
   if (!sources.some((o) => o.instanceId === card.instanceId)) sources.push(card);
   // Due Respect : la règle d'un sort pour ce tour.

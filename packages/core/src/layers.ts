@@ -1,4 +1,4 @@
-import { RE_CHANGELIN, RE_TYPES_AUSSI } from "./motifs-phrases.js";
+import { RE_CHANGELIN, RE_TYPES_AUSSI, TOUS_LES_TYPES } from "./motifs-phrases.js";
 import { areTeammates, isActivePlayer } from "./modes.js";
 import { editCardOf, liveCard } from "./etat-copie.js";
 import { inscrireLeDonneur, nommeLeDonneur } from "./donneur.js";
@@ -17,7 +17,7 @@ import { inscrireLeDonneur, nommeLeDonneur } from "./donneur.js";
 import { evaluateLayers, evaluateLayersUpTo6, finishLayers, type LayerEffect, type LayerProgress } from "./layer-engine.js";
 import { interditPour } from "./interdits-objet.js";
 import { CANT_ATTACK_ONLY_PLAYER, CANT_ATTACK_PLAYER, CANT_ATTACK_SOURCE_CONTROLLER, CANT_ATTACK_SOURCE_CONTROLLER_ONLY, GOADED, GOADED_BY, oracleLines, PROTECTION_DE_SES_COULEURS, RE_TEXTE_A_PALIERS, selfToTilde, stationText } from "./text.js";
-import { countAtLeast, countValue, type CountSpec, isCreatureSubtype, matchesFilter, matchesFilterState, rawStaticsOf, seigneursDonnes, type PermFilter, staticConditionHolds, type StaticAbility, type StaticCondition, partagentUnType, typesDeCreatureDe } from "./statics.js";
+import { countAtLeast, countValue, type CountSpec, isCreatureSubtype, matchesFilter, matchesFilterState, rawStaticsOf, staticsOfData, seigneursDonnes, type PermFilter, staticConditionHolds, type StaticAbility, type StaticCondition, partagentUnType, typesDeCreatureDe } from "./statics.js";
 import type { ActiveesPretees, StatiqueEnPlus } from "./statics-types.js";
 import type { CardData, CardInstance, CardInstanceId, ContinuousEffect, EffectDuration, GameState, PlayerId } from "./types.js";
 import { RE_CREATURE_KINDRED } from "./motifs-types.js";
@@ -167,27 +167,62 @@ export function offBattlefieldTypeLine(g: GameState, card: CardInstance): string
   if (card.zone === "battlefield" || card.faceDown) return undefined;
   if (faceOfCard(g, card).offField) return stateTypeLine(printedState(g, card));
   const plus = typesDonnesHorsChamp(g, card);
-  return plus.length > 0 ? ajouterSousTypes(ligneImprimee(g, card, card.faceIndex), plus) : undefined;
+  return plus ? ajouterTypes(ligneImprimee(g, card, card.faceIndex), plus, faceOfCard(g, card).changeling) : undefined;
 }
 
-const RE_CARTES_AUSSI = /aren't on the battlefield are /;
+const RE_CARTES_AUSSI = /aren't on the battlefield/;
 const donneHorsChamp = new WeakMap<CardData, boolean>();
+/** Planar Nexus : « This land is every nonbasic land type » définit la carte dans toutes les zones (604.3). */
+const RE_TERRAIN_PARTOUT = /^(?:~|This land) is every nonbasic land type/im;
+
+/** Ce que des capacités statiques changent aux types d'une carte hors du champ de bataille (couche 4). */
+interface TypesHorsChamp {
+  types: string[];
+  sousTypes: string[];
+  /** Conspiracy : le type choisi remplace les types de créature (205.1a). */
+  remplaceTypesCreature: boolean;
+  /** Maskwood Nexus : tous les types de créature. */
+  tous: boolean;
+}
 
 /**
- * Dune Chanter : les sous-types que les permanents de son propriétaire donnent à cette carte de terrain hors du champ de bataille. Couche 4 : une source
- * qui perd ses capacités (couche 6) les donne quand même (613.6), d'où la lecture des statiques imprimés.
+ * « … and land cards you own that aren't on the battlefield are Deserts » (Dune Chanter), « The same is true for creature spells you control and creature cards
+ * you own that aren't on the battlefield » (Maskwood Nexus, Conspiracy, Arcane Adaptation, Biotransference), ou la carte elle-même (Planar Nexus). Couche 4 : une
+ * source qui perd ses capacités (couche 6) les donne quand même (613.6), d'où la lecture des statiques imprimés. `undefined` : rien ne change.
  */
-function typesDonnesHorsChamp(g: GameState, card: CardInstance): string[] {
-  if (card.zone === "battlefield" || card.isToken || card.ability || !/\bLand\b/.test(ligneImprimee(g, card, 0))) return [];
-  const out: string[] = [];
-  for (const id of g.players[card.ownerId]?.zones.battlefield ?? []) {
+function typesDonnesHorsChamp(g: GameState, card: CardInstance): TypesHorsChamp | undefined {
+  if (card.zone === "battlefield" || card.isToken || card.ability || card.faceDown) return undefined;
+  const ligne = ligneImprimee(g, card, card.zone === "stack" ? card.faceIndex : 0);
+  const terrain = /\bLand\b/.test(ligne);
+  const creature = /\bCreature\b/.test(ligne);
+  let out: TypesHorsChamp | undefined;
+  const noter = (): TypesHorsChamp => (out ??= { types: [], sousTypes: [], remplaceTypesCreature: false, tous: false });
+  if (terrain && RE_TERRAIN_PARTOUT.test(g.cardData[card.cardId]?.oracleText ?? "")) {
+    for (const s of staticsOfData(g.cardData[card.cardId], 0)) if (s.kind === "layered" && s.filters.some((f) => f.self) && Array.isArray(s.addSubtypes)) noter().sousTypes.push(...s.addSubtypes);
+  }
+  const permanent = !/\b(?:Instant|Sorcery)\b/.test(ligne);
+  const joueur = card.zone === "stack" ? card.controllerId : card.ownerId;
+  for (const id of g.players[joueur]?.zones.battlefield ?? []) {
     const src = g.cards[id];
     const data = src && g.cardData[src.cardId];
     if (!src || !data) continue;
     let donne = donneHorsChamp.get(data);
     if (donne === undefined) donneHorsChamp.set(data, (donne = RE_CARTES_AUSSI.test(data.oracleText ?? "")));
-    if (!donne || src.faceDown || src.controllerId !== card.ownerId) continue;
-    for (const s of rawStaticsOf(g, src)) if (s.kind === "layered" && s.cartesDeTerrainAussi && Array.isArray(s.addSubtypes)) out.push(...s.addSubtypes);
+    if (!donne || src.faceDown || src.controllerId !== joueur) continue;
+    for (const s of rawStaticsOf(g, src)) {
+      if (s.kind === "layered" && s.cartesDeTerrainAussi && terrain && card.zone !== "stack" && Array.isArray(s.addSubtypes)) noter().sousTypes.push(...s.addSubtypes);
+      else if (s.kind === "anthem" && s.sortsAussi && !s.when && (creature || (s.sortsAussi === "permanent" && permanent && !terrain))) {
+        noter().types.push(...(s.addCardTypes ?? []));
+        noter().sousTypes.push(...(s.addTypes ?? []));
+      } else if (s.kind === "layered" && s.sortsAussi && creature) {
+        if (s.everyCreatureType) noter().tous = true;
+        else if (src.chosenType) {
+          const n = noter();
+          if (s.remplaceTypesCreature) Object.assign(n, { remplaceTypesCreature: true, tous: false, sousTypes: n.sousTypes.filter((t) => !isCreatureSubtype(t)) });
+          n.sousTypes.push(src.chosenType);
+        }
+      }
+    }
   }
   return out;
 }
@@ -197,14 +232,25 @@ const ligneImprimee = (g: GameState, card: CardInstance, face: number): string =
   return data?.faces?.[face]?.typeLine ?? data?.typeLine ?? "";
 };
 
-function ajouterSousTypes(ligne: string, sousTypes: string[]): string {
-  const neufs = [...new Set(sousTypes)].filter((t) => !new RegExp(`\\b${t}\\b`).test(ligne.split("—")[1] ?? ""));
-  return neufs.length === 0 ? ligne : `${ligne}${ligne.includes("—") ? "" : " —"} ${neufs.join(" ")}`;
+/** Cette ligne de type avec ce que les capacités statiques y changent. */
+function ajouterTypes(ligne: string, d: TypesHorsChamp | undefined, changelin: boolean): string {
+  if (!d && !changelin) return ligne;
+  const [types, sous = ""] = ligne.split(/\s*—\s*/) as [string, string?];
+  let mots = sous.split(/\s+/).filter(Boolean);
+  if (d?.remplaceTypesCreature) mots = mots.filter((t) => !isCreatureSubtype(t));
+  mots.push(...new Set((d?.sousTypes ?? []).filter((t) => !mots.includes(t))));
+  if ((changelin && !d?.remplaceTypesCreature) || d?.tous) mots.push(TOUS_LES_TYPES);
+  const neufs = [...new Set(d?.types ?? [])].filter((t) => !new RegExp(`\\b${t}\\b`).test(types));
+  const sup = /^((?:Legendary|Basic|Snow|World)\s+)*/.exec(types)![0];
+  const tete = `${sup}${neufs.map((t) => `${t} `).join("")}${types.slice(sup.length)}`;
+  return mots.length > 0 ? `${tete} — ${mots.join(" ")}` : tete;
 }
 
-/** La ligne de type d'une carte hors du champ de bataille, lue sur sa face avant (712.8a), avec les sous-types que lui donne Dune Chanter. */
+/** La ligne de type d'une carte hors du champ de bataille, lue sur sa face avant (712.8a), avec les types que lui donnent Dune Chanter, Maskwood Nexus… (un Changelin : `TOUS_LES_TYPES`). */
 export function ligneHorsChamp(g: GameState, card: CardInstance): string {
-  return ajouterSousTypes(ligneImprimee(g, card, 0), typesDonnesHorsChamp(g, card));
+  const ligne = ligneImprimee(g, card, 0);
+  const data = g.cardData[card.cardId];
+  return ajouterTypes(ligne, typesDonnesHorsChamp(g, card), RE_CREATURE_KINDRED.test(ligne) && RE_CHANGELIN.test(data?.faces?.[0]?.oracleText ?? data?.oracleText ?? ""));
 }
 
 /** Les lignes de la zone de texte imprimée de la face visible (le nom de la carte devient « ~ »). */
@@ -337,7 +383,7 @@ export function printedState(g: GameState, card: CardInstance): CardState {
   const teinte = card.zone === "stack" ? storedEffectsOn(g, card.instanceId).filter((e) => e.mod.kind === "setColors").at(-1) : undefined;
   if (teinte?.mod.kind === "setColors") return { supertypes: parsed.supertypes, types: parsed.types, subtypes, colors: [...teinte.mod.colors], keywords: [], abilities: [], noPrinted: false, changeling: face.changeling, power: toNumber(face.power), toughness: toNumber(face.toughness) };
   const donnes = typesDonnesHorsChamp(g, card);
-  return { supertypes: parsed.supertypes, types: parsed.types, subtypes: donnes.length > 0 ? [...new Set([...text.subtypes, ...donnes])] : text.subtypes, ...(text.textBox ? { textBox: text.textBox } : {}), colors: face.devoid ? [] : [...face.colors], keywords: [], abilities: [], noPrinted: false, changeling: face.changeling, power: toNumber(face.power), toughness: toNumber(face.toughness) };
+  return { supertypes: parsed.supertypes, types: donnes?.types.length ? [...new Set([...parsed.types, ...donnes.types])] : parsed.types, subtypes: donnes ? [...new Set([...(donnes.remplaceTypesCreature ? text.subtypes.filter((t) => !isCreatureSubtype(t)) : text.subtypes), ...donnes.sousTypes])] : text.subtypes, ...(text.textBox ? { textBox: text.textBox } : {}), colors: face.devoid ? [] : [...face.colors], keywords: [], abilities: [], noPrinted: false, changeling: donnes?.tous || (face.changeling && !donnes?.remplaceTypesCreature), power: toNumber(face.power), toughness: toNumber(face.toughness) };
 }
 
 const lower = (keywords: string[]) => keywords.map((k) => k.toLowerCase());

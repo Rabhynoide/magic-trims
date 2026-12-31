@@ -1,7 +1,7 @@
 {
  "lot": "cibles-facultatives-1",
  "titre": "Cibles facultatives, lot 1 : « up to N target … »",
- "moteur": 318,
+ "moteur": 349,
  "cartes": [
   {
    "carte": {
@@ -1394,7 +1394,8 @@
         "effects": [
          {
           "type": "forceBlock",
-          "target": 0
+          "target": 0,
+          "ceCombat": true
          }
         ],
         "unknown": []
@@ -2062,7 +2063,8 @@
        "ifTargetIs": {
         "target": 1,
         "subtype": "Wall"
-       }
+       },
+       "ensemble": true
       },
       {
        "type": "destroy",
@@ -2070,7 +2072,8 @@
        "ifTargetIs": {
         "target": 2,
         "subtype": "Wall"
-       }
+       },
+       "ensemble": true
       }
      ],
      "unknown": []
@@ -3706,7 +3709,8 @@
            "q": {
             "counters": "charge"
            }
-          }
+          },
+          "ensemble": true
          }
         ],
         "unknown": []
@@ -4670,7 +4674,8 @@
       {
        "type": "bite",
        "a": 1,
-       "b": 2
+       "b": 2,
+       "ensemble": true
       }
      ],
      "unknown": []
@@ -5588,7 +5593,8 @@
         "effects": [
          {
           "type": "forceBlock",
-          "target": 0
+          "target": 0,
+          "ceCombat": true
          }
         ],
         "unknown": []
@@ -8345,7 +8351,8 @@
          },
          {
           "type": "exile",
-          "target": 1
+          "target": 1,
+          "ensemble": true
          }
         ],
         "unknown": []
@@ -8394,7 +8401,8 @@
          },
          {
           "type": "exile",
-          "target": 1
+          "target": 1,
+          "ensemble": true
          }
         ],
         "unknown": []
@@ -8613,7 +8621,8 @@
       },
       {
        "type": "destroy",
-       "target": 1
+       "target": 1,
+       "ensemble": true
       }
      ],
      "unknown": []

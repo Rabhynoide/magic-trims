@@ -284,11 +284,11 @@ export function lireFacultatives(c: Lecture, phrase: string, lire: (texte: strin
     return true;
   }
   // Impetuous Devils (la source attaque) ; Monstrous Step (la cible d'avant) : exigence de blocage (509.1c).
-  if ((m = new RegExp(`^${UN} (.+?) blocks (it|~) this (?:turn|combat) if able$`, "i").exec(phrase))) {
+  if ((m = new RegExp(`^${UN} (.+?) blocks (it|~) this (turn|combat) if able$`, "i").exec(phrase))) {
     const attaquant = m[4] === "it" && rang >= 0 ? rang : undefined;
     const t = viser(m[3]!, facultatif(m[1], m[2]));
     if (t === null) return false;
-    result.effects.push({ type: "forceBlock", target: t, ...(attaquant !== undefined ? { attaquant } : {}) });
+    result.effects.push({ type: "forceBlock", target: t, ...(attaquant !== undefined ? { attaquant } : {}), ...(/^combat$/i.test(m[5]!) ? { ceCombat: true as const } : {}) });
     return true;
   }
   // Plan for All Outcomes ; Subtlety (un sort) ; Tolarian Contempt (une cible par adversaire).

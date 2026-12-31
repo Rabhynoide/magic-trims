@@ -1,7 +1,7 @@
 {
  "lot": "choix-au-milieu-1",
  "titre": "Choix et regards au milieu d'un texte (#231, PR 930)",
- "moteur": 348,
+ "moteur": 349,
  "cartes": [
   {
    "carte": {
@@ -402,7 +402,8 @@
       },
       {
        "type": "bounce",
-       "target": 1
+       "target": 1,
+       "ensemble": true
       },
       {
        "type": "scry",

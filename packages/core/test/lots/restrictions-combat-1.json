@@ -1,7 +1,7 @@
 {
  "lot": "restrictions-combat-1",
  "titre": "Restrictions d'attaque et de blocage, lot 1",
- "moteur": 264,
+ "moteur": 349,
  "cartes": [
   {
    "carte": {
@@ -3536,7 +3536,8 @@
           "type": "namedToken",
           "name": "Treasure",
           "count": 2,
-          "tapped": true
+          "tapped": true,
+          "ensemble": true
          }
         ],
         "unknown": []

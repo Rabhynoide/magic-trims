@@ -5,7 +5,7 @@ import { editCard } from "../etat-copie.js";
 import { addContinuousEffect } from "../layers.js";
 import type { ManaType } from "../mana.js";
 import { addCounters, addRevealed, announceReveal, applySpellEffects, cardName, currentTypeLine, drawCards, log, moveCardTo, opponentsOf, plural } from "../reducer.js";
-import { changeLife, givePoison } from "../reducer-degats.js";
+import { blessuresDuTour, changeLife, givePoison } from "../reducer-degats.js";
 import { arriverAttaquante, askOrderByChoice, setDayNight } from "../reducer-divers.js";
 import { shuffleLibrary } from "../reducer-instances.js";
 import { counterLabel } from "../counters.js";
@@ -266,7 +266,8 @@ export function applyActiveesSuiteEffect(c: EffectContext, effect: Effect): bool
       return true;
     }
     case "blesserDuDejaSubi": {
-      const n = card(effect.target)?.damage ?? 0;
+      const visee = card(effect.target);
+      const n = visee ? blessuresDuTour(g, visee) : 0;
       if (n > 0) suite([{ type: "damage", target: effect.target, amount: n }]);
       return true;
     }

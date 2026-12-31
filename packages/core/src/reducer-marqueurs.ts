@@ -1,3 +1,4 @@
+import { arriveEnsemble, reponseUnique } from "./lot-simultane.js";
 import { estABascule } from "./card-faces.js";
 import { remplacementsDeMarqueurs, statiquesActifs } from "./remplacements-actifs.js";
 import { accorderSalles, isRoomData } from "./reducer-sorts.js";
@@ -212,6 +213,8 @@ export function counterCount(g: GameState, card: CardInstance, kind: string, n: 
   const autres = statiquesActifs(g, undefined, "counterModify").filter((x) => x.s.tousJoueurs && x.controllerId !== owner.id).map((x) => x.source.instanceId);
   for (const id of [...owner.zones.battlefield, ...autres]) {
     if (id === V.arrivee && id === card.instanceId) continue;
+    // 614.12 : arrivé en même temps que ce permanent, il ne change pas les marqueurs avec lesquels celui-ci arrive.
+    if (V.arrivee === card.instanceId && arriveEnsemble(g, id)) continue;
     const source = g.cards[id]!;
     staticsOf(g, source).forEach((s, i) => {
       if (s.kind !== "counterModify" || (s.counter && s.counter !== kind) || (s.creature && !isCreature(g, card))) return;
@@ -283,7 +286,9 @@ export function tokenCount(g: GameState, playerId: PlayerId, n: number, kind?: T
   if (!player || n <= 0) return n;
   type TokenEvent = { n: number; extras: ExtraTokens[] };
   // « The first time you would create one or more tokens each turn » (Moonlit Meditation, Esix) : lu par `tokenReplacement`, juste après.
-  V.premiersJetons = player.jetonsAuTour !== g.turn.number;
+  // Les autres jetons du même événement en font partie (« a Treasure token and a Food token »).
+  const premiers = player.jetonsAuTour !== g.turn.number ? "oui" : "non";
+  V.premiersJetons = reponseUnique(g, `premiersJetons:${playerId}`, () => premiers) === "oui" || premiers === "oui";
   player.jetonsAuTour = g.turn.number;
   const effects: Replacement<TokenEvent>[] = [];
   /** Un jeton ajouté est-il de ce genre ? (Les jetons prédéfinis sont des artefacts, sauf Shard.) */

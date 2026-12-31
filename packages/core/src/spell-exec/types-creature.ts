@@ -1,6 +1,6 @@
 import type { Effect } from "../effects.js";
 import type { Duration } from "../effects-types-condition.js";
-import { addContinuousEffect } from "../layers.js";
+import { addContinuousEffect, ligneHorsChamp } from "../layers.js";
 import { askReplacementChoice } from "../replacement.js";
 import { cardName, log } from "../reducer.js";
 import { creatureTypesInGame } from "../reducer-effets.js";
@@ -33,7 +33,7 @@ function typeConseille(g: GameState, moi: PlayerId, types: string[], contre: boo
 function typeConseilleCimetiere(g: GameState, moi: PlayerId, types: string[]): string | undefined {
   const compte = (t: string) => g.players[moi]!.zones.graveyard.filter((id) => {
     const d = g.cardData[g.cards[id]!.cardId];
-    return typeLineHasCreatureType(d?.faces?.[0]?.typeLine ?? d?.typeLine ?? "", d?.faces?.[0]?.oracleText ?? d?.oracleText ?? "", t);
+    return typeLineHasCreatureType(ligneHorsChamp(g, g.cards[id]!), d?.faces?.[0]?.oracleText ?? d?.oracleText ?? "", t);
   }).length;
   const [mieux] = types.map((t) => ({ t, n: compte(t) })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n);
   return mieux?.t;

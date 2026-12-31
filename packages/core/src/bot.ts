@@ -15,9 +15,9 @@ import { fixerNombresDeCibles, isLegalTarget, placerCible, rangsFiables, spellEf
 import { abilitiesOf, stackAbilityEffects, stackTrigger } from "./triggers.js";
 import { areTeammates, isActivePlayer, playersChoosingOpeningHand, teamOf, turnDriverId } from "./modes.js";
 import { freezeState } from "./etat-copie.js";
-import { attackDutyBreach, lesPlusRiches } from "./reducer-tour.js";
+import { attackDutyBreach, lesPlusRiches, permanentAttaquableSansTaxe } from "./reducer-tour.js";
 import { abilityEffects, attackRequirementsObeyed, bestSingleAttack, forcedAttackFor, forcedPlayerAttackFor, tryAction, tryActionThrough, handSizeDiscards, legalModes, requiredBlocks } from "./reducer.js";
-import { assignsDamageOf } from "./reducer-combat.js";
+import { assignsDamageOf, permanentDefender } from "./reducer-combat.js";
 import { payXMax } from "./reducer-effets.js";
 import { exchangePairLegal, stackTargetSpecs } from "./reducer-cibles.js";
 import { activeTurnControl, controlledToAct } from "./clock.js";
@@ -512,6 +512,13 @@ function chooseAttacks(g: GameState, botId: PlayerId, free: FreeAttacks = choose
     const due = attackDutyBreach(g, g.players[botId]!, []);
     const defender = due && foes.find((f) => !cantAttackPlayer(g, due, f) && attackTaxPerCreature(g, f) === 0);
     if (due && defender) chosen.push({ cardId: due.instanceId, defender });
+  }
+  // Obligée d'attaquer sans pouvoir attaquer un joueur : un planeswalker ou une bataille encore attaquable (508.1d).
+  for (const card of attackersOf(g, botId)) {
+    if (chosen.some((a) => a.cardId === card.instanceId) || (goadersOf(g, card).length === 0 && !combatDuties(g, card).has(ATTACKS_EACH_COMBAT))) continue;
+    if (foes.some((f) => !cantAttackPlayer(g, card, f) && attackTaxPerCreature(g, f) === 0)) continue;
+    const vise = permanentAttaquableSansTaxe(g, card);
+    if (vise) chosen.push({ cardId: card.instanceId, defender: permanentDefender(g, vise)!, permanent: vise.instanceId });
   }
   // 508.1d : « une seule créature peut attaquer » (Silent Arbiter) : l'attaque d'une seule créature qui respecte le plus
   // d'obligations (Gideon Jura, provocation, « attaque à chaque combat »), comme l'exige le moteur.

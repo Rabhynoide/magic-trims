@@ -1,7 +1,7 @@
 {
  "lot": "activable-par-tous-1",
  "titre": "Capacités activables par tous, lot 1",
- "moteur": 232,
+ "moteur": 349,
  "cartes": [
   {
    "carte": {
@@ -334,7 +334,8 @@
             },
             {
              "type": "destroy",
-             "target": 1
+             "target": 1,
+             "ensemble": true
             }
            ],
            "unknown": []

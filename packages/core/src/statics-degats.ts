@@ -78,7 +78,7 @@ export function resolveChosenSource(g: GameState, spec: ChosenSource, from: Card
 
 
 /** Une prévention jusqu'à la fin du tour s'applique-t-elle à ces blessures (615) ? Toutes ses conditions doivent tenir. */
-function preventionApplies(g: GameState, p: DamagePrevention, source: DamageSource, target: { player?: PlayerId; card?: CardInstance }): boolean {
+export function preventionApplies(g: GameState, p: DamagePrevention, source: DamageSource, target: { player?: PlayerId; card?: CardInstance }): boolean {
   if (p.tantQueReste?.some((x) => g.cards[x.id]?.zone !== "battlefield" || (g.cards[x.id]!.moves ?? 0) !== x.moves)) return false;
   if (p.remaining !== undefined && p.remaining <= 0) return false;
   // 615.8 : consommée par un événement, elle vaut encore pour ses autres destinataires (piétinement, blessures réparties en même temps).

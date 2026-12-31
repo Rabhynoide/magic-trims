@@ -1,7 +1,7 @@
 {
  "lot": "precons-bibliotheque-1",
  "titre": "Préconstruits, lot 1 : bibliothèque, jetons, Auras, Équipements",
- "moteur": 338,
+ "moteur": 349,
  "cartes": [
   {
    "carte": {
@@ -1297,7 +1297,8 @@
            ],
            "artifact": false
           },
-          "tapped": false
+          "tapped": false,
+          "ensemble": true
          },
          {
           "type": "token",
@@ -1314,7 +1315,8 @@
            "keywords": [],
            "artifact": false
           },
-          "tapped": false
+          "tapped": false,
+          "ensemble": true
          },
          {
           "type": "preconsBiblio",

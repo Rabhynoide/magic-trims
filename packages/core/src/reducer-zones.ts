@@ -1,4 +1,5 @@
 import { enArrivant } from "./en-arrivant.js";
+import { perimerLiensDExil } from "./liens-d-exil.js";
 import type { Effect } from "./effects.js";
 import type { MoveRecord } from "./spell-exec/context.js";
 import { formeTiree, lancerPourArriver } from "./arrivee-des-pieces.js";
@@ -31,6 +32,7 @@ import { isManaType, MANA_LABELS, type ManaType } from "./mana.js";
 import { changeLife, opponentsOf } from "./reducer-degats.js";
 import { commanderColors, controlsCommander, grantAbilityText, grantKeywords, roomBase, setRoomDoors, splitMerged, unbestow } from "./reducer-sorts.js";
 import { zoneBatchOf } from "./reducer-effets.js";
+import { arriveEnsemble, noterDepart, partisEnsemble } from "./lot-simultane.js";
 import { removeAttacker } from "./reducer-combat.js";
 import { RE_EPHEMERE_RITUEL, RE_RECYCLAGE, RE_TYPE_PERMANENT } from "./motifs-types.js";
 import { choixDArrivee } from "./choix-d-arrivee.js";
@@ -538,7 +540,7 @@ export function moveCardTo(
     const data = g.cardData[options.copyDataId ?? card.cardId];
     const typeLine = from === "stack" ? currentTypeLine(g, card) : (data?.faces?.[options.copyDataId ? 0 : card.faceIndex]?.typeLine ?? data?.typeLine ?? "");
     const soi = !card.faceDown && !options.faceDown && staticsOfData(g.cardData[card.cardId], card.faceIndex).some((s) => s.kind === "arriveeExilee" && s.soi) && (!lance || (card.manaSpentCast ?? "").length === 0);
-    const banni = lance || !(card.faceDown || options.faceDown || /\bCreature\b/.test(typeLine)) ? undefined : statiquesActifs(g, undefined, "arriveeExilee").find((a) => !a.s.soi && (a.s.jetons || !card.isToken));
+    const banni = lance || !(card.faceDown || options.faceDown || /\bCreature\b/.test(typeLine)) ? undefined : statiquesActifs(g, undefined, "arriveeExilee").find((a) => !a.s.soi && !arriveEnsemble(g, a.source.instanceId) && (a.s.jetons || !card.isToken));
     if (soi || banni) {
       const nom = cardName(g, card);
       const exilee = moveCardTo(g, cardId, "exile", "top");
@@ -642,8 +644,10 @@ export function moveCardTo(
     own.forEach((s, i) => {
       if (s.kind === "graveyardReplace" && s.rep.self && fits(s.rep, card.controllerId, card)) push(`soi:${i}`, `${cardName(g, card)} : ${destLabel[s.rep.to]}`, s.rep.to, true, undefined, s.rep.then ? card : undefined, undefined, s.rep.then);
     });
-    for (const holder of g.turnOrder.flatMap((id) => g.players[id]!.zones.battlefield.map((cid) => g.cards[cid]!))) {
-      staticsOf(g, holder).forEach((s, i) => {
+    // 614.6, 603.10a : un permanent parti dans le même événement (balayage, blessures simultanées) remplace encore le départ des autres.
+    const porteurs = g.turnOrder.flatMap((id) => g.players[id]!.zones.battlefield.map((cid) => g.cards[cid]!)).map((carte) => ({ carte, statiques: staticsOf(g, carte) }));
+    for (const { carte: holder, statiques } of from === "battlefield" ? [...porteurs, ...partisEnsemble(g)] : porteurs) {
+      statiques.forEach((s, i) => {
         if (s.kind === "graveyardReplace" && !s.rep.self && fits(s.rep, holder.controllerId, holder)) {
           push(`${holder.instanceId}:${i}`, `${cardName(g, holder)} : ${destLabel[s.rep.to]}${s.rep.counter ? ` avec un marqueur ${counterLabel(s.rep.counter)}` : ""}${s.rep.gainLife ? ` et ${g.players[holder.controllerId]?.name ?? "son contrôleur"} gagne ${s.rep.gainLife} PV` : ""}`, s.rep.to, false, s.rep.counter, holder, s.rep.gainLife, s.rep.then);
           // Valentin : « When you do, … » (603.12) : la capacité réflexe de ce permanent, si ce remplacement s'applique.
@@ -780,6 +784,8 @@ export function moveCardTo(
       position = "top";
     }
   }
+  if (from === "battlefield" && to !== "battlefield" && !card.ability) noterDepart(g, card, staticsOf(g, card).filter((s) => s.kind === "graveyardReplace" && !s.rep.self));
+  if (from === "battlefield" && to !== "battlefield" && !card.isToken) perimerLiensDExil(g, card.instanceId);
   // Ses valeurs copiables au moment où il part (une copie reste une copie : Ratadrabik).
   const lastDataId = card.cardId;
   /** Sa ligne de type au départ (« noncreature permanents are returned to hand », 603.10a). */
@@ -1296,6 +1302,7 @@ export function moveCardTo(
     delete card.castPermission;
     delete card.exiledWith;
     delete card.exiledWithMoves;
+    delete card.lienPerime;
     delete card.jetonsLies;
     delete card.hante;
     delete card.exiledBy;

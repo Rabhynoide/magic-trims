@@ -1,7 +1,7 @@
 {
  "lot": "quantite-objet-evenement-1",
  "titre": "Quantité d'un objet de l'événement, lot 1",
- "moteur": 317,
+ "moteur": 349,
  "cartes": [
   {
    "carte": {
@@ -2074,7 +2074,8 @@
       {
        "type": "damage",
        "target": 1,
-       "amount": 2
+       "amount": 2,
+       "ensemble": true
       }
      ],
      "unknown": []

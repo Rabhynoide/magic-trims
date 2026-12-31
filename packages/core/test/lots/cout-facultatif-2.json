@@ -1,7 +1,7 @@
 {
  "lot": "cout-facultatif-2",
  "titre": "Coûts supplémentaires facultatifs, lot 2 (permanents, blight, preuves, « any number »)",
- "moteur": 263,
+ "moteur": 349,
  "cartes": [
   {
    "carte": {
@@ -83,7 +83,8 @@
          },
          {
           "type": "bounce",
-          "target": 1
+          "target": 1,
+          "ensemble": true
          }
         ],
         "targets": [
