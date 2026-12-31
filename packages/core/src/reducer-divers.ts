@@ -1040,6 +1040,12 @@ function avecPermission(g: GameState, actor: PlayerState, sort: CardInstance, so
 
 export function usePlayPermission(g: GameState, actor: PlayerState, played: CardInstance, top: ReturnType<typeof topPlayOption>, gy: ReturnType<typeof graveyardPlayOption>, exil = false): void {
   if (gy?.self && !top) return;
+  if (gy?.duJoueur && !top) {
+    const rang = (actor.sortsDuCimetiere ?? []).findIndex((p) => p.turn === g.turn.number && p.types.join() === gy.duJoueur!.join());
+    const [prise] = rang >= 0 ? actor.sortsDuCimetiere!.splice(rang, 1) : [];
+    log(g, actor.id, `${prise?.sourceName ?? "?"} : ${actor.name} lance ${cardName(g, played)} de son cimetière.`);
+    return;
+  }
   if (top?.avec && !top.onceSource) for (const { sourceId, quoi } of top.avec) avecPermission(g, actor, played, sourceId, quoi);
   if (!top && gy?.avec) avecPermission(g, actor, played, gy.sourceId, gy.avec);
   const sourceId = top?.onceSource ?? gy?.sourceId;

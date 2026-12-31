@@ -102,6 +102,8 @@ export interface TargetSpec {
   exiledOfOpponent?: boolean;
   /** Pull from Eternity : « target face-up exiled card » (toute carte face visible en exil). */
   exiledFaceUp?: boolean;
+  /** Espers to Magicite : avec `exiledFaceUp`, seulement une de ces cartes (« exiled this way »), avec leurs `moves` (400.7). */
+  exileesAinsi?: Record<string, number>;
   /** Runic Repetition : avec `exiledFaceUp`, seulement une carte avec le flashback que le lanceur possède. */
   exiledFlashbackOwned?: boolean;
   /** Bladegriff Prototype : « target … of that player's choice » : le joueur de l'événement (le joueur blessé) choisit la cible, pas le contrôleur de la capacité (601.2c). */

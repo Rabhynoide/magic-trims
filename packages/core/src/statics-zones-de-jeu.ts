@@ -211,7 +211,11 @@ export function graveyardPlayOption(g: GameState, card: CardInstance, playerId: 
     }
   }
   const lue = permissionPour(g, card, playerId, faceIndex, "cimetiere");
-  return lue && (!contrainte || (!contrainte.sansLimite && lue.sansLimite)) ? lue : contrainte;
+  const meilleure = lue && (!contrainte || (!contrainte.sansLimite && lue.sansLimite)) ? lue : contrainte;
+  if (meilleure) return meilleure;
+  // Chainer : la permission du joueur, pour un seul sort ; elle ne sert que si aucune autre ne convient.
+  const joueur = /\bLand\b/.test(typeLine) ? undefined : g.players[playerId]!.sortsDuCimetiere?.find((p) => p.turn === g.turn.number && p.types.every((t) => new RegExp(`\\b${t}\\b`, "i").test(typeLine)));
+  return joueur ? { sourceId: card.instanceId, exileIfLeaves: false, duJoueur: joueur.types } : null;
 }
 
 

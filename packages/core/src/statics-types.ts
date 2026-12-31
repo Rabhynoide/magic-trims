@@ -366,6 +366,8 @@ export type StaticAbility =
       parSorte?: true;
       /** « cards you own / they don't own exiled with ~ ». */
       possede?: "toi" | "autre";
+      /** Shared Fate : « cards they exiled with ~ » : seulement celles que ce joueur a exilées, même face cachée. */
+      parExileur?: true;
       when?: StaticCondition;
       extra?: AdditionalCost[];
       /** Falco Spara, Dawnhand Dissident : marqueurs retirés parmi ses créatures. */
@@ -616,6 +618,10 @@ export type StaticAbility =
   /** Hooded Hydra, Crowd-Control Warden, Gift of Doom : « As ~ is turned face up, … » (`en-se-retournant.ts`). */
   /** Clara Oswald : « If ~ is your commander, choose a color before the game begins. ~ is the chosen color. » (`couleur-du-commandant.ts`). */
   | { kind: "couleurDuCommandant" }
+  /** 702.158 : « Space sculptor » (Space Beleren). */
+  | { kind: "sculpteurDEspace" }
+  /** K'rrik : « For each {B} in a cost, you may pay 2 life rather than pay that mana » (`noir-en-vie.ts`). */
+  | { kind: "noirEnVie" }
   | { kind: "enSeRetournant"; marqueurs?: { sorte: string; n: number; par?: CountSpec }; attacher?: true }
   /** « Players have no maximum hand size. » */
   | { kind: "noMaxHandSizeAll" }
@@ -1194,6 +1200,8 @@ export interface PermFilter {
   withNonManaActivated?: boolean;
   /** Hero of the Dunes : « creatures you control with mana value 3 or less » (202.3). */
   valeur?: { cmp: "ge" | "le"; n: number };
+  /** Void Winnower : « creatures with even mana values » (0 est pair). */
+  valeurPaire?: true;
   /** Favor of the Mighty : « with the greatest mana value » : aucune autre créature n'a une valeur de mana plus grande. */
   plusGrandeValeur?: true;
   /** Boarded Window : « creatures attacking you » (`source` : le contrôleur de la source) ; Triarch Stalker : « attacking the last chosen player » (`choisi`). */

@@ -728,6 +728,8 @@ export interface CardInstance {
     costMore?: number;
     /** Durnan of the Yawning Portal : « That spell has undaunted » (702.125 : {1} de moins par adversaire, compté au lancement). */
     undaunted?: boolean;
+    /** Strago and Relm : « If you cast a creature spell this way, it gains haste and "…" » (sur le sort, puis sur le permanent, 400.7a). */
+    gainsSiCreature?: { keywords: string[]; abilities: string[] };
     /** Lightstall Inquisitor : « Each land played this way enters tapped » (les terrains seulement). */
     landsTapped?: boolean;
     /** Copie d'une carte proposée pendant une résolution (707.12) : elle cesse d'exister si elle n'est pas lancée (704.5e). */
@@ -831,6 +833,8 @@ export interface CardInstance {
   /** La copie en exil d'un sort préparé (722.3c) : le permanent préparé dont elle vient. */
   prepareCopyOf?: CardInstanceId;
   suspected?: boolean;
+  /** 702.158 : la désignation de secteur (« space sculptor »), gardée tant qu'un sculpteur d'espace est là ; ni copiable, ni changée par un changement de contrôleur. */
+  secteur?: "alpha" | "beta" | "gamma";
   /** Monstruosité : la créature est devenue monstrueuse (une seule fois). */
   monstrous?: boolean;
   /** Cavalier of Gales : la pioche qui précède le choix des cartes à remettre est faite. */
@@ -952,6 +956,8 @@ export interface CardInstance {
   spellCopy?: boolean;
   /** Copie dont le contrôleur peut encore changer les cibles (« You may choose new targets for the copy »). */
   newTargets?: boolean;
+  /** Psychic Battle : avec `retargetBy`, le nom des permanents que ce changement de cibles ne déclenche pas. */
+  retargetSaufNom?: string;
   /** Mysterious Stranger : copie lancée sans cibles (707.12) : ses cibles sont choisies comme pour un sort lancé (601.2c), pas « changées ». */
   freshTargets?: boolean;
   /** Redirect, Misdirection : le joueur qui choisit les nouvelles cibles de ce sort (sinon son contrôleur). */
@@ -1026,6 +1032,8 @@ export interface StackAbility {
   faceIndex: number;
   /** Joueur et quantité de l'événement (« that player », « that much »). */
   eventPlayerId?: PlayerId;
+  /** Zurzoth : « one or more Devils you control attack one or more players, you and those players … » : les joueurs attaqués. */
+  joueursAttaques?: PlayerId[];
   /** Le contrôleur de la créature de l'événement quand elle est partie (dernière information connue) : « deals 2 damage to that creature's controller » (Dingus Staff). */
   eventControllerId?: PlayerId;
   /** Carte de l'événement (« return that card »), et la zone où elle est allée. */
@@ -1291,6 +1299,8 @@ export interface PlayerState {
   uncounterableTurn?: number;
   /** Forgotten Cellar, Yawgmoth's Will : « you may [play lands and] cast spells from your graveyard this turn » (numéro du tour, terrains compris ou non). */
   graveyardCastTurn?: { turn: number; lands: boolean; sourceName: string };
+  /** Chainer : « you may cast a creature spell from your graveyard this turn » : une entrée par capacité résolue, retirée quand un sort est lancé ainsi. */
+  sortsDuCimetiere?: { turn: number; types: string[]; sourceName: string }[];
   /** Paradigme : les noms de sorts dont ce joueur a déjà mis la capacité en place (« After you first resolve a spell with this name »). */
   paradigms?: string[];
   /** Veil of Summer : le joueur a la défense talismanique contre ces couleurs (lettres) jusqu'à la fin de ce tour. */
@@ -1781,7 +1791,7 @@ export interface GameState {
      * Cmdr. Troi, Finale of Promise : une fois tous les lancers proposés faits ou refusés, `joueur` copie `fois` fois chaque sort lancé ainsi (`lances`),
      * avec de nouvelles cibles s'il veut ; aucun sort lancé : il pioche `sinonPioche` cartes.
      */
-    copier?: { joueur: PlayerId; fois: number; lances: CardInstanceId[]; sinonPioche?: number };
+    copier?: { joueur: PlayerId; fois: number; lances: CardInstanceId[]; sinonPioche?: number; /** Kefka : pas de copie ; chaque propriétaire d'un sort lancé ainsi perd sa valeur de mana en PV. */ perte?: { source: string } };
     /** Chandra, Torch of Defiance : « If you don't, … » : effets de la source (`sourceId`) appliqués si le joueur renonce. */
     onDecline?: { sourceId: CardInstanceId; effects: Effect[] };
     /** Commander Spock : non lancée, « if that card is still on top of your library, draw a card ». */
@@ -1804,6 +1814,8 @@ export interface GameState {
   attaquesDuProchainTour?: { playerId: PlayerId; cree: number; en?: number }[];
   /** Twins of Discord : ce tour, les créatures de valeur de mana paire (ou impaire) ne peuvent pas bloquer. */
   pariteSansBlocage?: { turn: number; paire: boolean }[];
+  /** Space Beleren, +1 : ce tour, une créature d'un secteur ne peut être bloquée que par des créatures du même secteur. */
+  blocageParSecteur?: { turn: number };
   /** Aeon Engine : `turnOrder` est inversé par rapport à la place des joueurs autour de la table (gauche et droite ne changent pas). */
   ordreInverse?: true;
   /** 724.2 : un effet vient de terminer la phase de combat ; la suite a lieu dès que sa résolution est finie (`fin-du-tour.ts`). */

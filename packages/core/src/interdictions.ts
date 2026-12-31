@@ -15,6 +15,8 @@ export interface SortInterdit {
   classes: SpellClass[];
   mvMax?: number;
   mvMin?: number;
+  /** Void Winnower : « with even mana values » (0 est pair, X compte). */
+  parite?: "paire" | "impaire";
   /** Lavinia, Azorius Renegade : « with mana value greater than the number of lands that player controls ». */
   mvAuDelaDesTerrains?: true;
   /** Inventive Iteration : « with the same mana value as that spell » (celui de l'événement, fixé à la résolution : `mv`). */
@@ -74,6 +76,9 @@ function lireSortInterdit(texte: string): SortInterdit | null {
   }
   if ((m = / with mana value (\d+) or (less|greater)$/i.exec(t))) {
     out[m[2]!.toLowerCase() === "less" ? "mvMax" : "mvMin"] = parseInt(m[1]!, 10);
+    t = t.slice(0, m.index);
+  } else if ((m = / with (even|odd) mana values?$/i.exec(t))) {
+    out.parite = m[1]!.toLowerCase() === "even" ? "paire" : "impaire";
     t = t.slice(0, m.index);
   } else if ((m = / with mana value greater than the number of lands that player controls$/i.exec(t))) {
     out.mvAuDelaDesTerrains = true;
@@ -138,7 +143,7 @@ export function interditFr(i: Interdit): string {
   if (i.quoi === "gagnerPv") return "gagner de points de vie";
   if (i.quoi === "activer") return i.loyaute ? "activer de capacité de loyauté" : i.cimetiere ? "activer de capacité de carte de cimetière" : `activer de capacité${i.saufMana ? " autre que de mana" : ""}`;
   const c = i.sort.classes.flatMap((x) => [...x.types.map((t) => TYPES_FR[t] ?? t), ...x.notTypes.map((t) => `non ${TYPES_FR[t] ?? t}`)]);
-  const suite = i.sort.noms ? ` nommé « ${i.sort.noms.join(" », « ")} »` : i.sort.mv !== undefined ? ` de valeur de mana ${i.sort.mv}` : i.sort.mvMax !== undefined ? ` de valeur de mana ${i.sort.mvMax} ou moins` : "";
+  const suite = i.sort.noms ? ` nommé « ${i.sort.noms.join(" », « ")} »` : i.sort.mv !== undefined ? ` de valeur de mana ${i.sort.mv}` : i.sort.parite ? ` de valeur de mana ${i.sort.parite}` : i.sort.mvMax !== undefined ? ` de valeur de mana ${i.sort.mvMax} ou moins` : "";
   const nom = `sort${c.length > 0 ? ` ${c.join(" ou ")}` : ""}${suite}`;
   return i.parTour ? `lancer plus de ${i.parTour} ${nom} par tour` : `lancer de ${nom}`;
 }

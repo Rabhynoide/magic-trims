@@ -27,6 +27,8 @@ export interface OptionDeJeu {
   exileSpell?: boolean;
   /** Coûts supplémentaires (601.2f), choisis comme ceux du sort. */
   extra?: AdditionalCost[];
+  /** Chainer : la permission est celle du joueur, pour un sort de ces types ; elle disparaît une fois utilisée. */
+  duJoueur?: string[];
   /** Marqueurs à retirer parmi ses créatures. */
   marqueurs?: number;
   /** Coût alternatif (118.9) à la place du coût de mana. */
@@ -100,12 +102,13 @@ const prix = (o: OptionDeJeu): number => (o.extra?.length ?? 0) * 4 + (o.marqueu
 export function permissionPour(g: GameState, card: CardInstance, playerId: PlayerId, faceIndex: number, zone: Permission["zone"]): OptionDeJeu | null {
   let meilleure: OptionDeJeu | null = null;
   // 400.7 : une source revenue en jeu est un nouvel objet, sans lien avec les cartes exilées avant.
-  const liee = card.exiledWith && !card.faceDown && (card.exiledWithMoves === undefined || card.exiledWithMoves === (g.cards[card.exiledWith]?.moves ?? 0));
+  const liee = card.exiledWith && (card.exiledWithMoves === undefined || card.exiledWithMoves === (g.cards[card.exiledWith]?.moves ?? 0));
   const sources = zone === "exilAvec" ? (liee ? [card.exiledWith!] : []) : (g.players[playerId]?.zones.battlefield ?? []);
   for (const id of sources) {
     const source = g.cards[id];
     if (source?.zone !== "battlefield") continue;
     for (const st of staticsOfKind(g, source, "permissionDeJouer")) {
+      if (st.zone === "exilAvec" && (st.parExileur ? card.exiledBy !== playerId : card.faceDown)) continue;
       if (st.zone !== zone || (source.controllerId !== playerId && !st.chacun) || (zone === "cimetiere" && card.ownerId !== playerId && !st.tousLesCimetieres) || !permise(g, st, source, card, playerId, faceIndex)) continue;
       const option: OptionDeJeu = {
         sourceId: source.instanceId, exileIfLeaves: false,

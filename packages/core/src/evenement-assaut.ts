@@ -109,10 +109,10 @@ export function lireAssaut(t: string): Assaut | null {
   }
   if ((m = /^(a player|an opponent) attacks you with (\w+) or more creatures$/i.exec(t)) && NUMBER_WORDS[m[2]!.toLowerCase()]) return { ev: "assaut", qui: QUI[m[1]!.toLowerCase()]!, min: nombre(m[2]!), cible: "toi" };
   // Frenzied Gorespawn, Garruk ; Whirlwind : « one or more creatures you control that entered this turn attack a player ».
-  if ((m = /^(one|two|three|four|five) or more (.+?) attack( a player| one of your opponents)?$/i.exec(t))) {
+  if ((m = /^(one|two|three|four|five) or more (.+?) attack( a player| one or more players| one of your opponents)?$/i.exec(t))) {
     const f = filtre(m[2]!);
     if (!f || (!m[3] && !/\b(?:control|opponents)\b/i.test(m[2]!))) return null;
-    return { ev: "assaut", qui: f.controller === "you" ? "you" : f.controller === "opponent" ? "opponent" : "any", attaquants: f, min: nombre(m[1]!), ...(m[3] ? { cible: /opponents/i.test(m[3]) ? "adversaire" : "joueur" } : {}) };
+    return { ev: "assaut", qui: f.controller === "you" ? "you" : f.controller === "opponent" ? "opponent" : "any", attaquants: f, min: nombre(m[1]!), ...(m[3] ? { cible: /opponents/i.test(m[3]) ? "adversaire" : "joueur", ...(/players/i.test(m[3]) ? { ensemble: true as const } : {}) } : {}) };
   }
   // Curse of Chaos, Rigo, Oath of Kaya, Firemane Commando, Champions from Beyond, Love on the Battlefield.
   if ((m = /^(you|a player|an opponent|another player) attacks?( enchanted player| a player or planeswalker| a planeswalker you control)? with (?:(\w+) or more|(exactly) (\w+)) (.+)$/i.exec(t)) && (!m[3] || NUMBER_WORDS[m[3].toLowerCase()])) {

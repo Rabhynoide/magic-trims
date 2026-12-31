@@ -162,6 +162,7 @@ function sortVise(g: GameState, s: SortInterdit, sort: SortLance, playerId: Play
   if (s.classes.length > 0 && !s.classes.some((c) => spellClassMatches(c, sort))) return false;
   if (s.mvMax !== undefined && sort.manaValue > s.mvMax) return false;
   if (s.mvMin !== undefined && sort.manaValue < s.mvMin) return false;
+  if (s.parite && (sort.manaValue % 2 === 0) !== (s.parite === "paire")) return false;
   if (s.mv !== undefined && sort.manaValue !== s.mv) return false;
   if (s.mvAuDelaDesTerrains && sort.manaValue <= g.players[playerId]!.zones.battlefield.filter((id) => /\bLand\b/.test(cardTypeLine(g, g.cards[id]!))).length) return false;
   if (s.zones && !s.zones.includes(sort.zone)) return false;

@@ -3,6 +3,7 @@ import { blocagesDelegues } from "./combat-choisi.js";
 import { motChoisi } from "./en-arrivant.js";
 import { cardEffects, type CardEffectInfo } from "./card-effects.js";
 import { keywordBadges, type KeywordBadge } from "./keyword-badges.js";
+import { nomDuSecteur, type Secteur } from "./secteurs.js";
 
 export { withLayerScope };
 import { blockLimit, canAttack, creatureStats, isCreature } from "./combat.js";
@@ -41,6 +42,8 @@ export interface VisibleCardView extends CardInstance {
   blockLimit?: number;
 }
 
+const effetDeSecteur = (s: Secteur): CardEffectInfo => ({ temporary: false, kind: "other", badge: nomDuSecteur(s), label: `Secteur ${nomDuSecteur(s).toLowerCase()}`, duration: "tant qu'un sculpteur d'espace est sur le champ de bataille" });
+
 /** Une carte dont le joueur ne connaît pas l'identité. */
 interface HiddenCardView {
   hidden: true;
@@ -58,6 +61,8 @@ interface HiddenCardView {
   faceDownStats?: { power: number; toughness: number };
   /** Face cachée par déguisement : la parade {2} est publique (702.168), donc on l'affiche comme la carte de rappel « Une créature mystérieuse ». */
   disguise?: true;
+  /** Créature face cachée : son secteur (Space Beleren). */
+  effects?: CardEffectInfo[];
   /** Créature face cachée : les capacités que des effets lui donnent sont publiques. */
   keywords?: KeywordBadge[];
 }
@@ -219,6 +224,7 @@ function buildView(g: GameState, viewerId: PlayerId): GameView {
         const choix = Object.entries(card.choixDesJoueurs).map(([id, mot]) => `${g.players[id]?.name ?? "?"} (${motChoisi(mot)})`).join(", ");
         effects.push({ temporary: false, kind: "other", badge: "Choix", label: `Choix des joueurs : ${choix}`, duration: "tant que ce permanent reste sur le champ de bataille" });
       }
+      if (card.secteur && card.zone === "battlefield") effects.push(effetDeSecteur(card.secteur));
       if (effects.length > 0) view.effects = effects;
       // L'interface ne propose comme attaquants que les créatures qui le peuvent (information publique : mal d'invocation, défenseur…).
       if (g.turn.step === "declareAttackers" && card.zone === "battlefield" && isCreature(g, card) && (card.controllerId === g.turn.activePlayerId || areTeammates(g, card.controllerId, g.turn.activePlayerId))) {
@@ -252,6 +258,8 @@ function buildView(g: GameState, viewerId: PlayerId): GameView {
       if (card.manifested === "cloak" || morphInfo(g.cardData[card.cardId], card.faceIndex)?.disguise) hidden.disguise = true;
     }
     if (card.attachedTo) hidden.attachedTo = card.attachedTo;
+    // Space Beleren : le secteur d'une créature face cachée est public (702.158).
+    if (card.secteur && card.zone === "battlefield") hidden.effects = [effetDeSecteur(card.secteur)];
     return hidden;
   };
 

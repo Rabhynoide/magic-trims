@@ -833,6 +833,7 @@ export function moveCardTo(
   if (card.spellCopy && from === "stack") {
     delete card.spellCopy;
     delete card.newTargets;
+    delete card.retargetSaufNom;
     if (to !== "battlefield") {
       ceaseToExist(g, card);
       return card;
@@ -1251,6 +1252,7 @@ export function moveCardTo(
     delete card.manifested;
     delete card.goadedWhile;
     delete card.goadedForever;
+    delete card.secteur;
     delete card.goadedWhileSource;
     delete card.secretPlayer;
     delete card.secretRevealed;

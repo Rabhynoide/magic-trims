@@ -926,6 +926,7 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
       }
       return true;
     }
+    if (spec.exileesAinsi && spec.exileesAinsi[card.instanceId] !== (card.moves ?? 0)) return false;
     if (spec.exiledFaceUp) return !card.faceDown && (!spec.exiledFlashbackOwned || (card.ownerId === casterId && /^Flashback\b/m.test(g.cardData[card.cardId]?.oracleText ?? "")));
     if (spec.exiledOfOpponent) return !card.faceDown && !areTeammates(g, card.ownerId, casterId);
     // Time Reaper : une carte face visible en exil du joueur de l'événement (« they own »).

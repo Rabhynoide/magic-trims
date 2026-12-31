@@ -102,3 +102,5 @@ Statut : **R** respectée · **P** partielle · **A** absente. Voir l'index `doc
 | 605.1a « Whenever an artifact becomes tapped or a player activates an artifact's ability without {T} in its activation cost » (Haunting Wind, Powerleech, Artifact Possession) | P | `active.sansEngager` | les capacités de mana sans {T} ne sont pas vues | #231 |
 | 603.10a / 608.2h « for each +1/+1 counter on it » d'une créature qui meurt ou part (Hooded Hydra, Hangarback Walker) : ses marqueurs juste avant | R | `ability.sourceCounters` posé par `flushTriggers` | | PR 1230 |
 | 113.6b capacité déclenchée d'un rituel ou d'un éphémère depuis le cimetière (Endless Ranks of HYDRA) | R | `RE_DECLENCHEE_D_UN_SORT` (`motifs-phrases.ts`) | | PR 1230 |
+| 603.2 « Whenever a player chooses one or more targets » (Psychic Battle) : sorts, capacités et cibles changées, sauf un changement dû à un permanent de même nom | R | `emitTargeted` (action `ciblesChoisies`, `saufNom`) | | PR 1231 |
+| 508.3 « attack one or more players » (Zurzoth) : une seule fois pour tous les joueurs attaqués, relus à la résolution | R | `evenement-assaut.ts`, `ability.joueursAttaques` | | PR 1231 |

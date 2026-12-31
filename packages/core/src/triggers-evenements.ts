@@ -29,7 +29,7 @@ import { sagaChapters } from "./triggers-acces.js";
 /** Un objet d'un événement : le filtre et les précisions communes de `trigger-pieces.ts`. */
 export type Objet = ConditionPieces & { filter: PermanentFilter };
 
-export type ActionSimple = "commandantRentre" | "enquete" | "cadeau" | "entretienPaye" | "echoPaye" | "selleUne" | /** 714.2d : la capacité du dernier chapitre d'une Saga (`cardId`) s'est résolue. */ "chapitreFinal" | "presage" | "complote" | "dilemme" | "energie" | "pvPayes" | "melange" | "contre" | "pilote" | "selle" | /** 702.134c : une capacité de mentor se résout (`cardId` : sa source, `autreId` : sa cible). */ "mentore" | /** 701.14 : une créature se bat (un événement par créature). */ "bat" | /** Chira, All In : une défausse, une cible, un mode tirés au hasard, un lancer de pièces ou de dés (un événement par instruction). */ "hasard";
+export type ActionSimple = /** Psychic Battle : un joueur a choisi des cibles pour `cardId` (sort ou capacité de la pile). */ "ciblesChoisies" | "commandantRentre" | "enquete" | "cadeau" | "entretienPaye" | "echoPaye" | "selleUne" | /** 714.2d : la capacité du dernier chapitre d'une Saga (`cardId`) s'est résolue. */ "chapitreFinal" | "presage" | "complote" | "dilemme" | "energie" | "pvPayes" | "melange" | "contre" | "pilote" | "selle" | /** 702.134c : une capacité de mentor se résout (`cardId` : sa source, `autreId` : sa cible). */ "mentore" | /** 701.14 : une créature se bat (un événement par créature). */ "bat" | /** Chira, All In : une défausse, une cible, un mode tirés au hasard, un lancer de pièces ou de dés (un événement par instruction). */ "hasard";
 
 export type Evenement =
   /**
@@ -533,6 +533,7 @@ const ACTIONS: [RegExp, Extract<Evenement, { ev: "action" }>][] = [
   [/^a spell or ability causes its controller to shuffle their library$/i, { ev: "action", action: "melange", par: "any", parSoiMeme: true }],
   [/^a creature you control fights$/i, { ev: "action", action: "bat", par: "you" }],
   [/^~ fights$/i, { ev: "action", action: "bat", soi: true }],
+  [/^a player chooses one or more targets$/i, { ev: "action", action: "ciblesChoisies" }],
   [/^~ mentors a creature$/i, { ev: "action", action: "mentore", soi: true }],
   [/^(?:equipped|enchanted) creature mentors a creature$/i, { ev: "action", action: "mentore", attache: true }],
   [/^you investigate for the first time each turn$/i, { ev: "action", action: "enquete", par: "you", premier: true }],
@@ -696,6 +697,7 @@ export function evenementTient(g: GameState, c: Condition, event: TriggerEvent, 
       return event.type === "tapped" && !!event.premier && objetOk(g, q.objet, event.cardId, source);
     case "action":
       if (event.type !== "action" || event.action !== q.action || (q.premier && !event.premier)) return false;
+      if (event.saufNom && nomsDeCarte(g, g.cards[source.instanceId]).includes(event.saufNom)) return false;
       if (q.action === "contre" && q.soi) return !!event.cardId && event.lanceur === moi;
       if (q.soi && event.cardId !== source.instanceId) return false;
       if (q.attache && (!event.cardId || event.cardId !== g.cards[source.instanceId]?.attachedTo)) return false;
@@ -889,6 +891,9 @@ export function referentsEvenement(g: GameState, c: Condition, event: TriggerEve
     carte(event.cardId);
   } else if ((q.ev === "piloteOuSelle" || q.ev === "chapitreFinal") && event.type === "action") {
     carte(event.autreId ?? event.cardId);
+  } else if (q.ev === "assaut" && q.ensemble && event.type === "attackDeclared") {
+    // Zurzoth : « those players » : ceux qu'attaquent les créatures du lot.
+    ability.joueursAttaques = [...new Set((ability.batch ?? []).flatMap((id) => event.attackers[id] ?? []))];
   } else if (q.ev === "action" && event.type === "action") {
     carte(event.autreId ?? event.cardId);
     ability.eventPlayerId = event.playerId;
