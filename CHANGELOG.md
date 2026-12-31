@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- **27 préconstruits de plus entièrement gérés (148 sur 186)** : 33 cartes de plus, dont Crafty Cutpurse, Skullbriar, Fisher's Talent, Mirror Match, Order of Succession, Scriv, Skyway Robber et Three Dog. Moteur 342 (PR 1226).
+- **Correctif : Équipements et Auras qui comptent leurs propres marqueurs** : « tant que cet Équipement a quatre marqueurs ou plus » regarde l'Équipement, plus la créature qui le porte (PR 1226).
 - **Préconstruits, lot 4 sur 5 (cimetière et marqueurs)** : 55 cartes de plus sont jouées automatiquement (exhumation, encore, folie et blitz donnés au cimetière, marqueurs retirés ou déplacés, retours du cimetière). Moteur 341 (PR 1225).
 - Préconstruits, lot 3 : combat, règles de tour et couches, 74 cartes de plus gérées (30 293 cartes Commander) ; We Are the Borg, Adaptive Enchantment, Draconic Dissent et Feline Ferocity passent à 100 % (PR 1224).
 - Préconstruits, lot 2 : 53 cartes de plus gérées (30 219 cartes Commander), Phantom Premonition et Subjective Reality passent à 100 % (PR 1223).
