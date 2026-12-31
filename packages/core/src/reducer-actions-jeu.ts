@@ -1,3 +1,5 @@
+import { enSeRetournant } from "./en-se-retournant.js";
+import { consumeNextReductions, miracleCostFor } from "./statics.js";
 import { terrainJoue } from "./reducer-variables.js";
 import { premierDuTour } from "./reducer-instances.js";
 import { assertPeutAgir } from "./declaration.js";
@@ -98,6 +100,9 @@ export const actions_jeu: { [T in "playLand" | "foretell" | "revealMiracle" | "o
     }
     delete actor.miracleOffer;
     card.revealedTo = [...g.turnOrder];
+    // 702.94a : le coût est celui de la capacité qui se déclenche, même si le permanent qui la donnait part entre-temps (608.2h).
+    const mana = miracleCostFor(g, card);
+    if (mana) card.miracleCout = { turn: g.turn.number, mana };
     log(g, actor.id, `${actor.name} révèle ${cardName(g, card)} (miracle).`);
     emit(g, { type: "miracleRevealed", cardId });
   },
@@ -170,6 +175,8 @@ export const actions_jeu: { [T in "playLand" | "foretell" | "revealMiracle" | "o
     actor.spellsCast = { turn: g.turn.number, count: castThisTurn + 1 };
     actor.castNames = [...(actor.castNames ?? []), ""];
     const cast = moveCardTo(g, cardId, "stack", "top", { controllerId: actor.id });
+    // « The next (creature) spell you cast this turn costs … less » : ce sort face cachée la consomme (601.2f).
+    consumeNextReductions(g, actor.id, { typeLine: "Creature", colors: [], faceDown: true });
     cast.stormCount = stormCount;
     cast.castFromHand = true;
     cast.faceDown = true;
@@ -205,7 +212,7 @@ export const actions_jeu: { [T in "playLand" | "foretell" | "revealMiracle" | "o
     if (info.give) {
       const filter = parsePermanentFilter(info.give.filter)!;
       for (let i = 0; i < info.give.count; i++) {
-        const options = actor.zones.battlefield.map((id) => g.cards[id]!).filter((c) => !given.includes(c) && c.controllerId === actor.id && matchesPermanent(g, c, filter, actor.id));
+        const options = actor.zones.battlefield.map((id) => g.cards[id]!).filter((c) => !given.includes(c) && !(info.give!.autre && c.instanceId === card.instanceId) && c.controllerId === actor.id && matchesPermanent(g, c, filter, actor.id));
         if (options.length < info.give.count - i) throw new ActionError("Tu n'as pas assez de permanents pour payer ce coût.");
         const pick = options.length === info.give.count - i ? options[0]!.instanceId : askReplacementChoice(actor.id, `Retourner face visible : choisis un permanent à ${info.give.action === "return" ? "renvoyer en main" : "sacrifier"}`, options.map((c) => ({ id: c.instanceId, label: cardName(g, c) })), options[0]!.instanceId);
         given.push(g.cards[pick]!);
@@ -236,6 +243,7 @@ export const actions_jeu: { [T in "playLand" | "foretell" | "revealMiracle" | "o
     if (info.mega) addCounters(g, card, "+1/+1", 1);
     log(g, actor.id, `${actor.name} retourne ${cardName(g, card)} face visible pour ${info.cost}${info.mega ? " (mégamorphe : un marqueur +1/+1)" : ""}.`);
     card.retourneFaceVisible = { turn: g.turn.number, moves: card.moves ?? 0 };
+    card = enSeRetournant(g, card.instanceId);
     emit(g, { type: "turnedFaceUp", cardId: card.instanceId, controllerId: card.controllerId });
   }
 };

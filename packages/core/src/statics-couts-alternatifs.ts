@@ -197,11 +197,14 @@ export function disturbCost(data: CardData | undefined): string | null {
 
 /** Underworld Breach : « Each nonland card in your graveyard has escape. The escape cost is … plus exile three other cards » : le nombre de cartes à exiler, ou `null`. */
 /** Échappée imprimée (702.138) : « Escape—{R}{R}, Exile eight other cards from your graveyard. » */
-export function escapeCost(data: CardData | undefined, faceIndex = 0): { mana: string; n: number } | null {
+export function escapeCost(data: CardData | undefined, faceIndex = 0): { mana: string; n: number; /** Lunar Hatchling : « Exile a land you control ». */ extra?: AdditionalCost[] } | null {
   const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
-  const m = /^Escape\s*[—–-]\s*((?:\{[^}]+\})+), [Ee]xile (\w+) other cards from your graveyard\.?(?: *\(.*\))?$/m.exec(text);
-  const n = m ? (NUMBER_WORDS[m[2]!.toLowerCase()] ?? parseInt(m[2]!, 10)) : NaN;
-  return m && n > 0 ? { mana: m[1]!, n } : null;
+  const m = /^Escape\s*[—–-]\s*((?:\{[^}]+\})+)(?:, ([^,\n]+))?, [Ee]xile (\w+) other cards from your graveyard\.?(?: *\(.*\))?$/m.exec(text);
+  const n = m ? (NUMBER_WORDS[m[3]!.toLowerCase()] ?? parseInt(m[3]!, 10)) : NaN;
+  if (!m || !(n > 0)) return null;
+  const extra = m[2] ? filterHooks.parseExtraCost?.(m[2].charAt(0).toLowerCase() + m[2].slice(1)) : undefined;
+  if (m[2] && (!extra || extra.orMana)) return null;
+  return { mana: m[1]!, n, ...(extra ? { extra: [extra] } : {}) };
 }
 
 

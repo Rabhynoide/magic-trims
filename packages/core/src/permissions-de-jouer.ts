@@ -31,6 +31,8 @@ export interface OptionDeJeu {
   marqueurs?: number;
   /** Coût alternatif (118.9) à la place du coût de mana. */
   mana?: string;
+  /** Des points de vie égaux à la valeur de mana à la place du coût de mana (118.9). */
+  vie?: true;
   /** Générique en plus (Risen Executioner). */
   taxe?: number;
   /** « mana of any type can be spent to cast it ». */
@@ -73,7 +75,9 @@ function permise(g: GameState, st: Permission, source: CardInstance, card: CardI
   if (st.when && !staticConditionHolds(g, st.when, source)) return false;
   if (st.arrivee) {
     const cause = card.graveyardCause?.turn === g.turn.number ? card.graveyardCause.kind : undefined;
-    if (st.arrivee === "bibliotheque" ? cause !== "library" && cause !== "mill" : card.graveyardTurn !== g.turn.number || cause === "battlefield") return false;
+    if (st.arrivee === "surveillee") {
+      if (!cause || card.graveyardCause!.surveillePar !== playerId) return false;
+    } else if (st.arrivee === "bibliotheque" ? cause !== "library" && cause !== "mill" : card.graveyardTurn !== g.turn.number || cause === "battlefield") return false;
   }
   if (st.exileeCeTour && card.exileTurn !== g.turn.number) return false;
   if (st.possede === "toi" && card.ownerId !== playerId) return false;
@@ -90,7 +94,7 @@ function permise(g: GameState, st: Permission, source: CardInstance, card: CardI
 const TYPES = ["Artifact", "Battle", "Creature", "Enchantment", "Instant", "Kindred", "Land", "Planeswalker", "Sorcery"].map((t) => new RegExp(`\\b${t}\\b`));
 
 /** Moins une permission demande, mieux elle sert : sans prix en plus d'abord, puis sans limite d'usage. */
-const prix = (o: OptionDeJeu): number => (o.extra?.length ?? 0) * 4 + (o.marqueurs ? 4 : 0) + (o.exileSpell ? 2 : 0) + (o.avec ? 2 : 0) + (o.sansLimite ? 0 : 1);
+const prix = (o: OptionDeJeu): number => (o.extra?.length ?? 0) * 4 + (o.marqueurs ? 4 : 0) + (o.exileSpell ? 2 : 0) + (o.avec ? 2 : 0) + (o.vie ? 2 : 0) + (o.sansLimite ? 0 : 1);
 
 /** La meilleure permission d'un permanent pour cette carte, dans cette zone ; `null` si aucune. */
 export function permissionPour(g: GameState, card: CardInstance, playerId: PlayerId, faceIndex: number, zone: Permission["zone"]): OptionDeJeu | null {
@@ -108,7 +112,7 @@ export function permissionPour(g: GameState, card: CardInstance, playerId: Playe
         ...(st.quand === "unParTour" || st.quand === "unParTonTour" ? {} : { sansLimite: true as const }),
         ...(st.parSorte ? { sorte: sorteDe(g, card, faceIndex) } : {}),
         ...(st.avec ? { avec: st.avec } : {}), ...(st.exileSpell ? { exileSpell: true as const } : {}), ...(st.extra ? { extra: st.extra } : {}),
-        ...(st.marqueurs ? { marqueurs: st.marqueurs } : {}), ...(st.mana ? { mana: st.mana } : {}), ...(st.toutMana ? { toutMana: st.toutMana } : {}), ...(st.puisExiler ? { puisExiler: true as const } : {}),
+        ...(st.marqueurs ? { marqueurs: st.marqueurs } : {}), ...(st.mana ? { mana: st.mana } : {}), ...(st.vie ? { vie: true as const } : {}), ...(st.toutMana ? { toutMana: st.toutMana } : {}), ...(st.puisExiler ? { puisExiler: true as const } : {}),
       };
       if (!meilleure || prix(option) < prix(meilleure)) meilleure = option;
     }

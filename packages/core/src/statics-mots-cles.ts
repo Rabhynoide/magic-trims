@@ -300,14 +300,14 @@ export interface MorphCost {
   /** « Discard a Zombie card » : le sous-type exigé de la carte à défausser. */
   discardType?: string;
   /** « Return a Bird you control to its owner's hand », « Sacrifice two Mountains » : des permanents à soi. */
-  give?: { action: "return" | "sacrifice"; count: number; filter: string };
+  give?: { action: "return" | "sacrifice"; count: number; filter: string; /** Gift of Doom : « sacrifice another creature » (jamais lui-même). */ autre?: true };
   /** « Reveal a green card in your hand » : la couleur de la carte à révéler (W, U, B, R, G). */
   reveal?: string;
 }
 
 
 /** « two Mountains » : le sous-type au singulier. */
-const singular = (words: string, count: string) => (/^(?:a|an|one)$/i.test(count) ? words : words.replace(/s$/, ""));
+const singular = (words: string, count: string) => (/^(?:a|an|another|one)$/i.test(count) ? words : words.replace(/s$/, ""));
 
 /** « Morph {3}{U} », « Megamorph {4}{G} », « Morph—Pay 5 life », « Disguise {1}{U} » : le coût, ou `null` si non lu. */
 export function morphInfo(data: CardData | undefined, faceIndex = 0): MorphCost | null {
@@ -325,8 +325,8 @@ export function morphInfo(data: CardData | undefined, faceIndex = 0): MorphCost 
     else if ((x = /^discard (?:a|an|one) (?:([A-Z][a-z]+) )?card$/i.exec(p)) && !out.discard) {
       out.discard = true;
       if (x[1]) out.discardType = x[1];
-    } else if ((x = /^(return|sacrifice) (a|an|one|two|three) (.+?)(?: you control to (?:its|their) owner's hand)?$/i.exec(p)) && !out.give && (x[1]!.toLowerCase() === "sacrifice") === !/ owner's hand$/i.test(p) && parsePermanentFilter(singular(x[3]!, x[2]!)))
-      out.give = { action: x[1]!.toLowerCase() as "return" | "sacrifice", count: NUMBER_WORDS[x[2]!.toLowerCase()]!, filter: singular(x[3]!, x[2]!) };
+    } else if ((x = /^(return|sacrifice) (a|an|another|one|two|three) (.+?)(?: you control to (?:its|their) owner's hand)?$/i.exec(p)) && !out.give && (x[1]!.toLowerCase() === "sacrifice") === !/ owner's hand$/i.test(p) && parsePermanentFilter(singular(x[3]!, x[2]!)))
+      out.give = { action: x[1]!.toLowerCase() as "return" | "sacrifice", count: /^another$/i.test(x[2]!) ? 1 : NUMBER_WORDS[x[2]!.toLowerCase()]!, filter: singular(x[3]!, x[2]!), ...(/^another$/i.test(x[2]!) ? { autre: true as const } : {}) };
     else if ((x = /^reveal an? (white|blue|black|red|green) card in your hand$/i.exec(p)) && !out.reveal) out.reveal = colors[x[1]!.toLowerCase()];
     else return null;
   }

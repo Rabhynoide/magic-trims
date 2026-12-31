@@ -1,3 +1,4 @@
+import { enSeRetournant } from "./en-se-retournant.js";
 import { commanderColors } from "./identite-commandant.js";
 import { objetInterdit } from "./interdits-objet.js";
 import { grantedTo, motCleDeSortControle } from "./statics.js";
@@ -96,6 +97,7 @@ export function turnFaceUpByEffect(g: GameState, card: CardInstance): boolean {
   card.revealedTo = [...g.turnOrder];
   log(g, null, `${cardName(g, card)} est retourné(e) face visible.`);
   card.retourneFaceVisible = { turn: g.turn.number, moves: card.moves ?? 0 };
+  card = enSeRetournant(g, card.instanceId);
   emit(g, { type: "turnedFaceUp", cardId: card.instanceId, controllerId: card.controllerId });
   return true;
 }
@@ -173,15 +175,25 @@ function allModesForced(g: GameState, instance: CardInstance, effects: SpellEffe
 
 /**
  * 700.2b : une capacité déclenchée modale attend le choix de ses modes dès sa mise sur la pile. Pas pour un mode tiré au
- * hasard (700.2), ni pour un choix fait à la résolution qui n'est pas un mode (Jinxed Choker, 608.2d), ni quand tous les modes « that hasn't been chosen » sont déjà pris (Kimoyo Beads) : la résolution s'en charge.
+ * hasard (`tirerLeMode`), ni pour un choix fait à la résolution qui n'est pas un mode (Jinxed Choker, 608.2d), ni quand tous les modes « that hasn't been chosen » sont déjà pris (Kimoyo Beads) : la résolution s'en charge.
  */
 export function modalAtStack(g: GameState, instance: CardInstance, effects: SpellEffects): boolean {
   const modes = effects.modes;
-  if (!modes || modes.random || modes.atResolution || allModesForced(g, instance, effects)) return false;
+  if (!modes || (modes.random && !(modes.choixSi && staticConditionHolds(g, modes.choixSi, { ...((instance.ability && g.cards[instance.ability.sourceId]) || instance), controllerId: instance.controllerId }))) || modes.atResolution || allModesForced(g, instance, effects)) return false;
   if (modes.exclusive && instance.ability && modesAlreadyChosen(g, g.cards[instance.ability.sourceId], modes).length >= modes.list.length) return false;
   return true;
 }
 
+
+/** Cult of Skaro, Typhoid Mary : « choose one at random » : le mode est tiré parmi ceux qui sont possibles (700.2b), sans choix du joueur. */
+export function tirerLeMode(g: GameState, card: CardInstance, effects: SpellEffects, possibles: number[]): void {
+  const r = nextRandom(g.rngState);
+  g.rngState = r.state;
+  const i = possibles[Math.floor(r.value * possibles.length)]!;
+  card.modes = { chosen: [i] };
+  log(g, null, `Mode tiré au hasard pour ${cardName(g, card)} : « ${effects.modes!.list[i]!.label} ».`);
+  emit(g, { type: "action", action: "hasard", playerId: card.controllerId });
+}
 
 /** Un sort ou une capacité modale (« Choose one or more — ») attend le choix de son contrôleur. */
 export function startModes(g: GameState, card: CardInstance, effects: SpellEffects): boolean {
@@ -190,16 +202,6 @@ export function startModes(g: GameState, card: CardInstance, effects: SpellEffec
   const done = effects.modes.exclusive && card.ability ? modesAlreadyChosen(g, g.cards[card.ability.sourceId], effects.modes) : [];
   if (effects.modes.exclusive && done.length >= effects.modes.list.length) {
     card.modes = { chosen: [] };
-    return false;
-  }
-  // Cult of Skaro : « choose one at random » (700.2 : le mode est tiré au hasard, sans choix du joueur).
-  if (effects.modes.random) {
-    const r = nextRandom(g.rngState);
-    g.rngState = r.state;
-    const i = Math.floor(r.value * effects.modes.list.length);
-    card.modes = { chosen: [i] };
-    log(g, null, `Mode tiré au hasard pour ${cardName(g, card)} : « ${effects.modes.list[i]!.label} ».`);
-    emit(g, { type: "action", action: "hasard", playerId: card.controllerId });
     return false;
   }
   card = editCardOf(g, card);

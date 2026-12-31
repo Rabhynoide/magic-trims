@@ -117,6 +117,7 @@ const LIEUX: [RegExp, Pick<Permission, "zone" | "arrivee" | "possede">][] = [
   [/^from your graveyard$/i, { zone: "cimetiere" }],
   [/^from among cards in your graveyard that were put there from your library this turn$/i, { zone: "cimetiere", arrivee: "bibliotheque" }],
   [/^from among cards in your graveyard that were put there from anywhere other than the battlefield this turn$/i, { zone: "cimetiere", arrivee: "pasDuChamp" }],
+  [/^from among cards in your graveyard you've surveilled this turn$/i, { zone: "cimetiere", arrivee: "surveillee" }],
   [/^from among (?:the )?cards exiled with ~$/i, { zone: "exilAvec" }],
   [/^from among (?:the )?cards you own exiled with ~$/i, { zone: "exilAvec", possede: "toi" }],
   [/^from among (?:the )?cards they don't own exiled with ~$/i, { zone: "exilAvec", possede: "autre" }],
@@ -170,6 +171,10 @@ export function lirePermissionDeJouer(ligne: string): StaticAbility[] | null {
   // Ce que la permission ajoute au sort, puis le prix en plus.
   if ((m = /^(.+?)\. if a spell cast this way would be put into your graveyard, exile it instead$/i.exec(reste))) {
     extras.exileSpell = true;
+    reste = m[1]!;
+  }
+  if ((m = /^(.+?)\. if you cast a spell this way, (?:you )?pay life equal to its mana value rather than pay(?:ing)? its mana cost$/i.exec(reste))) {
+    extras.vie = true;
     reste = m[1]!;
   }
   if ((m = /^(.+?)\. if you cast a spell this way, that creature enters with an? ([a-z]+) counter on it$/i.exec(reste))) {

@@ -23,8 +23,8 @@ import { RADIATION_TEXT, SPEED_TEXT, designationCard, log } from "./reducer-dive
 import { opponentsOf } from "./reducer-degats.js";
 import { enResolution } from "./reducer-effets.js";
 import { declarationAttendue } from "./declaration.js";
-import { modalAtStack } from "./reducer-sorts.js";
-import { assignAbilityTargets, legalModes, modesMin, targetName } from "./reducer-cibles.js";
+import { modalAtStack, tirerLeMode } from "./reducer-sorts.js";
+import { abilityEffects, assignAbilityTargets, legalModes, modesMin, targetName } from "./reducer-cibles.js";
 
 /**
  * La source d'une capacité retardée (603.7) : l'objet lui-même, ou, s'il a cessé d'exister (copie de sort, jeton : 707.10a, 111.7),
@@ -443,9 +443,10 @@ export function flushTriggers(g: GameState): boolean {
           if (trigger.oncePerTurn) {
             let live = g.cards[card.instanceId];
             const used = live?.usedAbilities?.turn === g.turn.number ? live.usedAbilities.indices : [];
-            if (used.includes(TRIGGER_KEY + index)) return;
+            const rang = trigger.limiteAvec ?? index;
+            if (used.includes(TRIGGER_KEY + rang)) return;
             if (live) live = editCardOf(g, live);
-            if (live) live.usedAbilities = { turn: g.turn.number, indices: [...used, TRIGGER_KEY + index] };
+            if (live) live.usedAbilities = { turn: g.turn.number, indices: [...used, TRIGGER_KEY + rang] };
           }
           // « Whenever a time counter is removed » : une fois par marqueur retiré.
           const perCounter = trigger.condition.on === "countersRemoved" && trigger.condition.perCounter && event.type === "countersRemoved" ? event.amount : 1;
@@ -731,6 +732,8 @@ export function flushTriggers(g: GameState): boolean {
       instance.ability.eventAmount = lanceur?.spells.find((s) => s.cardId === ev.cardId)?.manaValue ?? 0;
     }
     if ((ev.type === "dies" || ev.type === "leaves") && ev.counters) instance.ability.eventCounters = { ...ev.counters };
+    // Hooded Hydra, Hangarback Walker : « for each +1/+1 counter on it », sa dernière information connue (603.10a, 608.2h).
+    if ((ev.type === "dies" || ev.type === "leaves") && ev.counters && ev.cardId === p.source.instanceId) instance.ability.sourceCounters ??= { ...ev.counters };
     // Shadow Urchin : « a creature you control with one or more counters on it dies, exile that many cards » : ses marqueurs en mourant.
     if (ev.type === "dies" && trigger.condition.filter?.counters === "any" && instance.ability.eventAmount === undefined) instance.ability.eventAmount = Object.values(ev.counters ?? {}).reduce((a, n) => a + n, 0);
     if (ev.type === "dies" || ev.type === "leaves") {
@@ -775,8 +778,17 @@ export function flushTriggers(g: GameState): boolean {
       continue;
     }
     if (p.event.type === "attackDeclared" && instance.ability && trigger.effects.targets.some((t) => t.choisieParAttaquant)) instance.ability.eventPlayerId = p.event.playerId;
+    // « Choose one at random » : le mode est tiré en mettant la capacité sur la pile, parmi ceux qui ont une cible légale (700.2b) ; puis ses cibles.
+    let effets = trigger.effects;
+    if (effets.modes?.random && !instance.modes?.chosen) {
+      const possibles = legalModes(g, instance);
+      if (possibles.length > 0) {
+        tirerLeMode(g, instance, effets, possibles);
+        effets = abilityEffects(g, instance) ?? effets;
+      }
+    }
     // Cibles : choisies d'office quand il n'y a qu'un choix possible.
-    if (!assignAbilityTargets(g, instance, trigger.effects.targets, trigger.effects)) {
+    if (!assignAbilityTargets(g, instance, effets.targets, effets)) {
       log(g, null, `La capacité de ${sourceName} n'a pas de cible valide.`);
       continue;
     }

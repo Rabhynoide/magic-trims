@@ -1,3 +1,4 @@
+import { identiteDuDeck } from "../couleur-du-commandant.js";
 import type { CardData } from "../types.js";
 import { deckCount, type BuilderDeck } from "./builder.js";
 import { COMBOS } from "./combos.js";
@@ -85,7 +86,7 @@ export function basicCounts(deck: BuilderDeck): Record<ManaColor | "C", number> 
 export function splitBasics(deck: BuilderDeck, total: number): Record<ManaColor | "C", number> {
   const result = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 0 };
   const played = deck.entries.filter((e) => e.zone !== "maybe");
-  const identity = new Set(played.filter((e) => e.zone === "commander").flatMap((e) => e.card.colorIdentity));
+  const identity = identiteDuDeck(played.filter((e) => e.zone === "commander").map((e) => e.card), played.filter((e) => e.zone !== "commander").map((e) => ({ colorIdentity: e.card.colorIdentity, quantity: e.quantity })));
   const pips = deckComposition(played).pips;
   const hasCommander = played.some((e) => e.zone === "commander");
   const colors = MANA_COLORS.filter((c) => (hasCommander ? identity.has(c) : pips[c] > 0));

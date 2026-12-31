@@ -1,3 +1,4 @@
+import { identiteDuDeck } from "../couleur-du-commandant.js";
 import { NUMBER_WORDS } from "../text.js";
 import type { CardData, GameModeType } from "../types.js";
 import type { ResolvedDeck } from "./resolve.js";
@@ -65,7 +66,7 @@ export function validateCommanderDeck(deck: ResolvedDeck, format: DeckFormat = "
     }
   }
 
-  const identity = new Set(commanders.flatMap((c) => c.colorIdentity));
+  const identity = identiteDuDeck(commanders, cards.map((e) => ({ colorIdentity: e.card.colorIdentity, quantity: e.quantity })));
   if (commanders.length > 0) {
     for (const { card } of cards) {
       const outside = card.colorIdentity.filter((color) => !identity.has(color));
@@ -220,6 +221,6 @@ const COLOR_ORDER = ["W", "U", "B", "R", "G"];
 
 /** Identité couleur du deck (celle de ses commandants), dans l'ordre WUBRG. */
 export function deckColorIdentity(deck: ResolvedDeck): string[] {
-  const colors = new Set(deck.commanders.flatMap((c) => c.colorIdentity));
+  const colors = identiteDuDeck(deck.commanders, deck.cards.map((e) => ({ colorIdentity: e.card.colorIdentity, quantity: e.quantity })));
   return COLOR_ORDER.filter((c) => colors.has(c));
 }

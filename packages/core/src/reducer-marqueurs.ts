@@ -531,7 +531,7 @@ export function graveyardCastOption(
   }
   // Échappée imprimée (702.138a) : son propre coût ; sinon celle donnée par Underworld Breach (coût de mana de la carte).
   const printed = escapeCost(data, 0);
-  if (printed) return { mana: printed.mana, reason: "échappée", exile: false, escapeN: printed.n };
+  if (printed) return { mana: printed.mana, reason: "échappée", exile: false, escapeN: printed.n, ...(printed.extra ? { extra: printed.extra } : {}) };
   // Desdemona : l'échappée donnée à cette carte jusqu'à la fin du tour.
   if (card.escapeGrant?.turn === g.turn.number) return { mana: card.escapeGrant.mana ?? data.faces?.[0]?.manaCost ?? data.manaCost, reason: "échappée", exile: false, escapeN: card.escapeGrant.exile };
   const typeLine = data.faces?.[0]?.typeLine ?? data.typeLine;

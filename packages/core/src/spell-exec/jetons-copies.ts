@@ -62,6 +62,7 @@ export function creerJetonsCopies(c: EffectContext, valeurs: ValeursCopie, o: Op
       jeton.faceIndex = 0;
       if (copie.asCopy.tapped) jeton.tapped = true;
       if (copie.asCopy.untilEndOfTurn) jeton.tempCopyRevert = jeton.copyBaseId;
+      if (copie.asCopy.jusquaFaceCachee) jeton.copieJusquaFaceCachee = { copie: jeton.cardId, revert: jeton.copyBaseId };
     }
     const enPlus = jeton.enterExtraCounters;
     delete jeton.enterExtraCounters;

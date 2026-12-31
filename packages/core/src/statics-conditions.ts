@@ -22,7 +22,7 @@ export const CARD_TYPES = ["Artifact", "Battle", "Creature", "Enchantment", "Ins
 
 
 const PREMIERS_TOURS = /^it(?:'s| is) your first(?:(?:,| or)( second))?(?:, or( third))? turn of the game$/i;
-const COUNT_WORDS: Record<string, number> = { ...NUMBER_WORDS, a: 1, an: 1, twenty: 20, thirty: 30 };
+const COUNT_WORDS: Record<string, number> = { ...NUMBER_WORDS, a: 1, an: 1, thirteen: 13, fourteen: 14, fifteen: 15, twenty: 20, thirty: 30 };
 
 export const numberOf = (w: string): number | undefined => (/^\d+$/.test(w) ? parseInt(w, 10) : COUNT_WORDS[w.toLowerCase()]);
 
@@ -585,6 +585,8 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
           return !!source.impending;
         case "harnessed":
           return !!g.cards[source.instanceId]?.harnessed;
+        case "solved":
+          return !!g.cards[source.instanceId]?.solved;
         case "tributPaye":
           return !!(g.cards[source.instanceId] ?? source).tributPaye;
         case "onBattlefield":

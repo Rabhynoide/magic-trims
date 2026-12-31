@@ -294,6 +294,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^an ability of (?:equipped|enchanted) creature is activated$/i.test(t)) return { on: "activated", whose: "any", attachedHost: true };
   // Avalanche of Sector 7 : « an opponent activates an ability of an artifact they control » ; Wizened Mentor : « … of a permanent that isn't a mana ability » (un événement d'activation n'existe que pour les capacités qui ne sont pas de mana, 605.5a).
   if ((m = /^(you|a player|an opponent) activates? an ability( of an artifact(?: (?:they|you) control)?)?( of a permanent that isn't a mana ability)?$/i.exec(t))) return { on: "activated", whose: whose(m[1]!)!, ...(m[2] ? { artifact: true } : {}) };
+  if ((m = /^(you|a player|an opponent) activates? an ability that targets only ~$/i.exec(t))) return { on: "activated", whose: whose(m[1]!)!, targetsOnlySelf: true };
   if ((m = /^(you|a player|an opponent) activates? an ability with \{X\} in its activation cost$/i.exec(t))) return { on: "activated", whose: whose(m[1]!)!, hasX: true };
   // Jaya's Phoenix, Repeated Reverberation : « you activate a loyalty ability » ; Leori : « you activate an ability of a Jace planeswalker ».
   // Rowan's Talent : « you activate a loyalty ability of enchanted planeswalker ».

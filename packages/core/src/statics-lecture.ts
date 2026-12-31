@@ -21,7 +21,7 @@ import { lireRemplacement } from "./statics-remplacements.js";
 import { parseStatiqueCouleur, parseTraverseeParType } from "./statics-couleurs.js";
 import { lireStatiqueNom } from "./statics-noms.js";
 import { lirePermissionAinsi } from "./statics-permission-ainsi.js";
-import { lireStatiquesEnDernier } from "./statics-directes.js";
+import { lireStatiquesEnDernier, sousCondition } from "./statics-directes.js";
 import { RE_TANT_QUE_SI } from "./motifs-phrases.js";
 import type { Effect, SpellEffects } from "./effects-types.js";
 import { conditionManaDepense, origineDe } from "./lecteurs/mana-depense.js";
@@ -568,6 +568,8 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if ((m = /^each (artifact|creature|enchantment|instant|sorcery|planeswalker|nonland) card in your hand has miracle\. its miracle cost is equal to its mana cost reduced by \{(\d+)\}$/i.exec(l))) {
     return { kind: "grantMiracle", type: m[1]!.toLowerCase(), reduce: parseInt(m[2]!, 10) };
   }
+  // Molecule Man : « Nonland cards in your hand have miracle {0}. »
+  if ((m = /^(artifact|creature|enchantment|instant|sorcery|planeswalker|nonland) cards in your hand have miracle ((?:\{[^}]+\})+)$/i.exec(l))) return { kind: "grantMiracle", type: m[1]!.toLowerCase(), reduce: 0, mana: m[2]! };
   // Ezio, Amazing Spider-Man, Green Goblin, Ninja Teen : un mot-clé à coût alternatif donné à des sorts ou à des cartes du cimetière.
   const altGrant = parseAltKeywordGrant(l);
   if (altGrant) return altGrant;
@@ -2429,6 +2431,13 @@ export function parseStatics(oracleText: string, cardName: string): StaticAbilit
   // Une ligne que ses synonymes réécrivent d'office (Relic Axe : « If it's a Warrior, it gets +2/+1 instead ») : les capacités statiques de la forme réécrite, comme `parsePermanentAbilities`.
   const lignes = oracleLines(selfToTilde(expandKeywordReminders(sansNommees), cardName)).flatMap((l) => rewriteLineForced(l) ?? [l]);
   for (const line of lignes) {
+    // 719.3c : « Solved — X » ne vaut que pour une Affaire résolue.
+    const resolue = /^Solved\s*[—–-]\s*(.+)$/i.exec(line);
+    if (resolue) {
+      result.push(...(sousCondition(parseStatics(resolue[1]!, cardName), { kind: "self", state: "solved" }) ?? []));
+      continue;
+    }
+    if (/^To solve\s*[—–-]/i.test(line)) continue;
     const stripped = stripAbilityWord(line);
     const pair = parseStaticPair(stripped);
     if (pair) { result.push(...pair); continue; }

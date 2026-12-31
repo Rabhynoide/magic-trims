@@ -374,6 +374,8 @@ export interface TriggeredAbility {
   unless?: Unless;
   /** « This ability triggers only once each turn. » */
   oncePerTurn?: boolean;
+  /** Bill Potts : la limite `oncePerTurn` est partagée avec la capacité de ce rang (une seule capacité à deux événements). */
+  limiteAvec?: number;
   /** Acrobatic Cheerleader : « This ability triggers only once. » */
   uneSeuleFois?: true;
   /** Terrasymbiosis : « Do this only once each turn » : l'effet n'a lieu qu'une fois par tour ; décliner le « you may » ne compte pas. */

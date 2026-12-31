@@ -1,3 +1,4 @@
+import { identiteDuDeck } from "../couleur-du-commandant.js";
 import type { CardData } from "../types.js";
 import { foldName } from "./scryfall.js";
 import { parseDeckList, type DeckEntry } from "./parse.js";
@@ -210,7 +211,7 @@ export function allCategories(deck: BuilderDeck): string[] {
 /** Problèmes de construction par ligne (hors réserve), pour les signaler sur la carte elle-même. */
 export function entryProblems(deck: BuilderDeck): Map<string, string[]> {
   const played = deck.entries.filter((e) => e.zone !== "maybe");
-  const identity = new Set(played.filter((e) => e.zone === "commander").flatMap((e) => e.card.colorIdentity));
+  const identity = identiteDuDeck(played.filter((e) => e.zone === "commander").map((e) => e.card), played.filter((e) => e.zone !== "commander").map((e) => ({ colorIdentity: e.card.colorIdentity, quantity: e.quantity })));
   const hasCommander = played.some((e) => e.zone === "commander");
   const copies = new Map<string, number>();
   for (const e of played) copies.set(e.card.oracleId, (copies.get(e.card.oracleId) ?? 0) + e.quantity);

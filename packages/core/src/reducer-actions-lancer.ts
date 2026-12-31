@@ -184,7 +184,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     }
     // 107.3b : sans payer le coût de mana, le {X} de ce coût vaut 0 ; un X annoncé pour un coût supplémentaire (Toxic Deluge, Skeletal Scrying) reste au choix.
     // 107.3b : X vaut 0 quand le coût payé (sans payer, ou un mot-clé à coût alternatif) n'en contient pas.
-    const xValue = (permission?.free || permission?.lifeForMv || permission?.energyForMv || grantedAlt || (isAltKeyword(castAlt) && altCost && !/\{X\}/.test(altCost))) && /\{X\}/.test(faceData?.manaCost ?? data.manaCost) ? 0 : (x ?? 0);
+    const xValue = (permission?.free || permission?.lifeForMv || permission?.energyForMv || gyPlay?.vie || (permission?.altCost && !/\{X\}/.test(permission.altCost)) || grantedAlt || (isAltKeyword(castAlt) && altCost && !/\{X\}/.test(altCost))) && /\{X\}/.test(faceData?.manaCost ?? data.manaCost) ? 0 : (x ?? 0);
     if (!Number.isInteger(xValue) || xValue < 0 || xValue > 100) throw new ActionError("Valeur de X invalide.");
     const castThisTurn = actor.spellsCast?.turn === g.turn.number ? actor.spellsCast.count : 0;
     offerIgnoreMostPermanents(g, actor.id, typeLine);
@@ -374,7 +374,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       editCardOf(g, grant.source).altGrantTurn = g.turn.number;
     }
     // Bolas's Citadel : PV égaux à la valeur de mana ; si Realmwalker permet aussi de la lancer, le joueur choisit (`topPayLife`).
-    const topByLife = (!!topCast?.lifeForMv && (!topCast.mana || !!topPayLife) && !grant) || grant?.cost === "lifeForMv";
+    const topByLife = (!!topCast?.lifeForMv && (!topCast.mana || !!topPayLife) && !grant) || grant?.cost === "lifeForMv" || !!gyPlay?.vie;
     if (topPayLife && !topCast?.lifeForMv) throw new ActionError("Aucun effet ne permet de lancer ce sort en payant des points de vie.");
     // Nashi : « pay life equal to its mana value rather than paying its mana cost ».
     const topLife = topByLife || permission?.lifeForMv ? (data.manaValue ?? 0) : 0;
@@ -385,7 +385,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     const vieEnPlus = (!topCast && gyPlay?.avec?.vie ? gyPlay.avec.vie : 0) + (permission?.lifeCost ?? 0);
     if (topLife + vieEnPlus > actor.life) throw new ActionError(`Tu n'as pas assez de points de vie (${topLife + vieEnPlus} à payer).`);
     // Squee, Dubious Monarch : un seul coût alternatif à la fois (118.9a).
-    if (prixDonne?.mana && (grant || altCost || evokeCost || alternative)) throw new ActionError("Un seul coût alternatif à la fois (118.9a).");
+    if ((prixDonne?.mana || gyPlay?.vie) && (grant || altCost || evokeCost || alternative)) throw new ActionError("Un seul coût alternatif à la fois (118.9a).");
     const costText = prixDonne?.mana ? prixDonne.mana : permission?.free || permission?.energyForMv || permission?.lifeForMv || topByLife || grant?.cost === "free" || grant?.cost === "energy" ? "" : grant?.cost === "mana" ? grant.mana! : permission?.altCost ? permission.altCost : altCost ? altCost : permission?.foretell ? permission.foretell : gyCast ? gyCast.mana : evokeCost ? evokeCost.mana : alternative ? effects!.alternativeCost! : faceData?.manaCost || data.manaCost;
     const tax = (fromCommand ? 2 * (actor.commanderCasts[card.instanceId] ?? 0) : 0) + (permission?.costMore ?? 0) + (prixDonne?.taxe ?? 0);
     const name = cardName(g, card);

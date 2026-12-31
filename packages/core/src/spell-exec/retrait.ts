@@ -7,6 +7,7 @@ import { emitAttache } from "../reducer-instances.js";
 import { isLegalTarget } from "../effects-match.js";
 import { areTeammates } from "../modes.js";
 import { type TargetSpec, graveyardLabel } from "../effects-types.js";
+import { finDeCopieFaceCachee } from "../en-se-retournant.js";
 import { editCard, editCardOf, liveCard } from "../etat-copie.js";
 import { abandonScheme, setSchemeInMotionAgain } from "../reducer-machinations.js";
 import { askReplacementChoice } from "../replacement.js";
@@ -907,12 +908,14 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       let c = card(effect.target);
       if (!c || c.zone !== "battlefield" || c.faceDown) break;
       // 712.16 : un permanent double face (transformable ou modal : une image par face) ne peut pas être retourné face cachée.
-      const faces = g.cardData[c.cardId]?.faces;
+      // Une copie d'une carte double face n'en est pas une : ce sont les faces de la carte elle-même qui comptent.
+      const faces = g.cardData[c.copyBaseId ?? c.cardId]?.faces;
       if (c.cardId.startsWith("meld:") || isMeldCard(g.cardData[c.copyBaseId ?? c.cardId]?.name)) break;
-      if (faces && faces.length === 2 && !estABascule(g.cardData[c.cardId]) && (faces.some((f) => f.image) || faces[1]!.manaCost === "")) break;
+      if (faces && faces.length === 2 && !estABascule(g.cardData[c.copyBaseId ?? c.cardId]) && (faces.some((f) => f.image) || faces[1]!.manaCost === "")) break;
       const name = cardName(g, c);
       c = editCardOf(g, c);
       c.faceDown = true;
+      finDeCopieFaceCachee(c);
       if (effect.as) c.faceDownAs = effect.as;
       c.revealedTo = [c.controllerId];
       log(g, null, `${name} est retournée face cachée${effect.as ? ` : c'est une créature${effect.as.types.includes("Artifact") ? "-artefact" : ""} ${effect.as.subtypes.join(" ")} ${effect.as.power}/${effect.as.toughness}` : ""}.`);
