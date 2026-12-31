@@ -9,7 +9,7 @@ import { doesntUntap, limitesDeDegagement, matchesFilter, untapDuringOthers, has
 import { endCombatEffects, endEffectsUntilTurnOf, endEffectsUntilUpkeepOf, endTurnEffects } from "./layers.js";
 import { canAttack, canBlock, hasKeyword } from "./combat.js";
 import { type TurnStep } from "./turn.js";
-import { type DamagePrevention, type GameState, type PhaseSautable, type PlayerId } from "./types.js";
+import { type CardInstanceId, type DamagePrevention, type GameState, type PhaseSautable, type PlayerId } from "./types.js";
 import { NOM_PHASE, etapeSauteeParStatique, sauteMaintenant, sautsAuDebutDuTour } from "./sauts.js";
 import { activeNames, cardName, drawCards, log, names, setDayNight, skipsFirstDraw } from "./reducer-divers.js";
 import { activePlayers } from "./reducer-verification.js";
@@ -40,6 +40,14 @@ function endTableEffectsUntilTurnOf(g: GameState, active: PlayerId[]): void {
       return active.includes(b.attacker) ? [{ ...b, sonProchainTour: { ...b.sonProchainTour, en: g.turn.number } }] : [b];
     });
     if (g.attackBans.length === 0) delete g.attackBans;
+  }
+  if (g.attaquesDuProchainTour) {
+    g.attaquesDuProchainTour = g.attaquesDuProchainTour.flatMap((o) => (o.en !== undefined ? [] : [active.includes(o.playerId) ? { ...o, en: g.turn.number } : o]));
+    if (g.attaquesDuProchainTour.length === 0) delete g.attaquesDuProchainTour;
+  }
+  if (g.interdictionsAttaque) {
+    g.interdictionsAttaque = g.interdictionsAttaque.filter((i) => i.turn === g.turn.number);
+    if (g.interdictionsAttaque.length === 0) delete g.interdictionsAttaque;
   }
   if (g.playerBans) {
     g.playerBans = g.playerBans.filter((b) => b.forever || (b.untilTurnOf ? !active.includes(b.untilTurnOf) : b.turn === g.turn.number));
@@ -140,6 +148,10 @@ export function startTurn(g: GameState, playerId: PlayerId, extra = false): void
   if (g.monarch) g.turn.monarchAtStart = g.monarch;
   else delete g.turn.monarchAtStart;
   delete g.turn.combats;
+  delete g.turn.principales;
+  delete g.turn.apresDeuxiemePrincipale;
+  delete g.turn.finDeCombatSautee;
+  delete g.turn.combatsDegages;
   for (const p of Object.values(g.players)) p.landsPlayed = 0;
   g.combat = null;
   // Les permanents des joueurs actifs ne sont plus « malades » (règle 302.6).
@@ -175,6 +187,21 @@ function cacherPrevisions(g: GameState): void {
   }
 }
 
+/** World at War : « After the second main phase this turn, there's an additional combat phase followed by an additional main phase » : ajoutées quand cette phase commence (500.8). */
+function phasesApresLaPrincipale(g: GameState): void {
+  const attente = g.turn.apresDeuxiemePrincipale;
+  if (!attente || g.turn.principales !== 2) return;
+  delete g.turn.apresDeuxiemePrincipale;
+  for (const a of attente) ajouterCombatDegage(g, a);
+}
+
+/** Ajoute ces phases juste après celle en cours ; au début du combat ajouté, les créatures qui ont attaqué ce tour sont dégagées. */
+export function ajouterCombatDegage(g: GameState, a: { phases: ("combat" | "main")[]; source: CardInstanceId; controllerId: PlayerId }): void {
+  const avant = g.turn.extraPhases?.length ?? 0;
+  g.turn.extraPhases = [...a.phases, ...(g.turn.extraPhases ?? [])];
+  ((g.turn.combatsDegages ??= {})[avant + a.phases.length - 1] ??= []).push({ source: a.source, controllerId: a.controllerId, attaquants: true });
+}
+
 /** Entre dans une étape et fait ses actions obligatoires (actions de tour). */
 export function enterStep(g: GameState, step: TurnStep): void {
   if (step !== "upkeep") cacherPrevisions(g);
@@ -201,7 +228,7 @@ export function enterStep(g: GameState, step: TurnStep): void {
       }
       // Moraug : « At the beginning of that combat, untap all creatures you control » (603.7).
       if (kind === "combat" && g.turn.combatsDegages?.[fromEnd]) {
-        for (const joueur of g.turn.combatsDegages[fromEnd]!) (g.delayedTriggers ??= []).push({ text: "At the beginning of each combat, untap all creatures you control.", sourceId: joueur.source, controllerId: joueur.controllerId, cardId: joueur.source, step: "beginCombat", playerId: g.turn.activePlayerId, ceTour: g.turn.number });
+        for (const joueur of g.turn.combatsDegages[fromEnd]!) (g.delayedTriggers ??= []).push({ text: joueur.attaquants ? "At the beginning of each combat, untap all creatures that attacked this turn." : "At the beginning of each combat, untap all creatures you control.", sourceId: joueur.source, controllerId: joueur.controllerId, cardId: joueur.source, step: "beginCombat", playerId: g.turn.activePlayerId, ceTour: g.turn.number });
         delete g.turn.combatsDegages[fromEnd];
         if (Object.keys(g.turn.combatsDegages).length === 0) delete g.turn.combatsDegages;
       }
@@ -242,6 +269,11 @@ export function enterStep(g: GameState, step: TurnStep): void {
     delete g.turn.attackOnly;
     delete g.turn.attaqueObligee;
   }
+  if (step === "main1" || step === "main2") {
+    g.turn.principales = (g.turn.principales ?? 0) + 1;
+    phasesApresLaPrincipale(g);
+  }
+  if (step === "beginCombat") delete g.turn.finDeCombatSautee;
   g.turn.step = step;
   // Mise hors phase : les permanents du joueur actif reviennent avant son dégagement (règle 502.1).
   // Phasing (702.26a) : au même moment, les permanents en phase qui l'ont passent hors phase ; ceux qui reviennent n'y repartent pas.
@@ -264,7 +296,7 @@ export function enterStep(g: GameState, step: TurnStep): void {
     endTableEffectsUntilTurnOf(g, active);
   }
   // Ohran Viper, Thicket Basilisk : « destroy that creature at end of combat ».
-  if ((step === "endCombat" || step === "main2" || step === "end") && g.endOfCombatDestroy?.length) {
+  if (!g.turn.finDeCombatSautee && (step === "endCombat" || step === "main2" || step === "end") && g.endOfCombatDestroy?.length) {
     for (const id of g.endOfCombatDestroy) {
       const c = g.cards[id];
       if (c?.zone !== "battlefield") continue;
@@ -286,7 +318,7 @@ export function enterStep(g: GameState, step: TurnStep): void {
     if (g.damagePreventions.length === 0) delete g.damagePreventions;
   }
   // Myriade : les jetons sont exilés à la fin du combat.
-  if ((step === "endCombat" || step === "main2" || step === "end") && g.endOfCombatExile?.length) {
+  if (!g.turn.finDeCombatSautee && (step === "endCombat" || step === "main2" || step === "end") && g.endOfCombatExile?.length) {
     for (const id of g.endOfCombatExile) {
       const c = g.cards[id];
       if (c?.zone === "battlefield") moveCardTo(g, id, "exile", "top");

@@ -4,6 +4,7 @@
  * soit coupée en plusieurs statiques, soit lue ici quand aucune autre lecture ne porte son sens.
  */
 import { lireStatiqueRare } from "./lecteurs/statiques-rares.js";
+import { lireStatiquePreconsLot3 } from "./lecteurs/statiques-precons-lot3.js";
 import { keywordReminderLines } from "./text.js";
 import { lireDeclencheursEnPlus } from "./lecteurs/declencheurs-en-plus.js";
 import { lirePermissionDeJouer } from "./lecteurs/permissions-de-jouer.js";
@@ -20,7 +21,7 @@ type Lire = (ligne: string) => StaticAbility | null;
 
 /** Les lectures de dernier recours d'une ligne que `parseStaticLine` ne lit pas, dans l'ordre (chacune peut rendre plusieurs statiques). */
 export function lireStatiquesEnDernier(l: string, lire: Lire): StaticAbility[] | null {
-  return parseTantQue(l, lire) ?? parseStatiqueHote(l, lire) ?? lireStatiquesArrivee(l, lire) ?? lireMotsClesDesSorts(l, lire) ?? lireDeclencheursEnPlus(l) ?? lirePermissionDeJouer(l) ?? lireStatiqueDirecte(l, lire) ?? lireStatiqueRare(l, lire) ?? sansNomDeCapacite(l, lire);
+  return lireStatiquePreconsLot3(l, lire) ?? parseTantQue(l, lire) ?? parseStatiqueHote(l, lire) ?? lireStatiquesArrivee(l, lire) ?? lireMotsClesDesSorts(l, lire) ?? lireDeclencheursEnPlus(l) ?? lirePermissionDeJouer(l) ?? lireStatiqueDirecte(l, lire) ?? lireStatiqueRare(l, lire) ?? sansNomDeCapacite(l, lire);
 }
 
 /** Mots qui changent le sens de la suite (coût, moment, condition) : ce ne sont pas de simples noms (207.2c). */

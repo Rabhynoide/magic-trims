@@ -6,7 +6,7 @@ import { characteristicsBeforePT, computePT, printedState, textBoxOf, withReadOn
 import { CAN_ATTACK_DESPITE_DEFENDER, CAN_BLOCK_ANY, CANT_ATTACK_ONLY_PLAYER, CANT_ATTACK_PLAYER, extraBlocksOf } from "./text.js";
 import { CANT_BE_BLOCKED, motCleDeSortControle, type BlockerMatch, blockTaxFor, combatTaxOn, hasCreatureType, matchesFilter, canAttackAsThoughHaste, staticConditionHolds, cardTypeLine, countValue, creaturesCantAttack, cantAfterDoing, grantedTo, isRingBearer, lostPrintedAbilities, stateHasCreatureType, stateOf, staticsOf, staticsOfData, staticsOfKind, staticsOfOrEmblem, CANT_ATTACK_YOU_ANY, typesDeCreature, type PermFilter } from "./statics.js";
 import { battlefield } from "./statics-acces.js";
-import { BLOCKS_LANDWALK, BLOCKS_SHADOW, CANT_ATTACK_ALONE, CANT_BE_BLOCKED_BY_PLAYER_PREFIX, lireRestriction } from "./restrictions-combat.js";
+import { BLOCKS_LANDWALK, BLOCKS_SHADOW, CANT_ATTACK_ALONE, CANT_BE_BLOCKED_BY_PLAYER_PREFIX, CANT_BE_BLOCKED_SAUF_PROPRIETAIRE, lireRestriction } from "./restrictions-combat.js";
 import { CANT_BE_BLOCKED_BY_COLOR_PREFIX, CANT_ATTACK, CANT_BLOCK, CANT_BLOCK_PREFIX, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_TYPE_PREFIX, CANT_BE_BLOCKED_POWER_LE_2, DETAINED } from "./text.js";
 import { areTeammates } from "./modes.js";
 import { commanderColors } from "./identite-commandant.js";
@@ -63,6 +63,10 @@ export interface CombatState {
   attaqueChoisie?: { par: PlayerId; ids: CardInstanceId[]; refus?: CardInstanceId[] };
   /** Brutal Hordechief : créatures dont le contrôleur n'a pas voulu payer le coût de blocage choisi par un autre joueur (509.1c). */
   blocagesRefuses?: CardInstanceId[];
+  /** Mirri, Weatherlight Duelist : ces joueurs ne peuvent bloquer qu'avec une seule créature à ce combat. */
+  unSeulBloqueur?: PlayerId[];
+  /** Firkraag : les attaquants qui avaient une obligation d'attaquer à la déclaration (508.1d). */
+  devaientAttaquer?: CardInstanceId[];
   /** Joueurs attaqués qui ont déclaré leurs bloqueurs (même aucun). */
   blocksDeclared: PlayerId[];
 }
@@ -178,6 +182,9 @@ export function protectedFromObject(...args: Parameters<typeof protectedFromObje
 }
 function protectedFromObjectIn(g: GameState, card: CardInstance, source: CardInstance, controllerId: PlayerId = source.controllerId): boolean {
   if (protectedFrom(g, card, colorsOf(g, source))) return true;
+  // True-Name Nemesis (702.16k) : tout ce que contrôle le joueur choisi, ou ce qui lui appartient sans être contrôlé par personne.
+  if (g.players[card.controllerId]?.untilNextTurn?.protectionDe?.some((x) => x.joueur === controllerId && x.planeswalkers.includes(card.instanceId))) return true;
+  if (card.chosenPlayers?.includes(controllerId) && staticsOfKind(g, card, "protectionJoueurChoisi").length > 0) return true;
   // Stonecoil Serpent : « Reach, trample, protection from multicolored » : la protection peut suivre d'autres mots-clés sur la ligne.
   const texts = [...(card.faceDown ? "" : faceOf(g, card).oracleText).split("\n").flatMap((l) => l.replace(/\([^)]*\)/g, "").trim().split(/,\s*(?=protection from )/i)), ...grantedTo(g, card).keywords];
   for (const line of texts) {
@@ -317,6 +324,7 @@ export function playerProtectedFrom(g: GameState, playerId: PlayerId, controller
   }
   const shield = g.players[playerId]?.untilNextTurn;
   if (!shield) return false;
+  if (shield.protectionDe?.some((x) => x.joueur === controllerId)) return true;
   return !!shield.protection || (!!shield.protectionFromOpponents && isOpponent(g, playerId, controllerId));
 }
 
@@ -549,6 +557,7 @@ export function restrictionsDeGroupe(g: GameState, card: CardInstance, attaquant
 /** « This creature can't block. » */
 export function cantBlock(g: GameState, card: CardInstance): boolean {
   if (g.combat?.blocagesRefuses?.includes(card.instanceId)) return true;
+  if (g.pariteSansBlocage?.some((p) => p.turn === g.turn.number && p.paire === (objectInfo(g, card).manaValue % 2 === 0))) return true;
   return hasRestriction(g, card, "block") || restrictionsDe(g, card).some((k) => k === DETAINED || k === CANT_BLOCK) || !!card.suspected;
 }
 
@@ -580,6 +589,10 @@ function groupCantAttack(g: GameState, card: CardInstance): boolean {
 export function unblockableBy(g: GameState, attacker: CardInstance, blocker?: CardInstance): boolean {
   const granted = restrictionsDe(g, attacker);
   if (granted.includes(CANT_BE_BLOCKED)) return true;
+  if (granted.includes(CANT_BE_BLOCKED_SAUF_PROPRIETAIRE)) {
+    const vise = g.combat?.attackTargets?.[attacker.instanceId];
+    if ((vise ? g.cards[vise]?.controllerId : g.combat?.attackers[attacker.instanceId]) !== attacker.ownerId) return true;
+  }
   // Verdant Outrider, Gingerbrute : « can't be blocked by creatures with power 2 or less this turn », « … except by creatures with haste ».
   if (blocker) {
     if (granted.some((k) => k.startsWith(CANT_BE_BLOCKED_BY_PLAYER_PREFIX) && k.slice(CANT_BE_BLOCKED_BY_PLAYER_PREFIX.length).toLowerCase() === blocker.controllerId.toLowerCase())) return true;
@@ -732,8 +745,10 @@ function controlsMoreCreatures(g: GameState, card: CardInstance, opponentId: Pla
 function nearestOpponent(g: GameState, playerId: PlayerId, dir: "left" | "right"): PlayerId | undefined {
   const n = g.turnOrder.length;
   const start = g.turnOrder.indexOf(playerId);
+  // Aeon Engine : l'ordre du tour est inversé, mais la place des joueurs autour de la table ne change pas.
+  const versLaSuite = (dir === "left") !== !!g.ordreInverse;
   for (let k = 1; k < n; k++) {
-    const id = g.turnOrder[(start + (dir === "left" ? k : n - k)) % n]!;
+    const id = g.turnOrder[(start + (versLaSuite ? k : n - k)) % n]!;
     if (!g.players[id]!.hasConceded && !areTeammates(g, id, playerId)) return id;
   }
   return undefined;
@@ -768,6 +783,14 @@ export function cantAttackPlayer(g: GameState, card: CardInstance, defenderId: P
   if (grantedTo(g, card).keywords.some((k) => k.startsWith(CANT_ATTACK_PLAYER) && k.slice(CANT_ATTACK_PLAYER.length) === defenderId.toLowerCase())) return `Cette créature ne peut pas attaquer ${defender.name} ni ses planeswalkers.`;
   // Fealty to the Realm : « … can't attack you » (le joueur seul).
   if (!permanent && grantedTo(g, card).keywords.some((k) => k.startsWith(CANT_ATTACK_ONLY_PLAYER) && k.slice(CANT_ATTACK_ONLY_PLAYER.length) === defenderId.toLowerCase())) return `Cette créature ne peut pas attaquer ${defender.name}.`;
+  // Xantcha : son propriétaire et les planeswalkers qu'il contrôle.
+  if (defenderId === card.ownerId && staticsOfKind(g, card, "pasAttaquerProprietaire").length > 0 && (!permanent || /\bPlaneswalker\b/.test(cardTypeLine(g, g.cards[permanent]!)))) return `Cette créature ne peut pas attaquer son propriétaire (${defender.name}) ni ses planeswalkers.`;
+  // Mystic Barrier : chaque barrière compte, avec sa dernière direction choisie.
+  for (const barriere of battlefield(g)) {
+    if (!barriere.directionChoisie || staticsOfKind(g, barriere, "attaqueDansLaDirection").length === 0) continue;
+    const proche = nearestOpponent(g, card.controllerId, barriere.directionChoisie);
+    if (proche !== defenderId || (permanent && !/\bPlaneswalker\b/.test(cardTypeLine(g, g.cards[permanent]!)))) return `${g.cardData[barriere.cardId]?.name ?? "Un effet"} : tu ne peux attaquer que l'adversaire le plus proche à ${barriere.directionChoisie === "left" ? "gauche" : "droite"}${proche ? ` (${g.players[proche]!.name})` : ""} et ses planeswalkers.`;
+  }
   // Orzhov Advokist : « creatures that player controls can't attack you or planeswalkers you control until your next turn ».
   // Teyo, Geometric Tactician : seulement l'adversaire le plus proche dans la direction choisie (et ses planeswalkers).
   if (g.attackDirection) {
@@ -782,6 +805,18 @@ export function cantAttackPlayer(g: GameState, card: CardInstance, defenderId: P
   if (ban?.combat) return `${ban.source} : tes créatures ne peuvent pas attaquer ${defender.name} pendant ce combat.`;
   if (ban?.sonProchainTour) return `${ban.source} : tes créatures ne peuvent pas attaquer ${defender.name} ni ses permanents pendant ce tour.`;
   if (ban) return `${ban.source} : tes créatures ne peuvent pas attaquer ${defender.name} ni ses planeswalkers jusqu'à son prochain tour.`;
+  // Call for Aid, Overencumbered, Jace, Multiverse Architect : interdictions d'attaquer de ce tour (ou de ce combat).
+  for (const i of g.interdictionsAttaque ?? []) {
+    if (i.turn !== g.turn.number || (i.combat !== undefined && i.combat !== (g.turn.combats ?? 0))) continue;
+    if (i.attaquant !== undefined && i.attaquant !== card.controllerId) continue;
+    if (i.joueur !== undefined && (permanent || i.joueur !== defenderId)) continue;
+    if (i.permanents) {
+      const vise = permanent ? g.cards[permanent] : undefined;
+      if (!vise || vise.controllerId !== i.permanents.controleur || !new RegExp(`\\b${i.permanents.sousType}\\b`).test(cardTypeLine(g, vise))) continue;
+      return `${i.source} : tes créatures ne peuvent pas attaquer les ${i.permanents.sousType} de ${defender.name} ce tour-ci.`;
+    }
+    return i.joueur !== undefined ? `${i.source} : tu ne peux pas attaquer ${defender.name} ce tour-ci.` : `${i.source} : les créatures ne peuvent pas attaquer ${i.combat !== undefined ? "à ce combat" : "ce tour-ci"}.`;
+  }
   // Illusionist's Gambit : « They can't attack you or planeswalkers you control that combat » (une bataille que ce joueur protège reste attaquable).
   const obligee = g.turn.attaqueObligee;
   if (obligee?.epargne === defenderId && obligee.ids.includes(card.instanceId) && (!permanent || /\bPlaneswalker\b/.test(cardTypeLine(g, g.cards[permanent]!)))) return `${obligee.source} : cette créature ne peut pas attaquer ${defender.name} ni ses planeswalkers pendant ce combat.`;

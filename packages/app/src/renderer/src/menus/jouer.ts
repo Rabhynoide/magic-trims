@@ -1,7 +1,7 @@
 import { de } from "../francais";
 import { type AltKeyword, type AltKeywordCost, type CardView, type GameView, type Target } from "@magic-trims/core";
 import { ALT_KEYWORD_FR, ALT_KEYWORDS, altKeywordCosts, altKeywordError, altKeywordFromGraveyard } from "@magic-trims/core";
-import { coutsDeLaPermission, colorsOfCost, manaValueOfCost, modesSelonCout, optionalCostOf, areTeammates, coutSupplementaireEnX, flashbackCompose, type AdditionalCost, printedAlternativeLine, flashTapNeeded, CHOOSABLE_CARD_TYPES, CREATURE_TYPES, kickerEffects, formatMana, hasX, parseSpellEffects, auraTarget, evokeOptions, chooseTypeOf, chooseOptionsOf, entersUntappedChoice, entersTappedForRad, grantedAltCosts, raccordPossible, spliceCost, libelleRaccord, aftermathFace, kickerInfo, parsePermanentFilterText, printedAdditionalCost, flashbackCost, grantedFlashbackCost, grantedRetrace, harmonizeCost, graveyardCounterCost, disturbCost, escapeGranted, escapeCost, keywordAltCost, warpCost, warpFromGraveyard, mutateTarget, casualtyPower, hasReadAhead, grantedSpellKeywords, morphInfo, flattenModes, giftEffects, modesAtCast, modesMax, mostCommonCreatureType, stateFromView, suggestPayment, sagaChapters, permanentLabel, libelleAltPart, altPartChoix, type AltPart, TERRAINS_DE_BASE_FR, type GameAction, type ManaSource } from "@magic-trims/core";
+import { kickerDonne, coutsDeLaPermission, colorsOfCost, manaValueOfCost, modesSelonCout, optionalCostOf, areTeammates, coutSupplementaireEnX, flashbackCompose, type AdditionalCost, printedAlternativeLine, flashTapNeeded, CHOOSABLE_CARD_TYPES, CREATURE_TYPES, kickerEffects, formatMana, hasX, parseSpellEffects, auraTarget, evokeOptions, chooseTypeOf, chooseOptionsOf, entersUntappedChoice, entersTappedForRad, grantedAltCosts, raccordPossible, spliceCost, libelleRaccord, aftermathFace, kickerInfo, parsePermanentFilterText, printedAdditionalCost, flashbackCost, grantedFlashbackCost, grantedRetrace, harmonizeCost, graveyardCounterCost, disturbCost, escapeGranted, escapeCost, keywordAltCost, warpCost, warpFromGraveyard, mutateTarget, casualtyPower, hasReadAhead, grantedSpellKeywords, morphInfo, flattenModes, giftEffects, modesAtCast, modesMax, mostCommonCreatureType, stateFromView, suggestPayment, sagaChapters, permanentLabel, libelleAltPart, altPartChoix, type AltPart, TERRAINS_DE_BASE_FR, type GameAction, type ManaSource } from "@magic-trims/core";
 import { cardData, cardManaOptions, cardName, manaPickOptions } from "../cards";
 import { storage } from "../storage";
 import { ui, type MenuItem } from "../ui-store";
@@ -270,8 +270,8 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
       const grantCard = grantState?.cards[id];
       const history = grantState?.players[view.viewerId]?.castHistory;
       const spellGrants = grantState && grantCard ? grantedSpellKeywords(grantState, view.viewerId, f.typeLine, grantCard.zone, history?.turn === grantState.turn.number ? history.spells : [], { colorless: colorsOfCost(f.manaCost ?? "").length === 0 && data.colors.length === 0, manaValue: manaValueOfCost(f.manaCost ?? ""), colors: data.faces?.[f.face ?? 0] ? colorsOfCost(f.manaCost ?? "") : data.colors, oracleText: data.faces?.[f.face ?? 0]?.oracleText ?? data.oracleText, commandant: !!grantCard.isCommander }) : [];
-      // Ian Chesterton (coût de mana du sort) ; Threefold Signal (« replicate {3} »).
-      const coutDeReplique = spellGrants.includes("Replicate") ? f.manaCost : spellGrants.map((k) => /^Replicate ((?:\{[^}]+\})+)$/.exec(k)?.[1]).find(Boolean);
+      // Ian Chesterton, Threefold Signal (réplique), Zinnia (rejeton).
+      const kickDonne = kickerDonne(spellGrants, f.manaCost ?? "");
       const grantedCasualty = spellGrants.map((k) => /^Casualty (\d+)$/.exec(k)).find(Boolean);
       const offeringQuality = /^([A-Za-z]+) offering\b/im.exec(data.faces?.[f.face ?? 0]?.oracleText ?? data.oracleText)?.[1];
       const casualtyN = casualtyPower(data, f.face ?? 0) ?? (grantedCasualty ? parseInt(grantedCasualty[1]!, 10) : null);
@@ -358,7 +358,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
             sacrifice = chosen;
           }
           // Kicker (702.33) : combien de fois (multikicker), et le permanent à sacrifier ou à engager pour un kicker autre qu'en mana.
-          const kickInfo = kicked && kicked !== "casualty" && kicked !== "conspire" && kicked !== "offering" && !Array.isArray(kicked) ? (kickerInfo(data, f.face ?? 0) ?? (coutDeReplique ? { mana: coutDeReplique, multi: true, replicate: true } : null)) : null;
+          const kickInfo = kicked && kicked !== "casualty" && kicked !== "conspire" && kicked !== "offering" && !Array.isArray(kicked) ? (kickerInfo(data, f.face ?? 0) ?? kickDonne) : null;
           // Victime (casualty N) : la créature de force N ou plus à sacrifier (le sort est copié).
           let casualty: string | undefined;
           if (kicked === "casualty") {
@@ -711,7 +711,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
       }
       // Kicker : le coût supplémentaire facultatif, payé en lançant le sort.
       // Ian Chesterton : réplique donnée, de coût égal au coût de mana du sort.
-      const kicker = kickerInfo(data, f.face ?? 0) ?? (coutDeReplique ? { mana: coutDeReplique, multi: true, replicate: true } : null);
+      const kicker = kickerInfo(data, f.face ?? 0) ?? kickDonne;
       // Offrande (702.48a) : « Artifact offering » : sacrifier un permanent de cette qualité réduit le coût de son coût de mana et permet de la lancer à vitesse d'éphémère.
       if (offeringQuality) items.push({ label: `Lancer ${f.name} avec offrande (sacrifier un permanent « ${offeringQuality} » : coût réduit, à vitesse d'éphémère)`, onClick: cast(false, undefined, undefined, "offering") });
       if (casualtyN !== null) items.push({ label: `Lancer ${f.name} avec victime ${casualtyN} (sacrifier une créature pour le copier)`, onClick: cast(false, undefined, undefined, "casualty") });

@@ -1,7 +1,8 @@
 import { ATTACKS_A_PLAYER, ATTACKS_EACH_COMBAT, ATTACKS_THAT_PLAYER } from "./text.js";
 import { areTeammates, isActivePlayer } from "./modes.js";
 import { grantedTo, goadersOf, attackTaxPerCreature, extraTurnSkippedBy, maxOneCreature, maxAttackersOnPlayer, combatDuties, staticConditionHolds, staticsOfKind } from "./statics.js";
-import { canAttackFree, cantAttackPlayer } from "./combat.js";
+import { battlefield } from "./statics-acces.js";
+import { canAttackFree, cantAttackAlone, cantAttackPlayer, creatureStats } from "./combat.js";
 import { STEP_PHRASES, TURN_STEPS, stepIndex, type TurnStep } from "./turn.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PendingAdvance, type PlayerState } from "./types.js";
 import { attaquantDu } from "./reducer-attaque-choisie.js";
@@ -88,7 +89,7 @@ export function forcedPlayerAttackFor(g: GameState, creatureId: CardInstanceId):
   const c = g.cards[creatureId];
   if (!c || !isActivePlayer(g, c.controllerId)) return undefined;
   const permis = (id: PlayerId | undefined): id is PlayerId => !!id && !!g.players[id] && !g.players[id]!.hasConceded && id !== c.controllerId;
-  const f = (g.forcedPlayerAttacks ?? []).find((x) => x.creatureId === creatureId && (x.turn === g.turn.number || (x.eachCombat && c.zone === "battlefield")));
+  const f = (g.forcedPlayerAttacks ?? []).find((x) => x.creatureId === creatureId && ((x.turn === g.turn.number && (x.combat === undefined || x.combat === (g.turn.combats ?? 0))) || (x.eachCombat && c.zone === "battlefield")));
   if (f) return permis(f.defender) ? f.defender : undefined;
   if (c.zone !== "battlefield") return undefined;
   // The Brothers' War : l'obligation d'un joueur (« each creature they control ») vaut aussi pour les créatures arrivées depuis (611.2c).
@@ -100,6 +101,14 @@ export function forcedPlayerAttackFor(g: GameState, creatureId: CardInstanceId):
     if (permis(vise)) return vise;
   }
   return undefined;
+}
+
+/** 508.1d : cette créature a-t-elle au moins une obligation d'attaquer (provoquée, « attacks each combat if able », attaquer tel joueur ou tel planeswalker) ? */
+export function devaitAttaquer(g: GameState, actor: PlayerState, cardId: CardInstanceId): boolean {
+  const c = g.cards[cardId];
+  if (!c) return false;
+  const devoirs = combatDuties(g, c);
+  return goadersOf(g, c).length > 0 || devoirs.has(ATTACKS_EACH_COMBAT) || devoirs.has(ATTACKS_A_PLAYER) || !!forcedAttackFor(g, actor.id, cardId) || !!forcedPlayerAttackFor(g, cardId);
 }
 
 type SingleAttack = { cardId: CardInstanceId; defender: PlayerId; permanent?: CardInstanceId };
@@ -166,6 +175,11 @@ export function attackDutyBreach(g: GameState, actor: PlayerState, declared: Car
     if (!(combatDuties(g, c).has(ATTACKS_EACH_COMBAT) || goadersOf(g, c).length > 0) || !canAttackFree(g, c) || declared.includes(id)) continue;
     if (!foes.some((f) => !cantAttackPlayer(g, c, f) && attackTaxPerCreature(g, f) === 0)) continue;
     return c;
+  }
+  // Seeker of Slaanesh : « Each opponent must attack with at least one creature each combat if able » (508.1d).
+  if (declared.length === 0 && battlefield(g).some((s) => !isActivePlayer(g, s.controllerId) && staticsOfKind(g, s, "adversairesDoiventAttaquer").length > 0)) {
+    const seuls = actor.zones.battlefield.map((id) => g.cards[id]!).filter((c) => canAttackFree(g, c) && !cantAttackAlone(g, c, []) && foes.some((f) => !cantAttackPlayer(g, c, f) && attackTaxPerCreature(g, f) === 0));
+    if (seuls.length > 0) return seuls.reduce((a, b) => (creatureStats(g, b).toughness > creatureStats(g, a).toughness ? b : a));
   }
   return null;
 }

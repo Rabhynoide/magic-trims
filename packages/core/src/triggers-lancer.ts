@@ -303,6 +303,9 @@ function valeurDuSort(g: GameState, joueur: PlayerId, spell: CardInstance): numb
 
 
 /** Le sort lancé correspond-il au filtre (sans compter le rang) ? */
+/** Le nombre de types de carte (205.2a) d'une ligne de type. */
+export const nombreDeTypes = (ligne: string): number => (ligne.split(/—|\/\//)[0]!.match(/\b(?:Artifact|Battle|Creature|Enchantment|Instant|Kindred|Tribal|Land|Planeswalker|Sorcery)\b/g) ?? []).length;
+
 export function castFilterMatches(f: CastFilter, spell: CastRecord): boolean {
   if (f.anyOf && !f.anyOf.some((x) => castFilterMatches(x, spell))) return false;
   if (f.notColors && f.notColors.some((c) => spell.colors.includes(c))) return false;
@@ -312,6 +315,7 @@ export function castFilterMatches(f: CastFilter, spell: CastRecord): boolean {
   if (f.types.length > 0 && !f.types.some(has)) return false;
   if (f.tousTypes && !f.tousTypes.every(has)) return false;
   if (f.notTypes.some(has)) return false;
+  if (f.minTypes !== undefined && nombreDeTypes(spell.typeLine) < f.minTypes) return false;
   if (f.legendary && !has("legendary")) return false;
   if (f.notLegendary && has("legendary")) return false;
   if (f.monocolored && spell.colors.length !== 1) return false;

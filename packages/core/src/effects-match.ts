@@ -465,6 +465,7 @@ function matchesPermanentIn(g: GameState, card: CardInstance, filter: PermanentF
   const stats = filter.maxTotalPT !== undefined || filter.minPower !== undefined || filter.maxPower !== undefined || filter.minToughness !== undefined || filter.maxToughness !== undefined || filter.rapportForce ? creatureStats(g, card) : undefined;
   if (filter.rapportForce === "plusQueBase" && stats!.power <= basePT(g, card).power) return false;
   if (filter.basePower !== undefined && basePT(g, card).power !== filter.basePower) return false;
+  if (filter.baseToughness !== undefined && basePT(g, card).toughness !== filter.baseToughness) return false;
   return permanentMatches(
     {
       ...(stats ?? {}),

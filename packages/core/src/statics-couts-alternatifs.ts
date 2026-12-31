@@ -111,6 +111,15 @@ export function kickerInfo(data: CardData | undefined, faceIndex = 0): KickerInf
 }
 
 
+/** Le kicker (ou réplique, rejeton) donné au sort par un permanent : Threefold Signal, Ian Chesterton (au coût du sort), Zinnia. */
+export function kickerDonne(dons: string[], coutDuSort: string): KickerInfo | null {
+  for (const don of dons) {
+    const m = /^(Replicate|Offspring) ((?:\{[^}]+\})+)$/.exec(don);
+    if (m) return m[1] === "Offspring" ? { mana: m[2]!, offspring: true } : { mana: m[2]!, multi: true, replicate: true };
+  }
+  return dons.includes("Replicate") && coutDuSort ? { mana: coutDuSort, multi: true, replicate: true } : null;
+}
+
 /** Rejeton (702.175a) : « Offspring {2}{B} » : le coût supplémentaire facultatif (payé au plus une fois), ou `null`. */
 export function offspringCost(text: string): KickerInfo | null {
   const m = /^Offspring ((?:\{[^}]+\})+)(?:\s*\(|$)/m.exec(text);
@@ -276,6 +285,9 @@ export function limitesDeDegagement(g: GameState, playerId: PlayerId): { source:
 }
 
 
+/** 702.54a : un adversaire de ce joueur a été blessé ce tour. */
+const adversaireBlesse = (g: GameState, playerId: PlayerId): boolean => g.turnOrder.some((id) => id !== playerId && !areTeammates(g, id, playerId) && g.players[id]!.damagedTurn === g.turn.number);
+
 /** Un permanent qui arrive : un effet statique d'un autre permanent le fait-il arriver engagé (Spider-Woman) ? */
 /** Marqueurs en plus donnés par les autres permanents à un permanent qui arrive (Oath of Gideon). */
 export function extraEnterCounters(g: GameState, card: CardInstance, from?: string): { counter: string; count: number }[] {
@@ -291,7 +303,7 @@ export function extraEnterCounters(g: GameState, card: CardInstance, from?: stri
   const out: { counter: string; count: number }[] = [];
   for (const other of [...battlefield(g), ...emblems(g)]) {
     if (other.instanceId === card.instanceId) continue;
-    for (const s of staticsOfOrEmblem(g, other)) if (s.kind === "othersEnterWithCounters" && !s.duCimetiere && convient(s.arrivant) && !(s.sauf && matchesFilter(g, card, s.sauf, other)) && (!s.when || staticConditionHolds(g, s.when, other)) && matchesFilter(g, card, s.filter, other)) out.push({ counter: s.counter, count: s.originSpent ? s.count * (card.originSpentCast?.[s.originSpent] ?? 0) : s.per ? s.count * countValue(g, s.per, other) : s.count });
+    for (const s of staticsOfOrEmblem(g, other)) if (s.kind === "othersEnterWithCounters" && !s.duCimetiere && convient(s.arrivant) && (!s.soifDeSang || adversaireBlesse(g, card.controllerId)) && !(s.sauf && matchesFilter(g, card, s.sauf, other)) && (!s.when || staticConditionHolds(g, s.when, other)) && matchesFilter(g, card, s.filter, other)) out.push({ counter: s.counter, count: s.originSpent ? s.count * (card.originSpentCast?.[s.originSpent] ?? 0) : s.per ? s.count * countValue(g, s.per, other) : s.count });
   }
   // Dearly Departed : la source est dans le cimetière de son propriétaire.
   for (const id of g.players[card.controllerId]?.zones.graveyard ?? []) {
@@ -308,13 +320,13 @@ export function entersUntappedByOthers(g: GameState, card: CardInstance): boolea
   if (card.faceDown) return false;
   const sources = battlefield(g);
   if (!sources.some((o) => o.instanceId === card.instanceId)) sources.push(card);
-  return sources.some((other) => staticsOfKind(g, other, "othersEnterUntapped").some((s) => s.kind === "othersEnterUntapped" && matchesFilter(g, card, s.filter, other)));
+  return sources.some((other) => staticsOfKind(g, other, "othersEnterUntapped").some((s) => s.kind === "othersEnterUntapped" && (!s.when || staticConditionHolds(g, s.when, other)) && matchesFilter(g, card, s.filter, other)));
 }
 
 
 /** Displaced Dinosaurs : ce que devient un permanent qui arrive (« As a historic permanent you control enters, it becomes a 7/7 Dinosaur creature »). */
-export function enterAsByOthers(g: GameState, card: CardInstance): { power: number; toughness: number; subtypes: string[] }[] {
-  const out: { power: number; toughness: number; subtypes: string[] }[] = [];
+export function enterAsByOthers(g: GameState, card: CardInstance): { power?: number; toughness?: number; subtypes: string[] }[] {
+  const out: { power?: number; toughness?: number; subtypes: string[] }[] = [];
   for (const other of battlefield(g)) {
     if (other.instanceId === card.instanceId) continue;
     for (const s of staticsOf(g, other)) if (s.kind === "othersEnterAs" && matchesFilter(g, card, s.filter, other)) out.push({ power: s.power, toughness: s.toughness, subtypes: s.subtypes });
@@ -331,7 +343,7 @@ export function entersTappedByOthers(g: GameState, card: CardInstance): boolean 
   if (!sources.some((o) => o.instanceId === card.instanceId)) sources.push(card);
   // Due Respect : la règle d'un sort pour ce tour.
   sources.push(...emblems(g));
-  return sources.some((other) => staticsOfOrEmblem(g, other).some((s) => s.kind === "othersEnterTapped" && s.filters.some((f) => matchesFilter(g, card, f, other))));
+  return sources.some((other) => staticsOfOrEmblem(g, other).some((s) => s.kind === "othersEnterTapped" && (!s.when || staticConditionHolds(g, s.when, other)) && s.filters.some((f) => matchesFilter(g, card, f, other))));
 }
 
 

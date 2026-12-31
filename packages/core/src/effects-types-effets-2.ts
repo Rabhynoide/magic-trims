@@ -106,7 +106,7 @@ export type EffectPart2 =
   | { type: "exiledToGraveyard"; target: number }
   /** Vislor Turlough : un adversaire choisi en prend le contrôle (ou non : « you may ») ; provoquée tant qu'il la contrôle. */
   | { type: "donateSelfGoaded" }
-  | { type: "phaseOut"; target: number; /** « any number of target » : tous les objets visés à partir de cet indice. */ fromIndex?: boolean; /** « until ~ leaves the battlefield » (The Moment) ; `tapped` : « can't phase in for as long as ~ remains tapped » (The Pandorica). */ until?: "leaves" | "tapped" | "control" }
+  | { type: "phaseOut"; target: number; /** « any number of target » : tous les objets visés à partir de cet indice. */ fromIndex?: boolean; /** Oubliette : « Tap that creature as it phases in this way ». */ engageAuRetour?: true; /** « until ~ leaves the battlefield » (The Moment) ; `tapped` : « can't phase in for as long as ~ remains tapped » (The Pandorica). */ until?: "leaves" | "tapped" | "control" }
   | { type: "phaseOutAll"; filter: PermanentFilter; /** Seulement les permanents du joueur ciblé (n° de cible). */ ofTarget?: number; until?: "leaves"; /** Out of Time : « Put a time counter on ~ for each creature that phased out this way ». */ countersPerPhased?: string }
   /** Ripples of Potential : « Proliferate, then choose any number of permanents you control that had a counter put on them this way. Those permanents phase out. » (parmi ceux qui prolifèrent). */
   | { type: "phaseOutProliferated" }

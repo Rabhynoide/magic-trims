@@ -609,7 +609,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       phaseOut(g, [c]);
       // Durée tenue par la source (The Moment, The Pandorica) ; si la source est déjà partie (ou dégagée), la durée est déjà finie.
       if (effect.until && holder && (c.zone as string) === "phasedOut") {
-        c.phasedUntil = { sourceId: holder.instanceId, ...(effect.until === "tapped" ? { whileTapped: true } : effect.until === "control" ? { controlee: caster.id } : {}) };
+        c.phasedUntil = { sourceId: holder.instanceId, ...(effect.engageAuRetour ? { engager: true as const } : {}), ...(effect.until === "tapped" ? { whileTapped: true } : effect.until === "control" ? { controlee: caster.id } : {}) };
         releasePhased(g, holder);
       }
       break;

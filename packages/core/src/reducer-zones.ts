@@ -10,7 +10,7 @@ import { matchesPermanent } from "./effects.js";
 import { thresholdValue, withThresholdBounds } from "./effects-match.js";
 import { sagaChapters } from "./triggers.js";
 import { manaSpentCondHolds } from "./statics-couts-alternatifs.js";
-import { type GraveyardReplace, handGrantedAbilities, cantEnterFrom, isModified, enterAsCopyOf, devourCount, marqueursDevores, marqueursDArrivee, marqueursDonnesAuSort, sharesCreatureType, playsTopRevealed, countersForbiddenOn, entersTapped, entersTappedForRad, entersPrepared, entersTappedByOthers, entersUntappedByOthers, extraEnterCounters, enterAsByOthers, entersInstead, entersWithCounters, kickConditionHolds, looksAtTop, staticsOf, staticsOfData, staticsOfKind, chooseTypeOf, choosePlayersOf, chooseOptionsOf, madnessCost, controls, mostCommonCreatureType, countValue, staticConditionHolds, typesDeCreature, typeChoisiEnCout } from "./statics.js";
+import { type GraveyardReplace, goadersOf, handGrantedAbilities, cantEnterFrom, isModified, enterAsCopyOf, devourCount, marqueursDevores, marqueursDArrivee, marqueursDonnesAuSort, sharesCreatureType, playsTopRevealed, countersForbiddenOn, entersTapped, entersTappedForRad, entersPrepared, entersTappedByOthers, entersUntappedByOthers, extraEnterCounters, enterAsByOthers, entersInstead, entersWithCounters, kickConditionHolds, looksAtTop, staticsOf, staticsOfData, staticsOfKind, chooseTypeOf, choosePlayersOf, chooseOptionsOf, madnessCost, controls, mostCommonCreatureType, countValue, staticConditionHolds, typesDeCreature, typeChoisiEnCout } from "./statics.js";
 import { addContinuousEffect, characteristics, grantedAbilityTexts, forgetEffectsOn, nextTimestamp } from "./layers.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
 import { colorsOf, COMBAT_KEYWORDS, creatureStats, forceHorsJeu, hasKeyword, isCreature, motsClesDeBlessures, objectInfo } from "./combat.js";
@@ -841,6 +841,8 @@ export function moveCardTo(
           isToken: card.isToken,
           ...(g.combat?.attackers?.[card.instanceId] !== undefined ? { attacking: true } : {}),
           ...(g.combat?.blockers?.[card.instanceId] !== undefined ? { blocking: true } : {}),
+          ...(goadersOf(g, card).length > 0 ? { provoquee: true as const } : {}),
+          ...(seulAuCombat(g, card.instanceId) ? { seulAuCombat: true as const } : {}),
           ...(V.sacrifie === card.instanceId ? { sacrifie: true } : {}),
           ...(isModified(g, card) ? { modified: true } : {}),
           ...(grantedTexts.length > 0 ? { granted: grantedTexts } : {}),
@@ -930,6 +932,11 @@ export function moveCardTo(
     // Displaced Dinosaurs (614.12) : le permanent arrive déjà créature 7/7 Dinosaure, en plus de ses autres types, sans fin d'effet.
     if (!card.faceDown)
       for (const b of enterAsByOthers(g, card)) {
+        // Master Biomancer : seulement un type de créature en plus.
+        if (b.power === undefined || b.toughness === undefined) {
+          addContinuousEffect(g, { layer: 4, duration: { type: "forever" }, affected: [card.instanceId], mod: { kind: "addSubtypes", subtypes: b.subtypes } });
+          continue;
+        }
         card.animated = { ...card.animated, power: b.power, toughness: b.toughness, types: ["Creature"], subtypes: b.subtypes, timestamp: nextTimestamp(g), forever: true };
         log(g, null, `${cardName(g, card)} arrive en tant que créature ${b.power}/${b.toughness}${b.subtypes.length ? ` ${b.subtypes.join(" ")}` : ""} en plus de ses autres types.`);
       }
@@ -1016,6 +1023,11 @@ export function moveCardTo(
   }
   // 607.2q : les cartes exilées par la fouille sont « exiled with » le permanent que devient le sort (Ethereal Forager).
   if (from === "stack" && to === "battlefield") for (const id of card.fouillees ?? []) if (g.cards[id]?.zone === "exile") editCard(g, id).exiledWith = card.instanceId;
+  // Zinnia : le permanent garde la capacité de rejeton du sort (400.7a).
+  if (from === "stack" && to === "battlefield" && card.rejetonDonne) addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [card.instanceId], mod: { kind: "ability", text: `Offspring ${card.rejetonDonne}` } });
+  if (from === "stack") delete card.rejetonDonne;
+  // Soulflayer : les cartes que sa fouille a exilées, telles qu'elles étaient, même si elles quittent l'exil ensuite.
+  if (from === "stack" && to === "battlefield" && card.fouillees?.length) card.fouilleesCartes = card.fouillees.flatMap((id) => g.cards[id]?.cardId ?? []);
   if (from === "stack" && to !== "stack") {
     delete card.colorsSpent;
     delete card.fouillees;
@@ -1186,6 +1198,8 @@ export function moveCardTo(
     delete card.castFromGraveyard;
     delete card.imprinted;
     delete card.chosenPlayers;
+    delete card.fouilleesCartes;
+    delete card.directionChoisie;
     delete card.uneFois;
     delete card.goadedBy;
     delete card.bondedTo;
@@ -1528,4 +1542,18 @@ export function giveEmblem(g: GameState, source: CardInstance, rawText: string, 
   emblem.revealedTo = [...g.turnOrder];
   if (link) emblem.exileLink = source.instanceId;
   log(g, null, `${owner.name} obtient un emblème : « ${text} »`);
+}
+
+/**
+ * Thijarian Witness : « if it was attacking or blocking alone » : la seule créature attaquante (506.5), ou la seule qui bloque, au moment où elle
+ * meurt. Les créatures parties en même temps qu'elle comptent encore (603.10a) : leurs événements sont dans le même paquet.
+ */
+function seulAuCombat(g: GameState, id: CardInstanceId): boolean {
+  const combat = g.combat;
+  if (!combat) return false;
+  const partis = (role: "attacking" | "blocking") => (g.events ?? []).some((e) => (e.type === "dies" || e.type === "leaves") && e.cardId !== id && !!(e as { attacking?: boolean; blocking?: boolean })[role]);
+  const enJeu = (ids: string[]) => ids.filter((x) => g.cards[x]?.zone === "battlefield");
+  if (combat.attackers[id] !== undefined) return enJeu(Object.keys(combat.attackers)).every((x) => x === id) && !partis("attacking");
+  if (combat.blockers[id] !== undefined) return enJeu(Object.keys(combat.blockers)).every((x) => x === id) && !partis("blocking");
+  return false;
 }

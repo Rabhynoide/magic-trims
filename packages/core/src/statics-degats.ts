@@ -11,7 +11,7 @@ import { matchesPermanent } from "./statics-types.js";
 import { hasCreatureType, typeLineHasCreatureType } from "./statics-couts.js";
 import { battlefield, commandObjectsOf, staticsOf, staticsOfKind, staticsOfOrEmblem } from "./statics-acces.js";
 import { staticConditionHolds } from "./statics-conditions.js";
-import { countValue } from "./statics-comptage.js";
+import { countValue, matchesFilter } from "./statics-comptage.js";
 import { memeNomQue, nomsDeCarte } from "./statics-noms.js";
 import { controls } from "./statics-mots-cles.js";
 
@@ -244,6 +244,7 @@ export function mayAssignAsUnblocked(g: GameState, attacker: CardInstance): bool
     staticsOfKind(g, c, "assignAsUnblocked").some((s) => {
       if (s.kind !== "assignAsUnblocked") return false;
       if (s.hote) return c.attachedTo === attacker.instanceId;
+      if (s.groupe) return matchesFilter(g, attacker, s.groupe, c);
       if (s.siAttaque && !g.combat?.attackers[c.instanceId]) return false;
       return s.filter ? c.controllerId === attacker.controllerId && matchesPermanent(g, attacker, s.filter, c.controllerId) : c.instanceId === attacker.instanceId;
     }),

@@ -227,6 +227,8 @@ export interface ActivatedAbility {
   boast?: boolean;
   /** « Any player may activate this ability » (Flailing Ogre, Saproling Cluster…) : tout joueur peut l'activer, pas seulement le contrôleur de la source ; il la contrôle alors (602.2). */
   anyPlayer?: boolean;
+  /** Capricopian : « Only the player ~ is attacking may activate this ability and only during the declare attackers step » (avec `anyPlayer`). */
+  joueurAttaque?: true;
   /** « Only your opponents may activate this ability » (avec `anyPlayer`) : pas le contrôleur de la source ni son équipe. */
   onlyOpponents?: true;
   /** « … but only during their draw step » (Well of Knowledge) : seulement pendant l'étape de pioche du joueur qui active. */
@@ -983,6 +985,14 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
   let anyPlayerBeforeEnd = false;
   let anyPlayerUpkeep = false;
   const any = /\s*Any player may activate this ability(?: but only (as a sorcery|during their turn|during their draw step|during any upkeep step|during their turn before the end step))?\.?$/i.exec(body);
+  // Capricopian : seul le joueur attaqué par la source, et seulement pendant l'étape de déclaration des attaquants.
+  let joueurAttaque = false;
+  const attaque = /\s*Only the player ~ is attacking may activate this ability and only during the declare attackers step\.?$/i.exec(body);
+  if (attaque) {
+    anyPlayer = true;
+    joueurAttaque = true;
+    body = body.slice(0, attaque.index);
+  }
   // Soul Ransom, Detention Vortex : « Only your opponents may activate this ability [and only as a sorcery] » : « your » est le contrôleur de la source (113.8).
   let onlyOpponents = false;
   const adverse = /\s*Only your opponents may activate this ability(?: and only (as a sorcery))?\.?$/i.exec(body);
@@ -1189,7 +1199,7 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
   // could produce », « the chosen color ») reste une capacité de mana : elle s'engage par la voie du mana (`cardManaDetailed`), jamais par la pile.
   const manaText = effects.effects.length === 0 && /^(?:[^.]*\. )?(?:for each color among permanents you control, )?add (?:\{[^}]+\}|(?:one|two|three|an amount of|that much|x)\b[^.]*\bmana\b)/i.test(body.trim());
   const mana = (effects.effects.some(manaKind) || manaText) && effects.targets.length === 0 && cost.loyalty === undefined && !/\btarget\b/i.test(body);
-  return { text: line, costText, cost, effects, zone: zoneLue, sorcery, oncePerTurn, ...(maxPerTurn ? { maxPerTurn } : {}), mana, equip: false, ...(reste?.quand ? { quand: reste.quand } : {}), ...(reste?.aussiCimetiere ? { aussiCimetiere: true as const } : {}), ...(ownTurn ? { ownTurn } : {}), ...(notInCombat ? { notInCombat } : {}), ...(onlyCombat ? { onlyCombat } : {}), ...(instantOnly ? { instantOnly } : {}), ...(beforeAttackers ? { beforeAttackers } : {}), ...(ifCommander ? { ifCommander } : {}), ...(ifBlessing ? { ifBlessing } : {}), ...(ifAttached ? { ifAttached } : {}), ...(onlyUpkeep ? { onlyUpkeep } : {}), ...(beforeCombatDamage ? { beforeCombatDamage } : {}), ...(ifControls ? { ifControls } : {}), ...(activateIf ? { activateIf } : {}), ...(onlyOnce ? { onlyOnce } : {}), ...(anyPlayer ? { anyPlayer } : {}), ...(onlyOpponents ? { onlyOpponents: true as const } : {}), ...(anyPlayerDraw ? { onlyDraw: true } : {}), ...(anyPlayerBeforeEnd ? { beforeEndStep: true } : {}) };
+  return { text: line, costText, cost, effects, zone: zoneLue, sorcery, oncePerTurn, ...(maxPerTurn ? { maxPerTurn } : {}), mana, equip: false, ...(reste?.quand ? { quand: reste.quand } : {}), ...(reste?.aussiCimetiere ? { aussiCimetiere: true as const } : {}), ...(ownTurn ? { ownTurn } : {}), ...(notInCombat ? { notInCombat } : {}), ...(onlyCombat ? { onlyCombat } : {}), ...(instantOnly ? { instantOnly } : {}), ...(beforeAttackers ? { beforeAttackers } : {}), ...(ifCommander ? { ifCommander } : {}), ...(ifBlessing ? { ifBlessing } : {}), ...(ifAttached ? { ifAttached } : {}), ...(onlyUpkeep ? { onlyUpkeep } : {}), ...(beforeCombatDamage ? { beforeCombatDamage } : {}), ...(ifControls ? { ifControls } : {}), ...(activateIf ? { activateIf } : {}), ...(onlyOnce ? { onlyOnce } : {}), ...(anyPlayer ? { anyPlayer } : {}), ...(onlyOpponents ? { onlyOpponents: true as const } : {}), ...(joueurAttaque ? { joueurAttaque: true as const } : {}), ...(anyPlayerDraw ? { onlyDraw: true } : {}), ...(anyPlayerBeforeEnd ? { beforeEndStep: true } : {}) };
 }
 
 /**

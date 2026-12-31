@@ -72,7 +72,7 @@ export function matchesFilter(g: GameState, card: CardInstance, filter: PermFilt
   if (filter.whose === "opponents" && (card.controllerId === source.controllerId || areTeammates(g, card.controllerId, source.controllerId))) return false;
   if (filter.monarchControls && card.controllerId !== g.monarch) return false;
   // Sans condition de force ou d'endurance, les couches 1 à 6 suffisent (613.4 : la couche 7 ne change rien d'autre).
-  const st = filter.stat || filter.exactPT || card.zone !== "battlefield" ? stateOf(g, card) : characteristicsBeforePT(g, card);
+  const st = filter.stat || filter.exactPT || filter.forceSousLaSource || card.zone !== "battlefield" ? stateOf(g, card) : characteristicsBeforePT(g, card);
   return matchesFilterState(g, card, st, filter, source);
 }
 
@@ -133,6 +133,15 @@ export function matchesFilterState(g: GameState, card: CardInstance, st: CardSta
   if (filter.basePTIs !== undefined) {
     const b = basePT(g, card);
     if (b.power !== filter.basePTIs && b.toughness !== filter.basePTIs) return false;
+  }
+  if (filter.base) {
+    const b = basePT(g, card);
+    if (b.power !== filter.base.power || (filter.base.toughness !== undefined && b.toughness !== filter.base.toughness)) return false;
+  }
+  // Hors du champ de bataille, la source compte telle qu'elle est (`forceSousLaSource` : seulement des permanents).
+  if (filter.forceSousLaSource) {
+    const src = g.cards[source.instanceId];
+    if (!src || st.power >= stateOf(g, src).power) return false;
   }
   if (filter.attachedToCreature) {
     const host = card.attachedTo ? g.cards[card.attachedTo] : undefined;

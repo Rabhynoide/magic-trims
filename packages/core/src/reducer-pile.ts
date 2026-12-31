@@ -236,6 +236,7 @@ function coutAPayer(g: GameState, actor: PlayerState, costText: string, x: numbe
     extraGeneric = 0;
   }
   const libres = statiquesActifs(g, actor.id, "depenseLibre").map((a) => a.s).filter((st) => !st.regle || (!!spell && regleTient(st.regle, spell)));
+  if (spell?.libre) libres.push({ kind: "depenseLibre", ...(spell.libre === true ? {} : { de: spell.libre }) });
   if (libres.length === 0) return { cost, x, extraGeneric };
   const elargir = (options: ManaType[]): ManaType[] => {
     const out = new Set(options);

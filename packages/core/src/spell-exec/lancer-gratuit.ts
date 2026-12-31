@@ -217,6 +217,7 @@ export function filtreCartes(c: EffectContext, f: FiltreLancerGratuit): (id: Car
     const line = typeOf(x);
     if (f.types && !typeLineMatches(line, f.types)) return false;
     if (f.notTypes && typeLineMatches(line, f.notTypes)) return false;
+    if (f.parmi && !f.parmi.some((mots) => mots.every((t) => new RegExp(`\\b${t}\\b`, "i").test(line)))) return false;
     if (f.subtype && !new RegExp(`\\b${f.subtype}\\b`).test(line)) return false;
     const mv = d.manaValue ?? 0;
     if (f.mv && !(f.mv.cmp === "lt" ? mv < bound : f.mv.cmp === "eq" ? mv === bound : f.mv.cmp === "ge" ? mv >= bound : mv <= bound)) return false;

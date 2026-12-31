@@ -434,8 +434,11 @@ export function phaseIn(g: GameState, players: PlayerState[], only?: CardInstanc
     for (const id of [...p.zones.phasedOut]) {
       const c = editCard(g, id);
       if (c.phasedOutIndirectly || (only ? !only.some((o) => o.instanceId === c.instanceId) : phaseHeld(g, c))) continue;
+      const engager = !!only && !!c.phasedUntil?.engager;
       delete c.phasedUntil;
       bring(c);
+      // Oubliette : elle est engagée en revenant (sans « devenir engagée » : elle revient ainsi).
+      if (engager) editCard(g, id).tapped = true;
     }
   }
   for (const c of back) emit(g, { type: "phasedIn", cardId: c.instanceId });

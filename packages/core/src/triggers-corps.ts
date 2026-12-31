@@ -1,5 +1,6 @@
 import { corpsPreconsBibliotheque } from "./lecteurs/precons-bibliotheque.js";
 import { corpsPreconsLot2 } from "./lecteurs/precons-lot2.js";
+import { corpsPreconsLot3 } from "./lecteurs/precons-lot3.js";
 import { lireBlocImperatif } from "./lecteurs/blocs-imperatifs.js";
 import { corpsPeutPayer } from "./lecteurs/peut-payer.js";
 import { corpsChapitres } from "./lecteurs/chapitres.js";
@@ -100,6 +101,8 @@ export function parseWard(part: string): Unless | null {
 export function parseTriggerBody(text: string): ReturnType<typeof lireCorps> {
   // Corrupted Roots, Decomposition, Poisonbelly Ogre : « its controller loses 2 life » = le joueur de l'événement (comme « that creature's controller »).
   // Seulement si la lecture directe échoue (Selvala, Gix, Edric lisent déjà « its controller may draw »).
+  const avant = corpsPreconsLot3(text, true);
+  if (avant) return { effects: avant, optional: false };
   let lu = lireCorps(text);
   if ((!lu || lu.effects.unknown.length > 0) && /^its controller /i.test(text)) {
     const relu = lireCorps(text.replace(/^its controller /i, "That player "));
@@ -156,6 +159,8 @@ export function parseTriggerBody(text: string): ReturnType<typeof lireCorps> {
   if (precons) return { effects: precons, optional: false };
   const lot2 = corpsPreconsLot2(text);
   if (lot2) return { effects: lot2, optional: false };
+  const lot3 = corpsPreconsLot3(text);
+  if (lot3) return { effects: lot3, optional: false };
   // Paiement proposé pendant la résolution que rien d'autre ne lit (lecteurs/peut-payer.ts).
   const paye = /\bmay pay\b/i.test(text) ? corpsPeutPayer(text) : null;
   if (paye) return { effects: paye, optional: false };

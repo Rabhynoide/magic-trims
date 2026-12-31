@@ -18,7 +18,7 @@ import { evaluateLayers, evaluateLayersUpTo6, finishLayers, type LayerEffect, ty
 import { interditPour } from "./interdits-objet.js";
 import { CANT_ATTACK_ONLY_PLAYER, CANT_ATTACK_PLAYER, CANT_ATTACK_SOURCE_CONTROLLER, CANT_ATTACK_SOURCE_CONTROLLER_ONLY, GOADED, GOADED_BY, oracleLines, PROTECTION_DE_SES_COULEURS, RE_TEXTE_A_PALIERS, selfToTilde, stationText } from "./text.js";
 import { countAtLeast, countValue, type CountSpec, isCreatureSubtype, matchesFilter, matchesFilterState, rawStaticsOf, seigneursDonnes, type PermFilter, staticConditionHolds, type StaticAbility, type StaticCondition, partagentUnType, typesDeCreatureDe } from "./statics.js";
-import type { StatiqueEnPlus } from "./statics-types.js";
+import type { ActiveesPretees, StatiqueEnPlus } from "./statics-types.js";
 import type { CardData, CardInstance, CardInstanceId, ContinuousEffect, EffectDuration, GameState, PlayerId } from "./types.js";
 import { RE_CREATURE_KINDRED } from "./motifs-types.js";
 
@@ -416,36 +416,42 @@ function empruntees(g: GameState, src: CardInstance, loyaltyOfOthers: boolean): 
   return { lines, mv };
 }
 
+/** Le mana des types de terrain de base, dans l'ordre de `BASIC_LAND_TYPES`. */
+const MANA_DE_BASE = BASIC_LAND_TYPES.map((t) => ({ Plains: "W", Island: "U", Swamp: "B", Mountain: "R", Forest: "G" })[t]!);
+
 /** Necrotic Ooze, Trazyn, Skill Borrower : les capacités activées (602.1) des cartes d'un cimetière, ou de la carte du dessus de la bibliothèque. */
-function capacitesActiveesDe(g: GameState, src: CardInstance, de: { zone: "cimetieres" | "tonCimetiere" | "dessus" | "exileAvecElle"; type?: string }): string[] {
+function capacitesActiveesDe(g: GameState, src: CardInstance, de: ActiveesPretees): string[] {
   const own = g.cardData[src.cardId]?.name ?? "~";
   const moi = g.players[src.controllerId]!;
-  const ids = de.zone === "exileAvecElle" ? Object.values(g.cards).filter((c) => c.zone === "exile" && c.exiledWith === src.instanceId && !c.faceDown).map((c) => c.instanceId) : de.zone === "dessus" ? moi.zones.library.slice(0, 1) : de.zone === "tonCimetiere" ? moi.zones.graveyard : g.turnOrder.flatMap((p) => g.players[p]!.zones.graveyard);
+  const ids = de.zone === "terrains" ? Object.values(g.cards).filter((c) => c.zone === "battlefield" && !c.faceDown && /\bLand\b/.test(g.cardData[c.cardId]?.faces?.[c.faceIndex]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? "")).map((c) => c.instanceId) : de.zone === "exilMarque" ? Object.values(g.cards).filter((c) => c.zone === "exile" && !c.faceDown && (c.counters[de.marqueur!] ?? 0) > 0 && (!de.aToi || c.ownerId === src.controllerId)).map((c) => c.instanceId) : de.zone === "exileAvecElle" ? Object.values(g.cards).filter((c) => c.zone === "exile" && c.exiledWith === src.instanceId && !c.faceDown).map((c) => c.instanceId) : de.zone === "dessus" ? moi.zones.library.slice(0, 1) : de.zone === "tonCimetiere" ? moi.zones.graveyard : g.turnOrder.flatMap((p) => g.players[p]!.zones.graveyard);
   return ids.flatMap((id) => {
     const data = g.cardData[g.cards[id]!.cardId];
+    // 305.6 : un terrain de base produit son mana sans que son texte le dise.
+    if (de.zone === "terrains") return data ? [...BASIC_LAND_TYPES.flatMap((t, i) => (new RegExp(`\\b${t}\\b`).test(data.faces?.[g.cards[id]!.faceIndex]?.typeLine ?? data.typeLine) ? [`{T}: Add {${MANA_DE_BASE[i]!}}.`] : [])), ...capacitesActiveesDeCarte(data, own, g.cards[id]!.faceIndex)] : [];
     if (!data || (de.type && !new RegExp(`\\b${de.type}\\b`, "i").test(data.faces?.[0]?.typeLine ?? data.typeLine))) return [];
     return capacitesActiveesDeCarte(data, own);
   });
 }
 
 /** Les capacités activées de cette carte (« all activated abilities of that card »), à donner au permanent nommé `own`. */
-export function capacitesActiveesDeCarte(data: CardData, own: string): string[] {
+export function capacitesActiveesDeCarte(data: CardData, own: string, faceIndex = 0): string[] {
   // 712.8a : hors du champ de bataille, une carte à deux faces n'a que les caractéristiques de sa face avant.
-  const face = data.faces?.[0];
+  const face = data.faces?.[faceIndex];
   // « Equip » et « Reconfigure » ne feraient rien sur une créature (301.5c).
   return lignesDonnees({ ...data, name: face?.name ?? data.name, oracleText: face?.oracleText ?? data.oracleText }, own).filter((l) => !/^(?:[A-Z][A-Za-z' -]+ — )?(?:When|Whenever|At)\b/.test(l) && !/^(?:Equip|Reconfigure)\b/.test(l));
 }
 
 /** Les mots-clés imprimés d'une carte hors du champ de bataille (face avant), en minuscules. */
-function motsClesImprimes(data: CardData | undefined): string[] {
+export function motsClesImprimes(data: CardData | undefined): string[] {
   const texte = (data?.faces?.[0]?.oracleText ?? data?.oracleText ?? "").replace(/\([^)]*\)/g, "");
   return texte.split("\n").filter((l) => !/[.:"]/.test(l)).flatMap((l) => l.split(/[,;]\s*/)).map((k) => k.trim().toLowerCase()).filter(Boolean);
 }
 
 /** « The same is true for first strike, landwalk, protection… » : ceux de ces mots-clés que porte au moins une des cartes (ou des créatures adverses). */
-function motsClesDe(g: GameState, src: CardInstance, de: { zone: "exileAvecElle" | "cimetieres" | "exil" | "adversaires"; marqueur?: string }, motsCles: string[]): string[] {
+function motsClesDe(g: GameState, src: CardInstance, de: Extract<StaticAbility, { kind: "motsClesDe" }>["de"], motsCles: string[]): string[] {
   const couleurs = ["white", "blue", "black", "red", "green"].map((c) => `protection from ${c}`);
   const demande = (k: string) => motsCles.includes(k) || (motsCles.includes("landwalk") && /walk$/.test(k)) || (motsCles.includes("protection") && /^protection from /.test(k)) || (motsCles.includes("protection from any color") && couleurs.includes(k));
+  if (de.zone === "fouillees") return [...new Set((src.fouilleesCartes ?? []).filter((id) => /\bCreature\b/.test(g.cardData[id]?.faces?.[0]?.typeLine ?? g.cardData[id]?.typeLine ?? "")).flatMap((id) => motsClesImprimes(g.cardData[id])))].filter(demande);
   const portes = Object.values(g.cards).flatMap((c) => {
     if (de.zone === "adversaires") {
       if (c.zone !== "battlefield" || c.controllerId === src.controllerId || c.instanceId === src.instanceId || areTeammates(g, c.controllerId, src.controllerId)) return [];
@@ -697,22 +703,25 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
         // Nicol Bolas, Dragon-God : les capacités de loyauté (606.1) des autres planeswalkers sur le champ de bataille.
         if (s.when && !holds(s.when, src)) return;
         const { activees } = s;
-        const { lines, mv: x } = memoPartie(w, `imprint:${src.instanceId}:${i}`, () => (activees ? { lines: capacitesActiveesDe(g, src, activees), mv: 0 } : empruntees(g, src, !!s.loyaltyOfOthers)));
-        if (lines.length > 0) out.push({ id: `${id}:text`, group, layer: 6, timestamp, exists, affects: (w) => (s.tesCreatures ? sources.filter((c) => c.zone === "battlefield" && c.controllerId === src.controllerId && w.get(c.instanceId)?.types.includes("Creature")).map((c) => c.instanceId) : [src.instanceId]), donne: [], apply: (o) => ({ ...o, abilities: [...o.abilities, ...lines.filter((t) => !o.abilities.includes(t))] }) });
+        const { lines, mv: x } = memoPartie(w, `imprint:${src.instanceId}:${i}`, () => (activees ? { lines: capacitesActiveesDe(g, src, activees).map((t) => (s.uneFoisParTour && !/Activate only once each turn/i.test(t) ? `${t} Activate only once each turn.` : t)), mv: 0 } : empruntees(g, src, !!s.loyaltyOfOthers)));
+        if (lines.length > 0) out.push({ id: `${id}:text`, group, layer: 6, timestamp, exists, affects: (w) => (s.pour ? matching(w, [s.pour], src) : s.tesCreatures ? sources.filter((c) => c.zone === "battlefield" && c.controllerId === src.controllerId && w.get(c.instanceId)?.types.includes("Creature")).map((c) => c.instanceId) : [src.instanceId]), donne: [], apply: (o) => ({ ...o, abilities: [...o.abilities, ...lines.filter((t) => !o.abilities.includes(t))] }) });
         if (s.ptMv) {
           if (x > 0) out.push({ id: `${id}:pt`, group, layer: "7c", timestamp, exists, affects: () => [src.instanceId], apply: addPt(x, x) });
         }
       } else if (s.kind === "anthem") {
         // Le filtre d'abord, la condition ensuite : « as long as you control … » compte des permanents, inutile si rien n'est touché (#848).
+        // Dancer's Chakrams : la capacité appartient à l'hôte, dont le contrôleur est le « you ».
+        const vuDe = s.parHote ? (src.attachedTo ? g.cards[src.attachedTo] : undefined) : src;
+        if (!vuDe) return;
         const applies = (w: ReadonlyMap<string, CardState>) => {
-          const ids = matching(w, s.filters, src);
+          const ids = matching(w, s.filters, vuDe);
           if (ids.length === 0) return ids;
           if (s.condition && !atLeast(s.condition.count, src, s.condition.min)) return [];
           if (s.when && !holds(s.when, src)) return [];
           return ids;
         };
         const appliesOne = (w: ReadonlyMap<string, CardState>, oid: string) =>
-          matchingOne(w, oid, s.filters, src) && (!s.condition || atLeast(s.condition.count, src, s.condition.min)) && (!s.when || holds(s.when, src));
+          matchingOne(w, oid, s.filters, vuDe) && (!s.condition || atLeast(s.condition.count, src, s.condition.min)) && (!s.when || holds(s.when, src));
         // Don Andres, the Renegade : « …, and is a Pirate in addition to its other types » (couche 4 : un type de créature en plus).
         if (s.addTypes && s.addTypes.length > 0) {
           const add = s.addTypes;
@@ -763,6 +772,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
         const appliesOne = (w: ReadonlyMap<string, CardState>, oid: string) => matchingOne(w, oid, s.filters, src) && (!s.when || holds(s.when, src));
         const chosen = src.chosenType;
         const addSubtypes = s.addSubtypes === "basicLandTypes" ? BASIC_LAND_TYPES : s.addSubtypes === "chosen" ? (chosen ? [chosen] : []) : (s.addSubtypes ?? []);
+        if (s.perdTypesDeCreature) out.push({ id: `${id}:sansTypes`, group, layer: 4, timestamp, exists, affects: applies, affectsOne: appliesOne, apply: (o) => ({ ...o, changeling: false, allCreatureTypes: false, subtypes: o.subtypes.filter((t) => !isCreatureSubtype(t)) }) });
         if (s.addTypes || addSubtypes.length > 0 || s.setSubtypes) {
           out.push({
             id: `${id}:types`,

@@ -1,6 +1,6 @@
 import { editCardOf } from "./etat-copie.js";
 import { formatMana } from "./mana.js";
-import { attackTaxFor, combatTaxOn, blockTaxFor, maxOneCreature } from "./statics.js";
+import { attackTaxFor, combatTaxOn, blockTaxFor, maxOneCreature, unSeulBloqueur } from "./statics.js";
 import { blockersOf, blockLimit, blockRestriction, cantBlockAlone, maxBlockersOf, minBlockersOf, cantBlock, creatureStats, hasKeyword, isCreature } from "./combat.js";
 import { type CardInstanceId } from "./types.js";
 import type { ResolutionCost } from "./effects-types-cibles.js";
@@ -13,6 +13,7 @@ import { payerCoutsDeCombat } from "./spell-exec/cout-resolution.js";
 import { ActionError, type Handler } from "./reducer-types.js";
 import { assertActive, currentTypeLine } from "./reducer-mana.js";
 import { assertStackEmpty, emit } from "./reducer-instances.js";
+import { devaitAttaquer } from "./reducer-tour.js";
 import { getCard, getPlayer } from "./reducer-zones.js";
 import { cardName, log } from "./reducer-divers.js";
 import { assignsDamageOf, bloquerLaBande, formerLesBandes, proposedSplit, continueCombatDamage, damageSplitError, defendingSide, markBlocksDeclared, pendingBlockers } from "./reducer-combat.js";
@@ -93,6 +94,9 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
       total[c.controllerId] = (total[c.controllerId] ?? 0) + creatureStats(g, c).power;
     }
     formerLesBandes(g, actor.id, attackers);
+    // 508.1d : les obligations se lisent avant que les attaquants soient engagés (Firkraag : « if that creature had to attack this combat »).
+    const obligees = attackers.filter((a) => devaitAttaquer(g, actor, a.cardId)).map((a) => a.cardId);
+    if (obligees.length > 0) combat.devaientAttaquer = [...(combat.devaientAttaquer ?? []), ...obligees];
     for (const { cardId, defender, permanent, exert } of attackers) {
       combat.attackers[cardId] = defender;
       (combat.declared ??= []).push(cardId);
@@ -110,6 +114,7 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
       // Épuiser (701.43a, 508.1g) : coût facultatif d'attaque ; la créature ne se dégage pas lors de la prochaine étape de dégagement
       // de son contrôleur (701.43b : épuisée plusieurs fois, l'effet prend fin à la même étape).
       if (exert) {
+        card.epuiseeTour = g.turn.number;
         card.skipUntap = { player: card.controllerId, steps: card.skipUntap?.player === card.controllerId ? card.skipUntap.steps : 1 };
         log(g, actor.id, `${actor.name} épuise ${cardName(g, card)} : elle ne se dégagera pas lors de sa prochaine étape de dégagement.`);
         emit(g, { type: "exerted", cardId, playerId: actor.id });
@@ -181,6 +186,7 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
       const already = Object.keys(combat.blockers).length;
       if (already + new Set(blocks.map((b) => b.cardId)).size > 1) throw new ActionError("Une seule créature peut bloquer à chaque combat.");
     }
+    if (combat.unSeulBloqueur?.includes(actor.id) && new Set(blocks.map((b) => b.cardId)).size > 1) throw new ActionError(`${actor.name} ne peut bloquer qu'avec une seule créature à ce combat.`);
     // « ~ can't block alone » (509.1b) : une autre créature doit aussi bloquer (avec les autres bloqueurs déjà déclarés).
     if (blocks.length > 0 && Object.keys(combat.blockers).length + new Set(blocks.map((b) => b.cardId)).size === 1) {
       const solo = g.cards[blocks[0]!.cardId];
@@ -272,7 +278,7 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
     const requirements = blockRequirementsOf(g, actor.id);
     if (requirements.length > 0) {
       const obeyed = requirements.filter((r) => requirementObeyed(g, combat, r)).length;
-      const best = planBlockRequirements(g, actor.id, requirements, maxOneCreature(g, false)).best;
+      const best = planBlockRequirements(g, actor.id, requirements, unSeulBloqueur(g, actor.id)).best;
       if (obeyed < best) {
         const missing = requirements.find((r) => !requirementObeyed(g, combat, r))!;
         const who = missing.blockerId ? cardName(g, g.cards[missing.blockerId]!) : "";

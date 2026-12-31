@@ -11,7 +11,7 @@ import { counterLabel } from "./counters.js";
 import { CANT_CREW } from "./restrictions-combat.js";
 import { DETAINED, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA } from "./text.js";
 import { shuffleInPlace } from "./rng.js";
-import { coutEnX, reduceGenericCost, subtractManaCost } from "./activated.js";
+import { type ActivatedAbility, coutEnX, reduceGenericCost, subtractManaCost } from "./activated.js";
 import { isActivePlayer } from "./modes.js";
 import { TURN_STEPS } from "./turn.js";
 import { formatMana, isManaType, parseManaCost, type ManaType } from "./mana.js";
@@ -19,7 +19,7 @@ import { thresholdValue, isLegalTarget, targetSetError, cibleDuMot, specAt, rang
 import { abilitiesOf, abilitiesOfCard } from "./triggers.js";
 import { coutZeroPermis } from "./statics-couts-donnes.js";
 import { abilityKeywordOf } from "./statics-couts.js";
-import { hasCreatureType, activationRestriction, countersForbiddenOn, staticConditionHolds, momentTient, abilitiesAsThoughHaste, loyaltyActivationsAllowed, loyaltyExtraCost, loyaltyAtInstantSpeed, lostPrintedAbilities, typeLineHasCreatureType, grantedTo, crewCost, crewPower, abilityCostReduction, abilityCostReductionEach, abilityCostMods, equipCostRules, countValue } from "./statics.js";
+import { staticsOfKind, hasCreatureType, activationRestriction, countersForbiddenOn, staticConditionHolds, momentTient, abilitiesAsThoughHaste, loyaltyActivationsAllowed, loyaltyExtraCost, loyaltyAtInstantSpeed, lostPrintedAbilities, typeLineHasCreatureType, grantedTo, crewCost, crewPower, abilityCostReduction, abilityCostReductionEach, abilityCostMods, equipCostRules, countValue } from "./statics.js";
 import { textBoxOf } from "./layers.js";
 import { creatureStats, hasKeyword, isCreature, sacrificedInfo } from "./combat.js";
 import { type CardInstance, type CardInstanceId, type CarteDuCout, type GameState, type PlayerState } from "./types.js";
@@ -44,6 +44,13 @@ import { filtreCimetiereX, halve } from "./effects-match.js";
 import { donneurDe } from "./donneur.js";
 import { cartesLiees } from "./spell-exec/lancer-gratuit.js";
 import { RE_SUFFIXE_QUE_TU_CONTROLES } from "./motifs-phrases.js";
+
+/** 609.4b : le mana qui paie cette capacité comme s'il était de toute couleur (Manascape Refractor ; Grell Philosopher : le bleu, pour les capacités données ce tour). */
+function manaLibre(g: GameState, card: CardInstance, ability: ActivatedAbility): { libre?: true | string } {
+  if (staticsOfKind(g, card, "activationsToutesCouleurs").length > 0) return { libre: true };
+  const don = card.manaPourCapacites;
+  return don?.turn === g.turn.number && don.textes.includes((ability.texteDonne ?? ability.text).trim()) ? { libre: don.couleur } : {};
+}
 
 export function activateAbility(
   g: GameState,
@@ -81,6 +88,7 @@ export function activateAbility(
     const auCimetiere = ability.aussiCimetiere && card.zone === "graveyard" && card.ownerId === actor.id;
     if (!auCimetiere && (card.zone !== "battlefield" || (card.controllerId !== actor.id && !ability.anyPlayer))) throw new ActionError(`Tu ne contrôles pas ${name}.`);
     if (ability.onlyOpponents && !opponentsOf(g, card.controllerId).some((p) => p.id === actor.id)) throw new ActionError(`Seuls les adversaires du contrôleur de ${name} peuvent activer cette capacité.`);
+    if (ability.joueurAttaque && (g.turn.step !== "declareAttackers" || g.combat?.attackers[card.instanceId] !== actor.id || g.combat?.attackTargets?.[card.instanceId])) throw new ActionError(`Seul le joueur que ${name} attaque peut activer cette capacité, pendant l'étape de déclaration des attaquants.`);
     const locked = ability.speciale ? null : activationRestriction(g, actor.id, card, { mana: !!ability.mana, loyaute: ability.cost.loyalty !== undefined });
     if (locked) throw new ActionError(locked);
     const mute = grantedTo(g, card).keywords;
@@ -420,7 +428,7 @@ export function activateAbility(
 
   // Paiement : mana d'abord (sans engager la source si elle s'engage pour le coût), puis le reste.
   const sourceData = g.cardData[card.cardId];
-  const asSpell = { typeLine: currentTypeLine(g, card), oracleText: sourceData?.faces?.[card.faceIndex]?.oracleText ?? sourceData?.oracleText ?? "", ability: true, texteCapacite: ability.text, ...(card.chosenType ? { couleurChoisie: card.chosenType } : {}) };
+  const asSpell = { typeLine: currentTypeLine(g, card), oracleText: sourceData?.faces?.[card.faceIndex]?.oracleText ?? sourceData?.oracleText ?? "", ability: true, texteCapacite: ability.text, ...manaLibre(g, card, ability), ...(card.chosenType ? { couleurChoisie: card.chosenType } : {}) };
   // Otawara : moins cher pour chaque permanent du filtre qu'on contrôle.
   // Tezzeret : la première capacité d'un artefact que l'on active chaque tour coûte {2} de moins.
   const abilityReduction = !ability.mana && !ability.speciale ? abilityCostReduction(g, actor.id, asSpell.typeLine) : 0;

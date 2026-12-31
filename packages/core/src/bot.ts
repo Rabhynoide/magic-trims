@@ -15,7 +15,7 @@ import { fixerNombresDeCibles, isLegalTarget, placerCible, rangsFiables, spellEf
 import { abilitiesOf, stackAbilityEffects, stackTrigger } from "./triggers.js";
 import { areTeammates, isActivePlayer, playersChoosingOpeningHand, teamOf, turnDriverId } from "./modes.js";
 import { freezeState } from "./etat-copie.js";
-import { lesPlusRiches } from "./reducer-tour.js";
+import { attackDutyBreach, lesPlusRiches } from "./reducer-tour.js";
 import { abilityEffects, attackRequirementsObeyed, bestSingleAttack, forcedAttackFor, forcedPlayerAttackFor, tryAction, tryActionThrough, handSizeDiscards, legalModes, requiredBlocks } from "./reducer.js";
 import { assignsDamageOf } from "./reducer-combat.js";
 import { payXMax } from "./reducer-effets.js";
@@ -507,6 +507,12 @@ function chooseAttacks(g: GameState, botId: PlayerId, free: FreeAttacks = choose
       if (defender && forcedAttackFor(g, botId, card.instanceId)?.instanceId !== deja.permanent) Object.assign(deja, { defender, permanent: undefined });
     } else if (defender) chosen.push({ cardId: card.instanceId, defender });
   }
+  // Seeker of Slaanesh (508.1d) : au moins une créature attaque, si l'une le peut sans rien payer.
+  if (chosen.length === 0) {
+    const due = attackDutyBreach(g, g.players[botId]!, []);
+    const defender = due && foes.find((f) => !cantAttackPlayer(g, due, f) && attackTaxPerCreature(g, f) === 0);
+    if (due && defender) chosen.push({ cardId: due.instanceId, defender });
+  }
   // 508.1d : « une seule créature peut attaquer » (Silent Arbiter) : l'attaque d'une seule créature qui respecte le plus
   // d'obligations (Gideon Jura, provocation, « attaque à chaque combat »), comme l'exige le moteur.
   if (maxOneCreature(g, true)) {
@@ -677,7 +683,10 @@ export function blockWith(g: GameState, botId: PlayerId, worth?: (c: CardInstanc
   if (pour !== undefined && pour !== botId) return { type: "declareBlockers", pour, blocks: requiredBlocks(g, pour).blocks };
   const blocks = chooseBlocks(g, botId, worth);
   const wanted: GameAction = { type: "declareBlockers", blocks };
-  return blocks.length === 0 || accepted(g, botId, wanted) ? wanted : { type: "declareBlockers", blocks: [] };
+  if (blocks.length === 0 || accepted(g, botId, wanted)) return wanted;
+  // Silent Arbiter, Mirri : une seule créature peut bloquer.
+  const seul: GameAction = { type: "declareBlockers", blocks: blocks.slice(0, 1) };
+  return blocks.length > 1 && accepted(g, botId, seul) ? seul : { type: "declareBlockers", blocks: [] };
 }
 
 /**

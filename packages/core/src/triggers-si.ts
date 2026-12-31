@@ -35,6 +35,10 @@ export type SiDeclencheur = (
   | { de: "objet"; filtre: PermanentFilter; non?: true; /** Sigil Captain : un état qui peut changer, revérifié à la résolution (603.4) tant que l'objet est là. */ revoir?: true }
   /** Mongrel Pack : « when ~ dies during combat » (506.1) : pendant la phase de combat. */
   | { de: "combat" }
+  /** Thijarian Witness : « if it was attacking or blocking alone » (506.5, dernière information connue). */
+  | { de: "seulAuCombat" }
+  /** Firkraag : « if that creature had to attack this combat » (508.1d : au moins une obligation d'attaquer à la déclaration des attaquants). */
+  | { de: "devaitAttaquer" }
   /** Zuberas : « if 4 or more damage was dealt to it this turn » ; Wave of Rats : « if it dealt combat damage to a player this turn » (l'objet de l'événement, avant de partir). */
   | { de: "blessuresRecues"; min: number }
   | { de: "aBlesseUnJoueur" }
@@ -363,6 +367,7 @@ function lireSi(texte: string, evenement: string, c: TriggerCondition): SiDeclen
   }
   if (PARTI.has(c.on)) {
     if (/^it's combat$/i.test(t)) return [{ de: "combat" }];
+    if (c.on === "dies" && /^it was attacking or blocking alone$/i.test(t)) return [{ de: "seulAuCombat" }];
     if ((m = /^(\d+) or more damage was dealt to it this turn$/i.exec(t))) return [{ de: "blessuresRecues", min: parseInt(m[1]!, 10) }];
     if (/^it dealt combat damage to a player this turn$/i.test(t)) return [{ de: "aBlesseUnJoueur" }];
     if (/^it wasn't sacrificed$/i.test(t)) return [{ de: "pasSacrifie" }];
@@ -385,6 +390,7 @@ function lireSi(texte: string, evenement: string, c: TriggerCondition): SiDeclen
   }
   // Samut, Vizier of Naktamun : « Whenever a creature you control deals combat damage to a player, if that creature entered this turn, … ».
   if (OBJET_EN_JEU.has(c.on) && !soi && /^(?:it|that creature|that permanent) entered(?: the battlefield)? this turn$/i.test(t)) return [{ de: "objet", filtre: { types: [], notTypes: [], enteredThisTurn: true } }];
+  if (c.on === "combatDamage" && !soi && /^that creature had to attack this combat$/i.test(t)) return [{ de: "devaitAttaquer" }];
   // --- L'objet qui arrive, ou le sort lancé ---
   // Lifeline : « Whenever a creature dies, if another creature is on the battlefield » : une autre que celle qui est morte.
   if (c.on === "dies" && !soi && /^another creature is on the battlefield$/i.test(t)) return [{ de: "etat", cond: parseStaticCondition("a creature is on the battlefield")! }];
@@ -537,6 +543,10 @@ function unSiTient(g: GameState, s: SiDeclencheur, ctx: ContexteSi): boolean {
     }
     case "combat":
       return !ctx.event || ["beginCombat", "declareAttackers", "declareBlockers", "combatDamage", "endCombat"].includes(g.turn.step);
+    case "seulAuCombat":
+      return !ctx.event || (ctx.event.type === "dies" && !!ctx.event.seulAuCombat);
+    case "devaitAttaquer":
+      return !ctx.event || (!!ctx.eventCardId && !!g.combat?.devaientAttaquer?.includes(ctx.eventCardId));
     case "blessuresRecues":
     case "aBlesseUnJoueur": {
       if (!ctx.event) return true;

@@ -11,6 +11,7 @@ import { applyDesEtPiecesEffect } from "./spell-exec/des-et-pieces.js";
 import { applyEffetsIsoles } from "./spell-exec/effets-isoles.js";
 import { applyPreconsBibliotheque } from "./spell-exec/precons-bibliotheque.js";
 import { applyPreconsLot2 } from "./spell-exec/precons-lot2.js";
+import { applyPreconsLot3 } from "./spell-exec/precons-lot3.js";
 import { applyCiblesFacultativesEffect } from "./spell-exec/cibles-facultatives.js";
 import { applyDefausseEffect } from "./spell-exec/defausse.js";
 import { applyAttaqueEffect } from "./spell-exec/attaque.js";
@@ -253,7 +254,7 @@ function infliger(g: GameState, sourceName: string, t: Target, raw: number, from
     if (infect) {
       const sharers = poisonSharers(g, t.id).filter((p) => !p.hasConceded);
       avecPoseur(dealer?.controllerId, () => addPoison(g, sharers, amount));
-      if (onBattlefield && sharers.length > 0 && isCreature(g, dealer!)) emit(g, { type: "playerDamage", cardId: dealer!.instanceId, controllerId: dealer!.controllerId, playerId: t.id, amount });
+      if (onBattlefield && sharers.length > 0) emit(g, { type: "playerDamage", cardId: dealer!.instanceId, controllerId: dealer!.controllerId, playerId: t.id, amount, ...(isCreature(g, dealer!) ? {} : { horsCreature: true as const }) });
       log(g, null, `${sourceName} inflige ${plural(amount, "marqueur poison", "marqueurs poison")} à ${names(sharers)}.`);
       if (dealer) noteDamagedPlayer(g, dealer, t.id, !!from.combat);
       noteDamageStat(g, sourceName, from.controllerId, t.id, amount);
@@ -267,7 +268,7 @@ function infliger(g: GameState, sourceName: string, t: Target, raw: number, from
     }
     if (damageCausesNoLifeLoss(g, t.id)) {
       // Archon of Coronation : les blessures sont infligées (déclencheurs, monarque) mais ne font pas perdre de points de vie.
-      if (onBattlefield && isCreature(g, dealer!)) emit(g, { type: "playerDamage", cardId: dealer!.instanceId, controllerId: dealer!.controllerId, playerId: t.id, amount });
+      if (onBattlefield) emit(g, { type: "playerDamage", cardId: dealer!.instanceId, controllerId: dealer!.controllerId, playerId: t.id, amount, ...(isCreature(g, dealer!) ? {} : { horsCreature: true as const }) });
       log(g, null, `${sourceName} inflige ${amount} blessure${amount > 1 ? "s" : ""} à ${g.players[t.id]!.name}, qui ne perd pas de points de vie.`);
       if (dealer) noteDamagedPlayer(g, dealer, t.id, !!from.combat);
       emit(g, { type: "playerDamaged", playerId: t.id, amount });
@@ -278,8 +279,8 @@ function infliger(g: GameState, sourceName: string, t: Target, raw: number, from
     for (const p of sharers) p.life -= loss;
     pvSousZero(g, g.players[t.id]!);
     if (loss > 0) emit(g, { type: "lifeLoss", playerId: t.id, amount: loss });
-    if (onBattlefield && isCreature(g, dealer!)) {
-      emit(g, { type: "playerDamage", cardId: dealer!.instanceId, controllerId: dealer!.controllerId, playerId: t.id, amount });
+    if (onBattlefield) {
+      emit(g, { type: "playerDamage", cardId: dealer!.instanceId, controllerId: dealer!.controllerId, playerId: t.id, amount, ...(isCreature(g, dealer!) ? {} : { horsCreature: true as const }) });
     }
     log(g, null, `${sourceName} inflige ${amount} blessure${amount > 1 ? "s" : ""} à ${names(sharers)} (${sharers[0]!.life} PV).`);
     if (dealer) noteDamagedPlayer(g, dealer, t.id, !!from.combat);
@@ -713,7 +714,7 @@ export function createRoleTokens(g: GameState, owner: PlayerState, role: string,
 
 
 /** Les familles d'effets, essayées dans l'ordre ; chacune ignore les effets qui ne sont pas les siens. */
-export const EFFECT_FAMILIES: ((c: EffectContext, effect: Effect) => boolean)[] = [applyBlocsImperatifsEffect, applyBlocsImperatifsSuiteEffect, applyBlocsImperatifsFinEffect, applyLancementEffect, applyEphemeresEffect, applySortsSuiteEffect, applyArriveeEffect, applyEffetsIsoles, applyPreconsBibliotheque, applyPreconsLot2, applyEquipementEffect, applyCiblesFacultativesEffect, applyNomsEffect, applyDesEtPiecesEffect, applyChapitresEffect, applyTypesCreatureEffect, applyDevientCopieEffect, applyRetraitMarqueursEffect, applyEnPlusEffect, applySuitesDObjetEffect, applyVotesDesSallesEffect, applyChoixTableEffect, applyDessusEffect, applyFouilleEffect, applyRetraitEffect, applyBibliothequeEffect, applyLancerJouerEffect, applyCopiesEffect, applyJetonsCopiesEffect, applyJetonsMarqueursEffect, applyManaEffect, applyBlessuresVieEffect, applyModificationsEffect, applyTourCombatEffect, applyRemplacementsEffect, applyPeutPayerEffect, applyDefausseEffect, applyEntretienEffect, applyCouleursEffect, applyAttaqueEffect, applyActiveesEffect, applyActiveesSuiteEffect, applyMortsEffect, applyRaresEffect, applyBlessuresDeCombatEffect, applyDeCetteFaconEffect];
+export const EFFECT_FAMILIES: ((c: EffectContext, effect: Effect) => boolean)[] = [applyBlocsImperatifsEffect, applyBlocsImperatifsSuiteEffect, applyBlocsImperatifsFinEffect, applyLancementEffect, applyEphemeresEffect, applySortsSuiteEffect, applyArriveeEffect, applyEffetsIsoles, applyPreconsBibliotheque, applyPreconsLot2, applyPreconsLot3, applyEquipementEffect, applyCiblesFacultativesEffect, applyNomsEffect, applyDesEtPiecesEffect, applyChapitresEffect, applyTypesCreatureEffect, applyDevientCopieEffect, applyRetraitMarqueursEffect, applyEnPlusEffect, applySuitesDObjetEffect, applyVotesDesSallesEffect, applyChoixTableEffect, applyDessusEffect, applyFouilleEffect, applyRetraitEffect, applyBibliothequeEffect, applyLancerJouerEffect, applyCopiesEffect, applyJetonsCopiesEffect, applyJetonsMarqueursEffect, applyManaEffect, applyBlessuresVieEffect, applyModificationsEffect, applyTourCombatEffect, applyRemplacementsEffect, applyPeutPayerEffect, applyDefausseEffect, applyEntretienEffect, applyCouleursEffect, applyAttaqueEffect, applyActiveesEffect, applyActiveesSuiteEffect, applyMortsEffect, applyRaresEffect, applyBlessuresDeCombatEffect, applyDeCetteFaconEffect];
 
 
 /** Undead Alchemist (614.1a) : le joueur meule `n` cartes à la place des blessures (701.17a), au moment de l'événement remplacé. */
