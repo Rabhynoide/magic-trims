@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- **Préconstruits, lot 4 sur 5 (cimetière et marqueurs)** : 55 cartes de plus sont jouées automatiquement (exhumation, encore, folie et blitz donnés au cimetière, marqueurs retirés ou déplacés, retours du cimetière). Moteur 341 (PR 1225).
 - Préconstruits, lot 3 : combat, règles de tour et couches, 74 cartes de plus gérées (30 293 cartes Commander) ; We Are the Borg, Adaptive Enchantment, Draconic Dissent et Feline Ferocity passent à 100 % (PR 1224).
 - Préconstruits, lot 2 : 53 cartes de plus gérées (30 219 cartes Commander), Phantom Premonition et Subjective Reality passent à 100 % (PR 1223).
 - **Préconstruits, lot 1** : 41 cartes de plus jouées toutes seules (bibliothèque, jetons, Auras, Équipements) ; les decks Virtue and Valor et Ruthless Regiment sont jouables en entier (107 préconstruits sur 186). Moteur 338 (PR 1222).
