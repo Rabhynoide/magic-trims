@@ -4,7 +4,7 @@ import { rangsDepuis, type Effect } from "../effects.js";
 import type { TokenSpec } from "../effects-types.js";
 import { editCard, editCardOf } from "../etat-copie.js";
 import { askReplacementChoice } from "../replacement.js";
-import { addCounters, askOrderByChoice, cardName, createNamedTokens, currentTypeLine, log, moveCardTo, plural, shuffleLibrary, changeLife } from "../reducer.js";
+import { askOrderByChoice, cardName, createNamedTokens, currentTypeLine, log, moveCardTo, plural, shuffleLibrary, changeLife } from "../reducer.js";
 import { sacrificePermanent } from "../reducer-permanents.js";
 import { fouillable } from "../statics.js";
 import { cardTypeLine } from "../statics.js";
@@ -265,12 +265,6 @@ export function applyPreconsBibliotheque(c: EffectContext, effect: Effect): bool
         for (const id of trouvees) moveCardTo(g, id, "battlefield", "top", { controllerId: p.id });
         auFond(autres, true, p);
       }
-      return true;
-    }
-    case "jetonAvecMarqueursAttaches": {
-      const ici = g.cards[ability?.eventCardId ?? sourceId] ?? g.cards[sourceId];
-      const n = ici ? Object.values(g.cards).filter((k) => k.zone === "battlefield" && k.attachedTo === ici.instanceId && /\b(?:Aura|Equipment)\b/.test(currentTypeLine(g, k)) && cardName(g, k) !== op.saufNom).length : 0;
-      for (const id of jetons(caster, op.token, 1)) if (n > 0) addCounters(g, editCard(g, id), op.kind, n);
       return true;
     }
     case "rattrapageTerrains": {

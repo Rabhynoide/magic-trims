@@ -4,7 +4,7 @@ import { reduceGenericCost } from "./activated.js";
 import { depenserMana, type Depense } from "./choix-mana.js";
 import { emptyPool, formatMana, MANA_TYPES, parseManaCost, payFromPool, type CostSymbol, type ManaType } from "./mana.js";
 import { cardSupport, ciblesParRang, isLegalTarget, legaliteDesCibles, spellEffectsOf, auraTarget } from "./effects.js";
-import { impendingInfo, entersWithCounters, mutateTarget, enterAsCopyOf, devourCount, marqueursDevores } from "./statics.js";
+import { impendingInfo, entersWithCounters, mutateTarget, enterAsCopyOf, devourCount, devourQualite, marqueursDevores } from "./statics.js";
 import { isCreature } from "./combat.js";
 import { addContinuousEffect, effectiveControllers, nextTimestamp, pruneContinuousEffects } from "./layers.js";
 import { type CardInstance, type CardInstanceId, type EffectDuration, type GameState, type PlayerId, type PlayerState } from "./types.js";
@@ -137,11 +137,13 @@ export function resolveTop(g: GameState, stackId?: CardInstanceId): void {
     // le choix et les sacrifices se font avant qu'il n'arrive (il ne voit donc pas les créatures sacrifiées quitter le champ de bataille).
     const devour = !card.faceDown ? devourCount(g.cardData[copyDataId ?? card.cardId], card.faceIndex) : 0;
     if (devour !== 0) {
-      const fodder = Object.values(g.cards).filter((c) => c.zone === "battlefield" && c.controllerId === card.controllerId && c.instanceId !== id && isCreature(g, c)).map((c) => c.instanceId);
+      const qualite = devourQualite(g.cardData[copyDataId ?? card.cardId], card.faceIndex);
+      const mange = new RegExp(`\\b${qualite}\\b`, "i");
+      const fodder = Object.values(g.cards).filter((c) => c.zone === "battlefield" && c.controllerId === card.controllerId && c.instanceId !== id && (qualite === "Creature" ? isCreature(g, c) : mange.test(currentTypeLine(g, c)))).map((c) => c.instanceId);
       if (fodder.length > 0) {
         const pick = card.choices?.[DEVOUR_CHOICE];
         if (!pick) {
-          card.cardChoice = { index: DEVOUR_CHOICE, options: fodder, min: 0, max: fodder.length, label: `Dévorer : choisis les créatures à sacrifier pour ${name} (${devour} marqueur(s) +1/+1 par créature)` };
+          card.cardChoice = { index: DEVOUR_CHOICE, options: fodder, min: 0, max: fodder.length, label: qualite === "Creature" ? `Dévorer : choisis les créatures à sacrifier pour ${name} (${devour} marqueur(s) +1/+1 par créature)` : `Dévorer : choisis les permanents (${qualite}) à sacrifier pour ${name} (${devour} marqueur(s) +1/+1 chacun)` };
           return;
         }
         let eaten = 0;

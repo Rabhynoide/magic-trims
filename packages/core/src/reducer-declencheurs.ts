@@ -1,3 +1,4 @@
+import { ecrireLeDonneur } from "./donneur.js";
 import { lotsDAssaut } from "./evenement-assaut.js";
 import { poserHote } from "./hote-evenement.js";
 import { colorsOf } from "./combat.js";
@@ -559,7 +560,7 @@ export function flushTriggers(g: GameState): boolean {
     instance.faceIndex = p.faceIndex;
     instance.ownerId = p.controllerId;
     instance.revealedTo = [...g.turnOrder];
-    instance.ability = { sourceId: p.source.instanceId, sourceName, text: trigger.text, index: p.index, faceIndex: p.faceIndex, sourceTransforms: g.cards[p.source.instanceId]?.transforms ?? 0, ...(g.cards[p.source.instanceId]?.extraPaid ? { extraPaid: true as const } : {}) };
+    instance.ability = { sourceId: p.source.instanceId, sourceName, text: ecrireLeDonneur(trigger.text), index: p.index, faceIndex: p.faceIndex, sourceTransforms: g.cards[p.source.instanceId]?.transforms ?? 0, ...(g.cards[p.source.instanceId]?.extraPaid ? { extraPaid: true as const } : {}) };
     if (p.grantedText) instance.ability.grantedText = p.grantedText;
     const ev = p.event;
     // 608.2h : l'objet du champ de bataille dont elle vient (aussi quand il est parti avec l'événement : 603.10a).
@@ -753,9 +754,10 @@ export function flushTriggers(g: GameState): boolean {
       }
       pushTrigger(instance);
       added++;
-      log(g, null, `Capacité de ${sourceName} : « ${trigger.text} » (${g.players[p.controllerId]!.name} choisit les modes).`);
+      log(g, null, `Capacité de ${sourceName} : « ${ecrireLeDonneur(trigger.text)} » (${g.players[p.controllerId]!.name} choisit les modes).`);
       continue;
     }
+    if (p.event.type === "attackDeclared" && instance.ability && trigger.effects.targets.some((t) => t.choisieParAttaquant)) instance.ability.eventPlayerId = p.event.playerId;
     // Cibles : choisies d'office quand il n'y a qu'un choix possible.
     if (!assignAbilityTargets(g, instance, trigger.effects.targets, trigger.effects)) {
       log(g, null, `La capacité de ${sourceName} n'a pas de cible valide.`);
@@ -768,7 +770,7 @@ export function flushTriggers(g: GameState): boolean {
     const aim = (instance.targets ?? []).length > 0 && !instance.ability!.needsTargets ? { sourceId: p.source.instanceId, targets: instance.targets!.map((t) => ({ ...t })) } : undefined;
     // Cibles à choisir : la ligne du journal est écrite au choix des cibles, pour que la cible apparaisse avec la capacité.
     if (instance.ability!.needsTargets) instance.ability!.announceOnTargets = true;
-    else log(g, null, `Capacité de ${sourceName} : « ${trigger.text} »${aimed}.`, aim);
+    else log(g, null, `Capacité de ${sourceName} : « ${ecrireLeDonneur(trigger.text)} »${aimed}.`, aim);
   }
   // Règle 603.3b : chaque joueur qui contrôle plusieurs capacités différentes en choisit l'ordre.
   // Des capacités identiques (même source, même capacité, mêmes cibles) ne demandent aucun choix.

@@ -43,6 +43,8 @@ export interface ConditionPieces {
   typeChoisi?: boolean;
   /** Curse of Clinging Webs : « a nontoken creature enchanted player controls dies » ; Curse of Vengeance : « enchanted player casts a spell » (le joueur ensorcelé par la source). */
   joueurEnchante?: boolean;
+  /** Sewer Nemesis : « the chosen player casts … » : le joueur choisi par la source en arrivant. */
+  joueurChoisi?: boolean;
   /** Decorated Champion : « another Warrior your team controls enters » : vous ou un coéquipier. */
   equipe?: boolean;
   /** Aerial Extortionist : « another player casts a spell » : le joueur de l'événement n'est pas le contrôleur de la source. */

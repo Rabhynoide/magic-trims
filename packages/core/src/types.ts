@@ -682,6 +682,8 @@ export interface CardInstance {
     lasting?: boolean;
     /** « Until the end of your next turn, you may play those cards » (Reckless Impulse) : valable jusqu'au nettoyage du prochain tour du lanceur (`caster`). */
     untilNextTurnEnd?: boolean;
+    /** Hildibrand Manderville : la permission vaut tant que la carte est au cimetière (et pas en exil). */
+    auCimetiere?: true;
     /** Ob Nixilis, Captive Kingpin : « Until your next end step, you may play that card » : valable jusqu'au début de la prochaine étape de fin du lanceur (`caster`). */
     untilNextEndStep?: boolean;
     /** Unstable Amulet : jouable jusqu'à ce que ce permanent exile une autre carte. */
@@ -950,6 +952,8 @@ export type MotCleDeBlessures = "Lifelink" | "Deathtouch" | "Infect" | "Wither";
 
 /** Caractéristiques d'un permanent au moment où il a quitté le champ de bataille (608.2h, 113.7a). */
 export interface LastKnown {
+  /** Auspicious Starrix : le nombre de fois où elle avait muté. */
+  mutations?: number;
   /** Zack Fair : les permanents attachés à lui quand il est parti. */
   attaches?: CardInstanceId[];
   /** Grothama : les blessures qu'il a reçues ce tour, par joueur qui contrôlait la source. */
@@ -1624,6 +1628,8 @@ export interface GameState {
   delayedTriggers?: { text: string; /** « this combat » : oubliée quand ce combat finit (Love on the Battlefield). */ ceCombat?: true; /** Conduit of Storms : « your next main phase this turn » : oubliée après ce tour. */ ceTour?: number; /** 400.7 : `moves` de chaque objet à la création ; un objet qui a changé de zone depuis est un nouvel objet, que la capacité ne trouve plus (603.7c). */ mouvements?: Record<CardInstanceId, number>; /** Épique (702.50a) : le sort tel qu'il s'est résolu, sans sa capacité épique ; copié à chaque entretien pour le reste de la partie. */ sortCopie?: CardInstance; /** Dual Strike : la condition du texte (« with mana value 4 or less ») est vérifiée avant de consommer la capacité retardée « cast ». */ verifierCondition?: boolean; /** Earthbend (701.66a) : ne s'éteint pas à la fin du tour, seulement une fois déclenchée. */ forever?: boolean; /** `event` : valable jusqu'au début du prochain tour de `controllerId` (« until your next turn »). */ untilNextTurn?: boolean; sourceId: CardInstanceId; controllerId: PlayerId; cardId: CardInstanceId; step: "end" | "cleanup" | "cast" | "upkeep" | "main1" | "main" | "event" | /** Windscouter : « at end of combat » (511.2). */ "endCombat" | /** The Wrath of Khan : « at the beginning of the next combat this turn » (507.1), avec `ceTour`. */ "beginCombat"; playerId: PlayerId; /** `event` : la capacité ne vaut que pour cet objet (`cardId`, « that creature »). */ onlyCard?: boolean; /** Paradigme : la capacité se redéclenche à chaque fois, tant que la carte reste exilée. */ zone?: Zone; /** Plusieurs objets pour une seule capacité (« those objects »). */ cardIds?: CardInstanceId[]; repeat?: boolean; /** `cast` : valable ce tour seulement, pour les sorts de ces types. */ turn?: number; castTypes?: string[]; /** Narset Transcendent : seulement un sort lancé depuis la main. */ castFromHand?: boolean; /** Repeated Reverberation : capacités liées ; la première qui se déclenche retire les autres du même groupe. */ group?: string; /** « that player » de la capacité (Arcane Denial : le contrôleur du sort contrecarré). */ eventPlayerId?: PlayerId; /** Final Fortune : « at the beginning of that turn's end step » : la clé du tour supplémentaire (`extraTurnRules.endStep`) ; `turn` reçoit son numéro quand il commence. */ extraTurn?: string; /** « the next turn's upkeep » : l'entretien du premier tour après ce numéro, quel qu'en soit le joueur actif (tour supplémentaire compris). */ afterTurn?: number; /** Great Train Heist : seuls les événements concernant ce joueur comptent. */ onlyPlayer?: PlayerId; /** Nuka-Nuke Launcher : valable jusqu'à la fin du prochain tour de `playerId` (après le tour `after`) ; `turn` : ce tour, une fois commencé. */ untilTurnOf?: { playerId: PlayerId; after: number; turn?: number }; /** 603.7 : la source a cessé d'exister (copie de sort, jeton, 707.10a, 111.7) ; ce qu'il en faut pour que la capacité se déclenche quand même. */ lostSource?: { cardId: string; faceIndex: number; ownerId: PlayerId; controllerId: PlayerId; isToken: boolean } }[];
   /** Myriade : les jetons exilés à la fin du combat. */
   endOfCombatExile?: CardInstanceId[];
+  /** Crafty Cutpurse : ce tour (`turn`), les jetons qui seraient créés sous le contrôle d'un adversaire de `controllerId` le sont sous le sien. */
+  jetonsDetournes?: { turn: number; controllerId: PlayerId; id: string; nom: string }[];
   /** Ohran Viper : permanents à détruire au début de l'étape de fin de combat (capacité retardée). */
   endOfCombatDestroy?: CardInstanceId[];
   /**

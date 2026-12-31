@@ -159,6 +159,15 @@ export function lireEvenement(t: string, lire: (t: string) => TriggerCondition |
     const c = lire(`a player ${m[1]} ${m[2]}`);
     return c && !c.filter && c.on !== "evenement" ? { ...c, autreJoueur: true } : null;
   }
+  if ((m = /^the chosen player (casts|draws|loses|discards|gains) (.+)$/i.exec(t))) {
+    const c = lire(`a player ${m[1]} ${m[2]}`);
+    return c && !c.filter && c.on !== "evenement" ? { ...c, joueurChoisi: true } : null;
+  }
+  // Deep Gnome Terramancer : mis sur le champ de bataille par un effet, pas joués (305.4).
+  if ((m = /^((?:one or more )?lands?) enters? under (an opponent's|your) control without being played$/i.exec(t))) {
+    const c = lire(`${m[1]!} ${/^your/i.test(m[2]!) ? "you control" : "an opponent controls"} enter`);
+    return c?.on === "enters" ? { ...c, sansEtreJouee: true } : null;
+  }
   if (/^you attack enchanted player$/i.test(t)) return { on: "attackPlayer", whose: "you", joueurEnchante: true };
   // Karmic Justice : « a spell or ability an opponent controls destroys a noncreature permanent you control ».
   if ((m = /^a spell or ability (an opponent controls|you control) destroys an? (.+? you control)$/i.exec(t))) {

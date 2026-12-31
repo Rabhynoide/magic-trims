@@ -307,7 +307,8 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
     case "hand":
       return me.zones.hand.length;
     case "graveyard": {
-      const players = spec.whose === "you" ? [me] : g.turnOrder.map((id) => g.players[id]!);
+      const choisis = g.cards[source.instanceId]?.chosenPlayers ?? [];
+      const players = spec.whose === "you" ? [me] : spec.whose === "chosen" ? choisis.map((id) => g.players[id]!).filter((p) => !p.hasConceded) : g.turnOrder.map((id) => g.players[id]!);
       const nombre = (ids: string[]) => ids
         .filter((id) => {
           const tl = g.cardData[g.cards[id]!.cardId]?.typeLine ?? "";

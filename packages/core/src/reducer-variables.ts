@@ -12,6 +12,10 @@ export const V: {
   arrivee: CardInstanceId | undefined;
   /** Le permanent que `sacrificePermanent` met au cimetière. */
   sacrifie: CardInstanceId | undefined;
+  /** Le terrain qu'un joueur est en train de jouer (305.1) : son arrivée le dit (`enters.jouee`). */
+  terrainJoue: CardInstanceId | undefined;
+  /** Crafty Cutpurse : sous le contrôle de qui iront les jetons en cours de création (`beneficiaireDesJetons`), par joueur qui les aurait créés. */
+  jetonsPour: Record<PlayerId, PlayerId> | undefined;
   /** Numéro de l'événement en cours parmi ceux qu'une même résolution produit l'un après l'autre (`Effect.suite`) : regroupement 603.2c. */
   lot: number;
   moveJournal: MoveRecord[] | null;
@@ -44,6 +48,8 @@ export const V: {
   horsEffet: false,
   arrivee: undefined,
   sacrifie: undefined,
+  terrainJoue: undefined,
+  jetonsPour: undefined,
   lot: 0,
   moveJournal: null,
   scissions: null,
@@ -57,3 +63,14 @@ export const V: {
   lienDeVie: false,
   liensDeVie: null,
 };
+
+/** Joue un terrain (305.1) : son arrivée sait qu'il a été joué, pas mis sur le champ de bataille par un effet. */
+export function terrainJoue<T>(id: CardInstanceId, jouer: () => T): T {
+  const avant = V.terrainJoue;
+  V.terrainJoue = id;
+  try {
+    return jouer();
+  } finally {
+    V.terrainJoue = avant;
+  }
+}

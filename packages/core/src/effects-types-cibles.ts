@@ -106,6 +106,8 @@ export interface TargetSpec {
   exiledFlashbackOwned?: boolean;
   /** Bladegriff Prototype : « target … of that player's choice » : le joueur de l'événement (le joueur blessé) choisit la cible, pas le contrôleur de la capacité (601.2c). */
   chosenByEvent?: boolean;
+  /** Curse of Inertia : « that attacking player » est le joueur de l'événement (choix de la cible et effet), pas le joueur attaqué. */
+  choisieParAttaquant?: true;
   /** Karplusan Minotaur : « any target of an opponent's choice » : le contrôleur désigne l'adversaire, qui choisit la cible. */
   parAdversaire?: true;
   /** Bronzebeak Foragers : « target card with mana value X exiled with this creature » (carte en exil liée à la source, `exiledWith`) ; `manaValueX` : de valeur de mana égale au X payé. */

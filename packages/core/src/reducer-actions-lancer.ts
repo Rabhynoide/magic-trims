@@ -1019,7 +1019,13 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       }
     }
     if (escaped.length > 0) {
-      for (const c of escaped) moveCardTo(g, c.instanceId, "exile", "top");
+      // Skyway Robber : « cards exiled with this creature » : celles exilées pour sa dernière échappée seulement (607.2a, 400.7).
+      const liees = /^This creature escapes with ".*exiled with/m.test(data.oracleText ?? "");
+      if (liees) for (const x of Object.values(g.cards)) if (x.exiledWith === cardId) delete editCardOf(g, x).exiledWith;
+      for (const c of escaped) {
+        const exilee = moveCardTo(g, c.instanceId, "exile", "top");
+        if (liees && exilee.zone === "exile") editCardOf(g, exilee).exiledWith = cardId;
+      }
       log(g, actor.id, `${actor.name} exile ${escaped.map((c) => cardName(g, liveCard(g, c))).join(", ")} de son cimetière (échappée).`);
     }
     // Conduit of Worlds : plus aucun autre sort ce tour.

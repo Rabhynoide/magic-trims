@@ -8,7 +8,8 @@ import { rangsDepuis, type Effect, type PermanentFilter, type SpellEffects, type
 import { type Duration } from "../effects-types.js";
 import { symbolesDepenses, isManaType } from "../mana.js";
 import { copiable, arriverAttaquante, defendingPlayerOf, cardName, villainChoosers, currentTypeLine, emit, emitEnters, grantKeywords, log, moveCardTo, newInstance, opponentsOf, playersWithMoreLands, replaceDestruction, tokenCount, tokenReplacement, registerTokenData } from "../reducer.js";
-import { bloquerLaBande } from "../reducer-combat.js";
+import { sousTypesDuJeton } from "../reducer-divers.js";
+import { arriverBloquante } from "../reducer-combat.js";
 import { askReplacementChoice } from "../replacement.js";
 import { ATTACKS_EACH_COMBAT } from "../text.js";
 import { type DamageSource, stateOf, devotionBonus, sourceLastKnown, colorsAmongPermanents, countValue, greatestCommonTypeCount, partySize, sharesCreatureType, typeLineHasCreatureType, cardTypeLine } from "../statics.js";
@@ -806,7 +807,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
     let token = original;
     if (owners[0]) n = tokenCount(g, owners[0].id, n, { artifact: !!original.artifact, creature: !original.notCreature, ...(original.name ? { name: original.name } : {}) });
     // 614.1a : Divine Visitation (jetons de créature), Jinnie Fay (tous les jetons, au choix du joueur) ; seulement si des jetons sont créés.
-    const replacement = owners[0] && n > 0 ? tokenReplacement(g, owners[0].id, { creature: !original.notCreature, artifact: !!original.artifact, label: `${n > 1 ? `${n} jetons` : "un jeton"} ${original.name ?? (original.subtypes.join(" ") || "Créature")}${original.notCreature ? "" : ` ${original.power}/${original.toughness}`}`, valuable: !original.notCreature && !original.legendary && Number(original.power === "X" ? (combat.sizeX ?? x) : original.power) >= 3 }) : undefined;
+    const replacement = owners[0] && n > 0 ? tokenReplacement(g, owners[0].id, { creature: !original.notCreature, artifact: !!original.artifact, sousTypes: sousTypesDuJeton(g, original), label: `${n > 1 ? `${n} jetons` : "un jeton"} ${original.name ?? (original.subtypes.join(" ") || "Créature")}${original.notCreature ? "" : ` ${original.power}/${original.toughness}`}`, valuable: !original.notCreature && !original.legendary && Number(original.power === "X" ? (combat.sizeX ?? x) : original.power) >= 3 }) : undefined;
     if (replacement) token = replacement;
     const sizeX = combat.sizeX ?? x;
     const { id, name, power, toughness } = registerTokenData(g, token, sizeX);
@@ -828,17 +829,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         // « Enters tapped and attacking » : attaque sans avoir été déclaré attaquant (pas de déclencheur « attacks »).
         if (combat.attacking) arriverAttaquante(g, instance, self?.instanceId, combat.defender ? { joueur: combat.defender, ...(combat.orPlaneswalker ? { ouPlaneswalker: true } : {}) } : {});
         // 506.3e : il ne bloque que si cet attaquant attaque encore son contrôleur, l'un de ses planeswalkers ou une bataille qu'il protège.
-        if (combat.blocks && g.combat && !original.notCreature && g.combat.attackers[combat.blocks] === owner.id) {
-          g.combat.blockers[instance.instanceId] = [combat.blocks];
-          // 509.3c, 509.3d : l'attaquant devient bloqué (une fois) ; le jeton n'a pas « bloqué » (509.3a : pas de déclencheur « blocks »).
-          emit(g, { type: "blockedBy", cardId: combat.blocks, blockerId: instance.instanceId });
-          if (!g.combat.blocked.includes(combat.blocks)) {
-            g.combat.blocked.push(combat.blocks);
-            emit(g, { type: "blocked", cardId: combat.blocks });
-          }
-          bloquerLaBande(g, instance.instanceId, combat.blocks);
-          log(g, null, `${cardName(g, instance)} bloque ${cardName(g, g.cards[combat.blocks]!)}.`);
-        }
+        if (combat.blocks && !original.notCreature) arriverBloquante(g, instance, combat.blocks);
         if (combat.exileEndOfCombat && g.combat) (g.endOfCombatExile ??= []).push(instance.instanceId);
         if (combat.gainsHaste && combat.gainsHaste.duration !== "forever") grantKeywords(g, instance, ["haste"]);
         if (combat.attacksIfAble) grantKeywords(g, instance, [ATTACKS_EACH_COMBAT], undefined, undefined, combat.attacksIfAble === "combat");

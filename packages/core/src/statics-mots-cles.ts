@@ -266,8 +266,13 @@ export function marqueursDonnesAuSort(card: CardInstance): ReturnType<typeof ent
 
 /** Dévorer (702.82a) : « Devour 1 » : le nombre de marqueurs +1/+1 par créature sacrifiée, 0 sans cette capacité. */
 export function devourCount(data: CardData | undefined, faceIndex: number): number {
-  const m = /^Devour (?:(\d+)|X, where X is the number of creatures devoured this way)(?:\s*\(|$)/m.exec(data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "");
+  const m = /^Devour (?:(?:[A-Za-z]+ )?(\d+)|X, where X is the number of creatures devoured this way)(?:\s*\(|$)/m.exec(data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "");
   return !m ? 0 : m[1] ? parseInt(m[1], 10) : DEVORE_X;
+}
+
+/** 702.82c, « Devour [quality] N » (Feasting Hobbit : « Devour Food 3 ») : ce qui peut être sacrifié ; sans qualité, une créature. */
+export function devourQualite(data: CardData | undefined, faceIndex: number): string {
+  return /^Devour ([A-Za-z]+) \d+/m.exec(data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "")?.[1] ?? "Creature";
 }
 
 /** Thromok the Insatiable : « Devour X, where X is the number of creatures devoured this way » : X marqueurs pour chacune. */

@@ -788,7 +788,9 @@ export type StaticAbility =
   /** Undead Alchemist : « If a Zombie you control would deal combat damage to a player, instead that player mills that many cards. » (614.1a : les blessures ne sont pas infligées ; ce n'est pas une prévention, 615.12 ne l'empêche pas). */
   | { kind: "combatDamageToMill"; filter: PermanentFilter }
   /** Divine Visitation : les jetons de créature que vous créez sont remplacés par ce jeton (texte de la forme « 4/4 white Angel creature tokens with flying and vigilance »). */
-  | { kind: "tokenReplace"; token: string; /** Holo-Engineer (`any` : tous les jetons), Draconic Visitor (`artifact`) ; sinon les jetons de créature. */ of?: "any" | "artifact" }
+  | { kind: "tokenReplace"; token: string; /** Holo-Engineer (`any` : tous les jetons), Draconic Visitor (`artifact`) ; sinon les jetons de créature. */ of?: "any" | "artifact" | /** Fisher's Talent : les jetons de ce sous-type. */ "sousType"; sousType?: string }
+  /** Skullbriar : ses marqueurs restent quand la carte change de zone, sauf vers une main ou une bibliothèque (122.2). */
+  | { kind: "gardeSesMarqueurs" }
   /** Jinnie Fay, Jetmir's Second : « If you would create one or more tokens, you may instead create that many <A> or that many <B>. » (614.1a, remplacement facultatif : le joueur choisit). */
   | { kind: "tokenSubstitute"; tokens: string[]; /** Flitwing : « you may create that many Clue tokens instead ». */ nomme?: string; /** Moonlit Meditation, Mirrormind Crown (`hote` : le permanent attaché), Esix : « … that many tokens that are copies of … ». */ copie?: "hote" | "autreCreature"; /** « The first time you would create one or more tokens each turn / during each of your turns ». */ premiere?: "tour" | "tonTour" }
   /** Academy Manufactor : « If you would create a Clue, Food, or Treasure token, instead create one of each. » */
@@ -1299,7 +1301,7 @@ export type CountSpec =
   /** « cards in your hand » */
   | { kind: "hand" }
   /** « (creature) cards in your graveyard » */
-  | { kind: "graveyard"; types: string[]; /** `single` : Swimmer in Nightmares, « ten or more cards in a single graveyard » (le plus rempli des cimetières). */ whose: "you" | "all" | "single"; subtype?: string; /** « instant and sorcery cards » : l'un ou l'autre des types (au lieu de tous). */ anyOf?: boolean; /** « noncreature, nonland cards » : aucun de ces types. */ notTypes?: string[]; /** Boneyard Mycodrax : « other creature cards in your graveyard » (la source elle-même exclue). */ other?: boolean }
+  | { kind: "graveyard"; types: string[]; /** `single` : Swimmer in Nightmares, « ten or more cards in a single graveyard » (le plus rempli des cimetières). */ whose: "you" | "all" | "single" | /** Sewer Nemesis : le joueur choisi par la source (0 s'il n'y en a pas). */ "chosen"; subtype?: string; /** « instant and sorcery cards » : l'un ou l'autre des types (au lieu de tous). */ anyOf?: boolean; /** « noncreature, nonland cards » : aucun de ces types. */ notTypes?: string[]; /** Boneyard Mycodrax : « other creature cards in your graveyard » (la source elle-même exclue). */ other?: boolean }
   /** Oskar : « different mana value among cards in your graveyard » ; Eris : « … among instant and sorcery cards in your graveyard » (`types` : l'un de ces types). */
   | { kind: "graveyardManaValues"; types?: string[] }
   /** Niko Defies Destiny : « foretold card you own in exile » (702.143d : présagée et encore en exil). */
@@ -1415,7 +1417,7 @@ export type ConditionTour =
   | { kind: "plusFortes" }
   | { kind: "cimetiereSource"; seule?: true; auDessus?: number }
   /** « ~ is renowned », « ~ isn't suspected », « ~ dealt damage to an opponent this turn », « ~ isn't a creature ». */
-  | { kind: "etatSource"; etat: "renowned" | "suspected" | "monstrous" | "blesseAdversaire" | "creature" | /** Les enchantements endormis (Hidden, Opal, Veiled) : « if ~ is an enchantment ». */ "enchantment" }
+  | { kind: "etatSource"; etat: /** Skyway Robber : elle s'est échappée (702.138b). */ "echappee" | "renowned" | "suspected" | "monstrous" | "blesseAdversaire" | "creature" | /** Les enchantements endormis (Hidden, Opal, Veiled) : « if ~ is an enchantment ». */ "enchantment" }
   /** « enchanted creature's power is 4 or greater », « enchanted permanent is tapped » : le permanent auquel la source est attachée. */
   | { kind: "hote"; filtre: PermanentFilter };
 

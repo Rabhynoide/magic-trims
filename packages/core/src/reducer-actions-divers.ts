@@ -1,3 +1,4 @@
+import { ecrireLeDonneur } from "./donneur.js";
 import { lancerLeDePlanaire } from "./de-planaire.js";
 import { resoudreTypes } from "./effects-match.js";
 import { flipCoin } from "./pile-ou-face.js";
@@ -148,7 +149,7 @@ export const actions_divers: { [T in "revealCards" | "nextStep" | "passTurn" | "
     if (ability.announceOnTargets) {
       delete ability.announceOnTargets;
       const aimed = targets.length > 0 ? ` (cible : ${targets.map((t) => targetName(g, t)).join(", ")})` : " (aucune cible)";
-      log(g, actor.id, `Capacité de ${ability.sourceName} : « ${ability.text} »${aimed}.`, targets.length > 0 ? { sourceId: ability.sourceId, targets: targets.map((t) => ({ ...t })) } : undefined);
+      log(g, actor.id, `Capacité de ${ability.sourceName} : « ${ecrireLeDonneur(ability.text)} »${aimed}.`, targets.length > 0 ? { sourceId: ability.sourceId, targets: targets.map((t) => ({ ...t })) } : undefined);
       return;
     }
     log(g, actor.id, targets.length > 0 ? `${actor.name} vise ${targets.map((t) => targetName(g, t)).join(", ")} avec la capacité de ${ability.sourceName}.` : `${actor.name} ne choisit aucune cible pour la capacité de ${ability.sourceName}.`);

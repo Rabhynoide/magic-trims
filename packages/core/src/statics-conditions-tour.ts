@@ -370,6 +370,7 @@ export function conditionTourHolds(g: GameState, cond: ConditionTour, source: Ca
       if (cond.etat === "blesseAdversaire") return source.damagedPlayers?.turn === g.turn.number && source.damagedPlayers.players.some((id) => id !== moi && !areTeammates(g, id, moi));
       if (cond.etat === "creature") return source.zone === "battlefield" && isCreature(g, source);
       if (cond.etat === "enchantment") return source.zone === "battlefield" && (filterHooks.match?.(g, source, { types: ["enchantment"], notTypes: [] }, moi) ?? false);
+      if (cond.etat === "echappee") return source.zone === "battlefield" && !!source.escaped;
       return !!source[cond.etat as Exclude<typeof cond.etat, "enchantment">];
     case "hote": {
       const hote = source.attachedTo ? g.cards[source.attachedTo] : undefined;

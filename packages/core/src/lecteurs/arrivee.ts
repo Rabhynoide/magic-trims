@@ -390,7 +390,7 @@ function lireEntier(texte: string, parse: LireCorps): ReturnType<LireCorps> {
   if ((m = /^(target permanent you control gains [a-z]+ until end of turn)\. Put a \+1\/\+1 counter on it if it's a creature\. Put a loyalty counter on it if it's a planeswalker$/i.exec(s))) {
     const lu = complete(m[1]!);
     const si = (type: string) => ({ ifTargetIs: { target: 0, filtre: { types: [type], notTypes: [] } } });
-    return lu && lu.effects.targets.length === 1 ? surEffets(lu, (e) => [...e, { type: "counterTarget", target: 0, kind: "+1/+1", count: 1, ...si("creature") }, { type: "counterTarget", target: 0, kind: "loyalty", count: 1, ...si("planeswalker") }]) : null;
+    return lu && lu.effects.targets.length === 1 ? surEffets(lu, (e) => [...e, { type: "counterTarget", target: 0, kind: "+1/+1", count: 1, ...si("creature") } as Effect, { type: "counterTarget", target: 0, kind: "loyalty", count: 1, ...si("planeswalker") } as Effect]) : null;
   }
   if ((m = /^(put an indestructible counter on another target creature you control)\. (Draw a card) if that creature's power is (\d+) or less$/i.exec(s))) {
     const lu = complete(`${m[1]!}. ${m[2]!}`);

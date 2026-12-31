@@ -122,6 +122,25 @@ export function formerLesBandes(g: GameState, playerId: PlayerId, attackers: { c
 }
 
 
+/**
+ * 509.4 : cette créature arrive sur le champ de bataille en bloquant `attackerId`, sans avoir été déclarée (pas de déclencheur « blocks », 509.3a).
+ * 506.3e : seulement si cet attaquant attaque encore son contrôleur, l'un de ses planeswalkers ou une bataille qu'il protège.
+ */
+export function arriverBloquante(g: GameState, entree: CardInstance, attackerId: CardInstanceId): void {
+  const combat = g.combat;
+  if (!combat || combat.attackers[attackerId] !== entree.controllerId) return;
+  combat.blockers[entree.instanceId] = [attackerId];
+  // 509.3c, 509.3d : l'attaquant devient bloqué (une fois).
+  emit(g, { type: "blockedBy", cardId: attackerId, blockerId: entree.instanceId });
+  if (!combat.blocked.includes(attackerId)) {
+    combat.blocked.push(attackerId);
+    emit(g, { type: "blocked", cardId: attackerId });
+  }
+  bloquerLaBande(g, entree.instanceId, attackerId);
+  log(g, null, `${cardName(g, entree)} bloque ${cardName(g, g.cards[attackerId]!)}.`);
+}
+
+
 /** 702.22h : chaque autre attaquant de la bande devient bloqué par ce même bloqueur (sans compter comme une déclaration, 509.3a). */
 export function bloquerLaBande(g: GameState, blockerId: CardInstanceId, attackerId: CardInstanceId): void {
   const combat = g.combat!;

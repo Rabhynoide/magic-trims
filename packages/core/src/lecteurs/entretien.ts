@@ -225,7 +225,7 @@ const ENTIERS: [RegExp, (m: RegExpExecArray, parse: LireCorps) => Corps | null][
     const pv = parseInt(m[1]!, 10);
     if (!complet(a)) return null;
     const si = { ifThisWay: { from: "hand" as const, to: "graveyard" as const, types: ["Creature"] } };
-    return corps([...a.effects, { type: "mayPayCost", who: "all", sauf: "quiconque", cost: { text: `payer ${pv} PV`, life: pv }, ...si }, { type: "deplacerDefaussees", vers: "battlefield", filtre: { types: ["creature"], notTypes: [] }, ifPaid: false, ...si }]);
+    return corps([...a.effects, { type: "mayPayCost", who: "all", sauf: "quiconque", cost: { text: `payer ${pv} PV`, life: pv }, ...si } as Effect, { type: "deplacerDefaussees", vers: "battlefield", filtre: { types: ["creature"], notTypes: [] }, ifPaid: false, ...si } as Effect]);
   }],
 ];
 

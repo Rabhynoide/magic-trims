@@ -10,7 +10,7 @@ import { matchesPermanent } from "./effects.js";
 import { thresholdValue, withThresholdBounds } from "./effects-match.js";
 import { sagaChapters } from "./triggers.js";
 import { manaSpentCondHolds } from "./statics-couts-alternatifs.js";
-import { type GraveyardReplace, goadersOf, handGrantedAbilities, cantEnterFrom, isModified, enterAsCopyOf, devourCount, marqueursDevores, marqueursDArrivee, marqueursDonnesAuSort, sharesCreatureType, playsTopRevealed, countersForbiddenOn, entersTapped, entersTappedForRad, entersPrepared, entersTappedByOthers, entersUntappedByOthers, extraEnterCounters, enterAsByOthers, entersInstead, entersWithCounters, kickConditionHolds, looksAtTop, staticsOf, staticsOfData, staticsOfKind, chooseTypeOf, choosePlayersOf, chooseOptionsOf, madnessCostFor, controls, mostCommonCreatureType, countValue, staticConditionHolds, typesDeCreature, typeChoisiEnCout } from "./statics.js";
+import { type GraveyardReplace, goadersOf, handGrantedAbilities, cantEnterFrom, isModified, enterAsCopyOf, devourCount, devourQualite, marqueursDevores, marqueursDArrivee, marqueursDonnesAuSort, sharesCreatureType, playsTopRevealed, countersForbiddenOn, entersTapped, entersTappedForRad, entersPrepared, entersTappedByOthers, entersUntappedByOthers, extraEnterCounters, enterAsByOthers, entersInstead, entersWithCounters, kickConditionHolds, looksAtTop, staticsOf, staticsOfData, staticsOfKind, chooseTypeOf, choosePlayersOf, chooseOptionsOf, madnessCostFor, controls, mostCommonCreatureType, countValue, staticConditionHolds, typesDeCreature, typeChoisiEnCout } from "./statics.js";
 import { addContinuousEffect, characteristics, grantedAbilityTexts, forgetEffectsOn, nextTimestamp } from "./layers.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
 import { colorsOf, COMBAT_KEYWORDS, creatureStats, forceHorsJeu, hasKeyword, isCreature, motsClesDeBlessures, objectInfo } from "./combat.js";
@@ -455,6 +455,13 @@ function attachesDe(g: GameState, card: CardInstance): { attaches?: CardInstance
   return liste.length > 0 ? { attaches: liste } : {};
 }
 
+/** « Counters remain on ~ as it moves to any zone other than a player's hand or library » : la capacité vaut depuis toutes les zones (113.6). */
+function gardeSesMarqueurs(g: GameState, card: CardInstance): boolean {
+  if (card.faceDown || !Object.values(card.counters).some((n) => n > 0)) return false;
+  const statiques = card.zone === "battlefield" ? staticsOf(g, card) : staticsOfData(g.cardData[card.cardId], card.faceIndex);
+  return statiques.some((s) => s.kind === "gardeSesMarqueurs");
+}
+
 export function moveCardTo(
   g: GameState,
   cardId: CardInstanceId,
@@ -664,7 +671,9 @@ export function moveCardTo(
     const devour = devourCount(g.cardData[options.copyDataId ?? card.cardId], options.copyDataId ? 0 : card.faceIndex);
     const who = options.controllerId ?? card.controllerId;
     if (devour !== 0) {
-      const fodder = Object.values(g.cards).filter((c) => c.zone === "battlefield" && c.controllerId === who && c.instanceId !== card.instanceId && isCreature(g, c));
+      const qualite = devourQualite(g.cardData[options.copyDataId ?? card.cardId], options.copyDataId ? 0 : card.faceIndex);
+      const mange = new RegExp(`\\b${qualite}\\b`, "i");
+      const fodder = Object.values(g.cards).filter((c) => c.zone === "battlefield" && c.controllerId === who && c.instanceId !== card.instanceId && (qualite === "Creature" ? isCreature(g, c) : mange.test(currentTypeLine(g, c))));
       const chosen = fodder.filter((c) => askReplacementChoice(who, `${cardName(g, card)} (dévorer) : sacrifier ${cardName(g, c)} en arrivant ?`, [{ id: "yes", label: "Sacrifier", cardId: c.instanceId }, { id: "no", label: "Garder" }], "no") === "yes");
       let eaten = 0;
       delete card.devoured;
@@ -767,7 +776,7 @@ export function moveCardTo(
   // 608.2h / 113.7a : ses caractéristiques au moment où il part, pour les capacités dont il est la source et qui restent sur la pile.
   if (from === "battlefield" && to !== "battlefield" && !card.ability) {
     const motsCles = motsClesDeBlessures(g, card);
-    card.lastKnown = { moves: card.moves ?? 0, typeLine: currentTypeLine(g, card), colors: colorsOf(g, card), counters: { ...card.counters }, controllerId: card.controllerId, tapped: card.tapped, ...(card.damage ? { blessures: card.damage } : {}), ...(card.blessuresRecues?.turn === g.turn.number ? { blessuresRecues: card.blessuresRecues.par } : {}), ...(motsCles.length > 0 ? { motsCles } : {}), ...(card.attachedTo ? { attachedTo: card.attachedTo } : {}), ...attachesDe(g, card), ...(!card.faceDown && (card.copyBaseId || card.faceIndex) ? { copie: { ...copiable(g, card) } } : {}), ...(isCreature(g, card) ? { stats: creatureStats(g, card), typesCreature: typesDeCreature(g, card) } : {}) };
+    card.lastKnown = { moves: card.moves ?? 0, typeLine: currentTypeLine(g, card), colors: colorsOf(g, card), counters: { ...card.counters }, controllerId: card.controllerId, tapped: card.tapped, ...(card.damage ? { blessures: card.damage } : {}), ...(card.blessuresRecues?.turn === g.turn.number ? { blessuresRecues: card.blessuresRecues.par } : {}), ...(motsCles.length > 0 ? { motsCles } : {}), ...(card.attachedTo ? { attachedTo: card.attachedTo } : {}), ...(card.timesMutated ? { mutations: card.timesMutated } : {}), ...attachesDe(g, card), ...(!card.faceDown && (card.copyBaseId || card.faceIndex) ? { copie: { ...copiable(g, card) } } : {}), ...(isCreature(g, card) ? { stats: creatureStats(g, card), typesCreature: typesDeCreature(g, card) } : {}) };
   }
   // 608.2i / 702.171c : une créature qui a sellé une monture ce tour reste connue d'elle après son départ (Calamity, Galloping Inferno).
   if (from === "battlefield" && to !== "battlefield") {
@@ -791,6 +800,10 @@ export function moveCardTo(
     if (salle) card.cardId = salle;
     delete card.unlocked;
   }
+  // Skullbriar (122.2) : la carte garde tous ses marqueurs si elle a cette capacité dans la zone qu'elle quitte ; ils ne sont pas « mis » de nouveau.
+  const marqueursGardes = to !== "hand" && to !== "library" && !card.ability && gardeSesMarqueurs(g, card) ? { ...card.counters } : undefined;
+  // Une ancienne copie de Skullbriar n'a plus cette capacité au cimetière : ses marqueurs disparaissent quand elle en part.
+  if (!marqueursGardes && (from === "graveyard" || from === "command") && to !== from && !card.isToken) card.counters = {};
   const wasPublic = isVisibleToAll(card);
   removeFromZone(g, card);
   if (from === "exile") {
@@ -881,7 +894,7 @@ export function moveCardTo(
   // 122.2 : les marqueurs (fetch, glace…) disparaissent quand la carte quitte l'exil, avant ceux qu'elle reçoit en arrivant.
   if (from === "exile" && to !== "exile") {
     const time = card.counters["time"];
-    card.counters = time === undefined ? {} : { time };
+    card.counters = marqueursGardes ?? (time === undefined ? {} : { time });
   }
 
   if (to === "battlefield" && from !== "battlefield") {
@@ -1127,7 +1140,7 @@ export function moveCardTo(
       delete g.combat.blockers[card.instanceId];
     }
     card.tapped = false;
-    card.counters = {};
+    card.counters = marqueursGardes ?? {};
     // 603.10a : « becomes unattached » regarde en arrière quand l'Équipement lui-même quitte le champ de bataille.
     const leftHost = card.attachedTo;
     delete card.attachedTo;

@@ -65,7 +65,7 @@ function lireSimple(texte: string, sujet: "soi" | "hote"): Garde | null {
       const c = parseStaticCondition(t.replace(/^its controller controls /i, "you control ").replace(/^its controller has /i, "you have ").replace(/\btheir\b/i, "your"));
       return c ? { ...vide, hote: [c] } : null;
     }
-    if (!/\bit\b|^it's /i.test(t) || /^(?:~|there)\b/i.test(t)) {
+    if (!/\bit\b|^it's /i.test(t) || /^(?:~|there\b)/i.test(t)) {
       const c = parseStaticCondition(t.replace(/^~ entered this turn$/i, "it entered this turn"));
       return c ? { ...vide, partie: [c] } : null;
     }

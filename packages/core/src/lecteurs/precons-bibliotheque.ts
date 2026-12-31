@@ -125,11 +125,6 @@ const MOTIFS: Motif[] = [
   [/^For each Aura and Equipment you control, you may attach it to a creature you control\.$/i, () => lu([biblio({ op: "attacherChacun" })])],
   // Collision of Realms.
   [/^Each player shuffles all creatures they own into their library\. Each player who shuffled a nontoken creature into their library this way reveals cards from the top of their library until they reveal a creature card, then puts that card onto the battlefield and the rest on the bottom of their library in a random order\.$/i, () => lu([biblio({ op: "collisionDesMondes" })])],
-  // Animal Friend.
-  [/^Create a (.+?token)\. Put a ([+-]\d+\/[+-]\d+) counter on that token for each Aura and Equipment attached to (?:this creature|~) other than (.+?)\.$/i, (m) => {
-    const token = parseToken(m[1]!);
-    return token ? lu([biblio({ op: "jetonAvecMarqueursAttaches", token, kind: m[2]!, saufNom: m[3]! })]) : null;
-  }],
   // Scholarship Sponsor.
   [/^Each player who controls fewer lands than the player who controls the most lands searches their library for a number of basic land cards less than or equal to the difference, puts those cards onto the battlefield tapped, then shuffles\.$/i, () => lu([biblio({ op: "rattrapageTerrains" })])],
   // Urianger Augurelt.
@@ -149,7 +144,7 @@ const MOTIFS: Motif[] = [
     const filter = parsePermanentFilter(cible!);
     if (!filter || colors.some((c) => !c)) return null;
     // « "Enchanted land has '{T}: Add …'" » : les guillemets simples redeviennent doubles.
-    const texte = /^umbra armor$/i.test(suite!) ? "Umbra armor" : suite!.replace(/^"|"$/g, "").replace(/'/g, '"');
+    const texte = /^umbra armor$/i.test(suite!) ? "Umbra armor" : suite!.replace(/^"|"$/g, "").replace(/(?<![A-Za-z])'|'(?![A-Za-z])/g, '"');
     // La capacité donnée au jeton doit être jouée par le moteur (sinon la carte n'est pas gérée).
     if (!capaciteLue(texte, nom!)) return null;
     const spec: TargetSpec = { label: permanentLabel(filter), permanent: filter, ...(jusqua ? { upTo: true } : {}), ...(autre ? { another: true } : {}) };

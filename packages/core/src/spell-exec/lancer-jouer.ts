@@ -1,3 +1,4 @@
+import { terrainJoue } from "../reducer-variables.js";
 import { isActivePlayer } from "../modes.js";
 import { RE_TYPE_PERMANENT } from "../motifs-types.js";
 import { editCard, editCardOf } from "../etat-copie.js";
@@ -74,7 +75,8 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
           log(g, null, `${caster.name} ne peut pas jouer ${cardName(g, c)} maintenant : la carte reste exilée.`);
           break;
         }
-        const played = moveCardTo(g, c.instanceId, "battlefield", "top", { controllerId: caster.id });
+        const id = c.instanceId;
+        const played = terrainJoue(id, () => moveCardTo(g, id, "battlefield", "top", { controllerId: caster.id }));
         caster.landsPlayed += 1;
         log(g, caster.id, `${caster.name} joue ${cardName(g, played)} sans payer son coût (${sourceName}).`);
         emit(g, { type: "landPlayed", playerId: caster.id, cardId: played.instanceId });
