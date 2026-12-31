@@ -450,8 +450,8 @@ export function lireRecherche(c: Lecture): boolean {
       return true;
     }
   }
-  if ((m = /^(you may )?turn a permanent you control face up$/i.exec(s))) {
-    result.effects.push({ type: "turnFaceUpChoose", optional: !!m[1] });
+  if ((m = /^(you may )?turn a (permanent|face-down (?:permanent|creature)) you control face up$/i.exec(s))) {
+    result.effects.push({ type: "turnFaceUpChoose", optional: !!m[1], ...(/creature/i.test(m[2]!) ? { creature: true as const } : {}) });
     return true;
   }
   // Hauntwoods Shrieker : « Reveal target face-down permanent. If it's a creature card, you may turn it face up. »

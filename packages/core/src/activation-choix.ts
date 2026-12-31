@@ -38,7 +38,8 @@ export function ciblesDesAutres(g: GameState, specs: TargetSpec[], targets: Targ
       const t = targets[spec.parControleurDe];
       if (t?.kind === "card") qui = g.cards[t.id]?.controllerId;
     }
-    const sien = spec.permanent?.controller === "opponent";
+    if (spec.adversaireAuChoix) qui = undefined;
+    const sien = spec.permanent?.controller === "opponent" && !spec.adversaireAuChoix;
     const duJoueur = (id: PlayerId): Target[] => (sien ? choix.filter((t) => t.kind === "card" && g.cards[t.id]?.controllerId === id) : choix);
     const adversaires = opponentsOf(g, playerId).filter((p) => !p.hasConceded && duJoueur(p.id).length > 0);
     if (adversaires.length === 0) throw new ActionError(`Aucune cible possible (${spec.label}).`);

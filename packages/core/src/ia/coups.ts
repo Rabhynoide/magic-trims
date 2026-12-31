@@ -659,7 +659,8 @@ function specialActions(ctx: Ctx, card: CardInstance): void {
   const id = card.instanceId;
   if (/\bForetell\b/.test(text)) offer(ctx, { type: "foretell", cardId: id });
   if (/\bPlot\b/.test(text)) offer(ctx, { type: "plot", cardId: id });
-  if (/\bSuspend\b/.test(text)) offer(ctx, { type: "suspend", cardId: id });
+  if (/\bSuspend X\b/.test(text)) for (let x = 1; x <= Math.min(4, availableManaUpperBound(ctx.g, ctx.playerId)); x++) offer(ctx, { type: "suspend", cardId: id, x });
+  else if (/\bSuspend\b/.test(text)) offer(ctx, { type: "suspend", cardId: id });
   if (/\b(Morph|Megamorph|Disguise)\b/.test(text)) offer(ctx, { type: "castMorph", cardId: id });
   if (/\bMiracle\b/.test(text)) offer(ctx, { type: "revealMiracle", cardId: id });
 }
@@ -725,7 +726,7 @@ function castVariants(ctx: Ctx, card: CardInstance): void {
       }
       for (const modes of modeLists) {
         const flat = effects && modes ? kickerEffects(flattenModes(effects, modes), kick) : effects;
-        let specs = flat?.targets ?? [];
+        let specs = ciblesDeLActivateur(flat?.targets ?? []);
         // Aura (303.4a) et mutation (702.140a) : la cible se choisit en lançant le sort.
         if (!flat) {
           const typeLine = data.faces?.[faceIndex]?.typeLine ?? data.typeLine;
@@ -854,7 +855,7 @@ function additionalCostChoices(ctx: Ctx, card: CardInstance, cost: AdditionalCos
       if (cost.count === "any") return [{ cards: [] }];
       return pick(mine.filter((id) => !g.cards[id]!.tapped && matchesPermanent(g, g.cards[id]!, cost.filter, playerId)), cost.count);
     case "reveal":
-      return pick(me.zones.hand.filter((id) => new RegExp(`\\b${cost.subtype}\\b`).test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? "")), 1);
+      return pick(me.zones.hand.filter((id) => new RegExp(`\\b${cost.subtype}\\b`).test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? "") && (!cost.incolore || (id !== card.instanceId && (g.cardData[g.cards[id]!.cardId]?.colors ?? []).length === 0))).sort((a, b) => (cost.incolore ? (g.cardData[g.cards[b]!.cardId]?.manaValue ?? 0) - (g.cardData[g.cards[a]!.cardId]?.manaValue ?? 0) : 0)), 1);
     case "exilePermanent":
       return pick(mine.filter((id) => matchesPermanent(g, g.cards[id]!, cost.filter, playerId)), 1);
     case "blight":

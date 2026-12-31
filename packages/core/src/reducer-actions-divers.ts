@@ -16,7 +16,7 @@ import { askReplacementChoice } from "./replacement.js";
 
 const AUTO_PASS_MODES: readonly AutoPassMode[] = ["response", "turn", "endStep"];
 import { ActionError, type Handler } from "./reducer-types.js";
-import { cardName, log, names, plural, zoneTo } from "./reducer-divers.js";
+import { cardName, drawCards, log, names, plural, zoneTo } from "./reducer-divers.js";
 import { canSee, discardCard, getCard, getPlayer, moveCardTo, getCardToEdit } from "./reducer-zones.js";
 import { addRevealed, announceReveal, assertHandSizeRespected, assertMulligansDone, assertStackEmpty, emit, nextActivePlayer, priorityUnits, samePriorityUnit, shuffleLibrary } from "./reducer-instances.js";
 import { erreurCibleParJoueur, payLife, requiredTargets, sacrificePermanent, unlessManaCost, unlessX } from "./reducer-permanents.js";
@@ -405,6 +405,7 @@ export const actions_divers: { [T in "revealCards" | "nextStep" | "passTurn" | "
     if (pending.declined === "exile") moveCardTo(g, cardId, "exile", "top");
     // Chandra, Torch of Defiance : « If you don't, Chandra deals 2 damage to each opponent » (fin de la même résolution).
     const src = pending.onDecline ? g.cards[pending.onDecline.sourceId] : undefined;
+    if (pending.sinonPiocher && actor.zones.library[0] === cardId) drawCards(g, actor, 1);
     if (pending.onDecline && src) applySpellEffects(g, src, pending.onDecline.effects, [], []);
     promoteCastQueue(g, pending.playerId, pending.queue, pending.stackBefore, pending);
     suiteDesCopies(g, pending);

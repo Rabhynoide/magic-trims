@@ -34,7 +34,9 @@ export interface OptionDeJeu {
   /** Générique en plus (Risen Executioner). */
   taxe?: number;
   /** « mana of any type can be spent to cast it ». */
-  toutMana?: "type";
+  toutMana?: "type" | /** « of any color » : les symboles de couleur seulement. */ "couleur";
+  /** Share the Spoils : « When they do, exile the top card of their library » (capacité réflexe du contrôleur de la source). */
+  puisExiler?: true;
   /** L'usage du tour que cette carte consomme (Coram : un terrain et un sort). */
   sorte?: "terrain" | "sort";
 }
@@ -93,7 +95,9 @@ const prix = (o: OptionDeJeu): number => (o.extra?.length ?? 0) * 4 + (o.marqueu
 /** La meilleure permission d'un permanent pour cette carte, dans cette zone ; `null` si aucune. */
 export function permissionPour(g: GameState, card: CardInstance, playerId: PlayerId, faceIndex: number, zone: Permission["zone"]): OptionDeJeu | null {
   let meilleure: OptionDeJeu | null = null;
-  const sources = zone === "exilAvec" ? (card.exiledWith && !card.faceDown ? [card.exiledWith] : []) : (g.players[playerId]?.zones.battlefield ?? []);
+  // 400.7 : une source revenue en jeu est un nouvel objet, sans lien avec les cartes exilées avant.
+  const liee = card.exiledWith && !card.faceDown && (card.exiledWithMoves === undefined || card.exiledWithMoves === (g.cards[card.exiledWith]?.moves ?? 0));
+  const sources = zone === "exilAvec" ? (liee ? [card.exiledWith!] : []) : (g.players[playerId]?.zones.battlefield ?? []);
   for (const id of sources) {
     const source = g.cards[id];
     if (source?.zone !== "battlefield") continue;
@@ -104,7 +108,7 @@ export function permissionPour(g: GameState, card: CardInstance, playerId: Playe
         ...(st.quand === "unParTour" || st.quand === "unParTonTour" ? {} : { sansLimite: true as const }),
         ...(st.parSorte ? { sorte: sorteDe(g, card, faceIndex) } : {}),
         ...(st.avec ? { avec: st.avec } : {}), ...(st.exileSpell ? { exileSpell: true as const } : {}), ...(st.extra ? { extra: st.extra } : {}),
-        ...(st.marqueurs ? { marqueurs: st.marqueurs } : {}), ...(st.mana ? { mana: st.mana } : {}), ...(st.toutMana ? { toutMana: st.toutMana } : {}),
+        ...(st.marqueurs ? { marqueurs: st.marqueurs } : {}), ...(st.mana ? { mana: st.mana } : {}), ...(st.toutMana ? { toutMana: st.toutMana } : {}), ...(st.puisExiler ? { puisExiler: true as const } : {}),
       };
       if (!meilleure || prix(option) < prix(meilleure)) meilleure = option;
     }

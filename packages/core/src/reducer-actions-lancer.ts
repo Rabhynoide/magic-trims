@@ -37,6 +37,7 @@ import type { AltPart } from "./effects-types-sorts.js";
 import { altPartChoix } from "./cout-alternatif-libelles.js";
 import { raccordPossible, spliceCost } from "./raccord.js";
 import { noteManaSpentCasting, payMana, spellsCastThisTurn } from "./reducer-pile.js";
+import { ciblesDesAutres } from "./activation-choix.js";
 import { poserReflexe } from "./declencheur-reflexe.js";
 
 export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
@@ -139,6 +140,11 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       card.cardId = fusedData(g, card.cardId);
     }
     const faceIndex = permission?.castFace ?? gyCast?.face ?? face ?? 0;
+    if (permission?.mvMax !== undefined) {
+      const f = g.cardData[card.cardId]?.faces?.[faceIndex];
+      const valeur = faceIndex > 0 && f?.manaCost ? manaValueOfCost(f.manaCost) : (g.cardData[card.cardId]?.manaValue ?? 0);
+      if (valeur > permission.mvMax) throw new ActionError(`${permission.reason} : seulement un sort de valeur de mana ${permission.mvMax} ou moins.`);
+    }
     if (permission?.nonCreature && /\bCreature\b/.test(g.cardData[card.cardId]?.faces?.[faceIndex]?.typeLine ?? g.cardData[card.cardId]?.typeLine ?? "")) throw new ActionError(`${permission.reason} : seulement un sort qui n'est pas une créature.`);
     const data = g.cardData[card.cardId]!;
     const faceData = data.faces?.[faceIndex];
@@ -270,7 +276,9 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       const early = castWhenError(g, actor.id, card, faceIndex);
       if (early) throw new ActionError(early);
     }
-    const chosen = rangerCibles(targets ?? []);
+    const chosen = rangerCibles(effects ? ciblesDesAutres(g, effects.targets, targets ?? [], actor.id, card.instanceId, cardName(g, card)) : (targets ?? []));
+    let totalReparti: number | undefined;
+    let revelee: CardInstance["revelee"];
     // Open the Way : « X can't be greater than the number of players in the game » (601.2b).
     if (effects?.maxXAmount && xValue > thresholdValue(g, effects.maxXAmount, actor.id, card.instanceId)) throw new ActionError(`X ne peut pas dépasser ${thresholdValue(g, effects.maxXAmount, actor.id, card.instanceId)}.`);
     if (effects?.maxXPlayers && xValue > g.turnOrder.filter((id) => !g.players[id]!.hasConceded).length) throw new ActionError(`X ne peut pas dépasser le nombre de joueurs dans la partie (${g.turnOrder.filter((id) => !g.players[id]!.hasConceded).length}).`);
@@ -287,6 +295,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       // Reap : « up to X target …, where X is … » : la quantité est fixée en choisissant les cibles (601.2c).
       const xSpec = effects.targets.findIndex((s) => s.maxX || s.maxOf !== undefined);
       const xCibles = effects.targets[xSpec]?.maxOf !== undefined ? Math.max(0, thresholdValue(g, effects.targets[xSpec]!.maxOf!, actor.id, card.instanceId, xValue)) : xValue;
+      if (effects.targets[xSpec]?.maxOf !== undefined) totalReparti = xCibles;
       const forX = chosen.filter((_, i) => cibleDuMot(effects.targets, chosen, i, xSpec)).length;
       if (xSpec >= 0 && forX > xCibles) throw new ActionError(`Au plus ${xCibles} cible${xCibles > 1 ? "s" : ""} (X = ${xCibles}).`);
       if (xSpec >= 0 && effects.targets[xSpec]!.exactX && forX !== xCibles) throw new ActionError(`Choisis exactement ${xCibles} cible${xCibles > 1 ? "s" : ""} (X = ${xCibles}).`);
@@ -783,8 +792,8 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
           break;
         }
         case "reveal": {
-          cards = need(1, `carte ${cost.subtype} de ta main à révéler`);
-          if (cards[0]!.zone !== "hand" || cards[0]!.ownerId !== actor.id || !new RegExp(`\\b${cost.subtype}\\b`).test(currentTypeLine(g, cards[0]!))) throw new ActionError(`Révèle une carte ${cost.subtype} de ta main.`);
+          cards = need(1, `carte ${cost.subtype}${cost.incolore ? " incolore" : ""} de ta main à révéler`);
+          if (cards[0]!.zone !== "hand" || cards[0]!.ownerId !== actor.id || !new RegExp(`\\b${cost.subtype}\\b`).test(currentTypeLine(g, cards[0]!)) || (cost.incolore && (colorsOf(g, cards[0]!).length > 0 || cards[0]!.instanceId === card.instanceId))) throw new ActionError(`Révèle une carte ${cost.subtype}${cost.incolore ? " incolore" : ""} de ta main.`);
           break;
         }
       }
@@ -796,7 +805,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     // Échappée : on exile d'autres cartes de son cimetière en plus du coût de mana.
     const escaped = gyCast?.escapeN ? escapeCards(g, actor, card, escapeExile ?? [], gyCast.escapeN) : [];
     // Opposition Agent : le mana se dépense comme s'il était de n'importe quelle couleur (tout symbole coloré devient générique).
-    const payableCost = permission?.anyType || prixDonne?.toutMana ? paidCost.replace(/\{[^}]*[WUBRGC][^}]*\}/g, "{1}") : permission?.anyColor ? paidCost.replace(/\{[^}]*[WUBRG][^}]*\}/g, "{1}") : paidCost;
+    const payableCost = permission?.anyType || prixDonne?.toutMana === "type" ? paidCost.replace(/\{[^}]*[WUBRGC][^}]*\}/g, "{1}") : permission?.anyColor || prixDonne?.toutMana === "couleur" ? paidCost.replace(/\{[^}]*[WUBRG][^}]*\}/g, "{1}") : paidCost;
     // Aide (702.132a) : un autre joueur paie une part du coût générique total (après réductions).
     let assisted = 0;
     if (assist && assist.amount > 0) {
@@ -900,6 +909,11 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
           payLifeCost(g, actor, cost.amount);
           break;
         case "reveal":
+          // « the revealed card's power / mana value » : notées telles qu'elles sont en payant le coût (608.2h).
+          if (cost.incolore) {
+            const { power, manaValue } = objectInfo(g, cards[0]!);
+            revelee = { power, manaValue };
+          }
           log(g, actor.id, `${actor.name} révèle ${list} pour lancer ${name}.`);
           break;
         case "behold":
@@ -1150,6 +1164,8 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     }
     if (permission?.marqueurSurSource && g.cards[permission.marqueurSurSource]?.zone === "battlefield") addCounters(g, g.cards[permission.marqueurSurSource]!, "+1/+1", 1);
     if (gyCast?.exile || permission?.exileInstead) cast.exileIfLeaves = true;
+    if (revelee) cast.revelee = revelee;
+    if (permission?.dessousInstead) cast.dessousSiCimetiere = true;
     if (gyCast) log(g, actor.id, `${actor.name} lance ${name} depuis son cimetière (${gyCast.reason}) pour ${gyCast.mana}${gyCast.escapeN ? ` et ${gyCast.escapeN} cartes exilées` : ""}.`);
     if (permission?.suspend) cast.suspendCast = true;
     if (permission?.entersTapped) cast.entersTappedOnce = true;
@@ -1158,6 +1174,9 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     // « If you controlled a Faerie as you cast this spell » (601.2i) : la réponse est donnée maintenant, et gardée jusqu'à la résolution.
     for (const e of effects?.effects ?? []) if (e.ifCond && e.condNote?.startsWith(NOTE_AU_LANCEMENT)) (cast.condLancement ??= {})[e.condNote] = staticConditionHolds(g, e.ifCond, { ...cast, controllerId: actor.id });
     if (effects?.effects.some((e) => e.type === "preconsLot5c" && e.op.op === "piocherSelonLancement")) cast.nombreAuLancement = thresholdValue(g, { q: { greatest: "power", filter: { types: ["creature"], notTypes: [], controller: "you" } } }, actor.id, cast.instanceId);
+    // 601.2d : le total à répartir (« where X is … ») est fixé avec la répartition, en lançant le sort.
+    const rang = effects?.targets.findIndex((s) => s.maxOf !== undefined) ?? -1;
+    if (rang >= 0 && effects!.effects.some((e) => (e.type === "damageDivided" || e.type === "countersDivided") && e.from === rang && typeof e.amount === "object")) cast.nombreAuLancement = totalReparti;
     if (earlyModes) {
       cast.modes = { chosen: earlyModes };
       // « Whenever you face a dilemma » : choisir un ou plusieurs modes d'un sort ou d'une capacité.

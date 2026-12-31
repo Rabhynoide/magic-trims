@@ -369,7 +369,8 @@ function lireMana(t: string): TriggerCondition | null {
   }
   const m = /^(you|a player|an opponent) taps? (.+) for mana$/i.exec(t) ?? /^()(.+) is tapped for mana$/i.exec(t);
   if (!m) return null;
-  const o = objet(m[2]!);
+  // « fortified land » (702.67) : le terrain auquel la Fortification est attachée, comme « enchanted land ».
+  const o = objet(m[2]!.replace(/^fortified land$/i, "enchanted land"));
   return o && !o.pluriel ? evt({ ev: "mana", par: m[1] ? quiFait(m[1]) : "any", objet: o }) : null;
 }
 
@@ -851,6 +852,7 @@ export function referentsEvenement(g: GameState, c: Condition, event: TriggerEve
     carte(event.cardId, "graveyard");
     ability.eventPlayerId = event.by;
   } else if (q.ev === "mana" && event.type === "tapped") {
+    if (event.couleurs) ability.eventCouleurs = [...event.couleurs];
     carte(event.cardId);
     ability.eventPlayerId = event.controllerId;
   } else if (q.ev === "engage" && event.type === "tapped") {

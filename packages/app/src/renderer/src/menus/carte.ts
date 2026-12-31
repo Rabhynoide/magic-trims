@@ -173,7 +173,12 @@ export function cardMenu(view: GameView, card: CardView): MenuItem[] {
   // Suspension : action spéciale, la carte part en exil avec des marqueurs de temps.
   const suspend = zone === "hand" && card.ownerId === me ? suspendInfo(cardData(view, card)) : null;
   if (suspend) {
-    items.push({ label: `Suspendre pour ${suspend.cost} (${suspend.count} marqueur${suspend.count > 1 ? "s" : ""} de temps)`, onClick: () => void act({ type: "suspend", cardId: id }) }, { separator: true, label: "" });
+    const suspendre = async () => {
+      if (!suspend.x) return act({ type: "suspend", cardId: id });
+      const x = await ui.askNumber("Suspendre : combien de marqueurs de temps (X, au moins 1) ?", 1, 1);
+      if (x) await act({ type: "suspend", cardId: id, x });
+    };
+    items.push({ label: suspend.x ? `Suspendre pour ${suspend.cost} (X marqueurs de temps)` : `Suspendre pour ${suspend.cost} (${suspend.count} marqueur${suspend.count > 1 ? "s" : ""} de temps)`, onClick: () => void suspendre() }, { separator: true, label: "" });
   }
 
   if (zone === "hand" && card.ownerId === me) {

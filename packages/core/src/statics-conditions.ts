@@ -191,6 +191,10 @@ function lireCondition(text: string): StaticCondition | null {
   // Izzet Generatorium : « you've paid or lost four or more {E} this turn ».
   if ((m = /^you(?:'ve| have)? paid or lost (\w+) or more \{E\} this turn$/i.exec(t)) && numberOf(m[1]!) !== undefined) return { kind: "player", whose: "you", stat: "energySpentThisTurn", min: numberOf(m[1]!)! };
   // Fate of the Sun-Cryst : « it targets a tapped creature » (les cibles choisies en lançant le sort).
+  if ((m = /^it targets a spell or ability that targets an? (.+)$/i.exec(t))) {
+    const viseParmi = parsePermanentFilter(m[1]!);
+    return viseParmi ? { kind: "targets", viseParmi } : null;
+  }
   if ((m = /^it targets an? (.+)$/i.exec(t))) {
     const filter = parsePermanentFilter(m[1]!);
     if (filter) return { kind: "targets", filter };
@@ -521,6 +525,10 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
       return history?.turn === g.turn.number && sansLeSortDeLaSource(history.spells, source).some((r) => !cond.color || r.colors.includes(cond.color));
     }
     case "targets":
+      if (cond.viseParmi) {
+        const vise = cond.viseParmi;
+        return !!castTargets?.some((t) => t.kind === "card" && g.cards[t.id]?.zone === "stack" && (g.cards[t.id]!.targets ?? []).some((v) => v.kind === "card" && g.cards[v.id]?.zone === "battlefield" && matchesPermanent(g, g.cards[v.id]!, vise, source.controllerId)));
+      }
       if (cond.etat) return !!castTargets?.some((t) => filterHooks.cibleRepond?.(g, cond.etat!, t, source.controllerId, source.instanceId));
       return (castTargets ?? []).filter((t) => t.kind === "card" && !!g.cards[t.id] && !!cond.filter && matchesPermanent(g, g.cards[t.id]!, cond.filter, source.controllerId)).length >= (cond.nombre ?? 1);
     case "selfCounters": {

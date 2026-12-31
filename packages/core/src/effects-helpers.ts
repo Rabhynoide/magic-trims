@@ -540,6 +540,7 @@ export function parseAdditionalCost(text: string, uneOption = false): Additional
   // Mudbutton Cursetosser, Caustic Exhale, Countersculpt : « behold a Goblin » (701.4a), sans exil.
   if ((mm = /^behold an? ([A-Z][A-Za-z]+)$/.exec(body))) return withMana({ kind: "behold", subtype: mm[1]! });
   if ((mm = /^pay (\d+) life$/i.exec(body))) return withMana({ kind: "payLife", amount: parseInt(mm[1]!, 10) });
+  if (/^reveal a colorless creature card from your hand$/i.test(body)) return withMana({ kind: "reveal", subtype: "Creature", incolore: true });
   if ((mm = /^reveal an? ([A-Za-z]+) card from your hand$/i.exec(body))) return withMana({ kind: "reveal", subtype: mm[1]!.charAt(0).toUpperCase() + mm[1]!.slice(1).toLowerCase() });
   // Champion of the Path : « behold an Elemental and exile it » (701.4a : un permanent que tu contrôles ou une carte de ta main).
   if ((mm = /^behold an? ([A-Z][A-Za-z]+) and exile it$/.exec(body))) return withMana({ kind: "beholdExile", subtype: mm[1]! });

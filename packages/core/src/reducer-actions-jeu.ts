@@ -126,7 +126,7 @@ export const actions_jeu: { [T in "playLand" | "foretell" | "revealMiracle" | "o
     emit(g, { type: "action", action: "complote", playerId: actor.id, cardId: exiled.instanceId });
   },
 
-  suspend(g, actor, { cardId }) {
+  suspend(g, actor, { cardId, x }) {
     const card = getCard(g, cardId);
     if (card.zone !== "hand" || card.ownerId !== actor.id) throw new ActionError("Suspension : la carte doit être dans ta main.");
     const data = g.cardData[card.cardId];
@@ -138,11 +138,13 @@ export const actions_jeu: { [T in "playLand" | "foretell" | "revealMiracle" | "o
       assertPeutAgir(g, actor);
     } else assertSorceryTiming(g, actor, "suspendre cette carte");
     const name = cardName(g, card);
-    payMana(g, actor, info.cost, 0, 0, card.instanceId, "suspendre", { typeLine: data?.typeLine ?? "", oracleText: data?.oracleText ?? "" });
+    if (info.x && (!Number.isInteger(x) || x! < 1)) throw new ActionError("Suspension : choisis X (au moins 1).");
+    const temps = info.x ? x! : info.count;
+    payMana(g, actor, info.cost, info.x ? temps : 0, 0, card.instanceId, "suspendre", { typeLine: data?.typeLine ?? "", oracleText: data?.oracleText ?? "" });
     const exiled = moveCardTo(g, cardId, "exile", "top");
-    exiled.counters["time"] = info.count;
+    exiled.counters["time"] = temps;
     exiled.suspended = true;
-    log(g, actor.id, `${actor.name} suspend ${name} pour ${info.cost} (${plural(info.count, "marqueur de temps", "marqueurs de temps")}).`);
+    log(g, actor.id, `${actor.name} suspend ${name} pour ${info.cost} (${info.x ? `X = ${temps}, ` : ""}${plural(temps, "marqueur de temps", "marqueurs de temps")}).`);
   },
 
   castMorph(g, actor, { cardId, payWith }) {

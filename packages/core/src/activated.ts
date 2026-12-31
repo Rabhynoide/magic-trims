@@ -947,6 +947,22 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
       equip: true,
     };
   }
+  // Fortification (702.67a) : « Fortify {3} » : attachée à un terrain que tu contrôles, en rythme de rituel.
+  const fortify = /^Fortify (\{[^}]+\}(?:\{[^}]+\})*)\.?$/i.exec(line);
+  if (fortify) {
+    const terrain = { types: ["land"], notTypes: [], controller: "you" as const };
+    return {
+      text: line,
+      costText: fortify[1]!,
+      cost: { mana: fortify[1]!.replace(/\{0\}/g, ""), tap: false, life: 0, sacrificeSelf: false },
+      effects: { targets: [{ label: permanentLabel(terrain), permanent: terrain }], effects: [{ type: "attach", target: 0 }], unknown: [] },
+      zone: "battlefield",
+      sorcery: true,
+      oncePerTurn: false,
+      mana: false,
+      equip: false,
+    };
+  }
   // Nightmare Lash, Dissection Tools, Inventor's Axe : « Equip—Pay 3 life », « Equip—Sacrifice a creature », « Equip—Pay {E}{E} » (702.6a : tout coût d'activation).
   const equipCout = /^Equip(?: ([^{—]+?))?—([^:".]+)\.?$/i.exec(line);
   if (equipCout) {
@@ -1189,10 +1205,11 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
   // Primordial Mist : « Exile a face-down permanent you control face up: You may play that card this turn. » (la carte exilée en coût).
   if (cost.sacrificeExile && cost.sacrifice?.faceDown && /^you may play that card this turn\.?$/i.test(body.trim())) effects = { targets: [], effects: [{ type: "playExiledThisTurn", costExiled: true }], unknown: [] };
   if (effects.unknown.length > 0) effects = relireSurLHote(corps, (texte) => ({ effects: parseSpellEffects(texte, "~") }))?.effects ?? effects;
-  // The Guardian of Forever : « Sacrifice another nontoken creature: Return that card … » : une capacité activée n'a pas de carte d'événement (la carte sacrifiée n'est pas suivie).
+  // The Guardian of Forever : « Sacrifice another nontoken creature: Return that card … » : la carte sacrifiée pour le coût (`coutCartes`) ; ailleurs, une capacité activée n'a pas de carte d'événement.
   if (effects.effects.some((e) => e.type === "eventCardToHandAtEnd" && e.toBattlefield)) {
     effects.effects = effects.effects.filter((e) => !(e.type === "eventCardToHandAtEnd" && e.toBattlefield));
-    effects.unknown.push(body);
+    if (cost.sacrifice && !cost.sacrificeExile && effects.effects.length === 0 && /^return that card to the battlefield under its owner's control at the beginning of the next end step\.?$/i.test(body.trim())) effects.effects = [{ type: "preconsLot5d", op: { op: "sacrifieeRevientALaFin" } }];
+    else effects.unknown.push(body);
   }
   // Canalisation (« Discard this card ») : depuis la main.
   const zone = cost.discardSelf || cost.fromHand || effects.effects.some((e) => e.type === "putSelfFromHand" || e.type === "arriverDeLaMainAttaquante") ? (effects.effects.some((e) => e.type === "putSelfFromHand" && e.from === "command") ? "command" : "hand") : cost.fromGraveyard || effects.effects.some((e) => (e.type === "returnSelf" && !e.anyZone) || e.type === "returnSelfToBattlefield" || (e.type === "duCimetiereVersBibliotheque" && !e.melange)) ? "graveyard" : "battlefield";

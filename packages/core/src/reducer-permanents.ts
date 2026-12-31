@@ -287,12 +287,12 @@ export function unlessX(g: GameState, sourceId: CardInstanceId): number {
 
 /** Dégage un permanent ; « Whenever ~ becomes untapped » (Daring Thief) se déclenche s'il était engagé. */
 /** Engage un permanent et signale qu'il « devient engagé » (emblème de Tezzeret). */
-export function tapCard(g: GameState, card: CardInstance, forMana = false, enAttaquant = false): void {
+export function tapCard(g: GameState, card: CardInstance, forMana: boolean | string[] = false, enAttaquant = false): void {
   card = liveCard(g, card);
   if (card.tapped) return;
   card = editCardOf(g, card);
   card.tapped = true;
-  emit(g, { type: "tapped", cardId: card.instanceId, controllerId: card.controllerId, ...(forMana ? { forMana: true } : {}), ...(enAttaquant ? { enAttaquant: true as const } : {}), ...(V.countersActor ? { by: V.countersActor } : {}) });
+  emit(g, { type: "tapped", cardId: card.instanceId, controllerId: card.controllerId, ...(forMana ? { forMana: true } : {}), ...(Array.isArray(forMana) && forMana.length > 0 ? { couleurs: forMana } : {}), ...(enAttaquant ? { enAttaquant: true as const } : {}), ...(V.countersActor ? { by: V.countersActor } : {}) });
 }
 
 
