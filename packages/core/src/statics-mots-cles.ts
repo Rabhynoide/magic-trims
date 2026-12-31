@@ -499,8 +499,10 @@ export function graveyardGrantedAbilities(g: GameState, card: CardInstance): str
   const face = data?.faces?.[card.faceIndex] ?? data;
   const typeLine = face?.typeLine ?? "";
   const cost = face?.manaCost ?? "";
-  if (!cost) return [];
   const out: string[] = [];
+  // Ghost Ark : exhumation gagnée jusqu'à la fin du tour.
+  if (card.unearthGrant?.turn === g.turn.number) out.push(`Unearth ${card.unearthGrant.cost}`);
+  if (!cost) return out;
   for (const id of g.players[card.ownerId]?.zones.battlefield ?? []) {
     for (const st of staticsOf(g, g.cards[id]!)) {
       if (st.kind !== "graveyardScavenge" || !st.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(typeLine))) continue;
@@ -508,7 +510,9 @@ export function graveyardGrantedAbilities(g: GameState, card: CardInstance): str
       if (!out.includes(text)) out.push(text);
     }
     for (const st of staticsOf(g, g.cards[id]!)) {
-      if (st.kind !== "graveyardEncore" || !/\bCreature\b/i.test(typeLine) || !typeLineHasCreatureType(typeLine, face?.oracleText ?? "", st.subtype)) continue;
+      if (st.kind === "graveyardUnearth" && /\bCreature\b/i.test(typeLine) && st.subtypes.some((t) => typeLineHasCreatureType(typeLine, face?.oracleText ?? "", t))) out.push(`Unearth ${st.cost}`);
+      if (st.kind === "graveyardEncore" && st.artefact && /\bArtifact\b/.test(typeLine) && /\bCreature\b/.test(typeLine)) out.push(`Encore ${cost}`);
+      if (st.kind !== "graveyardEncore" || !st.subtype || !/\bCreature\b/i.test(typeLine) || !typeLineHasCreatureType(typeLine, face?.oracleText ?? "", st.subtype)) continue;
       const mv = [...cost.matchAll(/\{([^}]+)\}/g)].reduce((n, [, x]) => n + (/^\d+$/.test(x!) ? parseInt(x!, 10) : /^[XYZ]$/.test(x!) ? 0 : /^2\//.test(x!) ? 2 : 1), 0);
       const text = `Encore {${mv}}`;
       if (!out.includes(text)) out.push(text);

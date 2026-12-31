@@ -66,7 +66,7 @@ export interface Unless {
 }
 
 /** Coûts alternatifs qu'une condition « if ~'s … cost was paid » peut nommer. */
-export type CastAltKind = "dash" | "blitz" | "spectacle" | "surge" | "prowl" | "emerge" | "sneak" | "mayhem" | "freerunning" | "web-slinging";
+export type CastAltKind = "madness" | "dash" | "blitz" | "spectacle" | "surge" | "prowl" | "emerge" | "sneak" | "mayhem" | "freerunning" | "web-slinging";
 
 /** Condition sur le mana dépensé pour lancer un sort : au moins `min` mana (au total, de la couleur `color` ou de la même couleur) ; ou ces symboles ; ou aucun. */
 export type ManaSpentCond = { of?: "event" | "ability"; /** Mana venu d'une sorte de source : « if mana from a Treasure was spent », « three or more mana from creatures » (601.2h) ; `min` : au moins ce nombre. */ from?: ManaOrigin; symbols?: string; color?: string; sameColor?: true; /** Steel Exemplar : « two or more colors of mana were spent » (couleurs distinctes). */ colors?: number; min?: number; none?: true; snow?: true; not?: true };

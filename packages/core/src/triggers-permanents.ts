@@ -831,7 +831,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ifCastFromGraveyard = true;
         body = duCimetiere[1]!;
       }
-      const altPaid = /^if (?:its|his|her|their) (surge|spectacle|blitz|dash|prowl|sneak|mayhem|freerunning|web-slinging) cost was paid, (.+)$/i.exec(body) ?? /^if (?:it was|he was|she was|they were) cast using (web-slinging|mayhem|sneak|freerunning), (.+)$/i.exec(body);
+      const altPaid = /^if (?:its|his|her|their) (surge|spectacle|blitz|dash|prowl|sneak|mayhem|freerunning|web-slinging|madness) cost was paid, (.+)$/i.exec(body) ?? /^if (?:it was|he was|she was|they were) cast using (web-slinging|mayhem|sneak|freerunning), (.+)$/i.exec(body);
       if (altPaid && condition?.on === "enters" && condition.self) {
         ifCastAlt = altPaid[1]!.toLowerCase() as "surge";
         body = altPaid[2]!;
@@ -977,7 +977,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ...(onceIfDone ? { onceIfDone } : {}),
         ...(onlyIf ? { onlyIf } : {}),
         // Journey to Eternity : l'Aura revient du cimetière, mais sa capacité se déclenche sur le champ de bataille (« When enchanted creature dies »).
-        ...(parsed.effects.effects.some((e) => (e.type === "returnSelfToBattlefield" && !e.underYou) || (e.type === "returnSelf" && !e.anyZone) || (e.type === "returnSelfAttached" && e.fromGraveyard) || e.type === "lancerSourceDuCimetiere" || (condition?.on === "enters" && !condition.self && e.type === "delayedObject" && e.of === "self" && /^return ~ from your graveyard\b/i.test(e.text))) || (condition?.on === "toGraveyard" && condition.selfOnly) || fromGraveyardBody || parsed.effects.effects.some((e) => e.type === "mayPayCost" && e.cost.exileSelfFromGraveyard) ? { fromGraveyard: true } : {}),
+        ...(parsed.effects.effects.some((e) => (e.type === "returnSelfToBattlefield" && !e.underYou) || (e.type === "returnSelf" && !e.anyZone) || (e.type === "returnSelfAttached" && e.fromGraveyard) || e.type === "lancerSourceDuCimetiere" || (e.type === "preconsLot4" && e.op.op === "relancerCeTour") || (condition?.on === "enters" && !condition.self && e.type === "delayedObject" && e.of === "self" && /^return ~ from your graveyard\b/i.test(e.text))) || (condition?.on === "toGraveyard" && condition.selfOnly) || fromGraveyardBody || parsed.effects.effects.some((e) => e.type === "mayPayCost" && e.cost.exileSelfFromGraveyard) ? { fromGraveyard: true } : {}),
         ...(inGraveyardOrBattlefield ? { fromGraveyard: true, alsoOnBattlefield: true } : {}),
         ...(ifControls ? { ifControls } : {}),
         ...(ifState ? { ifState } : {}),

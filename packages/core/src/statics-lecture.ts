@@ -582,6 +582,10 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   }
   // Young Deathclaws : « Each creature card in your graveyard has scavenge. The scavenge cost is equal to its mana cost. »
   if ((m = /^each (creature|artifact|enchantment) card in your graveyard has scavenge\. the scavenge cost is equal to its mana cost$/i.exec(l))) return { kind: "graveyardScavenge", types: [m[1]!.toLowerCase()] };
+  // Solemn Doomguide : « Each creature card in your graveyard that's a Cleric, Rogue, Warrior, and/or Wizard has unearth {1}{B}. »
+  if ((m = /^each creature card in your graveyard that's (?:a|an) ([A-Z][a-z]+(?:(?:, |,? and\/or )[A-Z][a-z]+)*) has unearth ((?:\{[^}]+\})+)$/i.exec(l))) return { kind: "graveyardUnearth", cost: m[2]!, subtypes: m[1]!.split(/, (?:and\/or )?| and\/or /) };
+  if (/^each artifact creature card in your graveyard has encore\. its encore cost is equal to its mana cost$/i.test(l)) return { kind: "graveyardEncore", artefact: true };
+  if ((m = /^each ([A-Z][a-z]+) creature card you own that isn't on the battlefield has madness\. the madness cost is equal to its mana cost$/i.exec(l))) return { kind: "madnessGrant", subtype: m[1]! };
   // Jurassic Park : « Each Dinosaur card … » : un sous-type (sa majuscule le distingue).
   if ((m = /^each (nonland|artifact|creature|enchantment|instant|sorcery|instant and sorcery|permanent|[a-z]+) card in your graveyard has escape\. the escape cost is equal to the card's mana cost plus exile (\w+) other cards from your graveyard$/i.exec(l)) && NUMBER_WORDS[m[2]!.toLowerCase()] && (/^(?:nonland|artifact|creature|enchantment|instant|sorcery|instant and sorcery|permanent)$/i.test(m[1]!) || /^[A-Z]/.test(m[1]!))) {
     return { kind: "grantEscape", count: NUMBER_WORDS[m[2]!.toLowerCase()]!, type: m[1]!.toLowerCase() };

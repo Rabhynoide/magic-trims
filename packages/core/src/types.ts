@@ -618,7 +618,9 @@ export interface CardInstance {
   startingLoyalty?: number;
   /** Renommée (702.112b) : la créature est renommée (jusqu'à ce qu'elle quitte le champ de bataille). */
   renowned?: boolean;
-  castAlt?: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl" | "bestow" | "warp" | "impending" | "sneak" | "mayhem" | "freerunning" | "web-slinging";
+  castAlt?: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl" | "bestow" | "warp" | "impending" | "sneak" | "mayhem" | "freerunning" | "web-slinging"
+    /** Folie (702.35) : « if its madness cost was paid » (Grave Scrabbler). */
+    | "madness";
   /** Tour où le sort a été lancé pour `castAlt` (Karai : « If her sneak cost was paid this turn »). */
   castAltTurn?: number;
   /** Sournoiserie (702.190b) : ce qu'attaquait la créature renvoyée ; le permanent arrive engagé et attaquant la même chose. */
@@ -647,6 +649,8 @@ export interface CardInstance {
     suspend?: boolean;
     /** Power Pack : si le sort lancé ainsi allait au cimetière, il est exilé à la place. */
     exileInstead?: boolean;
+    /** Helmut Zemo : « If you cast a spell this way, put a +1/+1 counter on ~ » : la source, qui reçoit le marqueur au lancement. */
+    marqueurSurSource?: CardInstanceId;
     /** Opposition Agent : le mana peut être dépensé comme s'il était de n'importe quelle couleur pour la lancer. */
     anyColor?: boolean;
     /** Dire Fleet Daredevil : le mana de n'importe quel type (couleurs et incolore) peut être dépensé pour la lancer. */
@@ -662,6 +666,8 @@ export interface CardInstance {
     caster?: PlayerId;
     /** Folie : le coût à payer à la place du coût de mana (702.35a). */
     altCost?: string;
+    /** Shadowgrange Archfiend : « Madness—{2}{B}, Pay 8 life » : points de vie payés avec `altCost`. */
+    lifeCost?: number;
     /** Présage : à lancer pour ce coût à un tour ultérieur à `turn` (sans limite de durée). */
     foretell?: string;
     /** Distorsion (702.185a) : carte exilée par sa capacité retardée, à lancer pour son coût de mana après la fin de ce tour, tant qu'elle reste exilée. */
@@ -826,6 +832,8 @@ export interface CardInstance {
   jumpStartTurn?: number;
   /** Desdemona : « gains escape until end of turn » (tour du don, nombre d'autres cartes à exiler en plus de son coût de mana). */
   /** Snapcaster Mage : « gains flashback until end of turn. The flashback cost is equal to its mana cost » (702.34) : le tour où la rétrospective est donnée. */
+  /** Ghost Ark : exhumation (702.84) donnée à cette carte du cimetière jusqu'à la fin du tour. */
+  unearthGrant?: { turn: number; cost: string };
   flashbackGrant?: { turn: number; /** Sinon, son coût de mana. */ cout?: string };
   escapeGrant?: { turn: number; exile: number; /** Coût de mana donné par l'effet (The Grim Captain's Locker) ; sinon le coût de mana de la carte. */ mana?: string };
   rebound?: PlayerId;
@@ -942,6 +950,8 @@ export type MotCleDeBlessures = "Lifelink" | "Deathtouch" | "Infect" | "Wither";
 
 /** Caractéristiques d'un permanent au moment où il a quitté le champ de bataille (608.2h, 113.7a). */
 export interface LastKnown {
+  /** Zack Fair : les permanents attachés à lui quand il est parti. */
+  attaches?: CardInstanceId[];
   /** Grothama : les blessures qu'il a reçues ce tour, par joueur qui contrôlait la source. */
   blessuresRecues?: Record<PlayerId, number>;
   moves: number;

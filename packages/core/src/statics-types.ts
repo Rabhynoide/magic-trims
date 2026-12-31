@@ -630,7 +630,12 @@ export type StaticAbility =
   /** Young Deathclaws : « Each creature card in your graveyard has scavenge. The scavenge cost is equal to its mana cost. » (702.97 : capacité donnée aux cartes du cimetière du contrôleur). */
   | { kind: "graveyardScavenge"; types: string[] }
   /** Sliver Gravemother : « Each Sliver creature card in your graveyard has encore {X}, where X is its mana value. » (702.141). */
-  | { kind: "graveyardEncore"; subtype: string }
+  /** Wire Surgeons : « Each artifact creature card in your graveyard has encore » (`artefact`, au coût de mana de la carte). */
+  | { kind: "graveyardEncore"; subtype?: string; artefact?: boolean }
+  /** Solemn Doomguide : exhumation (702.84) donnée aux cartes de créature du cimetière de ces types. */
+  | { kind: "graveyardUnearth"; cost: string; subtypes: string[] }
+  /** Falkenrath Gorger : folie (702.35) donnée aux cartes de créature de ce type qui ne sont pas sur le champ de bataille (coût : leur coût de mana). */
+  | { kind: "madnessGrant"; subtype: string }
   /** Lier, Disciple of the Drowned : « Each instant and sorcery card in your graveyard has flashback. The flashback cost is equal to that card's mana cost. » ;
    *  Return the Past : « During your turn, … » (`yourTurn`). Rétrospective (702.34a) donnée aux cartes du cimetière du contrôleur (`grantedFlashbackCost`). */
   | { kind: "graveyardFlashback"; types: string[]; yourTurn?: boolean }

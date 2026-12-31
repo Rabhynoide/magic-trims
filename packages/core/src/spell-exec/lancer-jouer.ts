@@ -9,7 +9,7 @@ import { counterLabel } from "../counters.js";
 import { ATTACKS_THAT_PLAYER } from "../text.js";
 import { legalTargets, defendingPlayerOf, addRevealed, currentTypeLine, applySpellEffects, copyTokenKind, copyTokenReplacement, tokenCount, shuffleLibrary, eachSearchKey, sacrificeOrder, removeCounters, cardName, emit, emitEnters, faceTypeLine, grantAbilityText, grantKeywords, log, moveCardTo, newInstance, opponentsOf, plural, prepare, unprepare } from "../reducer.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
-import { isSuspended, landPlaysAllowed, madnessCost, miracleCostFor, suspendInfo } from "../statics.js";
+import { isSuspended, landPlaysAllowed, madnessCostFor, miracleCostFor, suspendInfo } from "../statics.js";
 import type { CardInstance, CardInstanceId, CastRecord, GameState } from "../types.js";
 import type { EffectContext } from "./context.js";
 import { filtreCartes, lancerCopies, lancerGratuit } from "./lancer-gratuit.js";
@@ -948,12 +948,13 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
     }
     case "madnessCast": {
       if (!self || self.zone !== "exile") break;
-      const cost = madnessCost(g.cardData[self.cardId], self.faceIndex);
-      if (!cost) break;
+      const folie = madnessCostFor(g, self);
+      if (!folie) break;
+      const cost = folie.mana;
       // 702.35a : lancée pendant la résolution de la capacité, en ignorant le moment ; sinon elle va au cimetière.
-      self.castPermission = { free: false, turn: g.turn.number, step: g.turn.step, ignoreTiming: true, altCost: cost, reason: "folie" };
+      self.castPermission = { free: false, turn: g.turn.number, step: g.turn.step, ignoreTiming: true, altCost: cost, ...(folie.life ? { lifeCost: folie.life } : {}), reason: "folie" };
       g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: self.instanceId, playerId: self.ownerId, declined: "graveyard" };
-      log(g, null, `${g.players[self.ownerId]!.name} peut lancer ${cardName(g, self)} pour son coût de folie ${cost} ; sinon elle va au cimetière.`);
+      log(g, null, `${g.players[self.ownerId]!.name} peut lancer ${cardName(g, self)} pour son coût de folie ${cost}${folie.life ? ` et ${folie.life} PV` : ""} ; sinon elle va au cimetière.`);
       break;
     }
     default:
