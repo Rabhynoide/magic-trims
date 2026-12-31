@@ -238,8 +238,10 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
         if (!src || src.zone !== "battlefield") break;
         // Eldrazi Mimic : la force et l'endurance de base de la source.
         const both = effect.toughness !== undefined;
-        addContinuousEffect(g, { layer: "7b", duration: { type: "endOfTurn" }, affected: [src.instanceId], mod: { kind: "basePT", power, ...(both ? { toughness } : {}) } });
-        log(g, null, both ? `${cardName(g, src)} a une force et une endurance de base de ${power}/${toughness} jusqu'à la fin du tour.` : `${cardName(g, src)} a une force de base de ${power} jusqu'à la fin du tour.`);
+        // Gigantoplasm : sans durée écrite, l'effet dure tant que le permanent reste sur le champ de bataille (611.2a).
+        const toujours = effect.duration === "forever";
+        addContinuousEffect(g, { layer: "7b", duration: { type: toujours ? "forever" : "endOfTurn" }, affected: [src.instanceId], mod: { kind: "basePT", power, ...(both ? { toughness } : {}) } });
+        log(g, null, both ? `${cardName(g, src)} a une force et une endurance de base de ${power}/${toughness}${toujours ? "" : " jusqu'à la fin du tour"}.` : `${cardName(g, src)} a une force de base de ${power} jusqu'à la fin du tour.`);
         break;
       }
       const list = (effect.target !== undefined ? [card(effect.target)] : allMatching(effect.filter!)).filter((c): c is CardInstance => !!c && c.zone === "battlefield" && !(effect.exceptSelf && c.instanceId === src?.instanceId) && (!ofPlayer || c.controllerId === ofPlayer.id));

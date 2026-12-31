@@ -1,6 +1,6 @@
 # État du moteur et des chantiers
 
-Dernière mise à jour : 2026-12-31. **30 381 cartes Commander « full »** (moteur 342).
+Dernière mise à jour : 2026-12-31. **30 406 cartes Commander « full »** (moteur 343).
 
 **Règle de mise à jour : une PR ajoute UNE ligne (≤ 300 caractères) au tableau ci-dessous** (date, lot, moteur, PR, total « Commander full » avant → après, reste éventuel) et remplace le total ci-dessus ; le détail va dans la PR et `changelog.d/`, pas ici. Au-delà d'une douzaine de lignes, supprimer les plus anciennes (les PR les gardent).
 
@@ -8,6 +8,7 @@ Dernière mise à jour : 2026-12-31. **30 381 cartes Commander « full »** (mot
 
 | Date | Lot | Moteur | Total full | Reste notable |
 |---|---|---|---|---|
+| 31/12 | Préconstruits, lot 5b (PR 1227) : decks à deux cartes, 26 cartes sur 26 ; 161 préconstruits sur 186 à 100 % (+13) | 343 | 30 381 → 30 406 (+25) | Parties 5c à 5f du plan |
 | 31/12 | Préconstruits, lot 5a (PR 1226) : cartes qui manquaient seules ou à deux, 28 cartes sur 28 ; 148 préconstruits sur 186 à 100 % (+27) | 342 | 30 348 → 30 381 (+33) | Parties 5b à 5f du plan |
 | 31/12 | Préconstruits, lot 4 sur 5 (PR 1225) : cimetière et marqueurs, 55 cartes sur 60 ; 121 préconstruits sur 186 à 100 % (+8) | 341 | 30 293 → 30 348 (+55) | Case, Coram, Endless Ranks, Henzie, Lunar Hatchling ; lot 5 |
 | 31/12 | Préconstruits, lot 3 sur 5 (PR 1224) : combat, règles de tour et couches, 72 cartes ; We Are the Borg, Adaptive Enchantment, Draconic Dissent, Feline Ferocity à 100 % (113 sur 186) | 340 | 30 219 → 30 293 (+74) | Space Beleren (secteurs) ; lots 4 et 5 |

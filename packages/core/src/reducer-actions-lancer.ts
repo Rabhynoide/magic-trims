@@ -11,7 +11,7 @@ import { thresholdValue, isLegalTarget, targetSetError, specAt, cibleDuMot, rang
 import { parsePermanentFilter } from "./effects-filters.js";
 import { colorsOfCost, manaValueOfCost, sagaChapters } from "./triggers.js";
 import { coutSupplementaireEnX } from "./effects-helpers.js";
-import { kickerDonne, typeLineHasCreatureType, prochainSortConvient, hasReadAhead, spellTypeLineFor, everyCreatureTypeSpells, typesDonnesAuxSorts, cantGainLife, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, castZoneRestriction, castOnlyFromGraveyard, kickerInfo, topPlayOption, graveyardPlayOption, evokeOptions, type EvokeCost, chooseTypeOf, chooseOptionsOf, grantedAltCosts, sortOffert, grantedSpellKeywords, casualtyPower, keywordAltCost, warpCost, warpFromGraveyard, blitzParts, blitzFromGraveyard, mutateTarget, costReductions, selfCostColored, consumeNextReductions, applyColoredReductions, optionalLifeCosts, selfCostReduction, striveExtraCost } from "./statics.js";
+import { blitzDonne, reductionDeBlitz, kickerDonne, typeLineHasCreatureType, prochainSortConvient, hasReadAhead, spellTypeLineFor, everyCreatureTypeSpells, typesDonnesAuxSorts, cantGainLife, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, castZoneRestriction, castOnlyFromGraveyard, kickerInfo, topPlayOption, graveyardPlayOption, evokeOptions, type EvokeCost, chooseTypeOf, chooseOptionsOf, grantedAltCosts, sortOffert, grantedSpellKeywords, casualtyPower, keywordAltCost, warpCost, warpFromGraveyard, blitzParts, blitzFromGraveyard, mutateTarget, costReductions, selfCostColored, consumeNextReductions, applyColoredReductions, optionalLifeCosts, selfCostReduction, striveExtraCost } from "./statics.js";
 import { askReplacementChoice } from "./replacement.js";
 import { colorsOf, creatureStats, isCreature, objectInfo, sacrificedInfo } from "./combat.js";
 import { noteFait } from "./statics-conditions-tour.js";
@@ -37,6 +37,7 @@ import type { AltPart } from "./effects-types-sorts.js";
 import { altPartChoix } from "./cout-alternatif-libelles.js";
 import { raccordPossible, spliceCost } from "./raccord.js";
 import { noteManaSpentCasting, payMana, spellsCastThisTurn } from "./reducer-pile.js";
+import { poserReflexe } from "./declencheur-reflexe.js";
 
 export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
 
@@ -96,8 +97,13 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
         altParts = chosenCost?.parts ?? [];
       } else {
         altCost = keywordAltCost(g.cardData[card.cardId], face ?? 0, castAlt) ?? undefined;
+        // Henzie : un blitz donné, au prix du coût de mana ; à côté d'un blitz imprimé, le joueur choisit lequel il paie (`grantedCost`).
+        const donnees = g.cardData[card.cardId];
+        const moitie = donnees?.faces?.[face ?? 0];
+        const donne = castAlt === "blitz" && (!altCost || grantedCost) ? blitzDonne(g, actor.id, spellTypeLineFor(g, actor.id, moitie?.typeLine ?? donnees?.typeLine ?? ""), moitie?.manaCost ?? donnees?.manaCost ?? "", x ?? 0) : null;
         // Distorsion (702.185a) : « Warp—{B}, Pay 2 life » : les autres coûts se paient avec le mana.
-        if (castAlt === "blitz") altParts = blitzParts(g.cardData[card.cardId]?.faces?.[face ?? 0]?.oracleText ?? g.cardData[card.cardId]?.oracleText ?? "");
+        if (donne) altCost = donne;
+        else if (castAlt === "blitz") altParts = blitzParts(g.cardData[card.cardId]?.faces?.[face ?? 0]?.oracleText ?? g.cardData[card.cardId]?.oracleText ?? "");
         if (castAlt === "warp") altParts = warpCost(g.cardData[card.cardId]?.faces?.[face ?? 0]?.oracleText ?? g.cardData[card.cardId]?.oracleText ?? "")?.parts ?? [];
       }
       if (!altCost) throw new ActionError(`${cardName(g, card)} n'a pas de coût de ${words[castAlt]}.`);
@@ -172,7 +178,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     }
     // 107.3b : sans payer le coût de mana, le {X} de ce coût vaut 0 ; un X annoncé pour un coût supplémentaire (Toxic Deluge, Skeletal Scrying) reste au choix.
     // 107.3b : X vaut 0 quand le coût payé (sans payer, ou un mot-clé à coût alternatif) n'en contient pas.
-    const xValue = (permission?.free || grantedAlt || (isAltKeyword(castAlt) && altCost && !/\{X\}/.test(altCost))) && /\{X\}/.test(faceData?.manaCost ?? data.manaCost) ? 0 : (x ?? 0);
+    const xValue = (permission?.free || permission?.lifeForMv || permission?.energyForMv || grantedAlt || (isAltKeyword(castAlt) && altCost && !/\{X\}/.test(altCost))) && /\{X\}/.test(faceData?.manaCost ?? data.manaCost) ? 0 : (x ?? 0);
     if (!Number.isInteger(xValue) || xValue < 0 || xValue > 100) throw new ActionError("Valeur de X invalide.");
     const castThisTurn = actor.spellsCast?.turn === g.turn.number ? actor.spellsCast.count : 0;
     offerIgnoreMostPermanents(g, actor.id, typeLine);
@@ -543,7 +549,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       }
     }
     const emergeReduction = castAlt === "emerge" && sacrificed && !sacrificed.faceDown ? (g.cardData[sacrificed.cardId]?.manaValue ?? 0) : 0;
-    let reduction = reductions.generic + selfReduction + emergeReduction + offeringGeneric + (permission?.undaunted || gagnes.some((x) => x.grant === "Undaunted") ? comptesDeJoueurs(g, actor.id).adversaires : 0)
+    let reduction = reductions.generic + (castAlt === "blitz" ? reductionDeBlitz(g, actor.id) : 0) + selfReduction + emergeReduction + offeringGeneric + (permission?.undaunted || gagnes.some((x) => x.grant === "Undaunted") ? comptesDeJoueurs(g, actor.id).adversaires : 0)
       + (fromCommand && controls(g, actor.id, "commanderTaxLess") ? actor.zones.battlefield.filter((id) => staticsOf(g, g.cards[id]!).some((s) => s.kind === "commanderTaxLess")).length * (actor.commanderCasts[card.instanceId] ?? 0) : 0);
     // Morophon : retire du coût le mana coloré indiqué (une fois chaque symbole).
     // Spree : le coût supplémentaire de chaque mode choisi.
@@ -1131,6 +1137,17 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     if (bargained) cast.bargained = true;
     if (permission?.foretell) cast.foretold = true;
     if (permission?.reason === "folie") cast.castAlt = "madness";
+    if (permission?.proprietairePerd) {
+      const de = permission.proprietairePerd.sourceId;
+      const nomSource = g.cards[de] ? cardName(g, g.cards[de]!) : permission.reason;
+      poserReflexe(g, g.cards[de] ?? cast, {
+        sourceId: de, sourceName: nomSource, controllerId: actor.id, eventCardId: cast.instanceId,
+        eventAmount: (faceData ? manaValueOfCost(faceData.manaCost) : data.manaValue) + xValue * ((faceData?.manaCost ?? data.manaCost).match(/\{X\}/g)?.length ?? 0),
+        text: "When you cast a spell this way, its owner loses life equal to its mana value.",
+        effects: [{ type: "preconsLot5b", op: { op: "proprietairePerd" } }],
+      });
+      log(g, actor.id, `${nomSource} se déclenche.`);
+    }
     if (permission?.marqueurSurSource && g.cards[permission.marqueurSurSource]?.zone === "battlefield") addCounters(g, g.cards[permission.marqueurSurSource]!, "+1/+1", 1);
     if (gyCast?.exile || permission?.exileInstead) cast.exileIfLeaves = true;
     if (gyCast) log(g, actor.id, `${actor.name} lance ${name} depuis son cimetière (${gyCast.reason}) pour ${gyCast.mana}${gyCast.escapeN ? ` et ${gyCast.escapeN} cartes exilées` : ""}.`);

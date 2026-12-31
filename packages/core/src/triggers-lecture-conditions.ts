@@ -509,6 +509,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   }
   if (/^a player other than ~'s owner controls it$/i.test(t)) return { on: "controlledByNonOwner" };
   if (/^you lose control of ~$/i.test(t)) return { on: "lostControl" };
+  if (/^you gain control of ~ from another player$/i.test(t)) return { on: "controleGagne" };
   if ((m = /^an opponent gains control of an? (.+?) from you$/i.exec(t))) {
     const filtre = parsePermanentFilterText(m[1]!);
     return filtre && !filtre.controller ? { on: "controlePris", filtre } : null;

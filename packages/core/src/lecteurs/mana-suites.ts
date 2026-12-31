@@ -99,6 +99,12 @@ export function lireManaSuites(c: Lecture): boolean {
     result.effects.push({ type: "manaRider", rider: "creatureHaste" });
     return true;
   }
+  // Sunken Palace.
+  if (/^when you spend this mana to cast a spell or activate an ability, copy that spell or ability$/i.test(s) && result.effects.at(-1)?.type === "mana") {
+    result.effects.push({ type: "manaRider", rider: "copier" });
+    return true;
+  }
+  if (/^you may choose new targets for the copy$/i.test(s) && ((e) => e?.type === "manaRider" && e.rider === "copier")(result.effects.at(-1))) return true;
   // Boreal Outrider : « that creature enters with an additional +1/+1 counter on it » (le sort lancé de l'événement).
   // Yuna, Grand Summoner : « that creature enters with two additional +1/+1 counters on it ».
   if ((m = new RegExp(`^that creature enters with ${NUM} additional (\\+1/\\+1) counters? on it$`, "i").exec(s)) && typeof amount(m[1]!) === "number") {

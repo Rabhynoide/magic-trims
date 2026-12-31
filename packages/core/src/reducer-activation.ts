@@ -27,7 +27,7 @@ import type { MoveRecord } from "./spell-exec/context.js";
 import { defausseDeCout, discardCard, getCard, millTop, moveCardTo } from "./reducer-zones.js";
 import { ActionError } from "./reducer-types.js";
 import { emitTargeted, emplacementsCibles, legalModes, modesMin, splitSecondSpell, targetName } from "./reducer-cibles.js";
-import { askOrderByChoice, cardName, log, plural } from "./reducer-divers.js";
+import { askOrderByChoice, copierLePaye, cardName, log, plural } from "./reducer-divers.js";
 import { COMBAT_STEPS, erreurCibleParJoueur, payLifeCost, requiredTargets, sacrificeCost, spendEnergy, tapCard, untap } from "./reducer-permanents.js";
 import { cleActivation, commanderColorCount, commanderColors, controlsCommander, modalAtStack } from "./reducer-sorts.js";
 import { assertSorceryTiming, currentTypeLine } from "./reducer-mana.js";
@@ -566,6 +566,8 @@ export function activateAbility(
     faceIndex: card.faceIndex,
     sourceTransforms: card.transforms ?? 0,
     activated: true,
+    // Emissary of Grudges, Stalking Leonin : le joueur révélé en payant le coût reste connu si la source part (608.2h).
+    ...(cost.revealSecretPlayer && card.secretPlayer ? { joueurRevele: card.secretPlayer } : {}),
     // Verdant Command : « counter target loyalty ability » (602.5d : le coût de la capacité comporte de la loyauté).
     ...(cost.loyalty !== undefined ? { loyalty: true as const } : {}),
     // « the number of pain counters removed this way » : les marqueurs retirés en coût (X de la capacité).
@@ -777,6 +779,8 @@ export function activateAbility(
   const aimed = instance.targets.length > 0 ? ` sur ${instance.targets.map((t) => targetName(g, t)).join(", ")}` : "";
   const how2 = costParts.length > 0 ? ` (${costParts.join(", ")})` : "";
   log(g, actor.id, `${actor.name} active ${name}${aimed}${how2} : « ${ability.text} ».`);
+  // Sunken Palace : le mana dépensé pour activer la capacité la fait copier (602.2 : elle est déjà sur la pile).
+  for (const r of paid?.riders ?? []) if (r.rider === "copier") copierLePaye(g, actor, instance, r);
   // Verrak (119.4 : les PV payés pour le coût, mana phyrexian compris), Ashnod the Uncaring : des permanents sacrifiés pour le coût.
   const viePayee = lifeCost + (paid?.life ?? 0);
   const sacrifie = cost.sacrificeSelf || (!!sacrificed && !cost.sacrificeReturn && !cost.sacrificeExile);

@@ -10,6 +10,8 @@ export interface GraveyardFilter {
   /** `event` : Skullsnatcher, « from that player\'s graveyard » (le joueur de l\'événement : le joueur blessé). */
   /** `defending` : Rakshasa Debaser, « from defending player's graveyard » (le joueur que la source attaque). */
   whose: "you" | "any" | "opponent" | "defending" | "event";
+  /** Gyrus : « with lesser power » : force imprimée inférieure à celle de la source (la dernière connue si elle est partie, 608.2h). */
+  forceSousLaSource?: true;
   /** « another target creature card » : pas la source de la capacité. */
   another?: boolean;
   /** « target Elemental card » : un type de créature. */
@@ -295,6 +297,8 @@ export interface PermanentFilter {
   types: string[];
   /** Aucun de ces types. */
   notTypes: string[];
+  /** Midnight Arsonist : « without mana abilities » (605.1a). */
+  sansCapaciteDeMana?: true;
   /** Tous ces types en plus (« artifact creature » : types [artifact], alsoTypes [creature]). */
   alsoTypes?: string[];
   /** `notYou` : « you don't control » (coéquipiers compris) ; `opponent` : « an opponent controls » (pas un coéquipier, 102.3). */

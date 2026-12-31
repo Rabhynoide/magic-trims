@@ -1,7 +1,7 @@
 import { de } from "../francais";
 import { type AltKeyword, type AltKeywordCost, type CardView, type GameView, type Target } from "@magic-trims/core";
 import { ALT_KEYWORD_FR, ALT_KEYWORDS, altKeywordCosts, altKeywordError, altKeywordFromGraveyard } from "@magic-trims/core";
-import { kickerDonne, coutsDeLaPermission, colorsOfCost, manaValueOfCost, modesSelonCout, optionalCostOf, areTeammates, coutSupplementaireEnX, flashbackCompose, type AdditionalCost, printedAlternativeLine, flashTapNeeded, CHOOSABLE_CARD_TYPES, CREATURE_TYPES, kickerEffects, formatMana, hasX, parseSpellEffects, auraTarget, evokeOptions, chooseTypeOf, chooseOptionsOf, entersUntappedChoice, entersTappedForRad, grantedAltCosts, raccordPossible, spliceCost, libelleRaccord, aftermathFace, kickerInfo, parsePermanentFilterText, printedAdditionalCost, flashbackCost, grantedFlashbackCost, grantedRetrace, harmonizeCost, graveyardCounterCost, disturbCost, escapeGranted, escapeCost, keywordAltCost, warpCost, warpFromGraveyard, mutateTarget, casualtyPower, hasReadAhead, grantedSpellKeywords, morphInfo, flattenModes, giftEffects, modesAtCast, modesMax, mostCommonCreatureType, stateFromView, suggestPayment, sagaChapters, permanentLabel, libelleAltPart, altPartChoix, type AltPart, TERRAINS_DE_BASE_FR, type GameAction, type ManaSource } from "@magic-trims/core";
+import { blitzDonne, reductionDeBlitz, kickerDonne, coutsDeLaPermission, colorsOfCost, manaValueOfCost, modesSelonCout, optionalCostOf, areTeammates, coutSupplementaireEnX, flashbackCompose, type AdditionalCost, printedAlternativeLine, flashTapNeeded, CHOOSABLE_CARD_TYPES, CREATURE_TYPES, kickerEffects, formatMana, hasX, parseSpellEffects, auraTarget, evokeOptions, chooseTypeOf, chooseOptionsOf, entersUntappedChoice, entersTappedForRad, grantedAltCosts, raccordPossible, spliceCost, libelleRaccord, aftermathFace, kickerInfo, parsePermanentFilterText, printedAdditionalCost, flashbackCost, grantedFlashbackCost, grantedRetrace, harmonizeCost, graveyardCounterCost, disturbCost, escapeGranted, escapeCost, keywordAltCost, warpCost, warpFromGraveyard, mutateTarget, casualtyPower, hasReadAhead, grantedSpellKeywords, morphInfo, flattenModes, giftEffects, modesAtCast, modesMax, mostCommonCreatureType, stateFromView, suggestPayment, sagaChapters, permanentLabel, libelleAltPart, altPartChoix, type AltPart, TERRAINS_DE_BASE_FR, type GameAction, type ManaSource } from "@magic-trims/core";
 import { cardData, cardManaOptions, cardName, manaPickOptions } from "../cards";
 import { storage } from "../storage";
 import { ui, type MenuItem } from "../ui-store";
@@ -275,7 +275,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
       const grantedCasualty = spellGrants.map((k) => /^Casualty (\d+)$/.exec(k)).find(Boolean);
       const offeringQuality = /^([A-Za-z]+) offering\b/im.exec(data.faces?.[f.face ?? 0]?.oracleText ?? data.oracleText)?.[1];
       const casualtyN = casualtyPower(data, f.face ?? 0) ?? (grantedCasualty ? parseInt(grantedCasualty[1]!, 10) : null);
-      const cast = (alternative: boolean, evoke?: true | "granted", exileColor?: string, kicked?: boolean | "multi" | "casualty" | "conspire" | "offering" | number[], castAlt?: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl" | "bestow" | "warp" | "impending" | AltKeyword, promise?: boolean, grantedAlt?: "free" | "life" | { cost: "mana" | "energy"; par: string }, motCle?: { cout: AltKeywordCost; rang: number }, payOptional?: boolean) => async () => {
+      const cast = (alternative: boolean, evoke?: true | "granted", exileColor?: string, kicked?: boolean | "multi" | "casualty" | "conspire" | "offering" | number[], castAlt?: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl" | "bestow" | "warp" | "impending" | AltKeyword, promise?: boolean, grantedAlt?: "free" | "life" | { cost: "mana" | "energy"; par: string }, motCle?: { cout: AltKeywordCost; rang: number }, payOptional?: boolean, blitzOffert?: true) => async () => {
           let x: number | undefined;
           // Kicker {X} (Verdeloth) : X se choisit aussi quand seul le kicker en contient un.
           const kickX = kicked === true && hasX(kickerInfo(data, f.face ?? 0)?.mana ?? "");
@@ -617,6 +617,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
             ...(escalateTap.length > 0 ? { escalateTap } : {}),
             ...(alternative ? { alternative } : {}),
             ...(castAlt ? { castAlt } : {}),
+            ...(blitzOffert ? { grantedCost: true } : {}),
             ...(motCle && motCle.rang > 0 ? { grantedCost: true } : {}),
             ...(assist ? { assist } : {}),
             ...(splice.length > 0 ? { splice } : {}),
@@ -745,6 +746,13 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
         // Distorsion à coût composé (Timeline Culler : « Warp—{B}, Pay 2 life ») : les PV figurent dans l'entrée.
         const autres = kind === "warp" ? (warpCost(data.faces?.[f.face ?? 0]?.oracleText ?? data.oracleText)?.parts ?? []).map((p) => ` et ${libelleAltPart(p)}`).join("") : "";
         if (cost) items.push({ label: `Lancer ${f.name} avec ${words[kind]} ${cost}${autres}`, onClick: cast(false, undefined, undefined, undefined, kind) });
+      }
+      // Henzie : le blitz donné, au coût de mana de la carte, en plus d'un blitz imprimé (au choix du joueur, 118.9a).
+      if (card.zone === "hand") {
+        const etat = stateFromView(view);
+        const offert = blitzDonne(etat, view.viewerId, f.typeLine, f.manaCost, hasX(f.manaCost) ? 20 : 0);
+        const reduction = offert ? reductionDeBlitz(etat, view.viewerId) : 0;
+        if (offert) items.push({ label: `Lancer ${f.name} avec blitz ${offert} (donné par un permanent${reduction > 0 ? `, réduit de {${reduction}}` : ""})`, onClick: cast(false, undefined, undefined, undefined, "blitz", undefined, undefined, undefined, undefined, true) });
       }
       items.push(...motsCles());
       // Morph, mégamorphe : lancée face cachée pour {3}.

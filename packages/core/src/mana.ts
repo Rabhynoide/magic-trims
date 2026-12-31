@@ -383,3 +383,15 @@ export function symbolesDepenses(depense: string | undefined, symboles: string):
   for (const s of depense ?? "") a[s] = (a[s] ?? 0) + 1;
   return Math.min(...Object.entries(besoin).map(([s, n]) => Math.floor((a[s] ?? 0) / n)));
 }
+
+/** Valeur de mana d'un coût imprimé (X compte pour 0). */
+export function manaValueOfCost(cost: string): number {
+  let total = 0;
+  for (const [, sym] of cost.matchAll(/\{([^}]+)\}/g)) {
+    if (/^\d+$/.test(sym!)) total += parseInt(sym!, 10);
+    else if (/^[XYZ]$/i.test(sym!)) continue;
+    else if (/^2\//.test(sym!)) total += 2;
+    else total += 1;
+  }
+  return total;
+}

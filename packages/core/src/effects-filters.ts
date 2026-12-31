@@ -377,6 +377,11 @@ function parsePermanentFilterCore(text: string): PermanentFilter | null {
     filter.withoutKeyword = withoutKw[1]!;
     t = t.slice(0, withoutKw.index);
   }
+  // Midnight Arsonist (605.1).
+  if (/ without mana abilities$/.test(t)) {
+    filter.sansCapaciteDeMana = true;
+    t = t.replace(/ without mana abilities$/, "");
+  }
   // « creature with flying ».
   const withKw = / with (flying|reach|trample|haste|vigilance|deathtouch|lifelink|menace|first strike|double strike|hexproof|indestructible|defender|infect|wither|shroud|fear|intimidate|skulk|shadow|toxic|flash|prowess|annihilator|flanking)$/.exec(t);
   if (withKw) {
@@ -1036,6 +1041,7 @@ export function permanentLabel(f: PermanentFilter): string {
   if (f.retourneeCeTour) label += " retourné(e) face visible ce tour";
   if (f.equipementLegendaire) label += " qui porte un Équipement légendaire";
   if (f.withoutAnyKeyword) label += ` sans ${f.withoutAnyKeyword.map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k).join(", ni ")}`;
+  if (f.sansCapaciteDeMana) label += " sans capacité de mana";
   if (f.withoutKeyword) label += ` sans ${KEYWORD_HELP[f.withoutKeyword]?.name.toLowerCase() ?? f.withoutKeyword}`;
   if (f.withKeyword) label += ` avec ${KEYWORD_HELP[f.withKeyword]?.name.toLowerCase() ?? f.withKeyword}`;
   if (f.controller === "you") label += " que tu contrôles";

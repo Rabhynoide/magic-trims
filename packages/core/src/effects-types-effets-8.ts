@@ -37,6 +37,7 @@ import { type EffectPart34 } from "./effects-types-effets-34.js";
 import { type EffectPart35 } from "./effects-types-effets-35.js";
 import { type EffectPart36 } from "./effects-types-effets-36.js";
 import { type EffectPart37 } from "./effects-types-effets-37.js";
+import { type EffectPart38 } from "./effects-types-effets-38.js";
 import { type EffectPart30 } from "./effects-types-effets-30.js";
 import { type EffectPart31 } from "./effects-types-effets-31.js";
 import { type EffectPart32 } from "./effects-types-effets-32.js";
@@ -341,11 +342,13 @@ export type EffectPart8 =
    */
   | {
       type: "castFree";
+      /** Anrakyr : « by paying life equal to its mana value rather than paying its mana cost » (118.9). */
+      vie?: true;
       /**
        * `hand` / `graveyard` (les siennes), `graveyards` (« from a graveyard »), `thisWay` (cartes exilées ou meulées par l'effet précédent),
        * `libraryTop` (les `count` cartes du dessus de sa bibliothèque, regardées ou révélées, `reveal`), `exiledWith` (cartes exilées avec la source, 607.2a).
        */
-      from: "hand" | /** Mindleech Mass : la main du joueur de l'événement. */ "eventHand" | /** My Wish Is Your Command : les mains que les adversaires viennent de révéler. */ "opponentsHands" | "graveyard" | "graveyards" | "thisWay" | /** Jace's Mindseeker : les cartes meulées par l'effet précédent, encore au cimetière. */ "milled" | "libraryTop" | "exiledWith" | /** Dragon-Kami's Egg : « cards you own in exile with hatching counters on them » (`marqueur`). */ "exil";
+      from: "hand" | /** Anrakyr : « from your hand or graveyard ». */ "handOrGraveyard" | /** Mindleech Mass : la main du joueur de l'événement. */ "eventHand" | /** My Wish Is Your Command : les mains que les adversaires viennent de révéler. */ "opponentsHands" | "graveyard" | "graveyards" | "thisWay" | /** Jace's Mindseeker : les cartes meulées par l'effet précédent, encore au cimetière. */ "milled" | "libraryTop" | "exiledWith" | /** Dragon-Kami's Egg : « cards you own in exile with hatching counters on them » (`marqueur`). */ "exil";
       marqueur?: string;
       /** Esper Valigarmanda : « mana of any type can be spent to cast that spell » (avec `pay`). */
       anyType?: boolean;
@@ -384,6 +387,8 @@ export type EffectPart8 =
  */
 export interface PermissionExil {
   type: "permissionExil";
+  /** The Ruinous Powers : « When you cast a spell this way, its owner loses life equal to its mana value » (603.12). */
+  proprietairePerd?: true;
   from: "thisWay" | "exiledWith" | /** Glamorous Outlaw : « You may cast this card for as long as it remains exiled » (la source, exilée en coût). */ "self";
   /** Qui peut les jouer : « you » par défaut, « its owner » (Aerial Extortionist), « that player / they » (Expedited Inheritance). */
   who?: "owner" | "event";
@@ -463,4 +468,4 @@ export interface FiltreLancerGratuit {
 }
 
 
-export type EffectBase = EffectPart1 | EffectPart2 | EffectPart3 | EffectPart4 | EffectPart5 | EffectPart6 | EffectPart7 | EffectPart8 | EffectPart9 | EffectPart10 | EffectPart11 | EffectPart12 | EffectPart13 | EffectPart14 | EffectPart15 | EffectPart16 | EffectPart17 | EffectPart18 | EffectPart19 | EffectPart20 | EffectPart21 | EffectPart22 | EffectPart23 | EffectPart24 | EffectPart25 | EffectPart26 | EffectPart27 | EffectPart28 | EffectPart29 | EffectPart30 | EffectPart31 | EffectPart32 | EffectPart33 | EffectPart34 | EffectPart35 | EffectPart36 | EffectPart37;
+export type EffectBase = EffectPart1 | EffectPart2 | EffectPart3 | EffectPart4 | EffectPart5 | EffectPart6 | EffectPart7 | EffectPart8 | EffectPart9 | EffectPart10 | EffectPart11 | EffectPart12 | EffectPart13 | EffectPart14 | EffectPart15 | EffectPart16 | EffectPart17 | EffectPart18 | EffectPart19 | EffectPart20 | EffectPart21 | EffectPart22 | EffectPart23 | EffectPart24 | EffectPart25 | EffectPart26 | EffectPart27 | EffectPart28 | EffectPart29 | EffectPart30 | EffectPart31 | EffectPart32 | EffectPart33 | EffectPart34 | EffectPart35 | EffectPart36 | EffectPart37 | EffectPart38;

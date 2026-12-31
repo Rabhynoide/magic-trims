@@ -11,6 +11,7 @@ import type { CardInstance, CardInstanceId, PlayerId, PlayerState } from "../typ
 import type { EffectContext } from "./context.js";
 import { attachByEffect } from "./modifications.js";
 import { cartesLiees } from "./lancer-gratuit.js";
+import { choixDArrivee } from "../choix-d-arrivee.js";
 
 /** Les valeurs copiables d'un objet (707.2). */
 export interface ValeursCopie {
@@ -86,6 +87,7 @@ export function creerJetonsCopies(c: EffectContext, valeurs: ValeursCopie, o: Op
     if (marqueurPlus) addCounters(g, jeton, marqueurPlus, 1);
     for (const m of enPlus ?? []) if (!m.ifType || new RegExp(`\\b${m.ifType}\\b`).test(g.cardData[jeton.cardId]?.typeLine ?? "")) addCounters(g, jeton, m.kind, m.n);
     noteObject(jeton.instanceId);
+    choixDArrivee(g, jeton);
     emitEnters(g, jeton);
     log(g, null, `${createur.name} crée un jeton copie de ${cardName(g, jeton)}${attaque ? ", engagé et attaquant" : ""}.`);
   }

@@ -9,7 +9,7 @@ import type { PermFilter, StaticAbility } from "./statics-types.js";
 import { PROTECTION_CHOSEN_COLOR, PROTECTION_DE_SES_COULEURS, TERRAINS_DE_BASE } from "./text.js";
 
 /** Les types de terrain qui ne sont pas de base (205.3i). */
-const TERRAINS_NON_BASE = ["Cave", "Desert", "Gate", "Lair", "Locus", "Mine", "Planet", "Power-Plant", "Sphere", "Tower", "Town", "Urza's"];
+export const TERRAINS_NON_BASE = ["Cave", "Desert", "Gate", "Lair", "Locus", "Mine", "Planet", "Power-Plant", "Sphere", "Tower", "Town", "Urza's"];
 
 const SOI: PermFilter = { types: [], self: true, whose: "all" };
 const rien = { keywords: [] as string[], power: 0, toughness: 0 };

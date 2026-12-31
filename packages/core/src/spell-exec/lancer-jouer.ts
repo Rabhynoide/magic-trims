@@ -645,7 +645,7 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
         break;
       }
       (g.delayedTriggers ??= []).push({
-        text: effect.anyColors ? `At the beginning of your precombat main phase, add ${n} mana in any combination of colors.` : `At the beginning of your precombat main phase, add ${`{${effect.mana}}`.repeat(n)}.`,
+        text: effect.anyColors ? `At the beginning of your precombat main phase, add ${n} mana in any combination of colors.` : `At the beginning of your precombat main phase, ${effect.facultatif ? "you may " : ""}add ${`{${effect.mana}}`.repeat(n)}.`,
         sourceId: ability?.sourceId ?? source.instanceId,
         controllerId: caster.id,
         cardId: ability?.sourceId ?? source.instanceId,

@@ -31,6 +31,7 @@ export function lancerGratuit(c: EffectContext, effect: CastFree): void {
   if (effect.from === "hand") pool = [...caster.zones.hand];
   else if (effect.from === "eventHand") pool = ability?.eventPlayerId ? [...(g.players[ability.eventPlayerId]?.zones.hand ?? [])] : [];
   else if (effect.from === "opponentsHands") pool = opponentsOf(g, caster.id).flatMap((p) => p.zones.hand);
+  else if (effect.from === "handOrGraveyard") pool = [...caster.zones.hand, ...caster.zones.graveyard];
   else if (effect.from === "graveyard") pool = [...caster.zones.graveyard];
   else if (effect.from === "graveyards") pool = g.turnOrder.flatMap((id) => g.players[id]!.zones.graveyard);
   else if (effect.from === "thisWay") pool = exileesAinsi(c);
@@ -61,11 +62,14 @@ export function lancerGratuit(c: EffectContext, effect: CastFree): void {
     if (/\bLand\b/.test(line) && !/\/\//.test(line)) return terrains && convient(id);
     return convient(id);
   };
-  const candidates = pool.filter(ok);
+  // Anrakyr : on ne peut pas payer plus de points de vie qu'on n'en a (119.4).
+  const valeur = (id: CardInstanceId) => g.cardData[g.cards[id]!.cardId]?.manaValue ?? 0;
+  const candidates = pool.filter((id) => ok(id) && (!effect.vie || valeur(id) <= caster.life));
   const permission = (id: CardInstanceId) => {
     const x = editCard(g, id);
     x.castPermission = {
-      free: !effect.pay,
+      free: !effect.pay && !effect.vie,
+      ...(effect.vie ? { lifeForMv: true } : {}),
       turn: g.turn.number,
       step: g.turn.step,
       ignoreTiming: true,
@@ -77,7 +81,7 @@ export function lancerGratuit(c: EffectContext, effect: CastFree): void {
       ...(effect.anyType ? { anyType: true } : {}),
     };
   };
-  const gratuit = effect.pay ? "" : " sans payer son coût de mana";
+  const gratuit = effect.pay ? "" : effect.vie ? " en payant sa valeur de mana en points de vie" : " sans payer son coût de mana";
   const onDecline = {
     ...(effect.ifCast ? { onCast: { sourceId: ability?.sourceId ?? source.instanceId, effects: effect.ifCast } } : {}),
     ...declineOf(c, effect),
@@ -132,12 +136,14 @@ export function lancerGratuit(c: EffectContext, effect: CastFree): void {
   if (candidates.length === 1) pick = candidates[0];
   else if (candidates.length > 1) {
     const best = [...candidates].sort((a, b) => (g.cardData[g.cards[b]!.cardId]?.manaValue ?? 0) - (g.cardData[g.cards[a]!.cardId]?.manaValue ?? 0))[0]!;
-    const secret = effect.from === "hand" || effect.from === "eventHand" || (effect.from === "libraryTop" && !effect.reveal);
+    // Anrakyr : ne pas conseiller un sort qui laisserait à 5 PV ou moins.
+    const conseille = effect.vie ? [...candidates].sort((a, b) => valeur(b) - valeur(a)).find((id) => valeur(id) <= caster.life - 6) ?? "none" : best;
+    const secret = effect.from === "hand" || effect.from === "handOrGraveyard" || effect.from === "eventHand" || (effect.from === "libraryTop" && !effect.reveal);
     const answer = askReplacementChoice(
       caster.id,
       `${sourceName} : quel${effect.play ? "le carte jouer" : " sort lancer"}${gratuit} ?`,
       [...candidates.map((id) => ({ id, cardId: id, label: cardName(g, g.cards[id]!) })), { id: "none", label: "Aucun" }],
-      best,
+      conseille,
       secret,
     );
     pick = answer === "none" ? undefined : answer;

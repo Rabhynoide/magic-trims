@@ -30,7 +30,7 @@ function auSingulier(texte: string): string {
     .replace(/\b(creature|artifact|enchantment|land|permanent|planeswalker|card|spell|token|battle|player|opponent|Vehicle|Aura|Swamp|Forest|Island|Plain|Mountain)s\b/g, "$1")
     .replace(/\b(?:to|into) their owners?'s? hands?\b/i, "to its owner's hand")
     .replace(/\b(?:each )?(get|gain|connive|explore)\b(?=[ .]|$)/g, "$1s")
-    .replace(/\babilities\b(?= ?$)/g, "ability")
+    .replace(/(?<!mana )\babilities\b(?= ?$)/g, "ability")
     .replace(/\beach (draw|discard)\b/g, "$1s")
     .replace(/\btheir controllers?'s?\b/i, "its controller's")
     .replace(/\bthat have (an? )?(-1\/-1|\+1\/\+1) counters on them\b/g, "that has a $2 counter on it")

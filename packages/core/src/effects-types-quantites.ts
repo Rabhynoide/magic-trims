@@ -149,6 +149,8 @@ export type Quantity =
   | { counters: string }
   /** Multikicker (702.33c) : « for each time it was kicked » : le nombre de fois que le kicker de la source a été payé (0 sinon). */
   | { kicks: true }
+  /** Avacyn's Judgment : le X payé si le sort a été lancé pour son coût de folie (702.35a), sinon ce nombre. */
+  | { selonFolie: { sinon: number } }
   /** Dilemme du conseil : le nombre de votes pour une option (Orchard Elemental : « for each sprout vote »). */
   | { votes: string }
   /** Dark Suspicions : « the number of cards in that player's hand minus the number of cards in your hand » (0 si négatif, 107.1b). */

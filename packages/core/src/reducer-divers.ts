@@ -27,6 +27,7 @@ import { ActionError } from "./reducer-types.js";
 import { currentTypeLine } from "./reducer-mana.js";
 import { symbolesDepenses } from "./mana.js";
 import { RE_EPHEMERE_RITUEL } from "./motifs-types.js";
+import { poserReflexe } from "./declencheur-reflexe.js";
 
 /**
  * Cartes que le joueur doit encore défausser à l'étape de nettoyage pour
@@ -1073,10 +1074,25 @@ export function usePlayPermission(g: GameState, actor: PlayerState, played: Card
 }
 
 
+/** Sunken Palace : « When you spend this mana to cast a spell or activate an ability, copy that spell or ability » : déclenchée par le paiement, au-dessus de `paye`. */
+export function copierLePaye(g: GameState, actor: PlayerState, paye: CardInstance, r: NonNullable<PlayerState["manaRiders"]>[number]): void {
+  poserReflexe(g, g.cards[r.sourceId] ?? paye, {
+    sourceId: r.sourceId, sourceName: r.sourceName, controllerId: actor.id, eventCardId: paye.instanceId,
+    text: "When you spend this mana to cast a spell or activate an ability, copy that spell or ability. You may choose new targets for the copy.",
+    effects: [{ type: "copySpell", newTargets: true }],
+  });
+  log(g, actor.id, `${r.sourceName} se déclenche.`);
+}
+
+
 export function applyCommanderManaRiders(g: GameState, actor: PlayerState, cast: CardInstance, riders: NonNullable<PlayerState["manaRiders"]>): void {
   const casts = actor.commanderCasts[cast.instanceId] ?? 0;
   const hasteLogged = new Set<string>();
   for (const r of riders) {
+    if (r.rider === "copier") {
+      copierLePaye(g, actor, cast, r);
+      continue;
+    }
     if (r.rider === "creatureHaste") {
       cast.enterHaste = true;
       // Plusieurs mana de la même source portent la même célérité : une seule ligne de journal par source.

@@ -335,7 +335,8 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       if (!c) break;
       if (effect.type === "exile" && effect.ifSecretPlayer) {
         const holder = ability ? g.cards[ability.sourceId] : undefined;
-        if (!holder?.secretPlayer || c.controllerId !== holder.secretPlayer) {
+        const revele = ability?.joueurRevele ?? holder?.secretPlayer;
+        if (!revele || c.controllerId !== revele) {
           log(g, null, `${cardName(g, c)} n'est pas contrôlé(e) par le joueur choisi : rien ne se passe.`);
           break;
         }

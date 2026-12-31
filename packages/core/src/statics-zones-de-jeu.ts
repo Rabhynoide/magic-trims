@@ -7,10 +7,12 @@ import { battlefield, emblems, staticsOf, staticsOfKind, staticsOfData, staticsO
 import { grantedAbilityTexts } from "./layers.js";
 import { controls } from "./statics-mots-cles.js";
 import { parseStaticCondition, staticConditionHolds } from "./statics-conditions.js";
-import type { AvecPermission, StaticCondition } from "./statics-types.js";
+import type { AvecPermission, StaticAbility, StaticCondition } from "./statics-types.js";
 import { hasCreatureType, typeLineHasCreatureType } from "./statics-couts.js";
 import { cardTypeLine, plusGrandGroupeDuMemeType, typesDeCreature } from "./statics-comptage.js";
+import { manaValueOfCost } from "./mana.js";
 import { RE_EPHEMERE_RITUEL, RE_ARTEFACT_LEGENDAIRE_SAGA } from "./motifs-types.js";
+
 
 /** Une aura ou un équipement permet-il à cette créature d'attaquer comme si elle avait la célérité (Instill Energy) ? */
 export function canAttackAsThoughHaste(g: GameState, card: CardInstance): boolean {
@@ -276,6 +278,24 @@ export function warpCost(text: string): { mana: string; parts: AltPart[] } | nul
   return { mana: m[1]!, parts };
 }
 
+
+/**
+ * Henzie : le blitz que ses permanents donnent à un sort de créature de ce joueur (702.152a) : son coût est le coût de mana du sort. `x` : le X annoncé (202.3e).
+ */
+export function blitzDonne(g: GameState, playerId: PlayerId, typeLine: string, coutDeMana: string, x = 0): string | null {
+  if (!coutDeMana || !/\bCreature\b/.test(typeLine)) return null;
+  const valeur = manaValueOfCost(coutDeMana) + x * (coutDeMana.match(/\{X\}/g)?.length ?? 0);
+  return statiquesDuJoueur(g, playerId, "donneBlitz").some((s) => s.kind === "donneBlitz" && valeur >= s.minMv) ? coutDeMana : null;
+}
+
+/** Henzie : ce que les coûts de blitz de ce joueur coûtent en moins (par lancement d'un de ses commandants depuis la zone de commandement). */
+export function reductionDeBlitz(g: GameState, playerId: PlayerId): number {
+  const fois = Object.values(g.players[playerId]?.commanderCasts ?? {}).reduce((n, c) => n + c, 0);
+  return statiquesDuJoueur(g, playerId, "blitzMoinsCher").reduce((n, s) => n + (s.kind === "blitzMoinsCher" ? s.montant * fois : 0), 0);
+}
+
+const statiquesDuJoueur = (g: GameState, playerId: PlayerId, genre: StaticAbility["kind"]): StaticAbility[] =>
+  (g.players[playerId]?.zones.battlefield ?? []).flatMap((id) => (g.cards[id] ? staticsOfKind(g, g.cards[id]!, genre) : []));
 
 /** Timeline Culler : « You may cast this card from your graveyard using its warp ability. » (702.185a ne vaut que depuis la main). */
 export function warpFromGraveyard(data: CardData | undefined, faceIndex = 0): boolean {

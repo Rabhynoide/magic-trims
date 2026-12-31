@@ -33,6 +33,7 @@ import { commanderColors, controlsCommander, grantAbilityText, grantKeywords, ro
 import { zoneBatchOf } from "./reducer-effets.js";
 import { removeAttacker } from "./reducer-combat.js";
 import { RE_EPHEMERE_RITUEL, RE_RECYCLAGE, RE_TYPE_PERMANENT } from "./motifs-types.js";
+import { choixDArrivee } from "./choix-d-arrivee.js";
 
 // ---------------------------------------------------------------------------
 // Outils internes, exportés pour la mise en place de partie et les tests.
@@ -386,6 +387,8 @@ export function enterAsCopyData(g: GameState, card: CardInstance, asCopy: EnterA
   if (asCopy.extra?.copyCounters && copied.zone === "battlefield") {
     for (const [kind, n] of Object.entries(copied.counters)) if (n > 0) card.enterExtraCounters = [...(card.enterExtraCounters ?? []), { kind, n }];
   }
+  // Wall of Stolen Identity : « When you do, … » (603.12) : se déclenche une fois la créature arrivée (`choixDArrivee`).
+  if (asCopy.extra?.gelerCopie && copied.zone === "battlefield") card.copieAGeler = { id: copied.instanceId, moves: copied.moves ?? 0 };
   // Spark Double : un marqueur en plus selon ce qu'est la copie (+1/+1 pour une créature, loyauté pour un planeswalker).
   if (asCopy.except?.extraX && (card.xValue ?? 0) > 0) card.enterExtraCounters = [...(card.enterExtraCounters ?? []), { kind: asCopy.except.extraX, n: card.xValue! }];
   // Moritte of the Frost : « if it's a creature, it enters with two additional +1/+1 counters on it ».
@@ -1220,6 +1223,7 @@ export function moveCardTo(
     delete card.chosenPlayers;
     delete card.fouilleesCartes;
     delete card.directionChoisie;
+    delete card.couleursChoisies;
     delete card.uneFois;
     delete card.goadedBy;
     delete card.bondedTo;
@@ -1406,6 +1410,7 @@ export function moveCardTo(
       entered.chosenPlayers = picked;
       log(g, null, `${cardName(g, entered)} : joueurs choisis : ${picked.map((pid) => g.players[pid]!.name).join(", ")}.`);
     }
+    choixDArrivee(g, entered);
     if (what) log(g, null, `${cardName(g, entered)} : ${what === "color" ? "couleur choisie" : what === "name" ? "nom choisi" : "type choisi"} « ${what === "color" && isManaType(entered.chosenType) ? MANA_LABELS[entered.chosenType] : (TERRAINS_DE_BASE_FR[entered.chosenType ?? ""] ?? entered.chosenType)} ».`);
     // Tibalt, Cosmic Impostor : « As ~ enters, you get an emblem with "…" » (614.1c) : l'emblème parle de cet objet (`exileLink`).
     if (!entered.faceDown) {
