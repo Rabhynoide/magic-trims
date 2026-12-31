@@ -1,7 +1,7 @@
 {
  "lot": "defausse-1",
  "titre": "Défausse, lot 1 (#57), cartes de A à L",
- "moteur": 320,
+ "moteur": 348,
  "cartes": [
   {
    "carte": {
@@ -4851,7 +4851,8 @@
         "targets": [],
         "effects": [
          {
-          "type": "destroyEvent"
+          "type": "destroyEvent",
+          "noRegen": true
          }
         ],
         "unknown": []

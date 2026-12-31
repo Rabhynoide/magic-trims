@@ -76,6 +76,13 @@ export { AWAKEN_RE } from "./lecteurs/outils.js";
  * brique « dessus » en premier (`lecteurs/dessus.ts`), gardée seulement si tout est alors lu : une lecture complète n'est jamais remplacée.
  */
 export function parseSpellEffects(oracleText: string, cardName: string, options: OptionsLecture = {}): SpellEffects {
+  const lu = lireOuRelire(oracleText, cardName, options);
+  // Pas pendant une relecture : les lecteurs qui relisent une phrase comparent les effets à leur forme d'origine (Splash Portal).
+  if (!options.relecture) objetDeLaPhrasePrecedente(lu);
+  return lu;
+}
+
+function lireOuRelire(oracleText: string, cardName: string, options: OptionsLecture): SpellEffects {
   const lu = lireTexte(oracleText, cardName, options);
   // « …, where X is Q » non lu : le texte réécrit dans des tournures connues (lecteurs/ou-x-est.ts), gardé seulement s'il est lu entier.
   if (lu.unknown.length > 0 && !options.relecture) {
@@ -440,7 +447,6 @@ function lireTexte(oracleText: string, cardName: string, options: { alternative?
       result.targets[i] = premiere;
     }
   }
-  objetDeLaPhrasePrecedente(result);
   if (!options.relecture) marqueursDeLaCible(oracleText.replaceAll(cardName, "~"), result);
   return result;
 }

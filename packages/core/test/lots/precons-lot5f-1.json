@@ -1,7 +1,7 @@
 {
  "lot": "precons-lot5f-1",
  "titre": "Préconstruits, partie 5f",
- "moteur": 347,
+ "moteur": 348,
  "cartes": [
   {
    "carte": {
@@ -1572,7 +1572,8 @@
        "condition": {
         "on": "draw",
         "whose": "opponent",
-        "nth": 1
+        "nth": 1,
+        "notTheirTurn": true
        },
        "effects": {
         "targets": [],

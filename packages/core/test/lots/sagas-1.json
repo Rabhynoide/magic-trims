@@ -1,7 +1,7 @@
 {
  "lot": "sagas-1",
  "titre": "Sagas, lot 1",
- "moteur": 320,
+ "moteur": 348,
  "cartes": [
   {
    "carte": {
@@ -390,7 +390,8 @@
          {
           "type": "returnEventCard",
           "tapped": false,
-          "owner": true
+          "owner": true,
+          "exilee": true
          }
         ],
         "unknown": []

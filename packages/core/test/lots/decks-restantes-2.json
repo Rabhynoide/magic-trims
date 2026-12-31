@@ -1,7 +1,7 @@
 {
  "lot": "decks-restantes-2",
  "titre": "Cartes restantes des decks, lot 2",
- "moteur": 331,
+ "moteur": 348,
  "cartes": [
   {
    "carte": {
@@ -499,7 +499,7 @@
           "type": "tapAttached"
          },
          {
-          "type": "counterEvent",
+          "type": "counterAttached",
           "kind": "stun",
           "count": 3,
           "ifGift": false

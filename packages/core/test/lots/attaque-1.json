@@ -1,7 +1,7 @@
 {
  "lot": "attaque-1",
  "titre": "Déclencheurs d'attaque, lot 1",
- "moteur": 318,
+ "moteur": 348,
  "cartes": [
   {
    "carte": {
@@ -2996,7 +2996,8 @@
       {
        "type": "returnEventCard",
        "tapped": false,
-       "owner": true
+       "owner": true,
+       "exilee": true
       },
       {
        "type": "counterTarget",
@@ -9734,7 +9735,8 @@
       {
        "type": "returnEventCard",
        "tapped": false,
-       "owner": true
+       "owner": true,
+       "exilee": true
       },
       {
        "type": "draw",

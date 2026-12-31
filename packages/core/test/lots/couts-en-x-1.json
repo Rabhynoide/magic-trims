@@ -1,7 +1,7 @@
 {
  "lot": "couts-en-x-1",
  "titre": "Coûts en X, connive X et « for each opponent » (#50 #54 #64)",
- "moteur": 228,
+ "moteur": 348,
  "cartes": [
   {
    "carte": {
@@ -2244,11 +2244,11 @@
          }
         ]
        },
+       "power": 0,
+       "toughness": 0,
        "keywords": [
         "can't block"
-       ],
-       "power": 0,
-       "toughness": 0
+       ]
       }
      ],
      "unknown": []
@@ -2346,12 +2346,9 @@
       {
        "type": "grantAll",
        "filter": {
-        "types": [
-         "creature"
-        ],
+        "types": [],
         "notTypes": [],
         "controller": "you",
-        "subtype": "Then",
         "token": true
        },
        "keywords": [

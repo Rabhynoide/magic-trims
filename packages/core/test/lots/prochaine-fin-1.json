@@ -1,7 +1,7 @@
 {
  "lot": "prochaine-fin-1",
  "titre": "Prochaine étape de fin, lot 1",
- "moteur": 307,
+ "moteur": 348,
  "cartes": [
   {
    "carte": {
@@ -260,6 +260,9 @@
           "type": "pumpSelf",
           "power": 0,
           "toughness": 0,
+          "keywords": [
+           "trample"
+          ],
           "x": {
            "amount": {
             "q": {
@@ -269,10 +272,7 @@
            },
            "power": true,
            "toughness": true
-          },
-          "keywords": [
-           "trample"
-          ]
+          }
          }
         ],
         "unknown": []
@@ -3502,7 +3502,8 @@
            "swamp"
           ],
           "to": "hand",
-          "reveal": true
+          "reveal": true,
+          "basic": true
          },
          {
           "type": "shuffle"

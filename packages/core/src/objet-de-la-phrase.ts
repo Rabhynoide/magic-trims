@@ -27,7 +27,8 @@ const PARLE_DE_LA_SOURCE = /~|\bthis (?:creature|artifact|enchantment|land|perma
 
 /** Sort ou capacité dont la seule créature nommée est la cible : ses marqueurs au moment où l'effet s'applique, ou juste avant son départ (608.2h). */
 export function marqueursDeLaCible(texte: string, lu: SpellEffects): void {
-  if (!DE_LA_CIBLE.test(texte) || PARLE_DE_LA_SOURCE.test(texte)) return;
+  // Shrine of Burning Rage : « It deals damage equal to the number of charge counters on it to any target » : aucune cible nommée avant « it », c'est la source.
+  if (!/\btarget\b/i.test(texte.slice(0, Math.max(0, texte.search(DE_LA_CIBLE)))) || /^it\b/i.test(texte) || PARLE_DE_LA_SOURCE.test(texte)) return;
   const cible = lu.targets.findIndex((t) => t.permanent);
   if (cible >= 0) lu.effects = remplacer(lu.effects, (genre) => ({ marqueursDe: { cible, genre } })) as SpellEffects["effects"];
 }

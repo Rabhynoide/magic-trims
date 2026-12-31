@@ -1,7 +1,7 @@
 {
  "lot": "ephemeres-rituels-4",
  "titre": "Éphémères et rituels, lot 2 (1)",
- "moteur": 328,
+ "moteur": 348,
  "cartes": [
   {
    "carte": {
@@ -1543,7 +1543,8 @@
        },
        "ifTargetIs": {
         "target": 0,
-        "subtype": "nonbasic"
+        "cardType": "basic",
+        "not": true
        }
       }
      ],

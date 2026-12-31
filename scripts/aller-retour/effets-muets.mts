@@ -135,7 +135,7 @@ async function tranche(rang: number, total: number, motif: RegExp | null) {
     const jouer = (g: Etat, id: string, max: number): Etat | null => {
       suivie = id;
       const actions: any[] = essayer("coups", () => legalActions(g, "p1", { limit: 12 }).actions.filter((a: any) => a.cardId === id && a.type !== "tapForMana")) ?? [];
-      const sortes = new Map(actions.toReversed().map((a) => [[a.type, a.index, JSON.stringify(a.modes), a.kicked, a.faceIndex].join("|"), a]));
+      const sortes = new Map(actions.slice().reverse().map((a) => [[a.type, a.index, JSON.stringify(a.modes), a.kicked, a.faceIndex].join("|"), a]));
       const suites = [...sortes.values()].slice(0, max).map((a) => essayer("jeu", () => resoudre(act(g, "p1", a))));
       return suites.find((s) => s?.cards[id]?.zone === "battlefield") ?? null;
     };

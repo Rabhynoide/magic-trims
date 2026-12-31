@@ -1,7 +1,7 @@
 {
  "lot": "decompte-precedent-1",
  "titre": "Décompte de l'effet précédent, lot 1",
- "moteur": 243,
+ "moteur": 348,
  "cartes": [
   {
    "carte": {
@@ -1057,8 +1057,7 @@
             "creature"
            ],
            "notTypes": [],
-           "controller": "you",
-           "subtype": "Then"
+           "controller": "you"
           },
           "keywords": [],
           "power": "X",
@@ -1071,9 +1070,7 @@
               "Land"
              ]
             }
-           },
-           "times": 1,
-           "negative": false
+           }
           }
          },
          {

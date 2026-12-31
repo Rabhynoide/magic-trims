@@ -1,7 +1,7 @@
 {
  "lot": "interdictions-2",
  "titre": "Interdictions, lot 2, et marqueurs retirés",
- "moteur": 293,
+ "moteur": 348,
  "cartes": [
   {
    "carte": {
@@ -9107,7 +9107,7 @@
           "type": "token",
           "count": {
            "q": {
-            "counters": "fungus"
+            "eventCounters": "fungus"
            }
           },
           "token": {
