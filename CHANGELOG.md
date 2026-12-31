@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Documentation : écart comblé retiré du suivi (Eye of Duskmantle).
 - Les 186 préconstruits se jouent maintenant entièrement en automatique : Revival Trance, Cabaretti Cacophony, Odds and Ends et Merciless Rage complètent la liste, avec 21 cartes de plus gérées dont Kefka, K'rrik, Shared Fate et Space Beleren (PR 1231)
 - Avec K'rrik, tu choisis combien de symboles noirs tu paies en points de vie ; les secteurs de Space Beleren s'affichent sur les créatures (PR 1231)
 - 28 cartes de plus sont gérées par le moteur (30 485 en tout), et cinq préconstruits de plus sont entièrement jouables, soit 182 sur 186 : Doom Prevails, Deadly Disguise, Revenant Recon, Paradox Power et Faceless Menace (PR 1230).
