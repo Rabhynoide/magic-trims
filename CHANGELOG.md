@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Préconstruits, lot 2 : 53 cartes de plus gérées (30 219 cartes Commander), Phantom Premonition et Subjective Reality passent à 100 % (PR 1223).
 - **Préconstruits, lot 1** : 41 cartes de plus jouées toutes seules (bibliothèque, jetons, Auras, Équipements) ; les decks Virtue and Valor et Ruthless Regiment sont jouables en entier (107 préconstruits sur 186). Moteur 338 (PR 1222).
 - **Correctif : combat** : les attaquants, puis les bloqueurs, se déclarent avant que quiconque puisse lancer un sort ou activer une capacité, comme le veulent les règles. Avant, activer une capacité trop tôt empêchait d'attaquer tant que la pile n'était pas résolue. Pour agir avant l'attaque, fais-le à l'étape de début de combat : le bouton « Passer » le rappelle (PR 1221).
 - Quatre cartes délicates gérées (Illusionist's Gambit, Grishnákh, Abandoned Sarcophagus, Archangel of Strife) : 30 125 cartes Commander. Fae Dominion, The Hosts of Mordor, Timeless Wisdom et Heavenly Inferno (deux éditions) passent à 100 % (PR 1220).
