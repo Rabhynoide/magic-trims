@@ -16,6 +16,7 @@ import { payMana } from "../reducer-pile.js";
 import { withZoneBatch } from "../reducer-effets.js";
 import { cantBeCountered } from "../statics.js";
 import { askReplacementChoice } from "../replacement.js";
+import { ligneHorsChamp } from "../layers.js";
 import { typeLineHasCreatureType } from "../statics.js";
 import { creatureStats, isCreature } from "../combat.js";
 import type { ResolutionCost } from "../effects-types-cibles.js";
@@ -175,7 +176,7 @@ function preparerCout(c: EffectContext, caster: PlayerState, brut: ResolutionCos
   const discardable = d
     ? caster.zones.hand.map((id) => g.cards[id]!).filter((k) => {
         const data = g.cardData[k.cardId];
-        const typeLine = data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "";
+        const typeLine = ligneHorsChamp(g, k);
         if (d.type && !new RegExp(`\\b${d.type}\\b`, "i").test(typeLine)) return false;
         if (d.subtype && !typeLineHasCreatureType(typeLine, data?.oracleText ?? "", d.subtype)) return false;
         return !d.filter || matchesCardInHand(g, k, d.filter, caster.id);

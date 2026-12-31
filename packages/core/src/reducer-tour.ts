@@ -160,6 +160,15 @@ export function bestSingleAttack(g: GameState, actor: PlayerState): { attack: Si
   return best;
 }
 
+/** 508.1d : un planeswalker ou une bataille que cette créature peut attaquer sans rien payer (quand elle ne peut attaquer aucun joueur). */
+export function permanentAttaquableSansTaxe(g: GameState, c: CardInstance): CardInstance | undefined {
+  return battlefield(g).find((pw) => {
+    const defenseur = permanentDefender(g, pw);
+    return defenseur !== null && !g.players[defenseur]!.hasConceded && !isActivePlayer(g, defenseur) && !cantAttackPlayer(g, c, defenseur, pw.instanceId) && attackTaxPerCreature(g, defenseur, true) === 0;
+  });
+}
+
+
 export function attackDutyBreach(g: GameState, actor: PlayerState, declared: CardInstanceId[]): CardInstance | null {
   if (declared.length > 0 && maxOneCreature(g, true)) return null;
   if (declared.length === 0) {
@@ -173,7 +182,7 @@ export function attackDutyBreach(g: GameState, actor: PlayerState, declared: Car
   for (const id of actor.zones.battlefield) {
     const c = g.cards[id]!;
     if (!(combatDuties(g, c).has(ATTACKS_EACH_COMBAT) || goadersOf(g, c).length > 0) || !canAttackFree(g, c) || declared.includes(id)) continue;
-    if (!foes.some((f) => !cantAttackPlayer(g, c, f) && attackTaxPerCreature(g, f) === 0)) continue;
+    if (!foes.some((f) => !cantAttackPlayer(g, c, f) && attackTaxPerCreature(g, f) === 0) && !permanentAttaquableSansTaxe(g, c)) continue;
     return c;
   }
   // Seeker of Slaanesh : « Each opponent must attack with at least one creature each combat if able » (508.1d).

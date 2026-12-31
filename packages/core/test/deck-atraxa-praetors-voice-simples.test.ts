@@ -195,6 +195,7 @@ describe("Atraxa, Praetors' Voice : cartes simples", () => {
     [g, greenBlocker] = put(g, "p2", fakeCard("Green blocker", { typeLine: "Creature — Elf", power: "1", toughness: "1", manaCost: "{G}", colors: ["G"] }), 1);
     g = act(g, "p1", { type: "adjustMana", mana: "W", delta: 1 });
     g = act(g, "p1", { type: "activateAbility", cardId: skrelv, index: 0, targets: [{ kind: "card", id: ally }] });
+    g = act(g, "p1", { type: "chooseReplacement", optionId: "0" }); // {W/P} payé en mana (107.4f)
     g = resolveAll(g);
     // La couleur se choisit à la résolution (608.2d) : noir.
     for (let i = 0; i < 20 && !g.replacementChoice && g.stack.length > 0; i++) g = act(g, g.priority!.playerId, { type: "passPriority" });

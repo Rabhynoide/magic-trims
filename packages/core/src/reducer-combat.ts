@@ -10,12 +10,12 @@ import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, 
 import { attachmentsOf, emit } from "./reducer-instances.js";
 import { currentTypeLine } from "./reducer-mana.js";
 import { ASSIGNS_NO_DAMAGE, ASSIGNS_TOUGHNESS, ASSIGNS_TOUGHNESS_IF_GREATER } from "./text.js";
-import { cantGainLife, lifeLossMultiplier, mayAssignAsUnblocked, modifyDamage, type DamageSource, isChangeling, grantedTo } from "./statics.js";
+import { cantGainLife, lifeLossMultiplier, mayAssignAsUnblocked, modifyDamage, preventionApplies, type DamageSource, isChangeling, grantedTo } from "./statics.js";
 import { cardName, log, names, plural, setMonarch } from "./reducer-divers.js";
 import { withDamageEvent } from "./reducer-effets.js";
 import { destroyLethal } from "./reducer-verification.js";
 import { checkStateBasedActions } from "./reducer-joueurs.js";
-import { isReplacedDamage, noteDamagedPlayer, routeDamage } from "./reducer-degats.js";
+import { isReplacedDamage, noteDamagedPlayer, noterBlessuresRecues, routeDamage } from "./reducer-degats.js";
 import { addCounters, addPoison, avecPoseur, removeCounters } from "./reducer-marqueurs.js";
 import { lifeLocked, pairedPartner } from "./reducer-permanents.js";
 import { subtypesOf } from "./reducer-sorts.js";
@@ -486,13 +486,47 @@ function runDamagePass(g: GameState, pass: "first" | "regular"): void {
     // Toutes les blessures d'un même passage sont infligées en même temps : un seul événement (615.8).
     monarchAtDamage = g.monarch;
     withDamageEvent(g, () => {
-      for (const hit of hits) applyCombatHit(g, hit);
+      for (const hit of ordreDePrevention(g, hits)) applyCombatHit(g, hit);
     });
     monarchAtDamage = undefined;
     // 510.4 : avant la seconde étape (initiative), toutes les actions d'état ont lieu, pas seulement les destructions.
     if (combat.damagePasses!.length > 1) checkStateBasedActions(g);
     else destroyLethal(g);
   }
+}
+
+
+/**
+ * 615.7 : un bouclier « the next N damage » trop petit pour toutes les blessures infligées en même temps : le joueur visé (ou le contrôleur
+ * du permanent visé) choisit lesquelles il prévient. Ces blessures passent les premières, le bouclier s'y use.
+ */
+function ordreDePrevention<H extends { source: CardInstanceId; card?: CardInstanceId; player?: PlayerId; amount: number }>(g: GameState, hits: H[]): H[] {
+  let ordre = hits;
+  for (const p of g.damagePreventions ?? []) {
+    if (p.remaining === undefined || p.remaining <= 0) continue;
+    const touchees = ordre.filter((h) => preventionApplies(g, p, combatDamageSource(g, g.cards[h.source]!), h.card ? { card: g.cards[h.card]! } : { player: h.player! }));
+    if (touchees.length < 2 || touchees.reduce((n, h) => n + h.amount, 0) <= p.remaining) continue;
+    const vise = touchees[0]!;
+    const joueur = vise.player ?? g.cards[vise.card!]!.controllerId;
+    const premieres: H[] = [];
+    let reste = p.remaining;
+    while (reste > 0 && premieres.length < touchees.length - 1) {
+      const libres = touchees.filter((h) => !premieres.includes(h)).sort((a, b) => b.amount - a.amount);
+      const id = (h: H) => `${h.source}>${h.card ?? h.player!}`;
+      const cible = (h: H) => (h.card ? cardName(g, g.cards[h.card]!) : g.players[h.player!]!.name);
+      const choix = askReplacementChoice(
+        joueur,
+        `${p.sourceName} : quelles blessures prévenir d'abord (encore ${reste}) ?`,
+        libres.map((h) => ({ id: id(h), label: `${cardName(g, g.cards[h.source]!)} : ${plural(h.amount, "blessure")} à ${cible(h)}` })),
+        id(libres[0]!),
+      );
+      const prise = libres.find((h) => id(h) === choix) ?? libres[0]!;
+      premieres.push(prise);
+      reste -= prise.amount;
+    }
+    ordre = [...premieres, ...ordre.filter((h) => !premieres.includes(h))];
+  }
+  return ordre;
 }
 
 
@@ -547,6 +581,7 @@ function applyRoutedCombatHit(g: GameState, hit: { source: CardInstanceId; card?
       } else {
         target.damage = (target.damage ?? 0) + hit.amount;
       }
+      if (isCreature(g, target)) noterBlessuresRecues(g, target, source.controllerId, hit.amount);
       if (isCreature(g, target) && !target.damagedBy?.includes(source.instanceId)) (target.damagedBy ??= []).push(source.instanceId);
       if (isCreature(g, target) && !target.blesseePar?.includes(source.controllerId)) target.blesseePar = [...(target.blesseePar ?? []), source.controllerId];
     }

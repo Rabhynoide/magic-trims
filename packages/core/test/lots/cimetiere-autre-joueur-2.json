@@ -1,7 +1,7 @@
 {
  "lot": "cimetiere-autre-joueur-2",
  "titre": "Cimetière d'un autre joueur, lot 2",
- "moteur": 237,
+ "moteur": 349,
  "cartes": [
   {
    "carte": {
@@ -2453,7 +2453,8 @@
          },
          {
           "type": "destroy",
-          "target": 1
+          "target": 1,
+          "ensemble": true
          },
          {
           "type": "graveyardPick",

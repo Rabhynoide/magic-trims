@@ -3,7 +3,9 @@ import { KEYWORD_HELP } from "./effects-support.js";
 import type { Amount, DigPick, PermanentFilter, TargetSpec } from "./effects-types.js";
 import { libelleLien, lireLienDeBlocage } from "./face-a-face.js";
 import { libelleSeuil } from "./effects-types-filtres.js";
+import { TOUS_LES_TYPES } from "./motifs-phrases.js";
 import { RE_EPHEMERE_RITUEL_MIN } from "./motifs-types.js";
+import { isCreatureSubtype } from "./statics-couts.js";
 
 const NUMBERS: Record<string, number> = {
   a: 1,
@@ -58,8 +60,8 @@ export function typeLineMatches(typeLine: string, types: string[]): boolean {
         w === "permanent"
           ? !RE_EPHEMERE_RITUEL_MIN.test(line)
           : w.startsWith("non")
-            ? !new RegExp(`\\b${w.replace(/^non-?/, "")}\\b`).test(line)
-            : new RegExp(`\\b${w}\\b`).test(line),
+            ? !new RegExp(`\\b${w.replace(/^non-?/, "")}\\b`).test(line) && !(line.includes(TOUS_LES_TYPES) && isCreatureSubtype(w.replace(/^non-?/, "")))
+            : new RegExp(`\\b${w}\\b`).test(line) || (line.includes(TOUS_LES_TYPES) && !/^(?:historic|token|card|spell)$/.test(w) && isCreatureSubtype(w)),
       ),
     )
   );

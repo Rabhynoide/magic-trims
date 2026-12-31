@@ -35,7 +35,7 @@ import { nouvelleLecture } from "./lecteurs/contexte.js";
 import { lireAMoinsQue } from "./lecteurs/a-moins-que.js";
 import { LECTEURS, lireFace } from "./lecteurs/index.js";
 import { AWAKEN_RE, splitSentencesOutsideQuotes } from "./lecteurs/outils.js";
-import { COND_EXTRA, RE_REGLE_DE_CONSTRUCTION, joinModes, selfToTilde, stripAbilityWord } from "./text.js";
+import { ASSIGNS_NO_DAMAGE, COND_EXTRA, RE_REGLE_DE_CONSTRUCTION, joinModes, selfToTilde, stripAbilityWord } from "./text.js";
 import { parleDuDessus } from "./lecteurs/dessus.js";
 import { lireSuitePayee, relireEntier } from "./lecteurs/peut-payer.js";
 import { lireSelonCondition } from "./lecteurs/selon-condition.js";
@@ -79,6 +79,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   const lu = lireOuRelire(oracleText, cardName, options);
   // Pas pendant une relecture : les lecteurs qui relisent une phrase comparent les effets à leur forme d'origine (Splash Portal).
   if (!options.relecture) objetDeLaPhrasePrecedente(lu);
+  if (!options.relecture) marquerEnsemble(lu.effects, oracleText);
   return lu;
 }
 
@@ -411,6 +412,7 @@ function lireTexte(oracleText: string, cardName: string, options: { alternative?
   }
   flushIf();
   if (!options.relecture) marquerSuites(result.effects, debuts);
+  if (/assigns no combat damage this combat/i.test(oracleText)) for (const e of result.effects) if ("keywords" in e && Array.isArray(e.keywords) && e.keywords.includes(ASSIGNS_NO_DAMAGE)) e.duration ??= "endOfCombat";
   // Un regard au milieu d'une résolution qui revient en arrière (relancer un dé, « repeat this process ») : elle ne se découpe pas, il ne peut pas être posé à son tour.
   if (result.effects.some((e) => e.type === "rollAgain" || e.type === "repeatProcess")) {
     for (let i = result.effects.length - 2; i >= 0; i--) {
@@ -469,6 +471,34 @@ function marquerSuites(effects: Effect[], debuts: number[]): void {
       if (phrase >= 0 && debut !== phrase) effects[i]!.suite = true;
       phrase = debut;
     }
+  }
+}
+
+/** Blessures, départs et arrivées qu'une même phrase fait en même temps : le verbe de la phrase, et les effets qui la lisent. */
+const FAMILLES_SIMULTANEES: { verbe: RegExp; effets: RegExp }[] = [
+  { verbe: /\bdeals?\b[^.]*\bdamage\b/i, effets: /^(?:damage(?!Modify|Unprev)|bite$)/ },
+  { verbe: /\bexiles?\b/i, effets: /^(?:exile|exileSelfPermanent|exileAll)$/ },
+  { verbe: /\breturns?\b/i, effets: /^(?:returnSelf|bounce|bounceAll)$/ },
+  { verbe: /\bdestroys?\b/i, effets: /^(?:destroy|destroyAll)$/ },
+  { verbe: /\bputs?\b[^.]*\bonto the battlefield\b/i, effets: /^putFromHand$/ },
+  { verbe: /\bcreates?\b/i, effets: /^(?:token|namedToken)$/ },
+];
+
+/**
+ * 608.2c : ce qu'une seule phrase inflige ou déplace, sans « then », forme un seul événement (« deals 2 damage to any target and 3 damage to
+ * itself », « Exile ~ and target permanent »). Une phrase dite deux fois dans le texte ne permet pas de savoir laquelle : rien n'est marqué.
+ */
+function marquerEnsemble(effects: Effect[], texte: string): void {
+  if (effects.length < 2) return;
+  const phrases = texte.replace(/\([^)]*\)/g, "").split(/[.\n]+/);
+  for (const { verbe, effets } of FAMILLES_SIMULTANEES) {
+    const dites = phrases.filter((p) => verbe.test(p));
+    if (dites.length !== 1 || /\bthen\b|\binstead\b/i.test(dites[0]!)) continue;
+    effects.forEach((e, i) => {
+      if (i === 0 || !effets.test(e.type) || !effets.test(effects[i - 1]!.type)) return;
+      e.ensemble = true;
+      delete e.suite;
+    });
   }
 }
 

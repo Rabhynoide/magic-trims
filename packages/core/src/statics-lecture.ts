@@ -2376,9 +2376,9 @@ function parseLayered(l: string): StaticAbility | null {
   }
   // Maskwood Nexus : « Creatures you control are every creature type. The same is true for creature spells you control and creature cards you own
   // that aren't on the battlefield. » (couche 4 : Changelin ; sorts lancés : `everyCreatureTypeSpells`).
-  if ((m = /^(.+?) are every creature type(?:\. The same is true for creature spells you control and creature cards you own that aren't on the battlefield)?\.?$/i.exec(l))) {
+  if ((m = /^(.+?) are every creature type(\. The same is true for creature spells you control and creature cards you own that aren't on the battlefield)?\.?$/i.exec(l))) {
     const filter = parsePermanentSubject(m[1]!);
-    return filter ? { kind: "layered", filters: [filter], everyCreatureType: true } : null;
+    return filter ? { kind: "layered", filters: [filter], everyCreatureType: true, ...(m[2] ? { sortsAussi: true } : {}) } : null;
   }
   // Mistform Ultimus : hors du champ de bataille, `RE_CHANGELIN` (604.3).
   if (/^~ is every creature type$/i.test(l)) return { kind: "layered", filters: [{ types: [], whose: "all", self: true }], everyCreatureType: true };

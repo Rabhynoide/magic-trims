@@ -556,7 +556,7 @@ function blockRequirementsIn(g: GameState, playerId: PlayerId): BlockRequirement
   for (const c of candidates) {
     for (const r of c.blockRequirements ?? []) {
       const att = g.cards[r.attackerId];
-      if (r.turn !== g.turn.number || !att || !attackers.includes(att) || empeche(c, att)) continue;
+      if (r.turn !== g.turn.number || (r.combat !== undefined && r.combat !== (g.turn.combats ?? 0)) || !att || !attackers.includes(att) || empeche(c, att)) continue;
       add({ blockerId: c.instanceId, attackerId: r.attackerId });
     }
     // Blaze of Glory : « It blocks each attacking creature this turn if able » : une exigence par attaquant.

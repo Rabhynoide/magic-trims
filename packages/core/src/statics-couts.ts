@@ -1,4 +1,4 @@
-import { RE_CHANGELIN, RE_TYPES_AUSSI } from "./motifs-phrases.js";
+import { RE_CHANGELIN, RE_TYPES_AUSSI, TOUS_LES_TYPES } from "./motifs-phrases.js";
 import { areTeammates, isActivePlayer } from "./modes.js";
 import type { CardInstance, GameState, PlayerId } from "./types.js";
 import type { Target } from "./effects-types.js";
@@ -270,14 +270,14 @@ export function typeLineHasCreatureType(typeLine: string, oracleText: string, su
   // « Time Lord » (un seul type, 205.3m) : ni « Time » ni « Lord ».
   if (new RegExp(/^time lord$/i.test(subtype) ? "\\bTime Lord\\b" : `(?<!Time )\\b${subtype}\\b(?! Lord)`, "i").test(typeLine)) return true;
   if (RE_TYPES_AUSSI.exec(oracleText)?.[1]!.split(/,? and |, /).some((t) => t.toLowerCase() === subtype.toLowerCase())) return true;
-  return isCreatureSubtype(subtype) && RE_CREATURE_KINDRED.test(typeLine) && RE_CHANGELIN.test(oracleText);
+  return isCreatureSubtype(subtype) && RE_CREATURE_KINDRED.test(typeLine) && (typeLine.includes(TOUS_LES_TYPES) || RE_CHANGELIN.test(oracleText));
 }
 
 
 /** Les types de créature imprimés d'une carte (« * » : tous, Changelin). */
 export function typesDeCreatureImprimes(typeLine: string, oracleText: string): string[] {
   if (!RE_CREATURE_KINDRED.test(typeLine)) return [];
-  if (RE_CHANGELIN.test(oracleText)) return ["*"];
+  if (typeLine.includes(TOUS_LES_TYPES) || RE_CHANGELIN.test(oracleText)) return ["*"];
   return `${(typeLine.split("—")[1] ?? "").split("//")[0]!} ${(RE_TYPES_AUSSI.exec(oracleText)?.[1] ?? "").replace(/,| and/g, "")}`.trim().replace(/\bTime Lord\b/g, "Time_Lord").split(/\s+/).map((t) => t.replace("_", " ")).filter((t) => t && isCreatureSubtype(t));
 }
 
@@ -285,7 +285,7 @@ export function typesDeCreatureImprimes(typeLine: string, oracleText: string): s
 /** Deux cartes partagent-elles un type de créature (Changelin compris) ? */
 export function sharesCreatureType(a: { typeLine: string; oracleText: string }, b: { typeLine: string; oracleText: string }): boolean {
   const types = (t: string) => (RE_CREATURE_KINDRED.test(t) ? (t.split("—")[1] ?? "").split("//")[0]!.trim().replace(/\bTime Lord\b/g, "Time_Lord").split(/\s+/).filter(Boolean) : []);
-  const changeling = (c: { typeLine: string; oracleText: string }) => RE_CREATURE_KINDRED.test(c.typeLine) && RE_CHANGELIN.test(c.oracleText);
+  const changeling = (c: { typeLine: string; oracleText: string }) => RE_CREATURE_KINDRED.test(c.typeLine) && (c.typeLine.includes(TOUS_LES_TYPES) || RE_CHANGELIN.test(c.oracleText));
   const ta = types(a.typeLine);
   const tb = types(b.typeLine);
   if (changeling(a) && (changeling(b) || tb.length > 0)) return true;

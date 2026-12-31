@@ -273,7 +273,7 @@ export function lireCombatControle(c: Lecture): boolean {
   // Fighter Class : « Whenever a creature you control attacks, up to one target creature blocks it this combat if able. » (« it » : l'attaquante).
   if (/^up to one target creature blocks it this combat if able$/i.test(s)) {
     const f = parsePermanentFilter("creature")!;
-    result.effects.push({ type: "forceBlock", target: target({ label: permanentLabel(f), permanent: f, upTo: true }), attackerIsEvent: true });
+    result.effects.push({ type: "forceBlock", target: target({ label: permanentLabel(f), permanent: f, upTo: true }), attackerIsEvent: true, ceCombat: true });
     return true;
   }
   // Provocation (702.39a) : « you may have target creature defending player controls untap and block this creature this combat if able ».
@@ -281,7 +281,7 @@ export function lireCombatControle(c: Lecture): boolean {
   if ((m = /^(?:you may )?have target (creature defending player controls) untap and block ~ this combat if able$/i.exec(s))) {
     const f = parsePermanentFilter(m[1]!)!;
     const t = target({ label: permanentLabel(f), permanent: f, upTo: true });
-    result.effects.push({ type: "untapTarget", target: t }, { type: "forceBlock", target: t });
+    result.effects.push({ type: "untapTarget", target: t }, { type: "forceBlock", target: t, ceCombat: true });
     return true;
   }
   const visee = result.targets.at(-1)?.permanent?.types.includes("creature") ? result.targets.length - 1 : -1;

@@ -77,6 +77,7 @@ describe("Tekuthal, Inquiry Dominus", () => {
     expect(refuse(g, "p1", { type: "activateAbility", cardId: tek, index, counters: [{ id: bear, kind: "+1/+1" }, { id: rock, kind: "charge" }, { id: land, kind: "charge" }] })).toMatch(/Il faut retirer/);
     expect(refuse(g, "p1", { type: "activateAbility", cardId: tek, index, counters: [{ id: rock, kind: "charge" }, { id: rock, kind: "charge" }, { id: bear, kind: "+1/+1" }] })).toMatch(/pas assez de marqueurs/);
     g = act(g, "p1", { type: "activateAbility", cardId: tek, index, counters: [{ id: bear, kind: "+1/+1" }, { id: bear, kind: "+1/+1" }, { id: rock, kind: "charge" }] });
+    g = act(g, "p1", { type: "chooseReplacement", optionId: "0" }); // {U/P} payé en mana (107.4f)
     expect(g.cards[bear]!.counters["+1/+1"] ?? 0).toBe(0);
     expect(g.cards[rock]!.counters.charge ?? 0).toBe(0);
     expect(g.cards[land]!.counters.charge).toBe(5);

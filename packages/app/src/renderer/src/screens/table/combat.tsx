@@ -161,7 +161,7 @@ export function CombatPanel(props: { view: GameView; isActive: boolean; combat: 
     const attaquer = () =>
               void act({
               type: "declareAttackers",
-              ...(phyrexianTotal > 0 && phyrexianLife > 0 ? { phyrexianLife: Math.min(phyrexianLife, phyrexianTotal) } : {}),
+              ...(phyrexianTotal > 0 ? { phyrexianLife: Math.min(phyrexianLife, phyrexianTotal) } : {}),
               attackers: planned.map(([cardId, key]) => {
                 const exert = { ...(exerted[cardId] ? { exert: true } : {}), ...(enlisted[cardId] && planned.every(([p]) => p !== enlisted[cardId]) ? { enlist: enlisted[cardId] } : {}) };
                 if (!key.startsWith("perm:")) return { cardId, defender: key, ...exert };

@@ -1,4 +1,5 @@
 import type { Effect } from "./effects.js";
+import { reponseUnique } from "./lot-simultane.js";
 import { battlefield } from "./statics-acces.js";
 import { estABascule, estTransformable } from "./card-faces.js";
 import { V } from "./reducer-variables.js";
@@ -808,12 +809,14 @@ export function tokenReplacement(g: GameState, playerId: PlayerId, original: Tok
         const copies = s.copie === "hote" ? [source.attachedTo].map((x) => (x ? g.cards[x] : undefined)).filter((x): x is CardInstance => x?.zone === "battlefield") : s.copie ? battlefield(g).filter((x) => x.instanceId !== source.instanceId && isCreature(g, x)) : [];
         const specs = [...s.tokens.map((txt) => parseToken(txt)).filter((t): t is TokenSpec => !!t), ...(s.nomme ? [jetonDecrit(g, donneesJetonNomme(g, s.nomme))] : []), ...copies.map((x) => jetonDecrit(g, unifaceCopie(g, x)))];
         if (specs.length === 0) continue;
-        const answer = askReplacementChoice(
+        const demander = () => askReplacementChoice(
           playerId,
           `${nom} : créer ${original.label}, ou à la place autant de jetons d'un autre genre ?`,
           [{ id: "keep", label: `Garder : ${original.label}` }, ...specs.map((t, k) => ({ id: `t${k}`, label: `À la place : ${tokenLabel(t)}` }))],
           original.valuable ? "keep" : "t0",
         );
+        // Esix, Moonlit Meditation : un effet qui crée plusieurs sortes de jetons ne pose la question qu'une fois (614.5).
+        const answer = s.premiere ? reponseUnique(g, `jetons:${id}`, demander) : demander();
         const k = /^t(\d+)$/.exec(answer);
         const chosen = k ? specs[Number(k[1])] : undefined;
         if (chosen) effects.push({ id, label: `${nom} : ${tokenLabel(chosen)}`, applies: () => true, apply: () => ({ token: chosen }) });

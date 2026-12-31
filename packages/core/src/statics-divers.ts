@@ -249,11 +249,11 @@ export function spellTypeLineFor(g: GameState, playerId: PlayerId, typeLine: str
 
 /**
  * Maskwood Nexus : « The same is true for creature spells you control » : les sorts de créature de ce joueur sont de tous les types de créature
- * (comme un Changelin, 702.73). Approximation : les cartes de créature des autres zones que la pile ne sont pas touchées (écart noté dans docs).
+ * (comme un Changelin, 702.73). Les cartes des autres zones : `ligneHorsChamp` (`layers.ts`).
  */
 export function everyCreatureTypeSpells(g: GameState, playerId: PlayerId): boolean {
   for (const id of g.players[playerId]?.zones.battlefield ?? []) {
-    for (const s of staticsOf(g, g.cards[id]!)) if (s.kind === "layered" && s.everyCreatureType && !s.filters.some((f) => f.self)) return true;
+    for (const s of staticsOf(g, g.cards[id]!)) if (s.kind === "layered" && s.everyCreatureType && s.sortsAussi) return true;
   }
   return false;
 }
@@ -280,7 +280,7 @@ export function typesDonnesAuxSorts(g: GameState, playerId: PlayerId, typeLine: 
       if (s.kind !== "layered" || !s.sortsAussi || !creature || !source.chosenType) continue;
       const [types, sous = ""] = ligne.split(/\s*—\s*/);
       const gardes = sous.split(/\s+/).filter((t) => t && !(s.remplaceTypesCreature && isCreatureSubtype(t)));
-      ligne = `${types} — ${[...gardes, source.chosenType].join(" ")}`;
+      ligne = `${types} — ${[...new Set([...gardes, source.chosenType])].join(" ")}`;
     }
   }
   return ligne;

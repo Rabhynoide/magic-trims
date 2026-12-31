@@ -1,7 +1,7 @@
 {
  "lot": "mots-cles-restants-1",
  "titre": "Mots-clés restants : level up, tribute, haunt, cleave, recover…",
- "moteur": 289,
+ "moteur": 349,
  "cartes": [
   {
    "carte": {
@@ -3060,7 +3060,8 @@
          },
          {
           "type": "forceBlock",
-          "target": 0
+          "target": 0,
+          "ceCombat": true
          }
         ],
         "unknown": []

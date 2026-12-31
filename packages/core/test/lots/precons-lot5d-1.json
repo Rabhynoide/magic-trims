@@ -1,7 +1,7 @@
 {
  "lot": "precons-lot5d-1",
  "titre": "Préconstruits, lot 5d",
- "moteur": 345,
+ "moteur": 349,
  "cartes": [
   {
    "carte": {
@@ -2033,7 +2033,8 @@
       },
       {
        "type": "destroy",
-       "target": 2
+       "target": 2,
+       "ensemble": true
       },
       {
        "type": "damage",
@@ -2043,7 +2044,8 @@
       {
        "type": "damage",
        "target": 3,
-       "amount": 7
+       "amount": 7,
+       "ensemble": true
       }
      ],
      "targets": [

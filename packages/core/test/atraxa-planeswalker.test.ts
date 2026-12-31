@@ -160,7 +160,10 @@ describe("Compléaté (702.150) : symboles phyrexians payés en PV", () => {
     [g, id] = inHand(g, "p1", real("Tamiyo, Compleated Sage"));
     g = mana(g, "p1", "CCGGU");
     const life = g.players.p1!.life;
-    g = settle(act(g, "p1", { type: "castSpell", cardId: id }));
+    g = act(g, "p1", { type: "castSpell", cardId: id });
+    // 107.4f : avec assez de mana, le joueur choisit entre le mana et les points de vie.
+    expect(g.replacementChoice?.options.map((o) => o.id)).toEqual(["0", "1"]);
+    g = settle(act(g, "p1", { type: "chooseReplacement", optionId: "0" }));
     expect(g.players.p1!.life).toBe(life);
     expect(loyalty(g, id)).toBe(5);
   });

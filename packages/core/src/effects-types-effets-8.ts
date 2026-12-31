@@ -185,7 +185,7 @@ export type EffectPart8 =
   | { type: "sacrificeTarget"; target: number }
   | { type: "bite"; a: number; b: number; trampleExcess?: boolean; /** Punishing Punch : « twice its power ». */ times?: number; /** Sea Gate Stormcaller : « If this creature was kicked, copy that spell twice instead » (nombre de copies si la source a été kickée). */ timesKicked?: number }
   /** Tangle Angler : « Target creature blocks ~ this turn if able » (règle 509.1c). */
-  | { type: "forceBlock"; target: number; /** Fighter Class : « blocks it this combat if able » : l'attaquant est la créature de l'événement (et non la source). */ attackerIsEvent?: boolean; /** Monstrous Step : « Up to one other target creature blocks it this turn » : l'attaquant est une cible (son numéro). */ attaquant?: number }
+  | { type: "forceBlock"; target: number; /** « this combat », pas « this turn ». */ ceCombat?: true; /** Fighter Class : « blocks it this combat if able » : l'attaquant est la créature de l'événement (et non la source). */ attackerIsEvent?: boolean; /** Monstrous Step : « Up to one other target creature blocks it this turn » : l'attaquant est une cible (son numéro). */ attaquant?: number }
   /**
    * Prolifération (701.27) : le contrôleur choisit autant de permanents et/ou de joueurs qu'il veut parmi ceux qui ont un marqueur,
    * puis chacun reçoit un marqueur de plus de chaque type déjà présent (Bloom Hulk, Contagion Clasp).

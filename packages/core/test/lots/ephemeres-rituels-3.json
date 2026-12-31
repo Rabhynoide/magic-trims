@@ -1,7 +1,7 @@
 {
  "lot": "ephemeres-rituels-3",
  "titre": "Éphémères et rituels, lot 1, partie 3",
- "moteur": 324,
+ "moteur": 349,
  "cartes": [
   {
    "carte": {
@@ -278,7 +278,8 @@
       {
        "type": "bite",
        "a": 0,
-       "b": 2
+       "b": 2,
+       "ensemble": true
       }
      ],
      "unknown": []

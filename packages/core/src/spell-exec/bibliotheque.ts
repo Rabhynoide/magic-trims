@@ -598,7 +598,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
             revealed.push(libId);
             addRevealed(g, g.cards[libId]!, g.turnOrder);
             const f = g.cardData[g.cards[libId]!.cardId]?.faces?.[0] ?? g.cardData[g.cards[libId]!.cardId];
-            const has = f ? effect.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(f.typeLine)) && (!effect.subtype || typeLineHasCreatureType(f.typeLine, f.oracleText ?? "", effect.subtype)) : false;
+            const has = f ? effect.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(ligneHorsChamp(g, g.cards[libId]!))) && (!effect.subtype || typeLineHasCreatureType(ligneHorsChamp(g, g.cards[libId]!), f.oracleText ?? "", effect.subtype)) : false;
             if (effect.not ? !has : has) hits.push(libId);
             if (hits.length >= want) break;
           }
@@ -633,7 +633,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         addRevealed(g, g.cards[libId]!, g.turnOrder);
         const d = g.cardData[g.cards[libId]!.cardId];
         const f = d?.faces?.[0] ?? d;
-        const subOk = (st: string) => !!f && typeLineHasCreatureType(f.typeLine, f.oracleText ?? "", st);
+        const subOk = (st: string) => !!f && typeLineHasCreatureType(ligneHorsChamp(g, g.cards[libId]!), f.oracleText ?? "", st);
         const has = effect.anyOf
           ? !!f && (effect.anyOf.subtypes.some(subOk) || (!!effect.anyOf.keyword && new RegExp(`^${effect.anyOf.keyword}\\b`, "im").test(f.oracleText ?? "")))
           : sharedTypes ? !!f && !RE_EPHEMERE_RITUEL.test(f.typeLine) && sharedTypes.some((t) => new RegExp(`\\b${t}\\b`).test(f.typeLine)) : f ? (effect.notTypes ? !effect.notTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(f.typeLine)) : (effect.types.length === 0 && !!effect.subtype || effect.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(f.typeLine))) && (!effect.subtype || subOk(effect.subtype))) : false;
@@ -1352,7 +1352,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       const movers = (victim ? [victim] : effect.filter.whose === "you" ? [caster] : g.turnOrder.map((id) => g.players[id]!))
         .flatMap((p) => p.zones.graveyard.map((id) => g.cards[id]!))
         .filter((c) => c.zone === "graveyard" && (memes ? memes.includes(c.instanceId) : isLegalTarget(g, spec, { kind: "card", id: c.instanceId }, caster.id, source.instanceId)))
-        .filter((c) => !effect.typesChoisis || (source.chosenTypes ?? []).some((t) => typeLineHasCreatureType(g.cardData[c.cardId]?.faces?.[0]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? "", g.cardData[c.cardId]?.faces?.[0]?.oracleText ?? g.cardData[c.cardId]?.oracleText ?? "", t)))
+        .filter((c) => !effect.typesChoisis || (source.chosenTypes ?? []).some((t) => typeLineHasCreatureType(ligneHorsChamp(g, c), g.cardData[c.cardId]?.faces?.[0]?.oracleText ?? g.cardData[c.cardId]?.oracleText ?? "", t)))
         .filter((c) => !effect.manaValueX || (g.cardData[c.cardId]?.manaValue ?? 0) === (source.xValue ?? 0));
       for (const c of movers) {
         const name = cardName(g, c);

@@ -1,4 +1,5 @@
 import { joueurDeLEvenement } from "../joueur-evenement.js";
+import { blessuresDuTour } from "../reducer-degats.js";
 import { addContinuousEffect, forceDeBase } from "../layers.js";
 import { editCard } from "../etat-copie.js";
 import { playerCounterAmount } from "../counters.js";
@@ -63,6 +64,8 @@ export interface EffectState {
   revelee?: CardInstanceId;
   /** Fiery Gambit : « has no effect » : plus aucun des effets suivants du sort n'a lieu. */
   noEffect?: boolean;
+  /** Le numéro de l'événement du dernier effet appliqué, repris par l'effet suivant quand la phrase les fait en même temps (`Effect.ensemble`). */
+  evenement?: number;
   /** Dé (706) : le dernier résultat. */
   dieRoll?: number;
   /** Luck Bobblehead : tous les résultats des dés lancés par cette résolution. */
@@ -441,7 +444,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         if ("resolutions" in q) return state.resolutionNumber ?? 1;
         if ("blessuresRecues" in q) {
           const subie = (ability ? g.cards[ability.sourceId] : undefined) ?? source;
-          return (subie.zone === "battlefield" ? subie.damage : subie.lastKnown?.blessures) ?? 0;
+          return blessuresDuTour(g, subie);
         }
         if ("timesMutated" in q) return ((ability ? g.cards[ability.sourceId] : undefined) ?? source).timesMutated ?? 0;
         if ("devoured" in q) {

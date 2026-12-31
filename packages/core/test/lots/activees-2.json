@@ -1,7 +1,7 @@
 {
  "lot": "activees-2",
  "titre": "Capacités activées, lot 2",
- "moteur": 330,
+ "moteur": 349,
  "cartes": [
   {
    "carte": {
@@ -359,7 +359,8 @@
            "whose": "you",
            "stat": "lifeAboveStart",
            "min": 15
-          }
+          },
+          "ensemble": true
          }
         ],
         "unknown": [],
@@ -517,7 +518,8 @@
          {
           "type": "damageCreaturesOf",
           "target": 0,
-          "amount": 1
+          "amount": 1,
+          "ensemble": true
          }
         ],
         "unknown": []

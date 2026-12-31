@@ -1,7 +1,7 @@
 {
  "lot": "blessures-de-combat-1",
  "titre": "« Deals combat damage », lot 1",
- "moteur": 319,
+ "moteur": 349,
  "cartes": [
   {
    "carte": {
@@ -3663,7 +3663,8 @@
           "type": "putFromHand",
           "land": true,
           "haste": false,
-          "sacrificeAtEnd": false
+          "sacrificeAtEnd": false,
+          "ensemble": true
          }
         ],
         "unknown": []

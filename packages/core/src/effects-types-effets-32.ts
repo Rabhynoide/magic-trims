@@ -111,7 +111,7 @@ export type EffectPart32 =
   /** Love on the Battlefield, Stensian Sanguinist : « Whenever [that creature] deals combat damage to a player this combat, … », pour les créatures de l'événement ou la cible. */
   | { type: "quandBlesseCeCombat"; target?: number; texte: string }
   /** Hit the Mother Lode : des Trésors engagés, selon l'écart entre `plafond` et la valeur de mana de la carte découverte. */
-  | { type: "tresorsSelonDecouverte"; plafond: number }
+  | { type: "tresorsSelonDecouverte"; plafond: number; /** Déjà calculé : les Trésors attendent que la carte soit lancée ou prise en main. */ ecart?: number }
   /** Dragonhawk : 2 blessures à chaque adversaire pour chaque carte de l'événement encore en exil. */
   | { type: "blesserParExilee"; montant: number }
   /** Trench Behemoth : la cible attaque à la prochaine phase de combat de son contrôleur, si elle le peut. */

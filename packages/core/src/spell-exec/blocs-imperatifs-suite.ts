@@ -261,8 +261,12 @@ export function applyBlocsImperatifsSuiteEffect(c: EffectContext, effect: Effect
       return true;
     }
     case "tresorsSelonDecouverte": {
-      const ecart = state.decouverte ? effect.plafond - valeurDe(c, state.decouverte) : 0;
-      if (ecart > 0) createNamedTokens(g, caster, "Treasure", ecart, true);
+      const ecart = effect.ecart ?? (state.decouverte ? effect.plafond - valeurDe(c, state.decouverte) : 0);
+      // 701.57a : la découverte n'est finie qu'une fois la carte lancée ou prise en main ; les Trésors viennent après.
+      if (ecart > 0 && effect.ecart === undefined && g.pendingCast?.cardId === state.decouverte) {
+        const ensuite = { sourceId: ability?.sourceId ?? source.instanceId, effects: [{ ...effect, ecart }] };
+        Object.assign(g.pendingCast!, { onCast: ensuite, onDecline: ensuite });
+      } else if (ecart > 0) createNamedTokens(g, caster, "Treasure", ecart, true);
       return true;
     }
     case "blesserParExilee": {

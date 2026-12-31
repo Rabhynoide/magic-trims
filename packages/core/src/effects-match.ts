@@ -2,7 +2,7 @@ import type { EtatDeCible } from "./effects-types-condition.js";
 import { parseGraveyardTarget } from "./effects-types-filtres.js";
 import { lireFormeEnPlus } from "./forme-en-plus.js";
 import { symbolesDepenses } from "./mana.js";
-import { RE_CHANGELIN } from "./motifs-phrases.js";
+import { RE_CHANGELIN, TOUS_LES_TYPES } from "./motifs-phrases.js";
 /** Filtres de sorts et de permanents, cibles légales, modes et valeur des quantités. */
 import { basePT, ligneHorsChamp, withReadOnlyLayers } from "./layers.js";
 import { type CombatKeyword, colorsOf, creatureStats, isCreature, hasKeyword, objectInfo, playerProtectedFrom, protectedFromObject, protegeParTalisman } from "./combat.js";
@@ -587,7 +587,7 @@ export function matchesCardInHand(g: GameState, card: CardInstance, filter: Perm
   const d = g.cardData[card.cardId];
   if (!d) return false;
   const face = d.faces?.[card.faceIndex] ?? d.faces?.[0];
-  const typeLine = face?.typeLine ?? d.typeLine;
+  const typeLine = card.zone === "battlefield" || card.faceIndex > 0 ? (face?.typeLine ?? d.typeLine) : ligneHorsChamp(g, card);
   if (filter.maxManaValueLands) {
     const lands = g.players[casterId]!.zones.battlefield.filter((id) => /\bLand\b/.test(g.cardData[g.cards[id]!.cardId]?.faces?.[g.cards[id]!.faceIndex]?.typeLine ?? g.cardData[g.cards[id]!.cardId]?.typeLine ?? "")).length;
     if (d.manaValue > lands) return false;
@@ -597,7 +597,7 @@ export function matchesCardInHand(g: GameState, card: CardInstance, filter: Perm
   return permanentMatches(
     {
       typeLine,
-      changeling: RE_CHANGELIN.test(face?.oracleText ?? d.oracleText),
+      changeling: typeLine.includes(TOUS_LES_TYPES) || RE_CHANGELIN.test(face?.oracleText ?? d.oracleText),
       colors: d.colors,
       manaValue: d.manaValue,
       isToken: card.isToken,
@@ -970,12 +970,13 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
     if (f.types.length > 0 && !f.types.some((t) => new RegExp(`\\b${t}\\b`).test(typeLine))) return false;
     if (f.alsoTypes?.some((t) => !new RegExp(`\\b${t}\\b`).test(typeLine))) return false;
     // « Dragon creature card or Ugin planeswalker card », « Plant, Treefolk, or land card » : l'une des descriptions.
-    if (f.anyOf && !f.anyOf.some((a) => graveyardKindOk(a, data, typeLine))) return false;
+    if (f.anyOf && !f.anyOf.some((a) => graveyardKindOk(a, data, ligneHorsChamp(g, card)))) return false;
     if (f.notTypes?.some((t) => new RegExp(`\\b${t}\\b`).test(typeLine))) return false;
-    if (f.subtypes && !f.subtypes.some((t) => new RegExp(`\\b${t.toLowerCase()}\\b`).test(typeLine))) return false;
+    const aLeSousType = (t: string): boolean => new RegExp(`\\b${t.toLowerCase()}\\b`).test(typeLine) || (typeLine.includes(TOUS_LES_TYPES) && isCreatureSubtype(t));
+    if (f.subtypes && !f.subtypes.some(aLeSousType)) return false;
     // Elena, Turk Recruit : « historic » (700.6 : artefact, légendaire ou Saga), « non-Assassin » (sous-type absent).
     if (f.historic && !RE_ARTEFACT_LEGENDAIRE_SAGA.test(data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "")) return false;
-    if (f.notSubtypes?.some((t) => new RegExp(`\\b${t.toLowerCase()}\\b`).test(typeLine))) return false;
+    if (f.notSubtypes?.some(aLeSousType)) return false;
     if (f.maxManaValue !== undefined && (data?.manaValue ?? 0) > f.maxManaValue) return false;
     if (f.typeOrMaxMv && !new RegExp(`\\b${f.typeOrMaxMv.type}\\b`).test(typeLine) && (data?.manaValue ?? 0) > f.typeOrMaxMv.maxManaValue) return false;
     if (f.discardedOrMilledThisTurn && card.graveyardCause?.turn !== g.turn.number) return false;
@@ -1032,7 +1033,7 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
       // From the Rubble : le type de créature choisi par la source (ou par le permanent dont vient la capacité) en arrivant.
       const src = sourceId ? g.cards[sourceId] : undefined;
       const chosen = (src?.ability ? g.cards[src.ability.sourceId] : src)?.chosenType;
-      if (!chosen || !typeLineHasCreatureType(data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "", data?.faces?.[0]?.oracleText ?? data?.oracleText ?? "", chosen)) return false;
+      if (!chosen || !typeLineHasCreatureType(ligneHorsChamp(g, card), data?.faces?.[0]?.oracleText ?? data?.oracleText ?? "", chosen)) return false;
     }
     if (f.legendary && !/\bLegendary\b/.test(data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "")) return false;
     if (f.notLegendary && /\bLegendary\b/.test(data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "")) return false;
@@ -1057,16 +1058,16 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
     if (f.maxPower !== undefined && (pw === undefined || pw > f.maxPower)) return false;
     if (f.minToughness !== undefined && (th === undefined || th < f.minToughness)) return false;
     if (f.maxToughness !== undefined && (th === undefined || th > f.maxToughness)) return false;
-    if (f.subtype && !typeLineHasCreatureType(data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "", data?.faces?.[0]?.oracleText ?? data?.oracleText ?? "", f.subtype)) return false;
+    if (f.subtype && !typeLineHasCreatureType(ligneHorsChamp(g, card), data?.faces?.[0]?.oracleText ?? data?.oracleText ?? "", f.subtype)) return false;
     return true;
   }
   return false;
 }
 
 /** Une description de carte d'un cimetière (types, sous-type, légendaire, exclusions) : un des choix de `GraveyardFilter.anyOf`. */
-function graveyardKindOk(a: GraveyardFilter, data: CardData | undefined, typeLine: string): boolean {
-  const has = (t: string) => new RegExp(`\\b${t.toLowerCase()}\\b`).test(typeLine);
-  const full = data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "";
+function graveyardKindOk(a: GraveyardFilter, data: CardData | undefined, full: string): boolean {
+  const typeLine = full.toLowerCase();
+  const has = (t: string) => new RegExp(`\\b${t.toLowerCase()}\\b`).test(typeLine) || (typeLine.includes(TOUS_LES_TYPES) && isCreatureSubtype(t));
   if (a.types.length > 0 && !a.types.some(has)) return false;
   if (a.alsoTypes?.some((t) => !has(t))) return false;
   if (a.notSubtypes?.some(has)) return false;

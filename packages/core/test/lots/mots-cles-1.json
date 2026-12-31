@@ -1,7 +1,7 @@
 {
  "lot": "mots-cles-1",
  "titre": "Mots-clés manquants, lot 1 (Firebending, Provoke, Dredge, Champion, Undaunted, Buyback, Demonstrate)",
- "moteur": 256,
+ "moteur": 349,
  "cartes": [
   {
    "carte": {
@@ -279,7 +279,8 @@
          },
          {
           "type": "forceBlock",
-          "target": 0
+          "target": 0,
+          "ceCombat": true
          }
         ],
         "unknown": []
@@ -676,7 +677,8 @@
          },
          {
           "type": "forceBlock",
-          "target": 0
+          "target": 0,
+          "ceCombat": true
          }
         ],
         "unknown": []
@@ -749,7 +751,8 @@
       },
       {
        "type": "destroy",
-       "target": 1
+       "target": 1,
+       "ensemble": true
       }
      ],
      "unknown": []
@@ -910,7 +913,8 @@
          },
          {
           "type": "forceBlock",
-          "target": 0
+          "target": 0,
+          "ceCombat": true
          }
         ],
         "unknown": []
@@ -1409,7 +1413,8 @@
          },
          {
           "type": "forceBlock",
-          "target": 0
+          "target": 0,
+          "ceCombat": true
          }
         ],
         "unknown": []
@@ -1859,7 +1864,8 @@
          },
          {
           "type": "forceBlock",
-          "target": 0
+          "target": 0,
+          "ceCombat": true
          }
         ],
         "unknown": []
@@ -2173,7 +2179,8 @@
          },
          {
           "type": "forceBlock",
-          "target": 0
+          "target": 0,
+          "ceCombat": true
          }
         ],
         "unknown": []
@@ -3325,7 +3332,8 @@
          },
          {
           "type": "forceBlock",
-          "target": 0
+          "target": 0,
+          "ceCombat": true
          }
         ],
         "unknown": []

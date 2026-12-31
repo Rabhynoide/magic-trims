@@ -1,7 +1,7 @@
 {
  "lot": "arrivee-1",
  "titre": "Capacités d'arrivée, lot 1 (partie 1)",
- "moteur": 328,
+ "moteur": 349,
  "cartes": [
   {
    "carte": {
@@ -1800,7 +1800,8 @@
           "type": "namedToken",
           "name": "Food",
           "count": "X",
-          "tapped": false
+          "tapped": false,
+          "ensemble": true
          }
         ],
         "unknown": []
@@ -4370,7 +4371,8 @@
           "permanents": [],
           "players": {
            "controllerOf": 0
-          }
+          },
+          "ensemble": true
          }
         ],
         "unknown": []

@@ -17,6 +17,7 @@ import { ActionError } from "./reducer-types.js";
 import { speedUp } from "./reducer-joueurs.js";
 import { roomBase, setRoomDoors, subtypesOf } from "./reducer-sorts.js";
 import { currentTypeLine } from "./reducer-mana.js";
+import { arriveEnsemble, noterArrivee } from "./lot-simultane.js";
 import { removeAttacker } from "./reducer-combat.js";
 import { copiable, enterCopyData, marqueursArrivee } from "./reducer-marqueurs.js";
 
@@ -499,6 +500,7 @@ export function emitEnters(g: GameState, card: CardInstance, cast = false, x?: n
     log(g, null, `Aucun jeton ${cardName(g, card)} n'est créé : ${g.players[card.controllerId]!.name} a quitté la partie (800.4b).`);
     return;
   }
+  noterArrivee(g, card.instanceId);
   // Un jeton créé directement sur le champ de bataille (111.1) : les remplacements d'arrivée s'appliquent aussi (614.1c, 616.1b-c).
   if (!fromMove && card.isToken && card.zone === "battlefield" && !card.faceDown) {
     detournerLeJeton(g, card);
@@ -595,7 +597,7 @@ export function entryEffects(g: GameState, card: CardInstance): Replacement<Entr
     if (p.hasConceded) continue;
     for (const id of p.zones.battlefield) {
       const source = g.cards[id];
-      if (!source || id === card.instanceId) continue;
+      if (!source || id === card.instanceId || arriveEnsemble(g, id)) continue;
       // `staticsOf` ne garde que des statiques imprimés : sans « othersEnterAsCopy » imprimé, inutile de chercher plus loin.
       if (!rawStaticsOf(g, source).some((s) => s.kind === "othersEnterAsCopy")) continue;
       staticsOf(g, source).forEach((s, i) => {

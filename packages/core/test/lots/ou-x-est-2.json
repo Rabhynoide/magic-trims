@@ -1,7 +1,7 @@
 {
  "lot": "ou-x-est-2",
  "titre": "« where X is … », lot 1 (suite)",
- "moteur": 317,
+ "moteur": 349,
  "cartes": [
   {
    "carte": {
@@ -512,7 +512,7 @@
          {
           "type": "damageSelf",
           "self": 3,
-          "suite": true
+          "ensemble": true
          }
         ],
         "unknown": []
@@ -842,7 +842,7 @@
          {
           "type": "damageSelf",
           "self": 1,
-          "suite": true
+          "ensemble": true
          }
         ],
         "unknown": []
@@ -1768,7 +1768,7 @@
             }
            }
           },
-          "suite": true
+          "ensemble": true
          }
         ],
         "unknown": []

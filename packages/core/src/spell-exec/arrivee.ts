@@ -65,10 +65,11 @@ export function applyArriveeEffect(c: EffectContext, effect: Effect): boolean {
     }
     case "peuventSubir": {
       state.paid = state.optionalDone = false;
-      const premier = opponentsOf(g, caster.id).find((p) => oui(p.id, `subir ${plural(effect.blessures, "blessure")} ? (le permanent est alors sacrifié)`, p.life > 2 * effect.blessures ? "yes" : "no"));
-      if (premier) state.dealt += dealDamage(g, sourceName, { kind: "player", id: premier.id }, effect.blessures, c.damageFrom);
-      if (!premier) log(g, null, `Aucun adversaire n'accepte les blessures (${sourceName}).`);
-      state.paid = state.optionalDone = !!premier;
+      // Chaque adversaire répond, dans l'ordre du tour, puis tous ceux qui ont accepté sont blessés (608.2d ; rappel officiel de Vexing Devil).
+      const blesses = opponentsOf(g, caster.id).filter((p) => oui(p.id, `subir ${plural(effect.blessures, "blessure")} ? (le permanent est alors sacrifié)`, p.life > 2 * effect.blessures ? "yes" : "no"));
+      for (const p of blesses) state.dealt += dealDamage(g, sourceName, { kind: "player", id: p.id }, effect.blessures, c.damageFrom);
+      if (blesses.length === 0) log(g, null, `Aucun adversaire n'accepte les blessures (${sourceName}).`);
+      state.paid = state.optionalDone = blesses.length > 0;
       return true;
     }
     case "mettreDeLaMain": {

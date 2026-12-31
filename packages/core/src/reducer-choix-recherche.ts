@@ -117,7 +117,7 @@ export function choixRecherche(c: ContexteChoix, effect: Effect, index: number):
     const subtypeOk = (id: CardInstanceId) => {
       if (!effect.notSubtype) return true;
       const d = g.cardData[g.cards[id]!.cardId];
-      return !typeLineHasCreatureType(d?.faces?.[0]?.typeLine ?? d?.typeLine ?? "", d?.faces?.[0]?.oracleText ?? d?.oracleText ?? "", effect.notSubtype);
+      return !typeLineHasCreatureType(ligneHorsChamp(g, g.cards[id]!), d?.faces?.[0]?.oracleText ?? d?.oracleText ?? "", effect.notSubtype);
     };
     const fits = (id: CardInstanceId) => subtypeOk(id) && ((typeOk(id, effect.types) && (!effect.basic || isBasic(id)) && manaOk(id)) || (!!effect.orTypes && typeOk(id, effect.orTypes)) || (!!effect.orBasicLand && typeOk(id, ["land"]) && isBasic(id))) && nameOk(id) && (!effect.legendary || isLegendary(id)) && (!effect.nonlegendary || !isLegendary(id)) && (!effect.snow || isSnow(id)) && mvOk(id) && colorOk(id) && statOk(id);
     // Finale of Devastation : « Search your library and/or graveyard » : le joueur dit d'abord où il cherche (701.19 : seule une bibliothèque fouillée est mélangée).

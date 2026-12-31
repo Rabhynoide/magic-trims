@@ -1,7 +1,7 @@
 {
  "lot": "mots-cles-cout-1",
  "titre": "Sneak, mayhem, freerunning et web-slinging, lot 1",
- "moteur": 348,
+ "moteur": 349,
  "cartes": [
   {
    "carte": {
@@ -4126,7 +4126,8 @@
        },
        "tapped": true,
        "attacking": true,
-       "ifCastAlt": "sneak"
+       "ifCastAlt": "sneak",
+       "ensemble": true
       }
      ],
      "unknown": []

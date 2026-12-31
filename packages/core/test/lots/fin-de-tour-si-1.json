@@ -1,7 +1,7 @@
 {
  "lot": "fin-de-tour-si-1",
  "titre": "Au début de l'étape de fin, si …, lot 1",
- "moteur": 317,
+ "moteur": 349,
  "cartes": [
   {
    "carte": {
@@ -5018,13 +5018,15 @@
           "type": "namedToken",
           "name": "Food",
           "count": 1,
-          "tapped": false
+          "tapped": false,
+          "ensemble": true
          },
          {
           "type": "namedToken",
           "name": "Treasure",
           "count": 1,
-          "tapped": false
+          "tapped": false,
+          "ensemble": true
          }
         ],
         "unknown": []
@@ -9677,7 +9679,8 @@
           "type": "namedToken",
           "name": "Food",
           "count": 1,
-          "tapped": false
+          "tapped": false,
+          "ensemble": true
          }
         ],
         "unknown": []

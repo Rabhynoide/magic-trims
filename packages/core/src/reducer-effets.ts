@@ -104,13 +104,14 @@ export function damageSourceCandidates(g: GameState): CardInstanceId[] {
 
 
 /** 615.8 : les blessures infligées pendant `run` forment un seul événement (« la prochaine fois » vaut pour tous ses destinataires). */
-export function withDamageEvent<T>(g: GameState, run: () => T): T {
+export function withDamageEvent<T>(g: GameState, run: () => T, numero?: number): T {
   const previous = g.damageEvent;
   const previousBatch = g.zoneBatch;
-  g.damageEventSeq = (g.damageEventSeq ?? 0) + 1;
-  g.damageEvent = g.damageEventSeq;
+  // `numero` : la suite d'un événement déjà commencé (`Effect.ensemble`).
+  if (numero === undefined) g.damageEventSeq = (g.damageEventSeq ?? 0) + 1;
+  g.damageEvent = numero ?? g.damageEventSeq!;
   // 603.10a : les permanents qui partent pendant ce même événement partent en même temps.
-  g.zoneBatch = g.damageEventSeq;
+  g.zoneBatch = g.damageEvent;
   try {
     return run();
   } finally {
@@ -482,6 +483,7 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
       try {
         // 615.8 : les blessures d'un même effet sont simultanées (« deals 2 damage to each creature »).
         withLiensDeVie(g, () => withDamageEvent(g, () => {
+          c.state.evenement = g.damageEvent!;
           const applique = () => {
             for (const family of EFFECT_FAMILIES) if (family(c, chosen)) break;
             // Jolly Gerbils : le cadeau promis vient d'être donné (702.174d).
@@ -492,7 +494,7 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
           if (chosen.tantQue) appliquerTantQue(c, chosen.tantQue, applique);
           else if (dureeAImposer(chosen)) appliquerJusquA(c, dureeAImposer(chosen)!, applique);
           else applique();
-        }));
+        }, effect.ensemble ? c.state.evenement : undefined));
       } finally {
         V.moveJournal = outer;
         outer?.push(...journal);

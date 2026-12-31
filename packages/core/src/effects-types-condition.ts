@@ -90,6 +90,8 @@ export type Duration = "forever" | "untilYourNextTurn" | "whileControlSource" | 
 export type Effect = EffectBase & {
   /** Blessures ou marqueurs d'une nouvelle phrase, après d'autres du même texte : un événement distinct, infligé ou mis ensuite (608.2c, 603.2c). */
   suite?: true;
+  /** Même événement que l'effet précédent : une seule phrase inflige des blessures à plusieurs objets ou en déplace plusieurs (« Exile ~ and target permanent »). */
+  ensemble?: true;
   duration?: Duration;
   /**
    * Brique « for as long as … » (611.2b), commune à tous les effets continus : remplace la durée de ce que l'effet crée (`withDuree`, `layers.ts`).

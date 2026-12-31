@@ -1,7 +1,7 @@
 {
  "lot": "cout-alternatif-1",
  "titre": "Coûts alternatifs conditionnels, lot 1",
- "moteur": 317,
+ "moteur": 349,
  "cartes": [
   {
    "carte": {
@@ -1882,7 +1882,8 @@
       },
       {
        "type": "destroy",
-       "target": 1
+       "target": 1,
+       "ensemble": true
       },
       {
        "type": "damageGroup",
@@ -4030,7 +4031,8 @@
       },
       {
        "type": "bounce",
-       "target": 1
+       "target": 1,
+       "ensemble": true
       }
      ],
      "unknown": [],

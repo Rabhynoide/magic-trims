@@ -1,7 +1,7 @@
 {
  "lot": "sagas-1",
  "titre": "Sagas, lot 1",
- "moteur": 348,
+ "moteur": 349,
  "cartes": [
   {
    "carte": {
@@ -1874,7 +1874,8 @@
         "keywords": [],
         "artifact": false
        },
-       "tapped": false
+       "tapped": false,
+       "ensemble": true
       },
       {
        "type": "token",
@@ -1891,7 +1892,8 @@
         "keywords": [],
         "artifact": false
        },
-       "tapped": false
+       "tapped": false,
+       "ensemble": true
       }
      ],
      "unknown": []
@@ -3865,7 +3867,8 @@
            "keywords": [],
            "artifact": false
           },
-          "tapped": false
+          "tapped": false,
+          "ensemble": true
          }
         ],
         "unknown": []
@@ -8124,7 +8127,8 @@
            "keywords": [],
            "artifact": false
           },
-          "tapped": false
+          "tapped": false,
+          "ensemble": true
          },
          {
           "type": "token",
@@ -8141,7 +8145,8 @@
            "keywords": [],
            "artifact": false
           },
-          "tapped": false
+          "tapped": false,
+          "ensemble": true
          }
         ],
         "unknown": []
@@ -8249,7 +8254,8 @@
            "keywords": [],
            "artifact": false
           },
-          "tapped": false
+          "tapped": false,
+          "ensemble": true
          }
         ],
         "unknown": []
@@ -12713,7 +12719,8 @@
           "type": "namedToken",
           "name": "Food",
           "count": 1,
-          "tapped": false
+          "tapped": false,
+          "ensemble": true
          }
         ],
         "unknown": []

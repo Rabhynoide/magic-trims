@@ -1,7 +1,7 @@
 {
  "lot": "ephemeres-rituels-5",
  "titre": "Éphémères et rituels, lot 2 (2)",
- "moteur": 330,
+ "moteur": 349,
  "cartes": [
   {
    "carte": {
@@ -623,7 +623,8 @@
        "target": 0,
        "ifManaSpent": {
         "symbols": "GW"
-       }
+       },
+       "ensemble": true
       }
      ],
      "unknown": []
@@ -5401,7 +5402,8 @@
           "U"
          ]
         }
-       ]
+       ],
+       "ensemble": true
       }
      ],
      "unknown": []

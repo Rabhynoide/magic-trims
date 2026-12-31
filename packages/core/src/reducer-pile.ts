@@ -4,7 +4,7 @@ import { reduceGenericCost } from "./activated.js";
 import { depenserMana, type Depense } from "./choix-mana.js";
 import { emptyPool, formatMana, MANA_TYPES, parseManaCost, payFromPool, type CostSymbol, type ManaType } from "./mana.js";
 import { cardSupport, ciblesParRang, isLegalTarget, legaliteDesCibles, spellEffectsOf, auraTarget } from "./effects.js";
-import { impendingInfo, entersWithCounters, mutateTarget, enterAsCopyOf, devourCount, devourQualite, marqueursDevores } from "./statics.js";
+import { impendingInfo, entersWithCounters, mutateTarget, enterAsCopyOf, devourCount, devourQualite, marqueursDevores, costPaymentBarred } from "./statics.js";
 import { isCreature } from "./combat.js";
 import { addContinuousEffect, effectiveControllers, nextTimestamp, pruneContinuousEffects } from "./layers.js";
 import { type CardInstance, type CardInstanceId, type EffectDuration, type GameState, type PlayerId, type PlayerState } from "./types.js";
@@ -21,7 +21,7 @@ import { enterAsCopyData, enterAsCopyOptions, getCard, getPlayer, moveCardTo, re
 import { WORD_OPTION, applySpellEffects, lateSurveilPending, startScry } from "./reducer-effets.js";
 import { startCardChoice } from "./reducer-choix-cartes.js";
 import { emit, emitAttache, entryEffects } from "./reducer-instances.js";
-import { BLITZ_TRIGGER, EVOKE_TRIGGER, payLife, sacrificePermanent } from "./reducer-permanents.js";
+import { BLITZ_TRIGGER, EVOKE_TRIGGER, lifeLocked, payLife, sacrificePermanent } from "./reducer-permanents.js";
 import { V } from "./reducer-variables.js";
 import { ActionError } from "./reducer-types.js";
 import { handlers } from "./reducer.js";
@@ -295,6 +295,32 @@ function activerConvertisseur(g: GameState, actor: PlayerState, card: CardInstan
   }
 }
 
+/** Essaie un paiement sur une copie de la partie, sans poser de question ; `null` s'il est refusé. */
+export function essaiDePaiement<T>(g: GameState, actor: PlayerState, payer: (essai: GameState, lui: PlayerState) => T): T | null {
+  const essai = cloneState(g);
+  const { paymentRecorder, moveJournal } = V;
+  V.paymentRecorder = null;
+  V.moveJournal = null;
+  try {
+    return sansQuestions(() => payer(essai, essai.players[actor.id]!));
+  } catch (err) {
+    if (err instanceof ActionError) return null;
+    throw err;
+  } finally {
+    V.paymentRecorder = paymentRecorder;
+    V.moveJournal = moveJournal;
+  }
+}
+
+const RE_PHYREXIAN = /\{((?:[WUBRG]\/){1,2})P\}/gi;
+/** Le nombre de symboles phyrexians d'un coût (107.4f). */
+const phyrexians = (cout: string): number => cout.match(RE_PHYREXIAN)?.length ?? 0;
+/** Le coût en mana quand `n` symboles phyrexians sont payés en points de vie : les autres se paient avec leur couleur. */
+export function phyrexiansEnVie(cout: string, n: number): string {
+  let rang = 0;
+  return cout.replace(RE_PHYREXIAN, (_s, couleurs: string) => (rang++ < n ? "" : `{${couleurs.slice(0, -1)}}`));
+}
+
 /**
  * Paie un coût de mana (601.2h). K'rrik : le joueur dit d'abord combien de {B} il paie en points de vie ; s'il a choisi ses sources, ce qu'elles ne
  * couvrent pas. Le nombre le plus petit possible est cherché en essayant le paiement sur une copie de la partie.
@@ -303,27 +329,27 @@ export function payMana(
   g: GameState, actor: PlayerState, costText: string, xPaye: number, enPlus: number, excludeId: CardInstanceId | undefined, what: string,
   spell?: CoutPaye, payWith?: ManaSource[], completer = false,
 ): Depense {
+  // 107.4f : chaque symbole phyrexian se paie avec sa couleur ou 2 PV, au choix du joueur. Sources choisies à la main : ce qu'elles ne couvrent pas.
+  const symboles = phyrexians(costText);
+  if (symboles > 0 && g !== V.dryState && V.paiementImbrique === null && !payWith?.length && !actor.autoMana) {
+    const essaie = (cout: string): Depense | null => essaiDePaiement(g, actor, (essai, lui) => payerEnMana(essai, lui, cout, xPaye, enPlus, excludeId, what, spell, payWith, completer));
+    const auto = essaie(costText);
+    const enPv = (k: number): boolean => 2 * k <= actor.life && !lifeLocked(g, actor.id) && !(spell && costPaymentBarred(g, "life"));
+    const possibles = Array.from({ length: symboles + 1 }, (_, k) => k).filter((k) => 2 * k === auto?.life || ((k === 0 || enPv(k)) && essaie(phyrexiansEnVie(costText, k)) !== null));
+    const propose = auto ? auto.life / 2 : possibles[0];
+    const n = possibles.length > 1 ? Number(askReplacementChoice(actor.id, `Payer ${what} : combien de symboles phyrexians payer 2 PV chacun ?`, possibles.map((k) => ({ id: String(k), label: k === 0 ? "Aucun : tout en mana" : `${k} : payer ${2 * k} PV` })), String(propose))) : propose;
+    if (n !== undefined && 2 * n !== auto?.life) {
+      const paid = payMana(g, actor, phyrexiansEnVie(costText, n), xPaye, enPlus, excludeId, what, spell, payWith, completer);
+      if (n > 0) payLife(g, actor, 2 * n);
+      return { ...paid, life: paid.life + 2 * n };
+    }
+  }
   const max = noirsEnVie(g, actor, costText, !!spell);
   if (max === 0) return payerEnMana(g, actor, costText, xPaye, enPlus, excludeId, what, spell, payWith, completer);
   // Essai sans copie : le refus n'est sûr qu'avec le plus de points de vie possible.
   if (g === V.dryState) return payerEnMana(g, actor, sansNoirs(costText, max), xPaye, enPlus, excludeId, what, spell, payWith, completer);
-  const possible = (n: number): boolean => {
-    const essai = cloneState(g);
-    const lui = essai.players[actor.id]!;
-    const { paymentRecorder, moveJournal } = V;
-    V.paymentRecorder = null;
-    V.moveJournal = null;
-    try {
-      sansQuestions(() => payerEnMana(essai, lui, sansNoirs(costText, n), xPaye, enPlus, excludeId, what, spell, payWith, completer));
-      return lui.life >= 2 * n;
-    } catch (err) {
-      if (err instanceof ActionError) return false;
-      throw err;
-    } finally {
-      V.paymentRecorder = paymentRecorder;
-      V.moveJournal = moveJournal;
-    }
-  };
+  const possible = (n: number): boolean =>
+    essaiDePaiement(g, actor, (essai, lui) => (payerEnMana(essai, lui, sansNoirs(costText, n), xPaye, enPlus, excludeId, what, spell, payWith, completer), lui.life >= 2 * n)) === true;
   let min = 0;
   while (min < max && !possible(min)) min++;
   let n = min;
@@ -358,7 +384,10 @@ function payerEnMana(
   /** Chorus of the Conclave : une partie du coût a été choisie après les sources ; le moteur engage ce qui manque. */
   completer = false,
 ): Depense {
-  const { cost, x, extraGeneric } = coutAPayer(g, actor, costText, xPaye, enPlus, spell);
+  const { x, extraGeneric, ...aPayer } = coutAPayer(g, actor, costText, xPaye, enPlus, spell);
+  let cost = aPayer.cost;
+  /** Points de vie payés pour des symboles phyrexians dont la couleur sert au reste du coût (107.4f). */
+  let vieEnPlus = 0;
   const xCost = /\{X\}/i.test(costText);
   // Le mana réservé (Primal Beyond…) compte seulement pour les sorts du bon type.
   const usable = () => (actor.restrictedMana ?? []).filter((r) => restrictionFits(r, spell, xCost));
@@ -417,6 +446,14 @@ function payerEnMana(
     if (!source && !manual && spell?.snowAnyColor && payment.need.kind === "color") source = findManaSource(g, actor, { kind: "snow" }, excludeId ?? "", spell, xCost, { pool: poolWith(), cost, x, extraGeneric });
     if (source) V.paymentRecorder?.sources.push({ cardId: source.card.instanceId, choice: source.choice });
     if (!source) {
+      // Le mana coloré qui manque au reste du coût paie ce reste : un symbole phyrexian se paie alors en points de vie ({1}{B/P} avec un seul marais).
+      const enVie = cost.find((s) => s.kind === "phyrexian");
+      if (enVie && !(spell && costPaymentBarred(g, "life")) && !lifeLocked(g, actor.id)) {
+        cost = cost.filter((s) => s !== enVie);
+        vieEnPlus += 2;
+        payment = payFromPool(poolWith(), cost, x, extraGeneric, actor.snowMana, !!spell?.snowAnyColor);
+        continue;
+      }
       const missing = payment.need.kind === "color" ? payment.need.options.map((m) => `{${m}}`).join(" ou ") : payment.need.kind === "snow" ? "du mana d'une source neige ({S})" : "du mana";
       throw new ActionError(`Pas assez de mana pour ${what} : il manque ${missing}.`);
     }
@@ -427,7 +464,9 @@ function payerEnMana(
   const creatureSpell = !!spell && !spell.ability && /\bCreature\b/.test(spell.typeLine);
   const useful = (r: NonNullable<PlayerState["manaRiders"]>[number]) =>
     r.rider === "copier" ? !!spell : r.rider === "creatureHaste" || r.rider === "creatureCounter" ? creatureSpell : !!spell?.commander;
-  const paid = depenserMana(actor, usable(), { cost, x, extraGeneric, snowAnyColor: !!spell?.snowAnyColor }, payment, what, useful, /\{S\}/.test(spell?.oracleText ?? ""), g === V.dryState || !!actor.autoMana || imbrique === "auto");
+  const depense = depenserMana(actor, usable(), { cost, x, extraGeneric, snowAnyColor: !!spell?.snowAnyColor }, payment, what, useful, /\{S\}/.test(spell?.oracleText ?? ""), g === V.dryState || !!actor.autoMana || imbrique === "auto");
+  const paid = { ...depense, life: depense.life + vieEnPlus };
+  if (paid.life > actor.life) throw new ActionError(`Il faut payer ${paid.life} PV pour ${what} : tu n'en as que ${actor.life}.`);
   if (paid.life > 0) payLife(g, actor, paid.life);
   return paid;
 }

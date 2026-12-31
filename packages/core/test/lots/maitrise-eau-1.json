@@ -1,7 +1,7 @@
 {
  "lot": "maitrise-eau-1",
  "titre": "Maîtrise de l'eau, flétrir et preuves en coût, lot 1",
- "moteur": 263,
+ "moteur": 349,
  "cartes": [
   {
    "carte": {
@@ -3662,15 +3662,18 @@
       },
       {
        "type": "destroy",
-       "target": 1
+       "target": 1,
+       "ensemble": true
       },
       {
        "type": "destroy",
-       "target": 2
+       "target": 2,
+       "ensemble": true
       },
       {
        "type": "destroy",
-       "target": 3
+       "target": 3,
+       "ensemble": true
       }
      ],
      "unknown": [],
@@ -3833,7 +3836,8 @@
       },
       {
        "type": "bounce",
-       "target": 1
+       "target": 1,
+       "ensemble": true
       },
       {
        "type": "draw",

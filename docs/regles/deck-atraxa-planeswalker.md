@@ -4,7 +4,7 @@ Statut : **R** respectée · **P** partielle · **A** absente. Voir l'index `doc
 
 | Règle | St. | Où | Écart | Issue |
 |---|---|---|---|---|
-| 702.150 Compléaté (Tamiyo, Nissa, Vraska) : PV payés pour un symbole phyrexien = deux marqueurs de loyauté de moins | R | `reducer-actions-lancer.ts` (`startingLoyalty` de la carte lancée), `{G/U/P}` lu par `parseManaCost` (`phyrexian.options`) | le paiement phyrexien reste automatique (PV seulement faute de mana de la couleur, 107.4f) : le joueur ne choisit pas de payer des PV en ayant le mana | #78 |
+| 702.150 Compléaté (Tamiyo, Nissa, Vraska) : PV payés pour un symbole phyrexien = deux marqueurs de loyauté de moins | R | `reducer-actions-lancer.ts` (`startingLoyalty` de la carte lancée), `{G/U/P}` lu par `parseManaCost` (`phyrexian.options`) | 107.4f : le joueur dit combien de symboles il paie en PV (`payMana`, `reducer-pile.ts`) | #78 |
 | 205.1a / 613.1d « becomes a Treasure artifact with "…" and loses all other card types and abilities » (Vraska −2) | R | `lecteurs/en-plus.ts` (`forme.remplace`), `spell-exec/en-plus.ts` (`setCardTypes`, `loseAllAbilities`) | les sous-types non créature du permanent sont gardés (205.3d) | #69 |
 | 104.3d / 122.1 « they get a number of poison counters equal to the difference » (Vraska −9) | R | `Effect poison.jusqua` (`lecteurs/jetons-marqueurs.ts`) | | #72 |
 | 111.10 jeton nommé légendaire avec capacités (« Tamiyo's Notebook », « Spells you cast cost {2} less ») | R | `customArtifactToken.legendary/subtype` | | #53 |

@@ -2,7 +2,7 @@ import { creatureStats } from "../combat.js";
 import type { Effect } from "../effects-types.js";
 import { matchesCardInHand } from "../effects-match.js";
 import { editCard, editCardOf } from "../etat-copie.js";
-import { addContinuousEffect } from "../layers.js";
+import { addContinuousEffect, ligneHorsChamp } from "../layers.js";
 import { addCounters, applySpellEffects, cardName, emitAttache, log, moveCardTo, opponentsOf } from "../reducer.js";
 import { shuffleLibrary } from "../reducer-instances.js";
 import { shuffleInPlace } from "../rng.js";
@@ -31,7 +31,7 @@ export function applyMortsEffect(c: EffectContext, effect: Effect): boolean {
       const cartes = caster.zones.graveyard.filter((id) => {
         const k = g.cards[id]!;
         const face = donnees(k)?.faces?.[0] ?? donnees(k);
-        return matchesCardInHand(g, k, effect.filtre, caster.id) && (!effect.duTypeChoisi || typeLineHasCreatureType(face?.typeLine ?? "", face?.oracleText ?? "", type!));
+        return matchesCardInHand(g, k, effect.filtre, caster.id) && (!effect.duTypeChoisi || typeLineHasCreatureType(ligneHorsChamp(g, k), face?.oracleText ?? "", type!));
       });
       for (const id of cartes) moveCardTo(g, id, "library", "top");
       // 701.24 : la bibliothèque est mélangée même si aucune carte n'y retourne.

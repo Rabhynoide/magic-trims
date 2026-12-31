@@ -1,7 +1,7 @@
 {
  "lot": "ou-x-est-1",
  "titre": "« where X is … », lot 1",
- "moteur": 295,
+ "moteur": 349,
  "cartes": [
   {
    "carte": {
@@ -2380,11 +2380,13 @@
       },
       {
        "type": "destroy",
-       "target": 1
+       "target": 1,
+       "ensemble": true
       },
       {
        "type": "destroy",
-       "target": 2
+       "target": 2,
+       "ensemble": true
       },
       {
        "type": "token",
