@@ -460,7 +460,7 @@ describe("lot 5a : Auras et permanents", () => {
     g = lancer(g, real("Depthshaker Titan", corps(5, 5)));
     g = repondre(g, [carte(r)]);
     expect(force(g, r)).toEqual([3, 3]);
-    for (const k of ["Melee", "Trample", "Haste"]) expect(hasKeyword(g, g.cards[r]!, k)).toBe(true);
+    for (const k of ["Melee", "Trample", "Haste"] as const) expect(hasKeyword(g, g.cards[r]!, k)).toBe(true);
     g = regler(avancer(g, (s) => s.turn.step === "end"));
     expect(g.cards[r]!.zone).toBe("graveyard");
     expect(named(g, "p1", "Depthshaker Titan")).toHaveLength(1);
