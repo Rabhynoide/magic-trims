@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- **Correctif : environ 110 cartes annoncées gérées mais mal jouées** : la créature exilée par Restoration Angel, Felidar Guardian ou Displacer Kitten revient bien, Blightning et Rakdos's Return font vraiment défausser, Xenagos donne son bonus, les Panoramas ne cherchent que des terrains de base, « it can't be regenerated » est appliqué partout (PR 1233).
+- Un contrôle automatique refuse désormais toute nouvelle carte des préconstruits dont un mot serait ignoré. Moteur 348 (PR 1233).
 - Documentation : écart comblé retiré du suivi (Eye of Duskmantle).
 - Les 186 préconstruits se jouent maintenant entièrement en automatique : Revival Trance, Cabaretti Cacophony, Odds and Ends et Merciless Rage complètent la liste, avec 21 cartes de plus gérées dont Kefka, K'rrik, Shared Fate et Space Beleren (PR 1231)
 - Avec K'rrik, tu choisis combien de symboles noirs tu paies en points de vie ; les secteurs de Space Beleren s'affichent sur les créatures (PR 1231)
