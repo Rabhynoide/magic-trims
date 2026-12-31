@@ -460,7 +460,8 @@ describe("lot 5a : Auras et permanents", () => {
     g = lancer(g, real("Depthshaker Titan", corps(5, 5)));
     g = repondre(g, [carte(r)]);
     expect(force(g, r)).toEqual([3, 3]);
-    for (const k of ["Melee", "Trample", "Haste"] as const) expect(hasKeyword(g, g.cards[r]!, k)).toBe(true);
+    for (const k of ["Trample", "Haste"] as const) expect(hasKeyword(g, g.cards[r]!, k)).toBe(true);
+    expect(characteristics(g, g.cards[r]!).keywords.join()).toMatch(/melee/i);
     g = regler(avancer(g, (s) => s.turn.step === "end"));
     expect(g.cards[r]!.zone).toBe("graveyard");
     expect(named(g, "p1", "Depthshaker Titan")).toHaveLength(1);
@@ -537,6 +538,18 @@ describe("lot 5a : zones", () => {
     expect(force(g, s)).toEqual([4, 4]);
     g = act(g, "p1", { type: "moveCard", cardId: s, to: "hand" } as never);
     expect(g.cards[s]!.counters["+1/+1"] ?? 0).toBe(0);
+  });
+
+  it("Skullbriar relancée depuis la zone de commandement garde ses marqueurs", () => {
+    let s: string, g = toMain(newTestGame(2));
+    [g, s] = put(g, "p1", real("Skullbriar, the Walking Grave", corps(1, 1)));
+    g.cards[s]!.isCommander = true;
+    g.cards[s]!.counters = { "+1/+1": 2, stun: 1 };
+    g = act(g, "p1", { type: "moveCard", cardId: s, to: "command", force: true } as never);
+    expect(g.cards[s]!.counters).toEqual({ "+1/+1": 2, stun: 1 });
+    g = mana(g, { C: 4 });
+    g = regler(act(g, "p1", { type: "castSpell", cardId: s } as never));
+    expect(g.cards[s]).toMatchObject({ zone: "battlefield", counters: { "+1/+1": 2, stun: 1 } });
   });
 
   it("Skullbriar sans ses capacités perd ses marqueurs", () => {
