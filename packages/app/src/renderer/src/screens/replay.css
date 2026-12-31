@@ -163,6 +163,8 @@
   width: 100%;
   max-width: 100%;
   padding: 8px;
+  /* Carte qui arrive : rognée ici (voir `.colonne-haut .center-stack-box`, table.css). */
+  overflow: clip;
 }
 .replay-pile .center-stack-effect,
 .replay-pile .center-stack-caption {
