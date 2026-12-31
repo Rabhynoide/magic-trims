@@ -13,6 +13,7 @@ import { parseSpellEffects } from "./effects.js";
 import { attaquantsDe, joueurDefenseur } from "./defenseur.js";
 import { objetsLies } from "./face-a-face.js";
 import { areTeammates, isActivePlayer } from "./modes.js";
+import { battlefield } from "./statics-acces.js";
 import { abilitiesOfCard } from "./triggers-acces.js";
 import { isRingBearer, staticsOfKind } from "./statics.js";
 import { memeNomQue, nomsDeCarte, nomsExilesPar } from "./statics-noms.js";
@@ -361,6 +362,10 @@ export function resoudreTypes(g: GameState, filter: PermanentFilter, source: Car
 export const filtreVuDe = (filter: PermanentFilter, joueur: string): PermanentFilter => (filter.blesseAuCombat === "toi" ? { ...filter, blesseAuCombat: { joueur } } : filter);
 
 /** Le permanent correspond-il au filtre, du point de vue du lanceur ? */
+/** Une Aura est attachée à ce permanent, autre que `sauf`. */
+export function porteUneAura(g: GameState, card: CardInstance, sauf?: string): boolean {
+  return battlefield(g).some((a) => a.instanceId !== sauf && a.attachedTo === card.instanceId && stateOf(g, a).subtypes.includes("Aura"));
+}
 export function matchesPermanent(...args: Parameters<typeof matchesPermanentIn>): ReturnType<typeof matchesPermanentIn> {
   return withReadOnlyLayers(args[0], () => matchesPermanentIn(...args));
 }
@@ -383,6 +388,7 @@ function matchesPermanentIn(g: GameState, card: CardInstance, filter: PermanentF
   const st = stateOf(g, card);
   // Le nom imprimé, sauf si un effet en donne un autre ; un permanent face cachée n'a pas de nom (708.2).
   const nom = (k: CardInstance, s: { name?: string }) => (k.faceDown ? undefined : (s.name ?? g.cardData[k.cardId]?.faces?.[k.faceIndex]?.name ?? g.cardData[k.cardId]?.name));
+  if (filter.avecAura && !porteUneAura(g, card)) return false;
   if (filter.named && nom(card, st) !== filter.named) return false;
   if (filter.sansNom && nom(card, st) === filter.sansNom) return false;
   if (filter.nomPartage && !(nom(card, st) && g.turnOrder.some((p) => g.players[p]!.zones.battlefield.some((id) => id !== card.instanceId && nom(g.cards[id]!, stateOf(g, g.cards[id]!)) === nom(card, st))))) return false;

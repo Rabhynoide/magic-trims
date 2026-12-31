@@ -955,7 +955,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
           if (sEff.reveal) revealedToHand.push(id);
         }
         else {
-          const entered = moveCardTo(g, id, "battlefield", "top", { controllerId: sEff.yourControl ? caster.id : owner.id, tapped: sEff.tapped ?? !!sEff.landToBattlefieldTapped });
+          const entered = moveCardTo(g, id, "battlefield", "top", { controllerId: sEff.yourControl ? caster.id : (sEff.pour !== undefined ? (whoOf({ target: sEff.pour })[0]?.id ?? owner.id) : owner.id), tapped: sEff.tapped ?? !!sEff.landToBattlefieldTapped });
           if (entered.zone === "battlefield") {
             // Nahiri, the Harbinger : « It gains haste. Return it to your hand at the beginning of the next end step. »
             c_noteObject(entered.instanceId);

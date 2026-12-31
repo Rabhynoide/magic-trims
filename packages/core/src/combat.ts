@@ -203,6 +203,8 @@ function qualiteParticuliere(g: GameState, source: CardInstance, q: string, prot
   let m: RegExpExecArray | null;
   if ((m = /^mana value (\d+) or (less|greater)$/.exec(q))) return m[2] === "less" ? valeur() <= parseInt(m[1]!, 10) : valeur() >= parseInt(m[1]!, 10);
   if (q === "lands") return st().types.includes("Land");
+  // Riders of Gavony : « protection from creatures of the chosen type » (type choisi par la source de la protection).
+  if ((m = /^creatures of type (.+)$/.exec(q))) return st().types.includes("Creature") && stateHasCreatureType(st(), m[1]!);
   if (q === "snow") return st().supertypes.includes("Snow");
   if (q === "legendary creatures") return st().types.includes("Creature") && st().supertypes.includes("Legendary");
   // « Protection from God creatures », « from non-Spirit creatures » (les deux mots ensemble).
@@ -395,6 +397,9 @@ export function hasUmbraArmor(g: GameState, card: CardInstance): boolean {
   if (card.faceDown) return false;
   const granted = grantedTo(g, card).keywords;
   if (granted.includes("umbra armor") || granted.includes("totem armor")) return true;
+  // Umbra Mystic : les Auras attachées à un permanent contrôlé par un joueur qui a cette capacité.
+  const hote = card.attachedTo ? g.cards[card.attachedTo] : undefined;
+  if (hote?.zone === "battlefield" && stateOf(g, card).subtypes.includes("Aura") && battlefield(g).some((c) => c.controllerId === hote.controllerId && staticsOfKind(g, c, "umbraAuras").length > 0)) return true;
   const text = faceOf(g, card).oracleText;
   return textHasKeyword(text, "Umbra armor") || textHasKeyword(text, "Totem armor");
 }

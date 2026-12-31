@@ -513,6 +513,8 @@ export type StaticAbility =
       targetsYours?: string[];
       /** Pursued Whale, Elderwood Scion : « spells … that target this creature » : le sort doit viser la source. */
       targetsSource?: boolean;
+      /** Strong Back : le sort doit viser le permanent enchanté par la source. */
+      targetsHost?: true;
       /** Gran-Gran, Racers' Scoreboard, Centaur Omenreader : « … cost {1} less to cast as long as … » : la condition, lue du côté de la source. */
       when?: StaticCondition;
       /** Dream Chisel : « Face-down creature spells you cast » : seulement un sort lancé face cachée (702.37c). */
@@ -588,7 +590,7 @@ export type StaticAbility =
    * « you may pay {0} rather than pay the equip cost of the first equip ability you activate » (`firstFree`, `yourTurnOnly`), Forge Anew « During your turn,
    * you may activate equip abilities any time you could cast an instant » (`instant`).
    */
-  | { kind: "equipCost"; when?: StaticCondition; reduce?: number; firstFree?: boolean; yourTurnOnly?: boolean; instant?: boolean }
+  | { kind: "equipCost"; when?: StaticCondition; reduce?: number; firstFree?: boolean; yourTurnOnly?: boolean; instant?: boolean; /** Leonin Shikari : `instant` vaut aussi hors de ton tour. */ anyTurn?: true }
   /** « Improvise » : les artefacts engagés paient {1} chacun en lançant ce sort. */
   | { kind: "improvise" }
   | { kind: "grantCrew"; filter: PermFilter; crew: number }
@@ -911,6 +913,10 @@ export type StaticAbility =
   | { kind: "imprintAbilities"; /** Necrotic Ooze, Trazyn, Skill Borrower : les capacités activées des cartes d'un cimetière ou du dessus de la bibliothèque. */ activees?: { zone: "cimetieres" | "tonCimetiere" | "dessus" | "exileAvecElle"; type?: string }; /** Steward of the Harvest : données à toutes tes créatures, pas à la source. */ tesCreatures?: true; when?: StaticCondition; ptMv?: boolean; /** Nicol Bolas, Dragon-God : « ~ has all loyalty abilities of all other planeswalkers on the battlefield » (couche 6) au lieu de celles de la carte exilée. */ loyaltyOfOthers?: boolean }
   /** Psychic Paper : « As this Equipment becomes attached to a creature, choose a creature card name and a creature type. » */
   | { kind: "chooseNameTypeOnAttach" }
+  /** « As this Equipment becomes attached to a creature, choose a color » : la couleur est rechoisie à chaque attachement. */
+  | { kind: "chooseColorOnAttach" }
+  /** « Auras attached to permanents you control have umbra armor » (702.89). */
+  | { kind: "umbraAuras" }
   /** Runed Halo : « You have protection from the chosen card name » (702.16 : ni ciblé, ni blessé, ni enchanté par un objet de ce nom). */
   | { kind: "protectionDuNom" }
   /** 502.3 : « You may choose not to untap ~ during your untap step » (The Pandorica, Rubinia Soulsinger). */

@@ -95,8 +95,8 @@ export function abilityCostReductionEach(g: GameState, playerId: PlayerId, typeL
 
 
 /** Équipement : réduction de coût (Fighter Class), premier équipement gratuit (Bruenor, Forge Anew) et vitesse d'éphémère (Forge Anew) donnés par les permanents du joueur. */
-export function equipCostRules(g: GameState, playerId: PlayerId): { reduce: number; firstFree: boolean; firstFreeYourTurnOnly: boolean; instant: boolean } {
-  const out = { reduce: 0, firstFree: false, firstFreeYourTurnOnly: true, instant: false };
+export function equipCostRules(g: GameState, playerId: PlayerId): { reduce: number; firstFree: boolean; firstFreeYourTurnOnly: boolean; instant: boolean; instantAnyTurn: boolean } {
+  const out = { reduce: 0, firstFree: false, firstFreeYourTurnOnly: true, instant: false, instantAnyTurn: false };
   for (const id of g.players[playerId]?.zones.battlefield ?? []) {
     for (const s of staticsOfKind(g, g.cards[id]!, "equipCost")) {
       if (s.kind !== "equipCost" || (s.when && !staticConditionHolds(g, s.when, g.cards[id]!))) continue;
@@ -106,6 +106,7 @@ export function equipCostRules(g: GameState, playerId: PlayerId): { reduce: numb
         if (!s.yourTurnOnly) out.firstFreeYourTurnOnly = false;
       }
       if (s.instant) out.instant = true;
+      if (s.instant && s.anyTurn) out.instantAnyTurn = true;
     }
   }
   return out;

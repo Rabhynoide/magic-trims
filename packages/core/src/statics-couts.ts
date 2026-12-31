@@ -110,6 +110,7 @@ export function costReductions(g: GameState, playerId: PlayerId, spell: { /** La
           if (!(spell.targets ?? []).some((t) => t.kind === "card" && !!g.cards[t.id] && g.cards[t.id]!.zone === "battlefield" && matchesPermanent(g, g.cards[t.id]!, filtre, pid))) continue;
         }
         const fois = s.parCible && s.targetsFilter ? new Set((spell.targets ?? []).flatMap((t) => (t.kind === "card" && g.cards[t.id]?.zone === "battlefield" && matchesPermanent(g, g.cards[t.id]!, s.targetsFilter!, pid) ? [t.id] : []))).size : 1;
+        if (s.targetsHost && !(spell.targets ?? []).some((t) => t.kind === "card" && t.id === source.attachedTo)) continue;
         if (s.targetsSource && !(spell.targets ?? []).some((t) => t.kind === "card" && t.id === source.instanceId)) continue;
         if (s.colors.length > 0 && !s.colors.some((c) => spell.colors.includes(c))) continue;
         if (s.colorless && spell.colors.length > 0) continue;
@@ -118,7 +119,7 @@ export function costReductions(g: GameState, playerId: PlayerId, spell: { /** La
         if (s.tousTypes && !s.tousTypes.every(has)) continue;
         if (s.nonlegendary && has("legendary")) continue;
         if (s.legendary && !has("legendary")) continue;
-        if (s.subtypes && !s.subtypes.some((t) => typeLineHasCreatureType(spell.typeLine, spell.oracleText ?? "", t))) continue;
+        if (s.subtypes && !s.subtypes.some((t) => new RegExp(`\\b${t}\\b`).test(spell.typeLine) || typeLineHasCreatureType(spell.typeLine, spell.oracleText ?? "", t))) continue;
         if (s.chosenType) {
           const chosen = source.chosenType;
           if (!chosen) continue;
