@@ -647,6 +647,8 @@ export interface CardInstance {
     suspend?: boolean;
     /** Power Pack : si le sort lancé ainsi allait au cimetière, il est exilé à la place. */
     exileInstead?: boolean;
+    /** Helmut Zemo : « If you cast a spell this way, put a +1/+1 counter on ~ » : la source, qui reçoit le marqueur au lancement. */
+    marqueurSurSource?: CardInstanceId;
     /** Opposition Agent : le mana peut être dépensé comme s'il était de n'importe quelle couleur pour la lancer. */
     anyColor?: boolean;
     /** Dire Fleet Daredevil : le mana de n'importe quel type (couleurs et incolore) peut être dépensé pour la lancer. */
@@ -942,6 +944,8 @@ export type MotCleDeBlessures = "Lifelink" | "Deathtouch" | "Infect" | "Wither";
 
 /** Caractéristiques d'un permanent au moment où il a quitté le champ de bataille (608.2h, 113.7a). */
 export interface LastKnown {
+  /** Zack Fair : les permanents attachés à lui quand il est parti. */
+  attaches?: CardInstanceId[];
   /** Grothama : les blessures qu'il a reçues ce tour, par joueur qui contrôlait la source. */
   blessuresRecues?: Record<PlayerId, number>;
   moves: number;

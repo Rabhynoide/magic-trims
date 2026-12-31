@@ -1123,6 +1123,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     if (sacrificedStats ?? returnedStats ?? sacrificedTotal) cast.sacrificedStats = sacrificedStats && sacrificedTotal ? { ...sacrificedStats, count: sacrificedTotal.count } : (sacrificedStats ?? returnedStats ?? sacrificedTotal);
     if (bargained) cast.bargained = true;
     if (permission?.foretell) cast.foretold = true;
+    if (permission?.marqueurSurSource && g.cards[permission.marqueurSurSource]?.zone === "battlefield") addCounters(g, g.cards[permission.marqueurSurSource]!, "+1/+1", 1);
     if (gyCast?.exile || permission?.exileInstead) cast.exileIfLeaves = true;
     if (gyCast) log(g, actor.id, `${actor.name} lance ${name} depuis son cimetière (${gyCast.reason}) pour ${gyCast.mana}${gyCast.escapeN ? ` et ${gyCast.escapeN} cartes exilées` : ""}.`);
     if (permission?.suspend) cast.suspendCast = true;

@@ -449,6 +449,12 @@ function noterExil(g: GameState, mv: number): void {
   }
 }
 
+/** Zack Fair : les permanents attachés à celui qui part (dernière information connue). */
+function attachesDe(g: GameState, card: CardInstance): { attaches?: CardInstanceId[] } {
+  const liste = (g.players[card.controllerId]?.zones.battlefield ?? []).filter((id) => g.cards[id]?.attachedTo === card.instanceId);
+  return liste.length > 0 ? { attaches: liste } : {};
+}
+
 export function moveCardTo(
   g: GameState,
   cardId: CardInstanceId,
@@ -761,7 +767,7 @@ export function moveCardTo(
   // 608.2h / 113.7a : ses caractéristiques au moment où il part, pour les capacités dont il est la source et qui restent sur la pile.
   if (from === "battlefield" && to !== "battlefield" && !card.ability) {
     const motsCles = motsClesDeBlessures(g, card);
-    card.lastKnown = { moves: card.moves ?? 0, typeLine: currentTypeLine(g, card), colors: colorsOf(g, card), counters: { ...card.counters }, controllerId: card.controllerId, tapped: card.tapped, ...(card.damage ? { blessures: card.damage } : {}), ...(card.blessuresRecues?.turn === g.turn.number ? { blessuresRecues: card.blessuresRecues.par } : {}), ...(motsCles.length > 0 ? { motsCles } : {}), ...(card.attachedTo ? { attachedTo: card.attachedTo } : {}), ...(!card.faceDown && (card.copyBaseId || card.faceIndex) ? { copie: { ...copiable(g, card) } } : {}), ...(isCreature(g, card) ? { stats: creatureStats(g, card), typesCreature: typesDeCreature(g, card) } : {}) };
+    card.lastKnown = { moves: card.moves ?? 0, typeLine: currentTypeLine(g, card), colors: colorsOf(g, card), counters: { ...card.counters }, controllerId: card.controllerId, tapped: card.tapped, ...(card.damage ? { blessures: card.damage } : {}), ...(card.blessuresRecues?.turn === g.turn.number ? { blessuresRecues: card.blessuresRecues.par } : {}), ...(motsCles.length > 0 ? { motsCles } : {}), ...(card.attachedTo ? { attachedTo: card.attachedTo } : {}), ...attachesDe(g, card), ...(!card.faceDown && (card.copyBaseId || card.faceIndex) ? { copie: { ...copiable(g, card) } } : {}), ...(isCreature(g, card) ? { stats: creatureStats(g, card), typesCreature: typesDeCreature(g, card) } : {}) };
   }
   // 608.2i / 702.171c : une créature qui a sellé une monture ce tour reste connue d'elle après son départ (Calamity, Galloping Inferno).
   if (from === "battlefield" && to !== "battlefield") {

@@ -102,6 +102,8 @@ export interface TargetSpec {
   exiledOfOpponent?: boolean;
   /** Pull from Eternity : « target face-up exiled card » (toute carte face visible en exil). */
   exiledFaceUp?: boolean;
+  /** Runic Repetition : avec `exiledFaceUp`, seulement une carte avec le flashback que le lanceur possède. */
+  exiledFlashbackOwned?: boolean;
   /** Bladegriff Prototype : « target … of that player's choice » : le joueur de l'événement (le joueur blessé) choisit la cible, pas le contrôleur de la capacité (601.2c). */
   chosenByEvent?: boolean;
   /** Karplusan Minotaur : « any target of an opponent's choice » : le contrôleur désigne l'adversaire, qui choisit la cible. */
