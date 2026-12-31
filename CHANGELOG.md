@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- **8 préconstruits de plus entièrement gérés (169 sur 186)** : 23 cartes de plus, dont Marath, Wort, Coram, The Ur-Sphinx, Dack Fayden, Yuffie, Professor Hojo, Fireball et Teferi's Reproach. Moteur 344 (PR 1228).
+- **Correctifs** : une créature face cachée qui meurt déclenche les capacités « quand une créature meurt » ; The Ur-Dragon et Poetic Ingenuity comptent leurs attaquants (« autant de cartes », « autant de Trésors ») (PR 1228).
 - **13 préconstruits de plus entièrement gérés (161 sur 186)** : 26 cartes de plus, dont Henzie, Anrakyr, Pramikon, Gyrus, Illuna, Scion of the Ur-Dragon, Turf War et Trade Secrets. Moteur 343 (PR 1227).
 - **Correctif : Gigantoplasm** : la capacité {X} donnée à la copie fixe maintenant sa force et son endurance (PR 1227).
 - **27 préconstruits de plus entièrement gérés (148 sur 186)** : 33 cartes de plus, dont Crafty Cutpurse, Skullbriar, Fisher's Talent, Mirror Match, Order of Succession, Scriv, Skyway Robber et Three Dog. Moteur 342 (PR 1226).
