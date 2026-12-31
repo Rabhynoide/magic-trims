@@ -5,6 +5,9 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Table : la carte lancée n'arrive plus en boucle dans la pile (PR 1244).
+- **Règles : une cinquantaine d'écarts corrigés** : ce qui meurt, arrive ou inflige des blessures ensemble le fait vraiment en même temps (Kalitas ou Rest in Peace détruits avec le reste exilent quand même les autres cartes) ; les cartes de ta main, de ta bibliothèque et de ton cimetière reçoivent les types donnés par Maskwood Nexus ou Conspiracy ; un permanent qui part et revient ne retrouve plus les cartes exilées avant. Moteur 349 (PR 1234).
+- **Nouveaux choix** : payer un symbole phyrexian en mana ou en points de vie, et choisir quelles blessures un bouclier « les N prochaines blessures » prévient. Chaque adversaire peut accepter les blessures de Vexing Devil (PR 1234).
 - Liste des decks : taux de victoire mis à jour d’après le benchmark du 31/12 (234 decks) (PR 1243).
 - **Correctif : environ 110 cartes annoncées gérées mais mal jouées** : la créature exilée par Restoration Angel, Felidar Guardian ou Displacer Kitten revient bien, Blightning et Rakdos's Return font vraiment défausser, Xenagos donne son bonus, les Panoramas ne cherchent que des terrains de base, « it can't be regenerated » est appliqué partout (PR 1233).
 - Un contrôle automatique refuse désormais toute nouvelle carte des préconstruits dont un mot serait ignoré. Moteur 348 (PR 1233).
