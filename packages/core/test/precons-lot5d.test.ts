@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { CardData, GameState } from "../src/types.js";
 import { fakeCard, keepTriggerOrder, newTestGame, advanceUntil, nextStepNoBlocks } from "./helpers.js";
 import { act, creature, inHand, inLibrary, put, refuse, toMain } from "./argentum-helpers.js";
+import { chooseBotAction as botAction } from "../src/bot.js";
+import { controlledToAct } from "../src/clock.js";
 import { creatureStats, hasKeyword } from "../src/combat.js";
 import { characteristics } from "../src/layers.js";
 import { suspendInfo } from "../src/statics.js";
@@ -187,6 +189,22 @@ describe("partie 5d : sorts", () => {
     g = avancer(g, (s) => s.turn.activePlayerId === "p2");
     expect(g.turnControl).toMatchObject({ controllerId: "p1", controlledId: "p2" });
     expect(g.turnControlPending).toEqual([{ controllerId: "p2", controlledId: "p1" }]);
+  });
+
+  it("Tour contrôlé : une capacité facultative du joueur contrôlé attend son contrôleur, sans tourner en rond", () => {
+    let g = partie();
+    g = put(g, "p2", ours("Guide", 2, 2, { oracleText: "Whenever this creature attacks, you may draw a card." }))[0];
+    const guide = g.players.p2!.zones.battlefield[0]!;
+    g = lancer(g, real("Cruel Entertainment"), [joueur("p1"), joueur("p2")]);
+    g = avancer(g, (s) => s.turn.activePlayerId === "p2");
+    for (let i = 0; i < 8 && g.turn.step !== "declareAttackers"; i++) g = act(g, "p1", { type: "nextStep" });
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: guide, defender: "p3" }] } as never);
+    for (let i = 0; i < 6 && !g.stack.some((id) => g.cards[id]!.ability?.awaitingDecision); i++) g = act(g, controlledToAct(g) ? "p1" : g.priority!.playerId, { type: "passPriority" });
+    expect(controlledToAct(g)).toBe("p2");
+    const choix = botAction(g, "p1");
+    expect(choix).toMatchObject({ type: "decideOptional", accept: true });
+    const avant = main(g, "p2");
+    expect(main(regler(act(g, "p1", choix!)), "p2")).toBe(avant + 1);
   });
 
   it("Cruel Entertainment : deux fois le même joueur est refusé", () => {
