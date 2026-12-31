@@ -11,7 +11,7 @@ import { thresholdValue, isLegalTarget, targetSetError, specAt, cibleDuMot, rang
 import { parsePermanentFilter } from "./effects-filters.js";
 import { colorsOfCost, manaValueOfCost, sagaChapters } from "./triggers.js";
 import { coutSupplementaireEnX } from "./effects-helpers.js";
-import { typeLineHasCreatureType, prochainSortConvient, hasReadAhead, spellTypeLineFor, everyCreatureTypeSpells, typesDonnesAuxSorts, cantGainLife, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, castZoneRestriction, castOnlyFromGraveyard, kickerInfo, topPlayOption, graveyardPlayOption, evokeOptions, type EvokeCost, chooseTypeOf, chooseOptionsOf, grantedAltCosts, sortOffert, grantedSpellKeywords, casualtyPower, keywordAltCost, warpCost, warpFromGraveyard, mutateTarget, costReductions, selfCostColored, consumeNextReductions, applyColoredReductions, optionalLifeCosts, selfCostReduction, striveExtraCost } from "./statics.js";
+import { kickerDonne, typeLineHasCreatureType, prochainSortConvient, hasReadAhead, spellTypeLineFor, everyCreatureTypeSpells, typesDonnesAuxSorts, cantGainLife, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, castZoneRestriction, castOnlyFromGraveyard, kickerInfo, topPlayOption, graveyardPlayOption, evokeOptions, type EvokeCost, chooseTypeOf, chooseOptionsOf, grantedAltCosts, sortOffert, grantedSpellKeywords, casualtyPower, keywordAltCost, warpCost, warpFromGraveyard, mutateTarget, costReductions, selfCostColored, consumeNextReductions, applyColoredReductions, optionalLifeCosts, selfCostReduction, striveExtraCost } from "./statics.js";
 import { askReplacementChoice } from "./replacement.js";
 import { colorsOf, creatureStats, isCreature, objectInfo, sacrificedInfo } from "./combat.js";
 import { noteFait } from "./statics-conditions-tour.js";
@@ -378,10 +378,9 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     // Ashad, Rassilon : mots-clés donnés au sort par un permanent (victime, conspiration, convocation, réplique).
     const earlierSpells = actor.castHistory?.turn === g.turn.number ? actor.castHistory.spells : [];
     const spellGrants = grantedSpellKeywords(g, actor.id, typeLine, card.zone, earlierSpells, { colorless: data.colors.length === 0, manaValue: (faceData ? manaValueOfCost(faceData.manaCost) : data.manaValue) + xValue * ((faceData?.manaCost ?? data.manaCost).match(/\{X\}/g)?.length ?? 0), colors: faceData ? colorsOfCost(faceData.manaCost) : data.colors, oracleText: faceData?.oracleText ?? data.oracleText, commandant: !!card.isCommander });
-    // Threefold Signal : « Replicate {3} » donné (702.56a).
-    const repliqueDonnee = spellGrants.map((k) => /^Replicate ((?:\{[^}]+\})+)$/.exec(k)?.[1]).find(Boolean);
-    // Ian Chesterton : réplique donnée, de coût égal au coût de mana du sort (702.56a).
-    const printedKicker = kickerInfo(data, faceIndex) ?? (repliqueDonnee ? { mana: repliqueDonnee, multi: true, replicate: true } : null) ?? (spellGrants.includes("Replicate") && (faceData?.manaCost || data.manaCost) ? { mana: faceData?.manaCost || data.manaCost, multi: true, replicate: true } : null);
+    // Threefold Signal, Ian Chesterton (702.56a), Zinnia (702.175a) : réplique ou rejeton donnés.
+    const kickerImprime = kickerInfo(data, faceIndex);
+    const printedKicker = kickerImprime ?? kickerDonne(spellGrants, faceData?.manaCost || data.manaCost);
     const kickOptions = printedKicker?.options;
     if (kickers?.length && !kickOptions) throw new ActionError("Cette carte n'a pas plusieurs kickers.");
     if (kickOptions && (kicked || kickCount) && !kickers?.length) throw new ActionError("Choisis le ou les kickers à payer.");
@@ -1050,6 +1049,9 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     cast.snowSpentCast = payment.snowSpent.join("");
     if (Object.keys(payment.origin).length > 0) cast.originSpentCast = payment.origin;
     else delete cast.originSpentCast;
+    // Zinnia : le sort garde le rejeton « gagné en le lançant », même si elle quitte ensuite le champ de bataille.
+    if (!kickerImprime && kickInfo?.offspring) cast.rejetonDonne = kickInfo.mana!;
+    else delete cast.rejetonDonne;
     if (delved.length > 0) cast.fouillees = delved.map((c) => c.instanceId);
     else delete cast.fouillees;
     if (fromHand) cast.castFromHand = true;

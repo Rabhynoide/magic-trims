@@ -28,7 +28,7 @@ export { shuffleLibrary, shuffleZone, newInstance, addRevealed, announceReveal, 
 export { retargetSlotsToSelf, legalTargets, legalModes, abilityEffects, stackTargetSpecs, assignAbilityTargets, targetName, requiredBlocks, PROLIFERATE_PLAYER } from "./reducer-cibles.js";
 export { dealDamage, creatureDamage, givePoison, replaceDestruction, changeLife, opponentsOf, createLandTokens, createNamedTokens, createIncubators, createRoleTokens } from "./reducer-degats.js";
 export { applySpellEffects, startLateSurveil, confirmKey, counterTweakOptions, timeTravelRemoveKey, eachCounterKey, timeTravelObjects, digPicksCount, distributeKey, actingPermanent, clashResultKey, voteKey, discardPlayerKey, WORD_OPTION, villainChoosers, copyPerCreatureOptions, voteParticipants, NO_CREATURE_VOTE, noncreatureSpellTypes, keepKey, sacrificeKey, eachSearchKey, keepSeatKey, searchZones, orderKey, inChosenOrder, graveyardBottomRun, sacrificeOrder, CREATURE_TYPE_OPTION, digPickKey, digSacrificeKey } from "./reducer-effets.js";
-import { terminerLeTour } from "./fin-du-tour.js";
+import { terminerLeCombat, terminerLeTour } from "./fin-du-tour.js";
 import { applySpellEffects, enResolution } from "./reducer-effets.js";
 import { finishRestart } from "./reducer-restart.js";
 export { commanderColors, controlsCommander, turnFaceUpByEffect, grantKeywords, loseKeywordsUntil, grantAbilityText, addDelayedAction, modalAtStack, exilePermissionHolds, copySpellOnStack, roomBase, changeDoor, unlockCost, meldInto } from "./reducer-sorts.js";
@@ -383,6 +383,7 @@ function applyActionBody(state: GameState, envelope: ActionEnvelope, extra?: Ext
     pruneDamagePending(draft);
     // 704.3 : pas d'action d'état au milieu d'une résolution (sauf si un joueur abandonne : 800.4a).
     const tourFini = !!draft.finDuTour && !enResolution(draft) && terminerLeTour(draft);
+    if (draft.finDuCombat && !draft.finDuTour && !enResolution(draft)) terminerLeCombat(draft);
     if (!enResolution(draft) || envelope.action.type === "concede") checkStateBasedActions(draft);
     // Un joueur qui vient de perdre retire ses attaquants du combat (800.4a) : la répartition qui les attendait tombe.
     while (pruneDamagePending(draft)) checkStateBasedActions(draft);

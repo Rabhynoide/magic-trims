@@ -15,7 +15,9 @@ import { type PermanentAbilities, type TriggeredAbility } from "./triggers-lance
  */
 export function grantedTextsRead(texts: string[], line: string, cardName: string): boolean {
   const names = [cardName, ...cardName.split(" // "), cardName.split(",")[0]!].filter((n) => n.length > 2);
-  if ([...line.matchAll(/"([^"]+)"/g)].some((q) => names.some((n) => q[1]!.includes(n)))) return false;
+  // Kosei : la capacité que la source se donne à elle-même peut la nommer.
+  const aSoi = names.some((n) => new RegExp(`(?:^|, )${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} (?:has|gains) "[^"]+"\\.?$`).test(line));
+  if (!aSoi && [...line.matchAll(/"([^"]+)"/g)].some((q) => names.some((n) => q[1]!.includes(n)))) return false;
   return texts.every((text) => {
     // Les capacités de mana « {T}: Add … » et les mots-clés gagnés ne passent pas par ici (autres lectures).
     if (/ward/i.test(text) && !/^(?:When|Whenever|At) /i.test(text) && !/:/.test(text)) return true;

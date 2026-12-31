@@ -496,3 +496,6 @@ export function capaciteNommantLEquipement(ligne: string, cardName: string, meme
 
 /** Un nombre écrit en lettres ou en chiffres (groupe capturant). Ici, dans un module sans dépendance : lu au chargement de plusieurs lecteurs. */
 export const NUM = "(a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|x|\\d+)";
+
+/** Un nom de joueur écrit dans le texte d'une capacité donnée : sans la ponctuation qui couperait la phrase. */
+export const nomDansUnTexte = (nom: string): string => nom.replace(/[«».,;:"“”\n]/g, "").trim();

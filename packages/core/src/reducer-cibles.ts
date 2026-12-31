@@ -10,7 +10,7 @@ import { sagaChapters } from "./triggers-acces.js";
 import { siTient } from "./triggers-si.js";
 import { triggerConditionHolds, ifStateHolds, stackAbilityEffects, stackTrigger } from "./triggers.js";
 import { resoudreDepuisLeDonneur } from "./donneur.js";
-import { maxOneCreature, motCleDeSortControle, hasCreatureType, combatDuties, sourceLastKnown, staticsOfKind } from "./statics.js";
+import { unSeulBloqueur, motCleDeSortControle, hasCreatureType, combatDuties, sourceLastKnown, staticsOfKind } from "./statics.js";
 import { battlefield } from "./statics-acces.js";
 import { withLayerScope, withReadOnlyLayers } from "./layers.js";
 import { blockedBy, blockersOf, blockLimit, type CombatState, blockRestriction, minBlockersOf, canBlockFree, cantBlock, isCreature } from "./combat.js";
@@ -343,6 +343,8 @@ export function splitSecondSpell(g: GameState): string | undefined {
     const data = g.cardData[c.cardId];
     const text = data?.faces?.[c.faceIndex]?.oracleText ?? data?.oracleText ?? "";
     if (/^Split second\b/im.test(text) || motCleDeSortControle(g, c, "split second")) return cardName(g, c);
+    // Molten Disaster : « If this spell was kicked, it has split second. »
+    if (c.kicked && /^If this spell was kicked, it has split second\b/im.test(text)) return cardName(g, c);
     // Shadow the Hedgehog : le sort a seconde scindée si du mana de cette sorte de source a payé pour le lancer (702.61a, 601.2h).
     const donne = battlefield(g).some((p) => p.controllerId === c.controllerId && staticsOfKind(g, p, "spellsHaveSplitSecond").some((s) => s.kind === "spellsHaveSplitSecond" && (c.originSpentCast?.[s.origin] ?? 0) > 0));
     if (donne) return cardName(g, c);
@@ -663,7 +665,7 @@ export function planBlockRequirements(g: GameState, playerId: PlayerId, requirem
 export function requiredBlocks(g: GameState, playerId: PlayerId): { blocks: { cardId: CardInstanceId; attackerId: CardInstanceId }[]; locked: CardInstanceId[] } {
   const requirements = blockRequirementsOf(g, playerId);
   if (requirements.length === 0) return { blocks: [], locked: [] };
-  const { blocks } = planBlockRequirements(g, playerId, requirements, maxOneCreature(g, false));
+  const { blocks } = planBlockRequirements(g, playerId, requirements, unSeulBloqueur(g, playerId));
   return { blocks, locked: [...new Set(requirements.flatMap((r) => (r.blockerId ? [r.blockerId] : [])))] };
 }
 

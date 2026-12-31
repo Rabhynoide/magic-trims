@@ -1,7 +1,7 @@
 /** Les restrictions et exigences d'attaque (508.1a-d) d'une déclaration complète. Hors de `reducer-actions-combat.ts` : lu aussi par `reducer-attaque-choisie.ts`. */
 import { ATTACKS_A_PLAYER, ATTACKS_EACH_COMBAT } from "./text.js";
 import { isActivePlayer } from "./modes.js";
-import { goadersOf, attackTaxPerCreature, canAttackAsThoughHaste, maxOneCreature, maxAttackersOnPlayer, mayExert, hasEnlist, combatDuties } from "./statics.js";
+import { goadersOf, attackTaxPerCreature, canAttackAsThoughHaste, maxOneCreature, maxAttackersOnPlayer, mayExert, epuisableUneFois, hasEnlist, combatDuties } from "./statics.js";
 import { withLayerScope } from "./layers.js";
 import { cantAttackAlone, canOnlyAttackAlone, canAttackFree, defenderBlocksAttack, cantAttack, cantAttackPlayer, hasKeyword, isCreature } from "./combat.js";
 import { type CardInstanceId } from "./types.js";
@@ -25,6 +25,7 @@ export function verifierAttaque(g: GameState, actor: PlayerState, attackers: Dec
       const name = cardName(g, card);
       if (seen.has(cardId)) throw new ActionError(`${name} est déclaré deux fois.`);
       if (exert && !mayExert(g.cardData[card.cardId], card.faceIndex)) throw new ActionError(`${name} ne peut pas être épuisé en attaquant.`);
+      if (exert && card.epuiseeTour === g.turn.number && epuisableUneFois(g.cardData[card.cardId], card.faceIndex)) throw new ActionError(`${name} a déjà été épuisé ce tour-ci.`);
       if (enlist !== undefined) {
         // Enrôlement (702.154a, 508.1g) : une créature dégagée que l'on contrôle, qui n'attaque pas, avec la célérité ou contrôlée depuis le début du tour.
         if (!hasEnlist(g.cardData[card.cardId], card.faceIndex)) throw new ActionError(`${name} n'a pas l'enrôlement.`);

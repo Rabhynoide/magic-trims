@@ -538,6 +538,14 @@ export interface CardInstance {
   /** Convocation (702.51) : les créatures qui ont convoqué ce sort, telles qu'elles étaient (Everything Comes to Dust : types de créature). */
   /** Murktide Regent : les cartes exilées par la fouille (delve) pour lancer ce sort, tant qu'il est sur la pile. */
   fouillees?: CardInstanceId[];
+  /** Zinnia : le coût de rejeton (702.175) donné à ce sort et payé. */
+  rejetonDonne?: string;
+  /** Grell Philosopher : ce tour, le mana de cette couleur paie les capacités données (`textes`) comme s'il était de toute couleur. */
+  manaPourCapacites?: { turn: number; couleur: string; textes: string[] };
+  /** Soulflayer : ce que sa fouille a exilé (`cardId`), gardé tant qu'il reste sur le champ de bataille. */
+  fouilleesCartes?: string[];
+  /** Mystic Barrier : la dernière direction choisie (gauche : le joueur suivant dans l'ordre du tour). */
+  directionChoisie?: "left" | "right";
   convokedBy?: { typeLine: string; oracleText: string; /** Lethal Scheme : la créature elle-même (« each creature that convoked ~ connives »). */ id?: CardInstanceId }[];
   /** 502.3 (The Pandorica) : le contrôleur a choisi de ne pas dégager ce permanent à son étape de dégagement. */
   stayTapped?: boolean;
@@ -749,11 +757,15 @@ export interface CardInstance {
    * Hors phase « until ~ leaves the battlefield » (Out of Time, The Moment) : ne revient pas à l'étape de dégagement tant que la source
    * est sur le champ de bataille ; `whileTapped` (The Pandorica) : seulement tant que la source reste engagée. Revient dès que la durée finit.
    */
-  phasedUntil?: { sourceId: CardInstanceId; whileTapped?: boolean; /** The Phasing of Zhalfir : « can't phase in for as long as you control ~ » : ce joueur contrôle la source ; ensuite elle revient à l'étape de dégagement suivante (702.26a). */ controlee?: PlayerId };
+  phasedUntil?: { sourceId: CardInstanceId; /** Oubliette : « Tap that creature as it phases in this way ». */ engager?: true; whileTapped?: boolean; /** The Phasing of Zhalfir : « can't phase in for as long as you control ~ » : ce joueur contrôle la source ; ensuite elle revient à l'étape de dégagement suivante (702.26a). */ controlee?: PlayerId };
   /** Provoquée par ces joueurs (jusqu'à leur prochain tour) : doit attaquer, et un autre joueur si possible. */
   goadedBy?: PlayerId[];
   /** Nettling Nuisance : « goaded for the rest of the game » : les joueurs qui la provoquent sans fin (701.15). */
   goadedForever?: PlayerId[];
+  /** Call for Aid : « You can't sacrifice those creatures this turn » : ce joueur, ce tour. */
+  sacrificeInterdit?: { turn: number; par: PlayerId };
+  /** Le tour où elle a été épuisée (Combat Celebrant : « if this creature hasn't been exerted this turn », 701.43). */
+  epuiseeTour?: number;
   /** Le tour où ce permanent a été retourné face visible (`moves` : le même objet, 400.7) : Kaust. */
   retourneFaceVisible?: { turn: number; moves: number };
   /** Vislor Turlough : provoquée par `by` tant que `controller` la contrôle (« goaded for as long as they control it »). */
@@ -1281,7 +1293,7 @@ export interface PlayerState {
    * au début de son prochain tour. `lifeCantChange` : ses points de vie ne changent pas ;
    * `protection` : protection contre tout (ni ciblé, ni blessé) ; `protectionFromOpponents` : protection contre chaque adversaire.
    */
-  untilNextTurn?: { hexproof?: boolean; lifeCantChange?: boolean; protection?: boolean; protectionFromOpponents?: boolean; noMaxHandSize?: boolean; /** Cone of Cold : les créatures des adversaires de ce joueur arrivent engagées jusqu'à son prochain tour. */ opponentsCreaturesEnterTapped?: boolean };
+  untilNextTurn?: { hexproof?: boolean; /** Eon Frolicker : protection contre un joueur, pour ce joueur et ses planeswalkers d'alors (611.2c). */ protectionDe?: { joueur: PlayerId; planeswalkers: CardInstanceId[] }[]; lifeCantChange?: boolean; protection?: boolean; protectionFromOpponents?: boolean; noMaxHandSize?: boolean; /** Cone of Cold : les créatures des adversaires de ce joueur arrivent engagées jusqu'à son prochain tour. */ opponentsCreaturesEnterTapped?: boolean };
   /** « You have no maximum hand size for the rest of the game » (Praetor's Counsel, Wisdom of Ages, Sea Gate Restoration). */
   noMaxHandSizeGame?: boolean;
   /** The Great Synthesis : pas de taille de main maximale « for as long as you control ~ » : les permanents en question. */
@@ -1723,6 +1735,19 @@ export interface GameState {
   /** Gurzigost, Predatory Focus : ce tour, ces créatures (ou celles de ce joueur) peuvent infliger leurs blessures de combat comme si elles n'étaient pas bloquées. */
   commeNonBloquees?: { turn: number; carte?: CardInstanceId; joueur?: PlayerId }[];
   attackBans?: { /** Willie Lumpkin : « during their next turn » : l'interdiction ne finit qu'après ce tour-là. */ sonProchainTour?: { cree: number; en?: number }; attacker: PlayerId; protectedId: PlayerId; source: string; /** Champions of Minas Tirith : « this combat » (tour et numéro du combat, `turn.combats`). */ combat?: { turn: number; n: number }; /** « can't attack you » : le joueur seul, pas ses planeswalkers. */ playerOnly?: boolean }[];
+  /**
+   * Interdictions d'attaquer d'effets résolus (508.1c), pour le tour `turn` (et la phase de combat `combat` seulement) : les créatures de `attaquant`
+   * (absent : toutes) ne peuvent attaquer ni `joueur`, ni ces `permanents` (absents tous les deux : elles ne peuvent pas attaquer du tout).
+   */
+  interdictionsAttaque?: { turn: number; combat?: number; source: string; attaquant?: PlayerId; joueur?: PlayerId; permanents?: { controleur: PlayerId; sousType: string } }[];
+  /** Rowan Kenrith : « During target player's next turn, each creature that player controls attacks if able » : ce tour-là (`en`) une fois commencé. */
+  attaquesDuProchainTour?: { playerId: PlayerId; cree: number; en?: number }[];
+  /** Twins of Discord : ce tour, les créatures de valeur de mana paire (ou impaire) ne peuvent pas bloquer. */
+  pariteSansBlocage?: { turn: number; paire: boolean }[];
+  /** Aeon Engine : `turnOrder` est inversé par rapport à la place des joueurs autour de la table (gauche et droite ne changent pas). */
+  ordreInverse?: true;
+  /** 724.2 : un effet vient de terminer la phase de combat ; la suite a lieu dès que sa résolution est finie (`fin-du-tour.ts`). */
+  finDuCombat?: true;
   /** Know Evil, Choose Your Champion : ce que `playerId` ne peut pas faire jusqu'au prochain tour de `untilTurnOf`, ou pendant le tour `turn` (508.1c, 601.3). */
   playerBans?: { playerId: PlayerId; what: PlayerBan; untilTurnOf?: PlayerId; /** Silence : « this turn » (514.2), le numéro de ce tour. */ turn?: number; /** Épique (702.50a) : « for the rest of the game ». */ forever?: true; source: string }[];
   /** Interdictions des sorts et capacités résolus : « Target player can't play lands this turn », « … until your next turn » (`interdictions.ts`). */
@@ -1742,6 +1767,8 @@ export interface GameState {
     creatureId: CardInstanceId;
     defender: PlayerId;
     turn: number;
+    /** Ursine Monstrosity : « this combat » (`turn.combats`). */
+    combat?: number;
     /** Rotted Ones, Lay Siege : « attacks that player each combat if able » : l'obligation dure tant que ce jeton reste sur le champ de bataille. */
     eachCombat?: boolean;
   }[];
@@ -1774,13 +1801,18 @@ export interface GameState {
     monarchAtStart?: PlayerId;
     /** Phases de combat commencées ce tour (« if it's the first combat phase of the turn »). */
     combats?: number;
+    /** Phases principales commencées ce tour, et phases à ajouter juste après la deuxième (World at War, 500.8). */
+    principales?: number;
+    apresDeuxiemePrincipale?: { phases: ("combat" | "main")[]; source: CardInstanceId; controllerId: PlayerId }[];
+    /** 724.2e : l'étape de fin de combat a été sautée : « at end of combat » attend le combat suivant. */
+    finDeCombatSautee?: true;
     /** Phases supplémentaires à venir, dans l'ordre (500.8) : la plus récemment créée en tête. */
     extraPhases?: ("combat" | "main" | "beginning" | "upkeep")[];
     /** Obeka, Splitter of Seconds : phase de début supplémentaire qui n'a qu'une étape d'entretien (500.10). */
     entretienSeul?: true;
     /** Bumi, Unleashed : « Only land creatures can attack during that combat phase » : types exigés, par position depuis la fin de `extraPhases` (stable quand de nouvelles phases s'ajoutent en tête). */
     /** Moraug : les phases de combat (même position que `extraCombatOnly`) au début desquelles un joueur dégage ses créatures. */
-    combatsDegages?: Record<number, { source: CardInstanceId; controllerId: PlayerId }[]>;
+    combatsDegages?: Record<number, { source: CardInstanceId; controllerId: PlayerId; /** World at War : « untap all creatures that attacked this turn ». */ attaquants?: true }[]>;
     extraCombatOnly?: Record<number, string[] | { ids: string[] }>;
     /** Types exigés des attaquants de la phase de combat en cours, ou les seules créatures qui peuvent attaquer (`ids`, Last Night Together) ; voir `extraCombatOnly`. */
     attackOnly?: string[] | { ids: string[] };

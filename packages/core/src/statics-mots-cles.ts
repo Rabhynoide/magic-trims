@@ -44,6 +44,8 @@ export function combatDuties(g: GameState, card: CardInstance): Set<string> {
   if (pris?.turn === g.turn.number && pris.combat === g.turn.combats) out.add(ATTACKS_EACH_COMBAT);
   // Illusionist's Gambit : la phase de combat supplémentaire en cours.
   if (g.turn.attaqueObligee?.ids.includes(card.instanceId)) out.add(ATTACKS_EACH_COMBAT);
+  // Rowan Kenrith : « During target player's next turn, each creature that player controls attacks if able ».
+  if (card.zone === "battlefield" && g.attaquesDuProchainTour?.some((o) => o.en === g.turn.number && o.playerId === card.controllerId)) out.add(ATTACKS_EACH_COMBAT);
   if (card.zone === "battlefield" && doiventBloquer(g, card.controllerId)) out.add(BLOCKS_EACH_COMBAT);
   if (out.has(ATTACKS_A_PLAYER)) out.add(ATTACKS_EACH_COMBAT);
   return out;
@@ -210,10 +212,14 @@ export function enterAsCopyOf(data: CardData | undefined, faceIndex = 0): Extrac
 }
 
 
+/** « You have no maximum hand size » : d'un permanent de ce joueur, ou donné à une créature qu'il contrôle (Nerd Rage). */
+const sansTailleMax = (g: GameState, playerId: PlayerId): boolean =>
+  battlefield(g).some((c) => staticsOfKind(g, c, "noMaxHandSize").some((s) => s.kind === "noMaxHandSize" && (s.hote ? (c.attachedTo ? g.cards[c.attachedTo] : undefined) : c)?.controllerId === playerId));
+
 /** Le joueur n'a pas de taille maximale de main. */
 export function hasNoMaxHandSize(g: GameState, playerId: PlayerId): boolean {
   const p = g.players[playerId]!;
-  return !!p.noMaxHandSizeGame || !!p.noMaxHandSizeWhile?.some((id) => g.cards[id]?.zone === "battlefield" && g.cards[id]!.controllerId === playerId) || !!p.untilNextTurn?.noMaxHandSize || controls(g, playerId, "noMaxHandSize") || g.turnOrder.some((id) => !g.players[id]!.hasConceded && controls(g, id, "noMaxHandSizeAll"));
+  return !!p.noMaxHandSizeGame || !!p.noMaxHandSizeWhile?.some((id) => g.cards[id]?.zone === "battlefield" && g.cards[id]!.controllerId === playerId) || !!p.untilNextTurn?.noMaxHandSize || sansTailleMax(g, playerId) || g.turnOrder.some((id) => !g.players[id]!.hasConceded && controls(g, id, "noMaxHandSizeAll"));
 }
 
 
@@ -515,9 +521,12 @@ export function graveyardGrantedAbilities(g: GameState, card: CardInstance): str
 /** « You may exert this creature as it attacks » (701.43d) : la créature peut être épuisée en attaquant (choix à la déclaration). */
 export function mayExert(data: CardData | undefined, faceIndex = 0): boolean {
   const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
-  return /^You may exert [^.]+? as (?:it|he|she) attacks\b/m.test(text);
+  return /^(?:If [^.,]+? hasn't been exerted this turn, )?you may exert [^.]+? as (?:it|he|she) attacks\b/im.test(text);
 }
 
+
+/** Combat Celebrant : « If this creature hasn't been exerted this turn, you may exert it as it attacks ». */
+export const epuisableUneFois = (data: CardData | undefined, faceIndex = 0): boolean => /^If [^.,]+? hasn't been exerted this turn, you may exert\b/im.test(data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "");
 
 /** Enrôlement (702.154a) : « Enlist » imprimé sur la créature. */
 export function hasEnlist(data: CardData | undefined, faceIndex = 0): boolean {

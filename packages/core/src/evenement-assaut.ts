@@ -130,6 +130,8 @@ export function lireAssaut(t: string): Assaut | null {
   if ((m = /^you attack with creatures with total power (\d+) or greater( for the first time each turn)?$/i.exec(t))) return { ev: "assaut", qui: "you", force: parseInt(m[1]!, 10), ...(m[2] ? { premiere: true } : {}) };
   // Breena, Ellie (508.3e : une fois par adversaire attaqué) ; Jolene (« one or more » : une fois).
   if ((m = /^a player attacks (one or more|one) of your opponents$/i.exec(t))) return { ev: "assaut", qui: "any", cible: "adversaire", ...(/more/i.test(m[1]!) ? { ensemble: true } : {}) };
+  // Karazikar : l'attaquant est un de tes adversaires, le joueur attaqué un autre (508.3e : une fois par joueur attaqué).
+  if (/^an opponent attacks another one of your opponents$/i.test(t)) return { ev: "assaut", qui: "opponent", cible: "adversaire" };
   if (/^a creature you control attacks a player alone$/i.test(t)) return { ev: "assaut", qui: "you", cible: "joueur", seule: true };
   if ((m = /^all (.+?) you control attack$/i.exec(t))) {
     const toutes = filtre(`${m[1]!} you control`);

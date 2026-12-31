@@ -29,6 +29,8 @@ export interface CoutPaye {
   presager?: boolean;
   /** Texte de la capacité activée (« Spend only black mana on X »). */
   texteCapacite?: string;
+  /** Manascape Refractor : tout mana (`true`) paie cette capacité comme s'il était de toute couleur ; Grell Philosopher : seulement le mana de cette couleur. */
+  libre?: true | string;
   /** Couleur choisie par la source de la capacité (« Spend only mana of the chosen color to activate this ability »). */
   couleurChoisie?: string;
 }

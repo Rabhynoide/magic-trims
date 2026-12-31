@@ -16,7 +16,7 @@ Gravité : **G** = peut fausser une partie réelle ; **d** = détail (cas rare o
 | 6 | Mécaniques à moitié lues (Anneau, hors de la partie, relance…) | 7 | d | M | 4 |
 | 7 | Mana, coûts, réserve | 9 | d | S | 4 |
 | 8 | Interface et face cachée | 4 | d | S | 5 |
-| 9 | Divers (cartes isolées) | 32 | d | S | 5 |
+| 9 | Divers (cartes isolées) | 33 | d | S | 5 |
 
 Ordre conseillé : 1, puis 2 et 4 (même mécanisme : moment de la résolution), puis 3 par morceaux, le reste à la demande. Aucune de ces familles ne bloque un deck « full ».
 
@@ -226,3 +226,4 @@ Faits (PR 928) : objets désignés par l'effet précédent (« dealt damage this
 - Capacités activées, lot 2 (moteur 330, PR 1210) : Baba Lysaga (601.2b), « Sacrifice up to three permanents » demande au moins un permanent (attendu : zéro permis, sans effet) ; Whipkeeper (120.6), « the damage already dealt to it this turn » lit les blessures marquées (attendu : toutes celles du tour, même après une régénération). d, S.
 - Dernières cartes seules des préconstruits, lot 2 (moteur 334, PR 1215) : Havengul Lich (613.1f), les capacités activées écrites par un mot-clé (Outlast, montée de niveau) ne sont pas données, comme pour Necrotic Ooze (attendu : toutes) ; une carte de cimetière ne garde qu'une autorisation de lancement, celle de la dernière Liche (601.3b) ; Chorus of the Conclave (707.10), la copie d'un sort de créature n'a pas les marqueurs payés pour l'original. d, S.
 - Préconstruits, lot 2 (moteur 339) : Knight Rampager (603.3d), l'adversaire « chosen at random » qui doit être ciblé par les blessures de mort est tiré à la résolution (attendu : à la mise en pile) ; Scrap Mastery, Sinister Waltz, Yuna's Decision, les cartes arrivent sur le champ de bataille l'une après l'autre (603.6a : attendu en même temps) ; Imposing Grandeur (101.4), chaque joueur décide puis défausse et pioche avant que le suivant décide (attendu : tous les choix d'abord). d, S.
+- Préconstruits, lot 3 (moteur 340, PR 1224) : Zinnia (702.175), une créature qui a déjà un kick imprimé ne reçoit pas « offspring {2} » en plus (attendu : les deux coûts) ; Manascape Refractor, Hazel's Brewmaster, Grell Philosopher (613.1f), seules les capacités activées imprimées sont copiées, ni gagnées ni perdues (attendu : celles de l'objet à ce moment) ; Hellish Rebuke, le lanceur est reconnu par son nom (faux seulement si deux joueurs ont le même nom) ; Capricopian (506.4c), le joueur attaqué peut le renvoyer vers un joueur, pas vers un planeswalker. d, S.

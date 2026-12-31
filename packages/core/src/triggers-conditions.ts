@@ -1,4 +1,4 @@
-import { NUMBER_WORDS } from "./text.js";
+import { NUMBER_WORDS, nomDansUnTexte } from "./text.js";
 import { goadersOf, cardTypeLine, hasCreatureType, sharesCreatureType, isModified, staticConditionHolds, typeLineHasCreatureType } from "./statics.js";
 import { colorsOf, creatureStats, hasKeyword, isCreature } from "./combat.js";
 import { basePT, ligneHorsChamp } from "./layers.js";
@@ -9,7 +9,7 @@ import { duringHolds, piecesMatch } from "./trigger-pieces.js";
 import type { CardInstance, CardInstanceId, CastRecord, GameState, LastKnown, PlayerId } from "./types.js";
 import { type TriggerCondition, type TriggerEvent, type Whose } from "./triggers-types.js";
 import { statsConnues, type ContexteSi } from "./triggers-si.js";
-import { type TriggeredAbility, castExtrasMatch, castFilterMatches } from "./triggers-lancer.js";
+import { type TriggeredAbility, castExtrasMatch, castFilterMatches, nombreDeTypes } from "./triggers-lancer.js";
 
 /** 506.1 : les étapes de la phase de combat. */
 const PHASE_DE_COMBAT = new Set(["beginCombat", "declareAttackers", "declareBlockers", "combatDamage", "endCombat"]);
@@ -150,6 +150,8 @@ export function conditionMatches(
         if (c.keyword.without ? had : !had) return false;
       }
       if (c.attacking && !event.attacking) return false;
+      if (c.auCombat && !event.attacking && !event.blocking) return false;
+      if (c.provoquee && !event.provoquee) return false;
       if (c.damagedBySelf && !event.damagedBy?.includes(source.instanceId)) return false;
       if (c.notOwned && g.cards[event.cardId]?.ownerId === event.controllerId) return false;
       if (event.cardId === source.instanceId) return c.self;
@@ -496,7 +498,8 @@ export function conditionMatches(
     case "combatDamage":
     case "playerDamage": {
       if (c.on !== "combatDamage") return false;
-      if (event.type === "playerDamage" && !c.anyDamage) return false;
+      if (event.type === "playerDamage" && (!c.anyDamage || (event.horsCreature && !c.self && !c.attached))) return false;
+      if (c.joueurNomme !== undefined && nomDansUnTexte(g.players[event.playerId]?.name ?? "") !== c.joueurNomme) return false;
       if (c.self && event.cardId !== source.instanceId) return false;
       if (c.attached && g.cards[source.instanceId]?.attachedTo !== event.cardId) return false;
       if (c.keyword) {
@@ -560,6 +563,11 @@ export function conditionMatches(
       if (c.on !== "landPlayed") return false;
       if (c.fromExile && !event.fromExile) return false;
       if (c.notSelf && event.cardId === source.instanceId) return false;
+      if (c.minTypes !== undefined) {
+        const jouee = event.cardId ? g.cards[event.cardId] : undefined;
+        const d = jouee ? g.cardData[jouee.cardId] : undefined;
+        if (nombreDeTypes(d?.faces?.[jouee!.faceIndex]?.typeLine ?? d?.typeLine ?? "") < c.minTypes) return false;
+      }
       if (c.legendary) {
         const land = event.cardId ? g.cards[event.cardId] : undefined;
         const data = land ? g.cardData[land.cardId] : undefined;

@@ -499,6 +499,8 @@ export interface PermanentFilter {
   rapportForce?: "egale" | "inegale" | "enduranceSup" | "plusQueBase";
   /** Rapid Augmenter : « with base power 1 » (208.4b). */
   basePower?: number;
+  /** Avec `basePower` : « with base power and toughness 2/2 ». */
+  baseToughness?: number;
 }
 
 

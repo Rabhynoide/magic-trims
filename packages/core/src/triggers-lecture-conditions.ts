@@ -168,6 +168,10 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^~ dies$/i.test(t)) return { on: "dies", self: true, others: false, whose: "you" };
   // Kardur, Doomscourge : « an attacking creature dies » (la créature attaquait, dernière information connue).
   if (/^an attacking creature dies$/i.test(t)) return { on: "dies", self: true, others: true, whose: "any", attacking: true };
+  // Hellish Rebuke : « When this permanent deals damage to the player who cast ~ » (le joueur est nommé dans la capacité donnée).
+  if ((m = /^~ deals damage to player «([^»]*)»$/i.exec(t))) return { on: "combatDamage", self: true, creature: "any", player: "any", anyDamage: true, joueurNomme: m[1]! };
+  // Baeloth Barrityl : « a goaded attacking or blocking creature dies » ; « an attacking or blocking creature dies ».
+  if ((m = /^an? (goaded )?(attacking or blocking )?creature dies$/i.exec(t)) && (m[1] || m[2])) return { on: "dies", self: true, others: true, whose: "any", ...(m[1] ? { provoquee: true as const } : {}), ...(m[2] ? { auCombat: true as const } : {}) };
   if ((m = /^one or more other creatures( you control| an opponent controls)? die$/i.exec(t))) {
     const controls = (m[1] ?? "").trim().toLowerCase();
     return { on: "dies", self: false, others: true, whose: controls === "you control" ? "you" : controls ? "opponent" : "any", batched: true };
@@ -717,6 +721,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   // Rose, Cutthroat Raider : « At end of combat on your turn, … ».
   if (/^(?:the )?end of combat on your turn$/i.test(t)) return { on: "step", step: "endCombat", whose: "you" };
   if (/^the beginning of enchanted player's first upkeep each turn$/i.test(t)) return { on: "step", step: "upkeep", whose: "any", enchanted: true, first: true };
+  if (/^the beginning of combat on enchanted (?:player|opponent)'s turn$/i.test(t)) return { on: "step", step: "beginCombat", whose: "any", enchanted: true };
   if (/^the beginning of enchanted player's upkeep$/i.test(t)) return { on: "step", step: "upkeep", whose: "any", enchanted: true };
   // Unstable Mutation, Cursed Land : « the upkeep of enchanted creature's controller ».
   if (/^the beginning of the upkeep of enchanted (?:creature|land|enchantment|artifact|permanent)'s controller$/i.test(t)) return { on: "step", step: "upkeep", whose: "any", attachedController: true };
@@ -756,8 +761,8 @@ export function parseTriggerConditions(text: string): TriggerCondition[] | null 
   const entersAnd = /^~ enters and whenever (.+)$/i.exec(text.trim());
   if (entersAnd) {
     const a = parseTriggerCondition("~ enters");
-    const b = parseTriggerCondition(entersAnd[1]!);
-    if (a && b) return [a, b];
+    const b = parseTriggerConditions(entersAnd[1]!);
+    if (a && b) return [a, ...b];
   }
   // Recycle, Juju Bubble : « you play a card » : jouer un terrain ou lancer un sort (701.14a).
   const jouer = /^(you|an opponent|a player) plays? a card$/i.exec(text.trim());
@@ -765,6 +770,12 @@ export function parseTriggerConditions(text: string): TriggerCondition[] | null 
     const a = parseTriggerCondition(`${jouer[1]} plays a land`);
     const b = parseTriggerCondition(`${jouer[1]} casts a spell`);
     if (a && b) return [a, b];
+  }
+  // Rendmaw : « you play a card with two or more card types ».
+  const jouerTypes = /^you play a card with two or more card types$/i.test(text.trim());
+  if (jouerTypes) {
+    const [a, b] = parseTriggerConditions("you play a card") ?? [];
+    if (a?.on === "landPlayed" && b?.on === "cast") return [{ ...a, minTypes: 2 }, { ...b, minTypes: 2 }];
   }
   // Wax-Wane Witness : « you gain or lose life during your turn ».
   const vie = /^(you|an opponent|a player) gains? or loses? life(.*)$/i.exec(text.trim());

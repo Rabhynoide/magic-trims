@@ -138,7 +138,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
     // « When you do, … » devient une capacité déclenchée « Whenever ~ is exerted » (701.43c : une créature épuisée ne se dégage pas
     // lors de la prochaine étape de dégagement de son contrôleur).
     {
-      const exert = /^you may exert ~ as (?:it|he|she) attacks\.?(?: when you do, (.+))?$/i.exec(tilde);
+      const exert = /^(?:if ~ hasn't been exerted this turn, )?you may exert (?:~|it|him|her) as (?:it|he|she) attacks\.?(?: when you do, (.+))?$/i.exec(tilde);
       if (exert && !exert[1]) continue;
       if (exert) tilde = `Whenever ~ is exerted, ${exert[1]!.replace(/^(?:it|he|she) /i, "~ ").replace(/ (?:it|he|she) (gets|gains|can't|deals)/gi, " ~ $1")}`;
     }

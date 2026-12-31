@@ -23,6 +23,8 @@ export interface SortInterdit {
   /** « with the same name as the exiled card / as a card exiled with ~ » (607.2a), « … as that creature » (la dernière cible) ; `noms` : fixés à la résolution. */
   nom?: "exilees" | "cible" | "choisi" | /** Cornered Market : « … as a nontoken permanent ». */ "permanent";
   noms?: string[];
+  /** Archon of Valor's Reach : « spells of the chosen type » (`chosenType` de la source). */
+  typeChoisi?: true;
   /** « from graveyards », « from your hand » : seulement depuis ces zones ; `saufMain` : « from anywhere other than their hands ». */
   zones?: string[];
   saufMain?: true;

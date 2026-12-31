@@ -256,6 +256,13 @@ export function parsePermanentSubject(text: string): PermFilter | null {
   }
   // Muraganda Petroglyphs : « Creatures with no abilities ».
   if (/^(?:all )?creatures(?: on the battlefield)? with no abilities$/i.test(t)) return { types: ["creature"], whose: "all", sansCapacite: true };
+  // Ruxa : « Creatures you control with no abilities ».
+  if (/^creatures you control with no abilities$/i.test(t)) return { types: ["creature"], whose: "you", sansCapacite: true };
+  // Zinnia, Bess, Duskana : force et endurance de base (208.4b).
+  if ((m = /^(.+?) with base (?:power (\d+)|power and toughness (\d+)\/(\d+))$/i.exec(t))) {
+    const f = parsePermanentSubject(m[1]!);
+    return f && !f.base ? { ...f, base: m[2] !== undefined ? { power: parseInt(m[2], 10) } : { power: parseInt(m[3]!, 10), toughness: parseInt(m[4]!, 10) } } : null;
+  }
   // Boarded Window, Watchdog, Triarch Stalker : « Creatures attacking you », « Creatures attacking the last chosen player ».
   if ((m = /^(?:all )?creatures attacking (you|the last chosen player)$/i.exec(t))) return { types: ["creature"], whose: "all", attaque: /^you$/i.test(m[1]!) ? "source" : "choisi" };
   // Khorvath Brightflame : « Knights your team controls ».
@@ -939,7 +946,7 @@ export function parseFlashClasses(text: string): SpellClass[] | null {
   const out: SpellClass[] = [];
   for (const part of t.split(/\s+spells\s+(?:and|or)\s+/i)) {
     const c = parseSpellClass(part);
-    if (!c || (c.colors.length === 0 && c.types.length === 0 && c.notTypes.length === 0 && !c.legendary && !c.subtypes && !c.colorless)) return null;
+    if (!c || (c.colors.length === 0 && c.types.length === 0 && c.notTypes.length === 0 && !c.legendary && !c.subtypes && !c.colorless && !c.multicolored)) return null;
     out.push(c);
   }
   return out;

@@ -676,11 +676,13 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
     return inner ? { ...inner, anySubtype: ["Assassin", "Mercenary", "Pirate", "Rogue", "Warlock"] } : null;
   }
   // Fecund Greenshell, Symmetry Matrix, Ms. Marvel, Rapid Augmenter : la force comparée à l'endurance ou à la force de base.
-  const rapport = /^(.+?) with (power equal to (?:its|their) toughness|toughness greater than (?:its|their) power|power greater than (?:its|their) base power|base power (\d+))$/i.exec(t);
+  const rapport = /^(.+?) with (power equal to (?:its|their) toughness|toughness greater than (?:its|their) power|power greater than (?:its|their) base power|base power (\d+)|base power and toughness (\d+)\/(\d+))$/i.exec(t);
   if (rapport) {
     const inner = parsePermanentFilter(rapport[1]!);
     if (!inner || inner.rapportForce || inner.basePower !== undefined) return null;
     if (rapport[3]) return { ...inner, basePower: parseInt(rapport[3], 10) };
+    // Bess, Duskana.
+    if (rapport[4]) return { ...inner, basePower: parseInt(rapport[4], 10), baseToughness: parseInt(rapport[5]!, 10) };
     return { ...inner, rapportForce: /^power equal/i.test(rapport[2]!) ? "egale" : /^toughness/i.test(rapport[2]!) ? "enduranceSup" : "plusQueBase" };
   }
   // Gilt-Leaf Winnower.

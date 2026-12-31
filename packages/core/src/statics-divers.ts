@@ -8,6 +8,7 @@ import { COLOR_WORDS } from "./statics-filtres.js";
 import { hasCreatureType, typeLineHasCreatureType, isCreatureSubtype } from "./statics-couts.js";
 import { type PermFilter } from "./statics-types.js";
 import { matchesFilter } from "./statics-comptage.js";
+import { staticConditionHolds } from "./statics-conditions.js";
 import { RE_EPHEMERE_RITUEL } from "./motifs-types.js";
 
 /** Le joueur a-t-il le linceul (Solitary Confinement) ? */
@@ -22,7 +23,7 @@ export function opponentSacrificeBlocked(g: GameState, victimId: PlayerId, actor
 }
 
 /** Assault Suit : « can't be sacrificed » : ni par un effet, ni comme coût. */
-export const insacrifiable = (g: GameState, card: CardInstance | undefined): boolean => card?.zone === "battlefield" && ((isCreature(g, card) && grantedTo(g, card).keywords.includes(CANT_BE_SACRIFICED)) || staticsOf(g, card).some((s) => s.kind === "insacrifiable"));
+export const insacrifiable = (g: GameState, card: CardInstance | undefined): boolean => card?.zone === "battlefield" && ((card.sacrificeInterdit?.turn === g.turn.number && card.sacrificeInterdit.par === card.controllerId) || (isCreature(g, card) && grantedTo(g, card).keywords.includes(CANT_BE_SACRIFICED)) || staticsOf(g, card).some((s) => s.kind === "insacrifiable"));
 
 /** Les permanents que ce joueur peut sacrifier à cause d'un sort ou d'une capacité de `actorId` : aucun s'il en est protégé (Tajuru Preserver), même s'il le voudrait. */
 export function sacrifiables<T>(g: GameState, actorId: PlayerId, victimId: PlayerId, permanents: T[]): T[] {
@@ -62,6 +63,9 @@ export function maxOneCreature(g: GameState, attack: boolean): boolean {
 }
 
 
+/** Ce joueur ne peut-il bloquer qu'avec une seule créature à ce combat (Silent Arbiter pour tous ; Mirri, Weatherlight Duelist pour lui) ? */
+export const unSeulBloqueur = (g: GameState, playerId: PlayerId): boolean => maxOneCreature(g, false) || !!g.combat?.unSeulBloqueur?.includes(playerId);
+
 /** 502.3 : le contrôleur peut choisir de ne pas dégager ce permanent (The Pandorica). */
 /** Nombre de capacités de loyauté que ce planeswalker peut activer ce tour (606.3 ; Oath of Teferi, The Chain Veil). */
 export function loyaltyActivationsAllowed(g: GameState, card: CardInstance): number {
@@ -96,7 +100,7 @@ export function mayStayTapped(g: GameState, card: CardInstance): boolean {
 /** Nombre maximal de créatures qui peuvent attaquer ce joueur à chaque combat (Judoon Enforcers : une, Crawlspace : deux) ; `Infinity` sans limite. Plusieurs limites : la plus basse (508.1c). */
 export function maxAttackersOnPlayer(g: GameState, playerId: PlayerId): number {
   let cap = Infinity;
-  for (const id of g.players[playerId]!.zones.battlefield) for (const s of staticsOfKind(g, g.cards[id]!, "maxAttacksYou")) if (s.kind === "maxAttacksYou") cap = Math.min(cap, s.count);
+  for (const id of g.players[playerId]!.zones.battlefield) for (const s of staticsOfKind(g, g.cards[id]!, "maxAttacksYou")) if (s.kind === "maxAttacksYou" && (!s.when || staticConditionHolds(g, s.when, g.cards[id]!))) cap = Math.min(cap, s.count);
   return cap;
 }
 

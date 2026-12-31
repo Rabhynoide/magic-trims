@@ -169,6 +169,7 @@ function sortVise(g: GameState, s: SortInterdit, sort: SortLance, playerId: Play
   if (s.couleurDuDernier && !(g.dernierSort?.turn === g.turn.number && g.dernierSort.colors.some((c) => sort.colors.includes(c)))) return false;
   if (s.noms && !s.noms.includes(sort.name ?? "")) return false;
   if (s.nom === "choisi" && !s.noms && !memeNomQue(sort.name, carte?.chosenType)) return false;
+  if (s.typeChoisi && !(carte?.chosenType && new RegExp(`\\b${carte.chosenType}\\b`, "i").test(sort.typeLine))) return false;
   if (s.nom === "permanent" && !nomDUnPermanent(g, sort.name)) return false;
   if (s.nom === "exilees") {
     const noms = Object.values(g.cards).filter((c) => c.zone === "exile" && !c.faceDown && !!carte && c.exiledWith === carte.instanceId).flatMap((c) => nomsDe(g, c));

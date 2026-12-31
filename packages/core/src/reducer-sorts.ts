@@ -375,7 +375,7 @@ function apresExilEnSeResolvant(g: GameState, carte: CardInstance, puis: NonNull
 /** Un éphémère ou un rituel résolu va au cimetière, ou en exil avec le rebond ou l'aventure. */
 export function finishSpell(g: GameState, card: CardInstance): void {
   // 724.1b : le sort qui termine le tour est exilé avec le reste de la pile (`terminerLeTour`).
-  if (g.finDuTour) return;
+  if (g.finDuTour || g.finDuCombat) return;
   const data = g.cardData[card.cardId];
   const rebound = !!card.castFromHand && (!!card.gainsRebound || motCleDeSortControle(g, card, "rebound") || /^Rebound\b/m.test(data?.faces?.[card.faceIndex]?.oracleText ?? data?.oracleText ?? ""));
   // River Song's Diary : « exile it instead of putting it into a graveyard as it resolves » (614.1a), exilé avec la source (607.2a).

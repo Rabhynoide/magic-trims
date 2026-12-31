@@ -511,9 +511,9 @@ export function lireActivee(c: Lecture, phrase: string, lire: Lire): boolean {
     if (filter) return pousser({ type: "grantAll", filter, keywords: [], power: parseInt(m[2]!, 10), toughness: parseInt(m[3]!, 10) });
   }
   // Devoted Caretaker, Tower of the Magistrate, Cliffside Rescuer.
-  if ((m = /^(target .+?) gains protection from (artifacts|instant spells and from sorcery spells) until end of turn$/i.exec(phrase))) {
+  if ((m = /^(target .+?) gains protection from (artifacts|creatures|instant spells and from sorcery spells) until end of turn$/i.exec(phrase))) {
     const permanent = parsePermanentFilter(m[1]!.replace(/^target /i, ""));
-    if (permanent) return pousser({ type: "pumpTarget", target: c.target({ label: permanentLabel(permanent), permanent }), power: 0, toughness: 0, keywords: /^art/i.test(m[2]!) ? ["protection from artifacts"] : ["protection from instants", "protection from sorceries"] });
+    if (permanent) return pousser({ type: "pumpTarget", target: c.target({ label: permanentLabel(permanent), permanent }), power: 0, toughness: 0, keywords: /^(?:art|creat)/i.test(m[2]!) ? [`protection from ${m[2]!.toLowerCase()}`] : ["protection from instants", "protection from sorceries"] });
   }
   // Pippin.
   if ((m = /^(another )?target (.+?) gains protection from the card type of your choice until end of turn$/i.exec(phrase))) {

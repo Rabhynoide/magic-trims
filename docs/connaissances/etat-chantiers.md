@@ -1,6 +1,6 @@
 # État du moteur et des chantiers
 
-Dernière mise à jour : 2026-12-31. **30 219 cartes Commander « full »** (moteur 339).
+Dernière mise à jour : 2026-12-31. **30 293 cartes Commander « full »** (moteur 340).
 
 **Règle de mise à jour : une PR ajoute UNE ligne (≤ 300 caractères) au tableau ci-dessous** (date, lot, moteur, PR, total « Commander full » avant → après, reste éventuel) et remplace le total ci-dessus ; le détail va dans la PR et `changelog.d/`, pas ici. Au-delà d'une douzaine de lignes, supprimer les plus anciennes (les PR les gardent).
 
@@ -8,6 +8,7 @@ Dernière mise à jour : 2026-12-31. **30 219 cartes Commander « full »** (mot
 
 | Date | Lot | Moteur | Total full | Reste notable |
 |---|---|---|---|---|
+| 31/12 | Préconstruits, lot 3 sur 5 (PR 1224) : combat, règles de tour et couches, 72 cartes ; We Are the Borg, Adaptive Enchantment, Draconic Dissent, Feline Ferocity à 100 % (113 sur 186) | 340 | 30 219 → 30 293 (+74) | Space Beleren (secteurs) ; lots 4 et 5 |
 | 31/12 | Préconstruits, lot 2 sur 5 : lancer et jouer autrement, quantités, destruction, blessures, 53 cartes ; Phantom Premonition et Subjective Reality à 100 % (109 sur 186) | 339 | 30 166 → 30 219 (+53) | 50 cartes reportées aux lots 3 et 5 |
 | 31/12 | Préconstruits, lot 1 sur 5 (PR 1222) : bibliothèque, jetons, Auras, Équipements, 41 cartes ; Virtue and Valor et Ruthless Regiment à 100 % (107 sur 186) | 338 | 30 125 → 30 166 (+41) | 20 cartes reportées aux lots 3 et 5 (`plan-lots-precons.txt`) |
 | 30/12 | Bug #1216 (PR 1221) : attaquants et bloqueurs déclarés avant que quiconque puisse agir (508.1, 509.1) ; les déclencheurs attendent la fin de la déclaration | 337 | 30 125 (inchangé) | |
