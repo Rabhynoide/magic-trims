@@ -119,7 +119,8 @@ export function activateAbility(
   // Lion's Eye Diamond : une capacité de mana « only as an instant » demande la priorité.
   if (!ability.mana || ability.instantOnly) {
     // Forge Anew : pendant son tour, les capacités d'équipement s'activent à vitesse d'éphémère.
-    const equipAtInstant = ability.equip && isActivePlayer(g, actor.id) && equipCostRules(g, actor.id).instant;
+    const reglesEquip = ability.equip ? equipCostRules(g, actor.id) : undefined;
+    const equipAtInstant = !!reglesEquip?.instant && (reglesEquip.instantAnyTurn || isActivePlayer(g, actor.id));
     if (ability.sorcery && !equipAtInstant && !(ability.cost.loyalty !== undefined && loyaltyAtInstantSpeed(g, card))) assertSorceryTiming(g, actor, "activer cette capacité");
     else assertPeutAgir(g, actor);
   } else assertManaPermis(g, actor);

@@ -6,7 +6,8 @@ import { type TriggerEvent } from "./triggers.js";
 import { objetInterdit } from "./interdits-objet.js";
 import { controls, mostPermanentsBan, insacrifiable, opponentSacrificeBlocked, costPaymentBarred, counterRemovalLocked, playersCantGetCounters, entersTappedStatic, entersUntappedChoice, grantedTo, staticsOf, staticsOfKind, typeLineHasCreatureType } from "./statics.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
-import { creatureStats, isCreature } from "./combat.js";
+import { colorsOf, creatureStats, isCreature } from "./combat.js";
+import { battlefield } from "./statics-acces.js";
 import { staticConditionHolds } from "./statics-conditions.js";
 import { countValue } from "./statics-comptage.js";
 import { finirDureesDegagee } from "./layers.js";
@@ -449,9 +450,24 @@ function phaseHeld(g: GameState, c: CardInstance): boolean {
 }
 
 
+/** Sanctuary Blade : l'Équipement s'attache à une créature, son contrôleur choisit une couleur (la dernière choisie compte). */
+function choisirCouleurAttachee(g: GameState, equipment: CardInstance): void {
+  if (!staticsOfKind(g, equipment, "chooseColorOnAttach").length) return;
+  const host = g.cards[equipment.attachedTo!];
+  if (!host || !isCreature(g, host)) return;
+  const moi = equipment.controllerId;
+  const compte = (c: string) => battlefield(g).filter((o) => o.controllerId !== moi && !areTeammates(g, o.controllerId, moi) && colorsOf(g, o).includes(c as never)).length;
+  const couleurs = [["W", "Blanc"], ["U", "Bleu"], ["B", "Noir"], ["R", "Rouge"], ["G", "Vert"]] as const;
+  const conseil = [...couleurs].sort((a, b) => compte(b[0]) - compte(a[0]))[0]![0];
+  const choix = askReplacementChoice(moi, `${cardName(g, equipment)} : choisissez une couleur`, couleurs.map(([id, label]) => ({ id, label })), conseil);
+  editCardOf(g, equipment).chosenType = choix;
+  log(g, null, `${cardName(g, equipment)} : couleur choisie, ${couleurs.find(([id]) => id === choix)![1].toLowerCase()}.`);
+}
+
 /** Psychic Paper (614.12-like « as … becomes attached ») : l'Équipement vient de s'attacher à une créature : son contrôleur choisit un nom et un type. */
 export function noteAttached(g: GameState, equipment: CardInstance): void {
   if (!equipment.attachedTo || equipment.zone !== "battlefield") return;
+  choisirCouleurAttachee(g, equipment);
   if (!staticsOfKind(g, equipment, "chooseNameTypeOnAttach").some((s) => s.kind === "chooseNameTypeOnAttach")) return;
   const host = g.cards[equipment.attachedTo];
   if (!host || !isCreature(g, host)) return;

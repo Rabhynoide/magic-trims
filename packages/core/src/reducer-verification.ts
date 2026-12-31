@@ -10,6 +10,7 @@ import { type CardInstance, type CardInstanceId, type GameState, type PlayerStat
 import { type StateBasedScan, setCounter } from "./reducer-marqueurs.js";
 import { evaluateOutcomeOver, leaveGame } from "./reducer-joueurs.js";
 import { cardName, log } from "./reducer-divers.js";
+import { porteUneAura } from "./effects-match.js";
 import { currentTypeLine } from "./reducer-mana.js";
 import { moveCardTo } from "./reducer-zones.js";
 import { emit, emitUnattached } from "./reducer-instances.js";
@@ -231,7 +232,7 @@ function illegalAttachmentActions(g: GameState, actions: (() => void)[]): void {
       const link = card.reanimated;
       const illegal = link
         ? link.id !== host.instanceId || (host.moves ?? 0) !== link.moves || !isCreature(g, host) || auraProtegee(g, host, card)
-        : (spec?.graveyard && !card.bestowed) || (spec?.permanent && !matchesPermanent(g, host, spec.permanent, card.controllerId)) || auraProtegee(g, host, card);
+        : (spec?.graveyard && !card.bestowed) || (spec?.permanent && !matchesPermanent(g, host, spec.permanent, card.controllerId)) || (spec?.permanent?.avecAura && !porteUneAura(g, host, card.instanceId)) || auraProtegee(g, host, card);
       if (illegal && card.bestowed) {
         // Grâce (702.103f) : elle se détache et reste sur le champ de bataille, comme une créature.
         actions.push(() => {

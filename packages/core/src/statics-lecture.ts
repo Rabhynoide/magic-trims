@@ -354,6 +354,8 @@ function tousLesTypes(line: string, opts: { noQuoted?: boolean }): StaticAbility
 }
 
 export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {}): StaticAbility | null {
+  // « protection from the last chosen color » (Sanctuary Blade) : la couleur retenue est la dernière choisie.
+  line = line.replace(/ from the last chosen color(?=\.?$)/i, " from the chosen color");
   // Razorkin Needlehead : « This creature has first strike during your turn. » = « During your turn, this creature has first strike. » (même condition « pendant ton tour »).
   const during = /^(~|this (?:creature|permanent|artifact|enchantment)) (has|gets) ([^,."]+?) during your turn\.?$/i.exec(line.trim());
   if (during) line = `During your turn, ${during[1]!.toLowerCase()} ${during[2]!.toLowerCase()} ${during[3]!}`;
@@ -594,6 +596,8 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if ((m = /^equip (?:abilities you activate|costs you pay) cost \{(\d+)\} less(?: to activate)?$/i.exec(l))) return { kind: "equipCost", reduce: parseInt(m[1]!, 10) };
   if ((m = /^you may pay \{0\} rather than pay the equip cost of the first equip ability you activate (during each of your turns|each turn)$/i.exec(l))) return { kind: "equipCost", firstFree: true, ...(/your turns/i.test(m[1]!) ? { yourTurnOnly: true } : {}) };
   if (/^during your turn, you may activate equip abilities any time you could cast an instant$/i.test(l)) return { kind: "equipCost", instant: true };
+  // Leonin Shikari : à tout moment, même au tour d'un autre joueur.
+  if (/^you may activate equip abilities any time you could cast an instant$/i.test(l)) return { kind: "equipCost", instant: true, anyTurn: true };
   // Heartstone, Zirda, Fluctuator, Suppression Field, Eidolon of Obstruction, Tithe Taker : le coût des capacités activées (601.2f).
   if (/ to activate\b/i.test(l) && !/^~ |^this ability /i.test(l)) {
     const mod = parseAbilityCostMod(l);
@@ -1491,6 +1495,8 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   // Teferi, Master of Time : « You may activate loyalty abilities of Teferi on any player's turn any time you could cast an instant. »
   if (/^you may activate loyalty abilities of ~ on any player's turn any time you could cast an instant$/i.test(l)) return { kind: "loyaltyAtInstant", self: true };
   if (/^as (?:~|this equipment) becomes attached to a creature, choose a creature card name and a creature type$/i.test(l)) return { kind: "chooseNameTypeOnAttach" };
+  if (/^as (?:~|this equipment) becomes attached to a creature, choose a colou?r$/i.test(l)) return { kind: "chooseColorOnAttach" };
+  if (/^auras attached to permanents you control have umbra armor$/i.test(l)) return { kind: "umbraAuras" };
   if ((m = /^equipped creature has ward (\{[^}]+\}), it can't be blocked, and its name and creature type are the last chosen name and creature type$/i.exec(l))) {
     return { kind: "attached", keywords: ["can't be blocked"], power: 0, toughness: 0, grantText: [`Ward ${m[1]!}`], chosenNameType: true };
   }
@@ -2093,6 +2099,10 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if ((m = /^spells (you|your opponents) cast that target (?:this creature|~) cost \{(\d+)\} (less|more) to cast$/i.exec(l))) {
     const opp = /opponents/i.test(m[1]!);
     return { kind: "costReduction", amount: parseInt(m[2]!, 10) * (/more/i.test(m[3]!) ? -1 : 1), colors: [], types: [], notTypes: [], ...(opp ? { everyone: true, opponents: true } : {}), targetsSource: true };
+  }
+  // Strong Back : « Aura spells you cast that target enchanted creature cost {3} less to cast. »
+  if ((m = /^aura spells you cast that target enchanted creature cost \{(\d+)\} less to cast$/i.exec(l))) {
+    return { kind: "costReduction", amount: parseInt(m[1]!, 10), colors: [], types: [], notTypes: [], subtypes: ["Aura"], targetsHost: true };
   }
   // Terror of the Peaks : « Spells your opponents cast that target this creature cost an additional 3 life to cast. » (PV payés avec le coût, 601.2f).
   if ((m = /^spells (you|your opponents) cast that target (?:this creature|~) cost an additional (\d+) life to cast$/i.exec(l))) {

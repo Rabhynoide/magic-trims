@@ -1,3 +1,4 @@
+import { corpsPreconsBibliotheque } from "./lecteurs/precons-bibliotheque.js";
 import { lireBlocImperatif } from "./lecteurs/blocs-imperatifs.js";
 import { corpsPeutPayer } from "./lecteurs/peut-payer.js";
 import { corpsChapitres } from "./lecteurs/chapitres.js";
@@ -149,6 +150,9 @@ export function parseTriggerBody(text: string): ReturnType<typeof lireCorps> {
   const cibleFixeX = !!lu && lu.payMana === "{X}" && lu.effects.effects.every((e) => e.type !== "reflexive") && lu.effects.targets.some((t) => t.graveyard?.threshold?.amount === "X") ? corpsPeutPayer(text) : null;
   if (cibleFixeX) return { effects: cibleFixeX, optional: false };
   if (lu && lu.effects.unknown.length === 0 && !brique) return lu;
+  // Lot 1 des préconstruits (lecteurs/precons-bibliotheque.ts) : le « may » est porté par les effets.
+  const precons = corpsPreconsBibliotheque(text);
+  if (precons) return { effects: precons, optional: false };
   // Paiement proposé pendant la résolution que rien d'autre ne lit (lecteurs/peut-payer.ts).
   const paye = /\bmay pay\b/i.test(text) ? corpsPeutPayer(text) : null;
   if (paye) return { effects: paye, optional: false };

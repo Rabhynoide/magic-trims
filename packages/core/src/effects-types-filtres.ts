@@ -428,6 +428,8 @@ export interface PermanentFilter {
   status?: "goaded" | "suspected" | "goadedOrSuspected";
   /** Winds of Rath : « creatures that aren't enchanted » (`false`) : aucune Aura attachée. */
   enchanted?: boolean;
+  /** « Enchant creature with another Aura attached to it » : une Aura est attachée (l'Aura elle-même est écartée par les actions basées sur l'état). */
+  avecAura?: boolean;
   /** Cloud, Ex-SOLDIER : « equipped attacking creature you control » (au moins un Équipement attaché). */
   equipped?: boolean;
   /** Soul Snare, Stalking Leonin : « creature that's attacking you (or a planeswalker you control) » (du point de vue du contrôleur de l'effet). */

@@ -54,6 +54,8 @@ export function auraTarget(typeLine: string, oracleText: string): TargetSpec | n
       const gy = parseGraveyardTarget(`target ${inGraveyard[1]!} from a graveyard`);
       return gy ? { label: graveyardLabel(gy), graveyard: gy } : null;
     }
+    // Daybreak Coronet : « Enchant creature with another Aura attached to it ».
+    if (/^creature with another aura attached to it$/i.test(m[1]!)) return { label: "créature portant une autre Aura", permanent: { types: ["creature"], notTypes: [], avecAura: true } };
     const filter = parsePermanentFilter(m[1]!);
     return filter ? { label: permanentLabel(filter), permanent: filter } : null;
   }
@@ -125,7 +127,7 @@ export function optionalCostOf(oracleText: string, typeLine: string, name: strin
   return /\b(?:Instant|Sorcery)\b/.test(typeLine) ? parseSpellEffects(oracleText, name).optionalCost ?? null : printedOptionalCost(oracleText);
 }
 
-function permanentLineStatus(line: string, typeLine: string, name: string): LineStatus {
+export function permanentLineStatus(line: string, typeLine: string, name: string): LineStatus {
   for (const [re, title] of DECKBUILDING_LINES) if (re.test(line)) return { title, status: "auto" };
   // Grist, the Hunger Tide : créature hors du champ de bataille (113.6), appliquée par `printedState` / `cardTypeLine`.
   if (/^As long as ~ isn't on the battlefield, it's an? \d+\/\d+ (?:[A-Z][a-z]+ )*creature in addition to its other types\.?$/.test(selfToTilde(line, name))) return { title: "Créature hors du champ de bataille", status: "auto" };

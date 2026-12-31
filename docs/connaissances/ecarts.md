@@ -181,6 +181,7 @@ Faits (PR 928) : objets désignés par l'effet précédent (« dealt damage this
 - 311 / 312 / 901 Planechase (PR 1147) : les capacités des plans (chaos compris) et des phénomènes ne sont pas jouées ; un phénomène révélé fait changer de plan aussitôt, sans sa capacité de rencontre. d, L.
 - Grothama, All-Devouring (201.5a) : la capacité donnée désigne Grothama par son identifiant d'exemplaire → un Grothama parti puis revenu avant la résolution pourrait être combattu (400.7 : c'est un nouvel objet). d, S.
 - Vulpine Harvester : « their total power » compte les Phyrexians qui attaquent encore à la résolution → attendu : ceux qui ont déclenché la capacité, dernière information connue s'ils sont partis (608.2h). d, S.
+- Préconstruits lot 1 (moteur 338, PR 1222) : Collision of Realms, Retether, les Auras « sur chaque », le sacrifice contre jetons, Inventory Management et les polymorphies déplacent les objets l'un après l'autre (608.2c, 603.6a : attendu en même temps) ; Nils, « chaque joueur » laisse de côté les coéquipiers (un à soi et un par adversaire) ; Captain N'ghathrod, « from their library » est lu comme meulé ce tour-ci. d, S.
 
 ## Undead Unleashed (cartes simples)
 
