@@ -5,6 +5,9 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- **8 préconstruits de plus entièrement gérés (177 sur 186)** : 27 cartes de plus, dont Hofri Ghostforge, Quintorius, Curie, Commander Spock, Goblin Welder, Share the Spoils, Cruel Entertainment, Bitter Feud et Ugin's Mastery. Landing Party, Lorehold Spirit, Science!, Eldrazi Unbound, Planar Portal, Entropic Uprising et les deux Built From Scratch sont complets. Moteur 345 (PR 1229).
+- **Nouveautés de règles** : la Fortification, la suspension X (la valeur de X est demandée) et les cibles choisies par un adversaire ; une quantité de blessures à répartir est maintenant fixée au moment où le sort est lancé (PR 1229).
+- **Correctif** : quand un joueur contrôle le tour d'un autre (Mindslaver, Cruel Entertainment), une capacité facultative du joueur contrôlé ne fait plus planter la partie (PR 1229).
 - **8 préconstruits de plus entièrement gérés (169 sur 186)** : 23 cartes de plus, dont Marath, Wort, Coram, The Ur-Sphinx, Dack Fayden, Yuffie, Professor Hojo, Fireball et Teferi's Reproach. Moteur 344 (PR 1228).
 - **Correctifs** : une créature face cachée qui meurt déclenche les capacités « quand une créature meurt » ; The Ur-Dragon et Poetic Ingenuity comptent leurs attaquants (« autant de cartes », « autant de Trésors ») (PR 1228).
 - **13 préconstruits de plus entièrement gérés (161 sur 186)** : 26 cartes de plus, dont Henzie, Anrakyr, Pramikon, Gyrus, Illuna, Scion of the Ur-Dragon, Turf War et Trade Secrets. Moteur 343 (PR 1227).
