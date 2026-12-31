@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- 28 cartes de plus sont gérées par le moteur (30 485 en tout), et cinq préconstruits de plus sont entièrement jouables, soit 182 sur 186 : Doom Prevails, Deadly Disguise, Revenant Recon, Paradox Power et Faceless Menace (PR 1230).
+- Les Affaires (« To solve », « Solved ») se résolvent à ton étape de fin ; les modes tirés au hasard (Cult of Skaro) et « pour chaque marqueur sur elle » d'une créature qui meurt s'appliquent enfin (PR 1230).
 - **8 préconstruits de plus entièrement gérés (177 sur 186)** : 27 cartes de plus, dont Hofri Ghostforge, Quintorius, Curie, Commander Spock, Goblin Welder, Share the Spoils, Cruel Entertainment, Bitter Feud et Ugin's Mastery. Landing Party, Lorehold Spirit, Science!, Eldrazi Unbound, Planar Portal, Entropic Uprising et les deux Built From Scratch sont complets. Moteur 345 (PR 1229).
 - **Nouveautés de règles** : la Fortification, la suspension X (la valeur de X est demandée) et les cibles choisies par un adversaire ; une quantité de blessures à répartir est maintenant fixée au moment où le sort est lancé (PR 1229).
 - **Correctif** : quand un joueur contrôle le tour d'un autre (Mindslaver, Cruel Entertainment), une capacité facultative du joueur contrôlé ne fait plus planter la partie (PR 1229).
