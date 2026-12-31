@@ -17,7 +17,7 @@ import { devaitAttaquer } from "./reducer-tour.js";
 import { getCard, getPlayer } from "./reducer-zones.js";
 import { cardName, log } from "./reducer-divers.js";
 import { assignsDamageOf, bloquerLaBande, formerLesBandes, proposedSplit, continueCombatDamage, damageSplitError, defendingSide, markBlocksDeclared, pendingBlockers } from "./reducer-combat.js";
-import { payMana } from "./reducer-pile.js";
+import { essaiDePaiement, payMana, phyrexiansEnVie } from "./reducer-pile.js";
 import { payLife, tapCard } from "./reducer-permanents.js";
 import { blockRequirementsOf, planBlockRequirements, requirementObeyed } from "./reducer-cibles.js";
 
@@ -61,6 +61,9 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
       let rest = taxMana;
       for (let i = 0; i < asLife; i++) rest = rest.replace(/\{[WUBRG]\/P\}/, "");
       if (asLife > 0 && actor.life < 2 * asLife) throw new ActionError(`Tu n'as que ${actor.life} PV : tu ne peux pas payer ${2 * asLife} PV pour la taxe d'attaque.`);
+      // Nombre déjà donné avec l'attaque : le reste se paie en couleur s'il le peut, sans reposer la question.
+      const enCouleur = phyrexiansEnVie(rest, 0);
+      if (phyrexianLife !== undefined && enCouleur !== rest && essaiDePaiement(g, actor, (essai, lui) => payMana(essai, lui, enCouleur, 0, tax, undefined, "attaquer")) !== null) rest = enCouleur;
       const paid = rest || tax > 0 ? payMana(g, actor, rest, 0, tax, undefined, `attaquer (taxe de ${taxMana}${tax > 0 ? `{${tax}}` : ""})`) : { spent: [], life: 0 };
       if (asLife > 0) payLife(g, actor, 2 * asLife);
       const life = paid.life + 2 * asLife;

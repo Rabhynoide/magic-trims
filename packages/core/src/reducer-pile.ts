@@ -296,7 +296,7 @@ function activerConvertisseur(g: GameState, actor: PlayerState, card: CardInstan
 }
 
 /** Essaie un paiement sur une copie de la partie, sans poser de question ; `null` s'il est refusé. */
-function essaiDePaiement<T>(g: GameState, actor: PlayerState, payer: (essai: GameState, lui: PlayerState) => T): T | null {
+export function essaiDePaiement<T>(g: GameState, actor: PlayerState, payer: (essai: GameState, lui: PlayerState) => T): T | null {
   const essai = cloneState(g);
   const { paymentRecorder, moveJournal } = V;
   V.paymentRecorder = null;
@@ -316,7 +316,7 @@ const RE_PHYREXIAN = /\{((?:[WUBRG]\/){1,2})P\}/gi;
 /** Le nombre de symboles phyrexians d'un coût (107.4f). */
 const phyrexians = (cout: string): number => cout.match(RE_PHYREXIAN)?.length ?? 0;
 /** Le coût en mana quand `n` symboles phyrexians sont payés en points de vie : les autres se paient avec leur couleur. */
-function phyrexiansEnVie(cout: string, n: number): string {
+export function phyrexiansEnVie(cout: string, n: number): string {
   let rang = 0;
   return cout.replace(RE_PHYREXIAN, (_s, couleurs: string) => (rang++ < n ? "" : `{${couleurs.slice(0, -1)}}`));
 }

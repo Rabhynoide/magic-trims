@@ -51,6 +51,7 @@ describe("Changer les cibles et copier (mécaniques rares d'argentum)", () => {
     g = pass(g);
     g = mana(g, "p2", "U");
     g = act(g, "p2", { type: "activateAbility", cardId: skite, index: 0, targets: [{ kind: "card", id: bolt }] });
+    g = act(g, "p2", { type: "chooseReplacement", optionId: "0" }); // {U/P} payé en mana (107.4f)
     g = resolveAll(g);
     expect(g.cards[skite]!.damage).toBe(2);
     expect(g.cards[bear]!.damage ?? 0).toBe(0);
@@ -68,6 +69,7 @@ describe("Changer les cibles et copier (mécaniques rares d'argentum)", () => {
     g = pass(g);
     g = mana(g, "p2", "U");
     g = act(g, "p2", { type: "activateAbility", cardId: skite, index: 0, targets: [{ kind: "card", id: spell }] });
+    g = act(g, "p2", { type: "chooseReplacement", optionId: "0" }); // {U/P} payé en mana (107.4f)
     for (let i = 0; i < 6 && g.stack.length > 0 && !g.cards[g.stack[g.stack.length - 1]!]!.cardChoice; i++) g = pass(g);
     const top = g.cards[g.stack[g.stack.length - 1]!]!;
     expect(top.cardChoice).toMatchObject({ playerId: "p2" });

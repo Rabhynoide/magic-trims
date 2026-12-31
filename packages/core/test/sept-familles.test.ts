@@ -418,6 +418,7 @@ describe("Copie à l'arrivée", () => {
     [g, copy] = inHand(g, "p1", real("Phyrexian Metamorph"));
     g = mana(g, "p1", "3U");
     g = act(g, "p1", { type: "castSpell", cardId: copy });
+    g = act(g, "p1", { type: "chooseReplacement", optionId: "0" }); // {U/P} payé en mana (107.4f)
     g = resolveAll(g);
     g = act(g, "p1", { type: "chooseCards", cardId: copy, cardIds: [theirs] });
     g = resolveAll(g);
