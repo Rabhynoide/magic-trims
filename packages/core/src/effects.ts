@@ -53,7 +53,8 @@ import { relirePreconsLot5a } from "./lecteurs/precons-lot5a.js";
 import { relirePreconsLot5b } from "./lecteurs/precons-lot5b.js";
 import { relirePreconsLot5c } from "./lecteurs/precons-lot5c.js";
 import { relirePreconsLot5d } from "./lecteurs/precons-lot5d.js";
-import { RE_ACTIVEE_D_UN_SORT, RE_BONUS_DE_COUT_ET_EFFET } from "./motifs-phrases.js";
+import { relirePreconsLot5e } from "./lecteurs/precons-lot5e.js";
+import { RE_ACTIVEE_D_UN_SORT, RE_DECLENCHEE_D_UN_SORT, RE_BONUS_DE_COUT_ET_EFFET } from "./motifs-phrases.js";
 
 export { selfToTilde };
 export { expandTargetSpecs, fixerNombresDeCibles, graveyardLabel, multiTargetSpecs, specAt, targetGroup, apresSaut, cibleAuRang, ciblesParRang, rangCible, rangerCibles, rangsFiables, rangsValides, choisiesPourMot, cibleDuMot, depuis, placerCible, rangsDepuis, remplacerCible } from "./effects-types.js";
@@ -88,14 +89,14 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   // Paiements proposés à la résolution et leurs suites, sur plusieurs phrases (lecteurs/peut-payer.ts).
   if ((options.relecture ?? 0) >= 3) return lu;
   const relire = (texte: string) => parseSpellEffects(texte, cardName, { ...options, relecture: (options.relecture ?? 0) + 1 });
-  return relirePreconsBibliotheque(oracleText, cardName, relire) ?? relirePreconsLot2(oracleText, cardName, relire) ?? relirePreconsLot3(oracleText, cardName, relire) ?? relirePreconsLot4(oracleText, cardName, relire) ?? relirePreconsLot5a(oracleText, cardName, relire) ?? relirePreconsLot5b(oracleText, cardName, relire) ?? relirePreconsLot5c(oracleText, cardName, relire) ?? relirePreconsLot5d(oracleText, cardName, relire) ?? relireEntier(oracleText, relire) ?? lireSelonCondition(oracleText, relire) ?? relireChapitre(oracleText, relire) ?? relireTirages(oracleText, cardName, relire) ?? relireNoms(oracleText, cardName, relire) ?? relireFacultatives(oracleText, cardName, relire) ?? relireDefausse(oracleText, cardName, relire) ?? relireCouleurs(oracleText, relire) ?? relireCombat(oracleText, relire) ?? relireDeCetteFacon(oracleText, relire) ?? relireActivee(oracleText, relire) ?? relireArrivee(oracleText, relire) ?? (options.relecture ? null : relireSort(oracleText, cardName, lu, (texte) => parseSpellEffects(texte, cardName, { ...options, relecture: 2 }), options.alternative !== undefined)) ?? (options.relecture ? null : relireActiveeSuite(oracleText, relire, (texte) => parseSpellEffects(texte, cardName, options))) ?? (options.relecture ? null : lireBlocImperatif(oracleText, cardName, (texte) => parseSpellEffects(texte, cardName, { ...options, relecture: 2 }))) ?? lu;
+  return relirePreconsBibliotheque(oracleText, cardName, relire) ?? relirePreconsLot2(oracleText, cardName, relire) ?? relirePreconsLot3(oracleText, cardName, relire) ?? relirePreconsLot4(oracleText, cardName, relire) ?? relirePreconsLot5a(oracleText, cardName, relire) ?? relirePreconsLot5b(oracleText, cardName, relire) ?? relirePreconsLot5c(oracleText, cardName, relire) ?? relirePreconsLot5d(oracleText, cardName, relire) ?? relirePreconsLot5e(oracleText, cardName, relire) ?? relireEntier(oracleText, relire) ?? lireSelonCondition(oracleText, relire) ?? relireChapitre(oracleText, relire) ?? relireTirages(oracleText, cardName, relire) ?? relireNoms(oracleText, cardName, relire) ?? relireFacultatives(oracleText, cardName, relire) ?? relireDefausse(oracleText, cardName, relire) ?? relireCouleurs(oracleText, relire) ?? relireCombat(oracleText, relire) ?? relireDeCetteFacon(oracleText, relire) ?? relireActivee(oracleText, relire) ?? relireArrivee(oracleText, relire) ?? (options.relecture ? null : relireSort(oracleText, cardName, lu, (texte) => parseSpellEffects(texte, cardName, { ...options, relecture: 2 }), options.alternative !== undefined)) ?? (options.relecture ? null : relireActiveeSuite(oracleText, relire, (texte) => parseSpellEffects(texte, cardName, options))) ?? (options.relecture ? null : lireBlocImperatif(oracleText, cardName, (texte) => parseSpellEffects(texte, cardName, { ...options, relecture: 2 }))) ?? lu;
 }
 
 type OptionsLecture = { alternative?: boolean; /** Brique « dessus de la bibliothèque » en premier (voir `parseSpellEffects`) ; `false` : jamais, même en relecture. */ dessus?: boolean; relecture?: number };
 
 function lireTexte(oracleText: string, cardName: string, options: { alternative?: boolean; dessus?: boolean; /** Relecture interne (`parseReferentSentence`) : « draw …, then discard … » restent deux effets ; nombre de relectures imbriquées. */ relecture?: number } = {}): SpellEffects {
   // Hammer of Bogardan : « {2}{R}{R}{R}: Return this card from your graveyard to your hand. » : une capacité activée de la carte, pas un effet du sort.
-  if (oracleText.includes("\n")) oracleText = oracleText.split("\n").filter((l) => !RE_ACTIVEE_D_UN_SORT.test(l)).join("\n");
+  if (oracleText.includes("\n")) oracleText = oracleText.split("\n").filter((l) => !RE_ACTIVEE_D_UN_SORT.test(l) && !RE_DECLENCHEE_D_UN_SORT.test(l)).join("\n");
   // « you get {E}{E} (two energy counters). » : le rappel s'en va avec l'espace qui le précède (sinon « {E}{E} . »).
   oracleText = oracleText.replace(/ \([^)]*\)(?=[ .,])/g, "");
   // Intrépidité (702.125a) : « This spell costs {1} less to cast for each opponent » (le rappel de la règle, lu comme la réduction ordinaire).

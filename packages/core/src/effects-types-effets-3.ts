@@ -17,6 +17,8 @@ export interface TurnCostReduction {
   x?: import("./statics-types.js").CountSpec;
   /** Hardened Berserker, Kaza, Maelstrom Muse : « the next spell you cast this turn costs … less » : retirée dès qu'un sort qui correspond est lancé. */
   next?: true;
+  /** Panoptic Projektor : « the next face-down creature spell ». */
+  faceDown?: true;
 }
 
 export type EffectPart3 =

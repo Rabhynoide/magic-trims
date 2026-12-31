@@ -394,7 +394,7 @@ export function enterAsCopyData(g: GameState, card: CardInstance, asCopy: EnterA
   // Moritte of the Frost : « if it's a creature, it enters with two additional +1/+1 counters on it ».
   if (asCopy.except?.ifCreature?.counters) card.enterExtraCounters = [...(card.enterExtraCounters ?? []), { kind: "+1/+1", n: asCopy.except.ifCreature.counters, ifType: "Creature" }];
   if (asCopy.except?.extraCounters) card.enterExtraCounters = [...(card.enterExtraCounters ?? []), { kind: "+1/+1", n: 1, ifType: "Creature" }, { kind: "loyalty", n: 1, ifType: "Planeswalker" }];
-  log(g, null, `${cardName(g, card)} arrive en copie de ${cardName(g, copied)}.`);
+  log(g, null, `${cardName(g, card)} ${card.zone === "battlefield" && asCopy.jusquaFaceCachee && card.retourneFaceVisible?.turn === g.turn.number ? "devient une" : "arrive en"} copie de ${cardName(g, copied)}.`);
   // Superior Spider-Man : « When you do, exile that card » (la carte du cimetière qui vient d'être copiée).
   if (asCopy.exileCopied && copied.zone === "graveyard") moveCardTo(g, copied.instanceId, "exile", "top");
   return copyDataId;
@@ -406,11 +406,11 @@ export function enterAsCopyData(g: GameState, card: CardInstance, asCopy: EnterA
  * la façon dont il arrive. Le sort de permanent qui se résout pose la même question dans `resolveTop` (choix `COPY_CHOICE`).
  * 616.1c : avec Essence of the Wild, il arrive de toute façon en copie d'Essence (appliquée en dernier, elle l'emporte) : pas de question.
  */
-export function selfCopyEntry(g: GameState, card: CardInstance, controllerId: PlayerId): { copyDataId: string; asCopy: EnterAsCopy } | undefined {
+export function selfCopyEntry(g: GameState, card: CardInstance, controllerId: PlayerId, /** Vesuvan Shapeshifter, déjà sur le champ de bataille, qui se retourne face visible. */ seRetourne = false): { copyDataId: string; asCopy: EnterAsCopy } | undefined {
   const asCopy = enterAsCopyOf(g.cardData[card.cardId], card.faceIndex);
   if (!asCopy || asCopy.graveyardPair) return undefined;
   const start = { controllerId, dataId: card.cardId, faceIndex: card.faceIndex };
-  if (entryEffects(g, card).some((r) => r.tier === "copy" && r.applies(start))) return undefined;
+  if (!seRetourne && entryEffects(g, card).some((r) => r.tier === "copy" && r.applies(start))) return undefined;
   const options = enterAsCopyOptions(g, card, asCopy, controllerId);
   if (options.length === 0) return undefined;
   const name = cardName(g, card);
@@ -420,8 +420,8 @@ export function selfCopyEntry(g: GameState, card: CardInstance, controllerId: Pl
   const NONE = "aucune";
   const answer = askReplacementChoice(
     controllerId,
-    `${name} : arriver en copie de quel${asCopy.exileCounter ? "le carte exilée" : asCopy.cimetiere ? "le carte d'un cimetière" : " permanent"} ?`,
-    [...options.map((cid) => ({ id: cid, cardId: cid, label: `${cardName(g, g.cards[cid]!)} (${g.players[g.cards[cid]!.controllerId]?.name ?? "?"})` })), { id: NONE, label: "Arriver sans copier" }],
+    `${name} : ${seRetourne ? "devenir une" : "arriver en"} copie de quel${asCopy.exileCounter ? "le carte exilée" : asCopy.cimetiere ? "le carte d'un cimetière" : " permanent"} ?`,
+    [...options.map((cid) => ({ id: cid, cardId: cid, label: `${cardName(g, g.cards[cid]!)} (${g.players[g.cards[cid]!.controllerId]?.name ?? "?"})` })), { id: NONE, label: seRetourne ? "Ne pas copier" : "Arriver sans copier" }],
     best,
   );
   if (answer === NONE) return undefined;
@@ -922,6 +922,7 @@ export function moveCardTo(
       card.faceIndex = 0;
       // Cursed Mirror : la copie dure jusqu'à la fin du tour (redevient elle-même au nettoyage).
       if (selfCopy?.untilEndOfTurn) card.tempCopyRevert ??= card.copyBaseId;
+      if (selfCopy?.jusquaFaceCachee) card.copieJusquaFaceCachee = { copie: card.cardId, revert: card.copyBaseId };
     }
     card.summoningSick = true;
     card.enteredTurn = g.turn.number;
@@ -1144,12 +1145,14 @@ export function moveCardTo(
     delete card.saddledGone;
     delete card.tempCopyRevert;
     delete card.copyUntilTurnOf;
+    delete card.copieJusquaFaceCachee;
     delete card.copyWhileTapped;
     delete card.animated;
     delete card.usedAbilities;
     delete card.activationsDuTour;
     delete card.monstrous;
     delete card.harnessed;
+    delete card.solved;
     delete card.modesChosen;
     if (g.combat) {
       removeAttacker(g.combat, card.instanceId);

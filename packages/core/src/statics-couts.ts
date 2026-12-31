@@ -152,6 +152,7 @@ export function costReductions(g: GameState, playerId: PlayerId, spell: { /** La
     for (const r of turnOnes.list) {
       if (r.types.length > 0 && !r.types.some(has)) continue;
       if (r.notTypes.some(has)) continue;
+      if (r.faceDown && !spell.faceDown) continue;
       if (r.colors.length > 0 && !r.colors.some((c) => spell.colors.includes(c))) continue;
       generic += r.amount;
     }
@@ -164,7 +165,7 @@ export function costReductions(g: GameState, playerId: PlayerId, spell: { /** La
  * « The next spell you cast this turn costs {1} less » : un sort lancé qui correspond consomme la réduction (elle ne vaut que pour lui). Appelé une fois par sort lancé,
  * après le calcul de son coût (`costReductions` les a comptées).
  */
-export function consumeNextReductions(g: GameState, playerId: PlayerId, spell: { typeLine: string; colors: string[] }): void {
+export function consumeNextReductions(g: GameState, playerId: PlayerId, spell: { typeLine: string; colors: string[]; faceDown?: boolean }): void {
   const p = g.players[playerId];
   const turnOnes = p?.costReductionsTurn;
   if (!p || turnOnes?.turn !== g.turn.number) return;
@@ -172,7 +173,7 @@ export function consumeNextReductions(g: GameState, playerId: PlayerId, spell: {
   const has = (t: string) => new RegExp(`\\b${t}\\b`).test(type);
   p.costReductionsTurn = {
     ...turnOnes,
-    list: turnOnes.list.filter((r) => !(r.next && (r.types.length === 0 || r.types.some(has)) && !r.notTypes.some(has) && (r.colors.length === 0 || r.colors.some((c) => spell.colors.includes(c))))),
+    list: turnOnes.list.filter((r) => !(r.next && (!r.faceDown || spell.faceDown) && (r.types.length === 0 || r.types.some(has)) && !r.notTypes.some(has) && (r.colors.length === 0 || r.colors.some((c) => spell.colors.includes(c))))),
   };
 }
 

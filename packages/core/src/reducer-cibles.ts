@@ -16,7 +16,7 @@ import { withLayerScope, withReadOnlyLayers } from "./layers.js";
 import { blockedBy, blockersOf, blockLimit, type CombatState, blockRestriction, minBlockersOf, canBlockFree, cantBlock, isCreature } from "./combat.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PlayerState } from "./types.js";
 import { areTeammates, comptesDeJoueurs } from "./modes.js";
-import { modesAlreadyChosen, startModes, withModes } from "./reducer-sorts.js";
+import { modesAlreadyChosen, startModes, tirerLeMode, withModes } from "./reducer-sorts.js";
 import { TRIGGER_KEY, anyNumberSlots, emit } from "./reducer-instances.js";
 import { exchangeRelationHolds, requiredTargets } from "./reducer-permanents.js";
 import { moveCardTo } from "./reducer-zones.js";
@@ -122,7 +122,12 @@ export function resolveAbility(g: GameState, card: CardInstance): void {
     moveCardTo(g, card.instanceId, "graveyard", "top");
     return;
   }
-  const effects = abilityEffects(g, card);
+  let effects = abilityEffects(g, card);
+  // Capacité activée ou réflexive : le mode au hasard des capacités déclenchées est tiré en les mettant sur la pile.
+  if (effects?.modes?.random && !card.modes?.chosen) {
+    tirerLeMode(g, card, effects, effects.modes.list.map((_, i) => i));
+    effects = abilityEffects(g, card);
+  }
   const choisies = card.targets ?? [];
   if (!effects) {
     moveCardTo(g, card.instanceId, "graveyard", "top");

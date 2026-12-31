@@ -1,3 +1,4 @@
+import { avecCouleurChoisie, couleursChoisies } from "./couleur-du-commandant.js";
 import type { ResolvedDeck } from "./deck/resolve.js";
 import { emptyPool } from "./mana.js";
 import { GAME_MODES, isArchenemy, schemeDeckProblem } from "./modes.js";
@@ -165,9 +166,12 @@ export function createGame(options: NewGameOptions): GameState {
     if (p.autoMana) player.autoMana = true;
     g.players[p.id] = player;
 
+    // 903.4b : la couleur de Clara Oswald est celle que le deck demande ; sinon son joueur la choisit en gardant sa main (`choisirCouleurDuCommandant`).
+    const couleurs = couleursChoisies(p.deck.commanders, p.deck.cards.map((e) => ({ colorIdentity: e.card.colorIdentity, quantity: e.quantity })));
     for (const commander of p.deck.commanders) {
       g.cardData[commander.id] ??= commander;
-      const instance = newInstance(g, commander.id, p.id, "command");
+      const couleur = couleurs.get(commander.id);
+      const instance = newInstance(g, couleur ? avecCouleurChoisie(g.cardData, commander, couleur) : commander.id, p.id, "command");
       instance.isCommander = true;
       instance.revealedTo = [...turnOrder];
       player.zones.command.push(instance.instanceId);

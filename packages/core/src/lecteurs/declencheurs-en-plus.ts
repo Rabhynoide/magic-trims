@@ -14,6 +14,7 @@ const EVENEMENTS: [RegExp, NonNullable<Doubleur["evenement"]>][] = [
   [/^a player drawing a card$/i, "pioche"],
   [/^you gaining life$/i, "gainDeVie"],
   [/^a creature you control attacking$/i, "taCreatureAttaque"],
+  [/^turning a face-down permanent face up$/i, "retourne"],
 ];
 
 /** « a creature you control with power 2 or less », « another Wolf or battle you control », « a permanent you control but don't own ». */

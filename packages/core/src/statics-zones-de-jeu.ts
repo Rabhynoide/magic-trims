@@ -388,8 +388,12 @@ export function miracleCost(data: CardData | undefined): string | null {
 export function miracleCostFor(g: GameState, card: CardInstance): string | null {
   const data = g.cardData[card.cardId];
   const own = miracleCost(data);
-  if (own) return own;
   const typeLine = data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "";
+  // Molecule Man : « Nonland cards in your hand have miracle {0} » (une carte qui a déjà le miracle garde le coût le moins cher des deux : {0}).
+  const siens = (g.players[card.ownerId]?.zones.battlefield ?? []).flatMap((id) => staticsOfKind(g, g.cards[id]!, "grantMiracle"));
+  const fixe = siens.find((st) => st.mana && (st.type === "nonland" ? !/\bLand\b/.test(typeLine) : new RegExp(`\\b${st.type}\\b`, "i").test(typeLine)));
+  if (fixe?.mana) return fixe.mana;
+  if (own) return own;
   const cost = data?.faces?.[0]?.manaCost ?? data?.manaCost ?? "";
   for (const id of g.players[card.ownerId]?.zones.battlefield ?? []) {
     for (const st of staticsOf(g, g.cards[id]!)) {

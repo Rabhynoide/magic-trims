@@ -550,7 +550,10 @@ export const actions_divers: { [T in "revealCards" | "nextStep" | "passTurn" | "
     if (card.scry.surveil) {
       // Surveillance (701.25a) : les cartes écartées vont au cimetière, le reste au-dessus dans l'ordre choisi.
       library.splice(0, looked.length, ...top);
-      for (const id of bottom) moveCardTo(g, id, "graveyard", "top");
+      for (const id of bottom) {
+        const mise = moveCardTo(g, id, "graveyard", "top");
+        if (mise.zone === "graveyard") editCardOf(g, mise).graveyardCause = { turn: g.turn.number, kind: "library", surveillePar: actor.id };
+      }
       card = editCardOf(g, card);
       card.scry!.done = true;
       log(g, actor.id, `${actor.name} garde ${plural(top.length, "carte")} au-dessus et en met ${bottom.length} au cimetière.`);

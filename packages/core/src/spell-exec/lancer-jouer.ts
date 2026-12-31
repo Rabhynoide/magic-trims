@@ -940,7 +940,7 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
     }
     case "miracleCast": {
       if (!self || self.zone !== "hand") break;
-      const cost = miracleCostFor(g, self);
+      const cost = self.miracleCout?.turn === g.turn.number ? self.miracleCout.mana : miracleCostFor(g, self);
       if (!cost) break;
       // 702.94a : lancée pendant la résolution, en ignorant le moment ; sinon elle reste en main.
       self.castPermission = { free: false, turn: g.turn.number, step: g.turn.step, ignoreTiming: true, fromHand: true, altCost: cost, reason: "miracle" };

@@ -776,6 +776,8 @@ function evenementDoubleur(g: GameState, quoi: NonNullable<Extract<StaticAbility
       return event.type === "draw";
     case "gainDeVie":
       return event.type === "lifeGain" && event.playerId === joueur;
+    case "retourne":
+      return event.type === "turnedFaceUp";
     case "taCreatureAttaque":
       return (event.type === "attacks" && g.cards[event.cardId]?.controllerId === joueur) || (event.type === "attackDeclared" && event.playerId === joueur) || (event.type === "playerAttacked" && event.attackerId === joueur);
   }

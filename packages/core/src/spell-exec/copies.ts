@@ -48,6 +48,7 @@ export function devenirCopie({ g, caster }: EffectContext, carte: CardInstance, 
     // Sans durée (611.2a) : elle recouvre pour de bon les copies temporaires d'avant.
     delete self.tempCopyRevert;
     delete self.copyUntilTurnOf;
+    delete self.copieJusquaFaceCachee;
   }
   self.copyBaseId ??= self.cardId;
   self.cardId = copyId;

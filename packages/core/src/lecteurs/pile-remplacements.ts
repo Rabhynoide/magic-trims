@@ -164,8 +164,8 @@ export function lirePileRemplacements(c: Lecture): boolean {
   if ((m = /^the next (?:(.+?) )?spell you cast this turn costs \{(\d+|X)\} less to cast(?:, where X is (.+?)(?: as this ability resolves)?)?$/i.exec(s))) {
     const filter = m[1] ? parseSpellClass(m[1]) : { colors: [], types: [], notTypes: [] };
     const x = m[2] !== "X" ? undefined : /^(?:this creature|~)'s power$/i.test(m[3] ?? "") ? ({ kind: "power", filter: { types: [], whose: "all", self: true }, total: true } satisfies CountSpec) : m[3] ? (parseXValue(m[3]) ?? parseCount(m[3])) : null;
-    if (filter && x !== null && !filter.legendary && !filter.colorless && !filter.multicolored && !filter.faceDown) {
-      result.effects.push({ type: "costReductionTurn", reduction: { amount: m[2] === "X" ? 1 : parseInt(m[2]!, 10), colors: filter.colors, types: [...filter.types, ...(filter.subtypes ?? []).map((t) => t.toLowerCase())], notTypes: filter.notTypes, ...(x ? { x } : {}), next: true } });
+    if (filter && x !== null && !filter.legendary && !filter.colorless && !filter.multicolored) {
+      result.effects.push({ type: "costReductionTurn", reduction: { amount: m[2] === "X" ? 1 : parseInt(m[2]!, 10), colors: filter.colors, types: [...filter.types, ...(filter.subtypes ?? []).map((t) => t.toLowerCase())], notTypes: filter.notTypes, ...(x ? { x } : {}), ...(filter.faceDown ? { faceDown: true } : {}), next: true } });
       return true;
     }
   }

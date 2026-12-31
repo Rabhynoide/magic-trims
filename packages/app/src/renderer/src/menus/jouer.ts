@@ -114,7 +114,9 @@ export function graveyardCastItems(view: GameView, card: CardView): MenuItem[] {
       if (value === null) return;
       x = value;
     }
-    const extraCosts = composed ? await chooseExtraCosts(view, name, name, id, composed.extra, x) : [];
+    // Lunar Hatchling : l'échappée demande aussi d'exiler un terrain que tu contrôles.
+    const enPlus = composed?.extra ?? (kind === "escape" ? escapeCost(data, 0)?.extra : undefined);
+    const extraCosts = enPlus ? await chooseExtraCosts(view, name, name, id, enPlus, x) : [];
     if (!extraCosts) return;
     let targets: Target[] | undefined;
     if (parsed && ciblesDeLActivateur(parsed.targets).length > 0) {
@@ -173,7 +175,7 @@ export function graveyardCastItems(view: GameView, card: CardView): MenuItem[] {
   if (counterCost) items.push({ label: `Lancer ${name} depuis le cimetière (retirer ${counterCost} marqueurs parmi tes créatures)`, onClick: cast("counters", 0) });
   const printedEscape = escapeCost(data, 0);
   const escape = printedEscape ? null : escapeGranted(state, view.viewerId, data.faces?.[0]?.typeLine ?? data.typeLine);
-  if (printedEscape) items.push({ label: `Lancer ${name} avec échappée (${printedEscape.mana} et ${printedEscape.n} autres cartes exilées)`, onClick: cast("escape", 0, printedEscape.n) });
+  if (printedEscape) items.push({ label: `Lancer ${name} avec échappée (${[printedEscape.mana, ...(printedEscape.extra ?? []).map(extraCostLabel)].join(", ")} et ${printedEscape.n} autres cartes exilées)`, onClick: cast("escape", 0, printedEscape.n) });
   // Desdemona : échappée donnée à cette carte jusqu'à la fin du tour.
   else if (!card.hidden && card.escapeGrant?.turn === view.turn.number) {
     items.push({ label: `Lancer ${name} avec échappée (${data.faces?.[0]?.manaCost ?? data.manaCost} et ${card.escapeGrant.exile} autres cartes exilées)`, onClick: cast("escape", 0, card.escapeGrant.exile) });

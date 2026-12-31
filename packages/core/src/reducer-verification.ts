@@ -201,6 +201,16 @@ function illegalAttachmentActions(g: GameState, actions: (() => void)[]): void {
       }
       continue;
     }
+    // Gift of Doom retournée face visible sans être attachée : une Aura qui n'enchante rien (704.5m).
+    if (card.zone === "battlefield" && !card.faceDown && !card.attachedTo && card.retourneFaceVisible && card.retourneFaceVisible.moves === (card.moves ?? 0) && /\bAura\b/.test(currentTypeLine(g, card))) {
+      const name = cardName(g, card);
+      actions.push(() => {
+        if (g.cards[id]?.zone !== "battlefield") return;
+        moveCardTo(g, id, "graveyard", "top");
+        log(g, null, `${name} n'enchante rien et va au cimetière.`);
+      });
+      continue;
+    }
     if (card.zone !== "battlefield" || card.faceDown || !card.attachedTo) continue;
     const host = g.cards[card.attachedTo];
     // Animate Dead : « Enchant creature card in a graveyard » : l'Aura attachée à une carte de cimetière reste tant que la carte y est (303.4a, 704.5m).

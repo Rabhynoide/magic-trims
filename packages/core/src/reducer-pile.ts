@@ -16,7 +16,7 @@ import { verserMana } from "./mana-verse.js";
 import { activateAbility } from "./reducer-activation.js";
 import { statiquesActifs } from "./remplacements-actifs.js";
 import { cardManaOptions, cardManaRestrictions, currentTypeLine, findManaSource, manaSurelyShort, restrictionFits, tapForMana } from "./reducer-mana.js";
-import { COPY_CHOICE, DEVOUR_CHOICE, ENTER_COUNTER_CHOICE, MUTATE_CHOICE, addDelayedAction, exileResolvedAdventure, finishSpell, grantAbilityText, mergeOnto, startModes, unbestow, withModes } from "./reducer-sorts.js";
+import { COPY_CHOICE, DEVOUR_CHOICE, ENTER_COUNTER_CHOICE, MUTATE_CHOICE, addDelayedAction, exileResolvedAdventure, finishSpell, grantAbilityText, mergeOnto, startModes, tirerLeMode, unbestow, withModes } from "./reducer-sorts.js";
 import { enterAsCopyData, enterAsCopyOptions, getCard, getPlayer, moveCardTo, removeFromZone } from "./reducer-zones.js";
 import { WORD_OPTION, applySpellEffects, lateSurveilPending, startScry } from "./reducer-effets.js";
 import { startCardChoice } from "./reducer-choix-cartes.js";
@@ -41,7 +41,11 @@ export function resolveTop(g: GameState, stackId?: CardInstanceId): void {
     return;
   }
   if (RE_EPHEMERE_RITUEL.test(typeLine)) {
-    const effects = card.targets ? spellEffectsOf(g, card) : null;
+    let effects = card.targets ? spellEffectsOf(g, card) : null;
+    if (effects?.modes?.random && !card.modes?.chosen) {
+      tirerLeMode(g, card, effects, effects.modes.list.map((_, i) => i));
+      effects = spellEffectsOf(g, card);
+    }
     if (!effects || (effects.effects.length === 0 && !effects.modes)) {
       // Throes of Chaos : tout le texte est en mots-clés déjà appliqués (cascade, retracer) : rien ne reste à la main.
       const donnees = g.cardData[card.cardId];
@@ -177,6 +181,7 @@ export function resolveTop(g: GameState, stackId?: CardInstanceId): void {
     if (sneakAttack) arriveAttaquant(g, entered, sneakAttack);
     // Cursed Mirror : la copie dure jusqu'à la fin du tour (redevient elle-même au nettoyage, comme `becomeCopy`).
     if (asCopy?.untilEndOfTurn && copyDataId && entered.zone === "battlefield" && entered.copyBaseId) entered.tempCopyRevert ??= entered.copyBaseId;
+    if (asCopy?.jusquaFaceCachee && copyDataId && entered.zone === "battlefield" && entered.copyBaseId) entered.copieJusquaFaceCachee = { copie: entered.cardId, revert: entered.copyBaseId };
     // Précipitation (702.109a) et blitz (702.152a) : célérité, puis renvoyée en main (ou sacrifiée) au début de la prochaine étape de fin.
     // Distorsion (702.185a) : exilé à la prochaine étape de fin ; son propriétaire peut le lancer plus tard, pour son coût normal.
     // Imminence : pas une créature tant qu'il a un marqueur de temps (statique lu sur la ligne « Impending ») ; un marqueur retiré à chaque étape de fin.

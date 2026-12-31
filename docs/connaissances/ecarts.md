@@ -128,6 +128,7 @@ Faits (PR 928) : objets désignés par l'effet précédent (« dealt damage this
 - 106 / 401 : voir `regles.md` pour les affichages liés.
 
 ## 9. Divers (cartes isolées, d, S)
+- Clara Oswald, The Prismatic Piper, Faceless One (903.4b, 707.2, PR 1230) : une copie du commandant garde la couleur choisie (attendu : incolore, le choix n'est lié qu'à la carte de commandant). d, S.
 - Aboleth Spawn (707.10, 608.2h, PR 1228) : si la capacité d'arrivée a quitté la pile avant la résolution, aucune copie n'est créée (attendu : copie d'après la dernière information connue). d, S.
 - Wort, the Raidmother (601.2i, PR 1228) : sacrifier Wort pour payer le sort après avoir engagé deux créatures donne quand même la conspiration (attendu : le sort n'a plus la conspiration une fois lancé). d, S.
 - Obligation d'attaquer (508.1d, vu avec Illusionist's Gambit, PR 1220) : quand aucun joueur ne peut être attaqué, le moteur n'oblige pas à attaquer une bataille ou un planeswalker encore attaquable (attendu : obligé). d, S.

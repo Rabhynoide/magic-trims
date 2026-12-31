@@ -19,10 +19,11 @@ export function emplacementsVue(view: GameView, specs: TargetSpec[], playerId: P
 }
 
 /** Ce que demande une permission de jouer hors de la main : « Sacrifier un(e) créature », « {3}{R} », « 3 marqueurs à retirer ». */
-function prixDePermission(option: Pick<NonNullable<ReturnType<typeof graveyardPlayOption>>, "extra" | "mana" | "taxe" | "marqueurs"> | undefined): string {
+function prixDePermission(option: Pick<NonNullable<ReturnType<typeof graveyardPlayOption>>, "extra" | "mana" | "taxe" | "marqueurs" | "vie"> | undefined): string {
   if (!option) return "";
   const parts = [
     ...(option.mana ? [option.mana === "{0}" ? "sans payer son coût de mana" : `pour ${option.mana}`] : []),
+    ...(option.vie ? ["en payant sa valeur de mana en points de vie"] : []),
     ...(option.taxe ? [`{${option.taxe}} de plus`] : []),
     ...(option.extra ?? []).map(extraCostLabel),
     ...(option.marqueurs ? [`retirer ${option.marqueurs} marqueur(s) parmi tes créatures`] : []),

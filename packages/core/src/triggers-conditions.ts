@@ -639,6 +639,10 @@ export function conditionMatches(
       if (c.artifact && !/\bArtifact\b/.test(event.typeLine)) return false;
       if (c.loyalty && !event.loyalty) return false;
       if (c.hasX && !event.hasX) return false;
+      if (c.targetsOnlySelf) {
+        const ts = g.cards[event.cardId]?.targets ?? [];
+        if (ts.length === 0 || !ts.every((t) => t.kind === "card" && t.id === source.instanceId)) return false;
+      }
       if (c.planeswalkerType && !(/\bPlaneswalker\b/.test(event.typeLine) && new RegExp(`—.*\\b${c.planeswalkerType}\\b`).test(event.typeLine))) return false;
       if (c.attachedHost && g.cards[source.instanceId]?.attachedTo !== event.sourceId) return false;
       return whoseMatches(g, c.whose, source.controllerId, event.playerId);

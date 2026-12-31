@@ -18,7 +18,7 @@ import { type TriggerCondition } from "./triggers-types.js";
 import { NUMBER_WORDS_AND_DIGITS } from "./triggers-conditions.js";
 import { grantedTextsRead } from "./triggers-acces.js";
 import { parseTantQue } from "./statics-tant-que.js";
-import { lireStatiquesEnDernier } from "./statics-directes.js";
+import { lireStatiquesEnDernier, sousCondition } from "./statics-directes.js";
 import { relireSurLHote } from "./hote-evenement.js";
 import { coutParAge } from "./lecteurs/entretien.js";
 import { RE_SORTIE_DU_CHAMP_DE_BATAILLE } from "./motifs-phrases.js";
@@ -45,6 +45,9 @@ function manaRiderLine(tilde: string): boolean {
 
 /** L'événement n'a pas d'autre objet que l'Aura ou son hôte : « enchanted creature » peut y être lu comme l'objet de l'événement. */
 const hotePossible = (c: TriggerCondition): boolean => c.on === "step" || (c.on === "enters" && c.self && !c.creature) || (c.on === "leaves" && Object.keys(c).length === 1);
+
+/** 719.3b. */
+const AFFAIRE_RESOLUE = { kind: "self", state: "solved" } as const;
 
 export function parsePermanentAbilities(oracleText: string, cardName: string, typeLine = ""): PermanentAbilities {
   // La lecture sans réécriture de ligne (vérification d'un synonyme) a sa propre entrée : sinon une lecture réécrite, déjà en cache, ferait croire la ligne lue telle quelle.
@@ -110,6 +113,42 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       const interne = parsePermanentAbilities(infini[1]!, cardName, typeLine);
       if (interne.unknown.length > 0 || interne.activated.length > 0 || interne.statics.length > 0 || interne.triggers.length === 0) result.unknown.push(line);
       else for (const t of interne.triggers) result.triggers.push({ ...t, text: line, si: [...(t.si ?? []), { de: "etat", cond: { kind: "self", state: "harnessed" } }] });
+      continue;
+    }
+    // Affaire (719.3a) : « To solve — C » = « At the beginning of your end step, if C and this Case is not solved, this Case becomes solved. »
+    const aResoudre = /^To solve\s*[—–-]\s*(.+?)\.?$/i.exec(line);
+    if (aResoudre) {
+      const cond = parseStaticCondition(aResoudre[1]!.charAt(0).toLowerCase() + aResoudre[1]!.slice(1));
+      if (!cond) result.unknown.push(line);
+      else result.triggers.push({
+        text: line, condition: { on: "step", step: "end", whose: "you" }, ifUntapped: false, optional: false,
+        effects: { targets: [], effects: [{ type: "preconsLot5e", op: { op: "resoudreLAffaire" } }], unknown: [] },
+        si: [{ de: "etat", cond }, { de: "etat", cond: { kind: "not", cond: AFFAIRE_RESOLUE } }],
+      });
+      continue;
+    }
+    // « Solved — X » (719.3c, 702.169) : la capacité ne vaut que si l'Affaire est résolue ; les statiques sont lues par `parseStatics`.
+    const resolue = /^Solved\s*[—–-]\s*(.+)$/i.exec(line);
+    if (resolue) {
+      const interne = parsePermanentAbilities(resolue[1]!, cardName, typeLine);
+      const statiques = interne.statics.length > 0 ? sousCondition(interne.statics, AFFAIRE_RESOLUE) : [];
+      if (interne.unknown.length > 0 || !statiques || interne.triggers.length + interne.activated.length + statiques.length === 0) result.unknown.push(line);
+      else {
+        for (const t of interne.triggers) result.triggers.push({ ...t, text: line, si: [...(t.si ?? []), { de: "etat", cond: AFFAIRE_RESOLUE }] });
+        for (const a of interne.activated) result.activated.push({ ...a, text: line, activateIf: a.activateIf ? { kind: "all", conds: [AFFAIRE_RESOLUE, a.activateIf] } : AFFAIRE_RESOLUE });
+        result.statics.push(...statiques);
+      }
+      continue;
+    }
+    // Bill Potts : un sort ou une capacité qui ne vise que lui : une seule capacité à deux événements, donc une seule limite par tour.
+    const sortOuCapacite = /^(Whenever you cast an? [^,.]+? that targets only [^,.]+?) or activate an ability that targets only [^,.]+?, copy that spell or ability\.( You may choose new targets for the copy\.)?( This ability triggers only once each turn\.)?$/i.exec(line);
+    if (sortOuCapacite) {
+      const [, sort, cibles = "", limite = ""] = sortOuCapacite;
+      const lus = [parsePermanentAbilities(`${sort}, copy that spell.${cibles}${limite}`, cardName, typeLine), parsePermanentAbilities(`Whenever you activate an ability that targets only ~, copy that ability.${cibles}${limite}`, cardName, typeLine)];
+      if (lus.every((r) => r.unknown.length === 0 && r.triggers.length === 1)) {
+        const limiteAvec = result.triggers.length;
+        for (const r of lus) result.triggers.push({ ...r.triggers[0]!, text: line, limiteAvec });
+      } else result.unknown.push(line);
       continue;
     }
     // Mots-clés simples (Prowess, Exalted, Bushido, Flanking, Soulshift, Storm, Écho), seuls ou dans une liste (« Flying, prowess »).

@@ -363,6 +363,8 @@ export interface CardInstance {
   isToken: boolean;
   /** Exploité (701.64) : désignation d'un permanent, qui active ses capacités « ∞ — » ; elle disparaît quand il quitte le champ de bataille. */
   harnessed?: boolean;
+  /** Affaire résolue (719.3b) : jusqu'à ce qu'elle quitte le champ de bataille ; n'est pas copiée. */
+  solved?: true;
   /** Jeton : l'objet (permanent ou sort) dont la capacité l'a créé (« tokens created with this enchantment », Tombstone Stairwell). */
   createdBy?: CardInstanceId;
   isCommander: boolean;
@@ -427,7 +429,7 @@ export interface CardInstance {
   /** Maralen : « cards exiled with ~ this turn » : le tour où la carte a été exilée. */
   exileTurn?: number;
   /** Ghost of Ramirez DePietro : « discarded or put there from a library this turn » : d'où et quand la carte est arrivée au cimetière. */
-  graveyardCause?: { turn: number; kind: "library" | "discard" | "mill" | "battlefield" };
+  graveyardCause?: { turn: number; kind: "library" | "discard" | "mill" | "battlefield"; /** Mise au cimetière par ce joueur en surveillant (701.25a). */ surveillePar?: PlayerId };
   /** Exigences de blocage de ce tour : cette créature doit bloquer l'un de ces attaquants si elle le peut (Tangle Angler, 509.1c). */
   blockRequirements?: { attackerId: CardInstanceId; turn: number }[];
   /** Planeswalker arrivé avec ses marqueurs de loyauté : il meurt quand il n'en a plus. */
@@ -454,6 +456,10 @@ export interface CardInstance {
   marqueursArrives?: { kind: string; amount: number; before: number }[];
   /** Volrath, the Shapestealer : copie jusqu'au début du prochain tour de `playerId` (611.2b) ; `revert` : les données d'avant. */
   copyUntilTurnOf?: { playerId: PlayerId; revert: string };
+  /** Coût de miracle fixé en révélant la carte ce tour (702.94a). */
+  miracleCout?: { turn: number; mana: string };
+  /** Vesuvan Shapeshifter : copie (données `copie`) jusqu'à ce que ce permanent soit retourné face cachée ; `revert` : les données d'avant. */
+  copieJusquaFaceCachee?: { copie: string; revert: string };
   /** Zygon Infiltrator : copie de `of` tant que ce permanent reste engagé ; `revert` : les données d'avant. */
   copyWhileTapped?: { of: CardInstanceId; revert: string };
   /**

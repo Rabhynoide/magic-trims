@@ -1,3 +1,4 @@
+import { avecCouleurChoisie, choisitSaCouleur } from "./couleur-du-commandant.js";
 import { assertManaPermis } from "./declaration.js";
 import { objetInterdit } from "./interdits-objet.js";
 import { DETAINED, CANT_ACTIVATE } from "./text.js";
@@ -7,6 +8,8 @@ import { activationRestriction, grantedTo, staticsOfData } from "./statics.js";
 import type { StaticAbility } from "./statics-types.js";
 import { addCounters } from "./reducer-marqueurs.js";
 import { askReplacementChoice } from "./replacement.js";
+import { editCard } from "./etat-copie.js";
+import type { GameState, PlayerState } from "./types.js";
 import { ActionError, type Handler } from "./reducer-types.js";
 import { assertCount, cardName, handSizeDiscards, log, plural } from "./reducer-divers.js";
 import { assertCanHandle, discardCard, getCard, getPlayer, moveCardTo } from "./reducer-zones.js";
@@ -78,12 +81,27 @@ function openingHandActions(g: Parameters<Handler<"keepHand">>[0]): void {
   }
 }
 
+const NOMS_COULEURS: Record<string, string> = { W: "Blanc", U: "Bleu", B: "Noir", R: "Rouge", G: "Vert" };
+
+/** 903.4b : la couleur d'un commandant (Clara Oswald) que le deck n'impose pas, choisie par son joueur avant le début de la partie. */
+function choisirCouleurDuCommandant(g: GameState, actor: PlayerState): void {
+  for (const id of actor.zones.command) {
+    const carte = g.cards[id]!;
+    const data = g.cardData[carte.cardId];
+    if (!carte.isCommander || !data || !choisitSaCouleur(data)) continue;
+    const couleur = askReplacementChoice(actor.id, `${data.name} : quelle couleur choisis-tu avant le début de la partie ?`, Object.entries(NOMS_COULEURS).map(([k, label]) => ({ id: k, label })), "U");
+    editCard(g, id).cardId = avecCouleurChoisie(g.cardData, data, couleur);
+    log(g, actor.id, `${actor.name} choisit la couleur de ${data.name} : ${NOMS_COULEURS[couleur]!.toLowerCase()}.`);
+  }
+}
+
 export const actions_partie: { [T in "mulligan" | "bottomMulligan" | "keepHand" | "forceKeep" | "discardToHandSize" | "lookAtLibraryTop" | "revealLibraryTop" | "unlockDoor" | "payLifeForMana" | "tapForMana"]: Handler<T> } = {
 
   mulligan(g, actor) {
     const choosing = playersChoosingOpeningHand(g).length > 0;
     if (choosing && actor.handKept !== false) throw new ActionError("Tu as déjà gardé ta main.");
     if (!choosing) throw new ActionError("Le mulligan se fait seulement en début de partie.");
+    choisirCouleurDuCommandant(g, actor);
     for (const id of [...actor.zones.hand]) moveCardTo(g, id, "library", "top");
     shuffleLibrary(g, actor);
     for (let i = 0; i < 7 && actor.zones.library.length > 0; i++) {
@@ -125,6 +143,7 @@ export const actions_partie: { [T in "mulligan" | "bottomMulligan" | "keepHand" 
     if (actor.mulliganBottom > 0) {
       throw new ActionError(`Choisis d'abord ${plural(actor.mulliganBottom, "carte")} à mettre au-dessous de ta bibliothèque.`);
     }
+    choisirCouleurDuCommandant(g, actor);
     actor.handKept = true;
     log(g, actor.id, `${actor.name} garde sa main (${plural(actor.zones.hand.length, "carte")}).`);
     openingHandActions(g);
