@@ -22,7 +22,7 @@ import { addRevealed, announceReveal, assertHandSizeRespected, assertMulligansDo
 import { erreurCibleParJoueur, payLife, requiredTargets, sacrificePermanent, unlessManaCost, unlessX } from "./reducer-permanents.js";
 import { RESPONSE_STEPS, assertNoResponseWindow, assertSorceryTiming, assertTurnDriver, unitWantsToRespond } from "./reducer-mana.js";
 import { advanceTurn, followingStep } from "./reducer-tour.js";
-import { PROLIFERATE_PLAYER, abilityEffects, assignAbilityTargets, chooseCopyTargets, emitTargeted, emplacementsCibles, exchangePairLegal, kickedTargetSpecs, legalModes, modesVisentJoueursDifferents, nombreFixeSurLaPile, resolveAbility, targetName } from "./reducer-cibles.js";
+import { PROLIFERATE_PLAYER, abilityEffects, assignAbilityTargets, chooseCopyTargets, emitTargeted, emplacementsCibles, exchangePairLegal, kickedTargetSpecs, legalModes, modesVisentJoueursDifferents, assezDeModes, nombreFixeSurLaPile, resolveAbility, targetName } from "./reducer-cibles.js";
 import { activateAbility } from "./reducer-activation.js";
 import { choisirFletrie, choisirMaitriseEau, choisirPreuves, exilerPreuves, fletrir, peutMaitriserEau, peutRassemblerPreuves } from "./reducer-mots-cles-cout.js";
 import { payMana, resolveTop } from "./reducer-pile.js";
@@ -518,6 +518,15 @@ export const actions_divers: { [T in "revealCards" | "nextStep" | "passTurn" | "
         source = editCardOf(g, source);
         source.modesChosen = [...modesAlreadyChosen(g, source, spec), ...chosen];
         source.modesChosenTurn = g.turn.number;
+      }
+      // Les autres capacités de la même source qui attendent leurs modes et n'en ont plus quittent la pile (603.3c).
+      for (const id of [...g.stack]) {
+        const autre = g.cards[id];
+        if (!source || id === card.instanceId || autre?.ability?.sourceId !== source.instanceId || !autre.modes?.atStack || autre.modes.chosen) continue;
+        if (modesAlreadyChosen(g, source, spec).length >= spec.list.length || !assezDeModes(g, autre)) {
+          moveCardTo(g, id, "graveyard", "top");
+          log(g, null, `La capacité de ${cardName(g, source)} n'a plus de mode possible : elle est retirée.`);
+        }
       }
     }
     card = editCardOf(g, card);

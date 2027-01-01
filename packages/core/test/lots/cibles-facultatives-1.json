@@ -1,7 +1,7 @@
 {
  "lot": "cibles-facultatives-1",
  "titre": "Cibles facultatives, lot 1 : « up to N target … »",
- "moteur": 349,
+ "moteur": 352,
  "cartes": [
   {
    "carte": {
@@ -8444,7 +8444,7 @@
    ],
    "fumee": {
     "lancee": true,
-    "activee": false
+    "activee": true
    }
   },
   {

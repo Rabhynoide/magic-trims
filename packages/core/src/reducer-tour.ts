@@ -2,7 +2,7 @@ import { ATTACKS_A_PLAYER, ATTACKS_EACH_COMBAT, ATTACKS_THAT_PLAYER } from "./te
 import { areTeammates, isActivePlayer } from "./modes.js";
 import { grantedTo, goadersOf, attackTaxPerCreature, extraTurnSkippedBy, maxOneCreature, maxAttackersOnPlayer, combatDuties, staticConditionHolds, staticsOfKind } from "./statics.js";
 import { battlefield } from "./statics-acces.js";
-import { canAttackFree, cantAttackAlone, cantAttackPlayer, creatureStats } from "./combat.js";
+import { canAttackFree, canOnlyAttackAlone, cantAttackAlone, cantAttackPlayer, creatureStats } from "./combat.js";
 import { STEP_PHRASES, TURN_STEPS, stepIndex, type TurnStep } from "./turn.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PendingAdvance, type PlayerState } from "./types.js";
 import { attaquantDu } from "./reducer-attaque-choisie.js";
@@ -169,6 +169,27 @@ export function permanentAttaquableSansTaxe(g: GameState, c: CardInstance): Card
 }
 
 
+const obligee = (g: GameState, c: CardInstance) => combatDuties(g, c).has(ATTACKS_EACH_COMBAT) || goadersOf(g, c).length > 0;
+
+/**
+ * « ~ can only attack alone » (Master of Cruelties) : on obéit au plus d'obligations possible sans enfreindre de restriction
+ * (508.1d) : elle seule, ou les autres créatures obligées sans elle. Vrai si la créature obligée `c` peut rester en arrière
+ * parce que les attaquants déclarés en respectent déjà autant.
+ */
+export function ecarteePourSeule(g: GameState, actor: PlayerState, c: CardInstance, declared: CardInstanceId[]): boolean {
+  // Poids d'une créature obligée : attaquer (1), et pour une créature provoquée attaquer ailleurs que son provocateur (1, 701.15b).
+  const poids = (o: CardInstance) => (goadersOf(g, o).length > 0 ? 2 : combatDuties(g, o).has(ATTACKS_EACH_COMBAT) ? 1 : 0);
+  const somme = (ids: CardInstance[]) => ids.reduce((n, o) => n + poids(o), 0);
+  const declarees = declared.map((id) => g.cards[id]!);
+  if (somme(declarees) === 0) return false;
+  if (canOnlyAttackAlone(g, c)) return somme(declarees) >= poids(c);
+  const seule = declarees.length === 1 && canOnlyAttackAlone(g, declarees[0]!) ? declarees[0]! : undefined;
+  if (!seule) return false;
+  const autres = actor.zones.battlefield.map((id) => g.cards[id]!).filter((o) => o !== seule && canAttackFree(g, o) && !canOnlyAttackAlone(g, o));
+  return poids(seule) >= somme(autres);
+}
+
+
 export function attackDutyBreach(g: GameState, actor: PlayerState, declared: CardInstanceId[]): CardInstance | null {
   if (declared.length > 0 && maxOneCreature(g, true)) return null;
   if (declared.length === 0) {
@@ -181,7 +202,7 @@ export function attackDutyBreach(g: GameState, actor: PlayerState, declared: Car
   const foes = g.turnOrder.filter((id) => !g.players[id]!.hasConceded && !isActivePlayer(g, id));
   for (const id of actor.zones.battlefield) {
     const c = g.cards[id]!;
-    if (!(combatDuties(g, c).has(ATTACKS_EACH_COMBAT) || goadersOf(g, c).length > 0) || !canAttackFree(g, c) || declared.includes(id)) continue;
+    if (!obligee(g, c) || !canAttackFree(g, c) || declared.includes(id) || ecarteePourSeule(g, actor, c, declared)) continue;
     if (!foes.some((f) => !cantAttackPlayer(g, c, f) && attackTaxPerCreature(g, f) === 0) && !permanentAttaquableSansTaxe(g, c)) continue;
     return c;
   }

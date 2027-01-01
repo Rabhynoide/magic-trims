@@ -552,7 +552,8 @@ function oracleOf(g: GameState, card: CardInstance): string {
 }
 
 /**
- * Pour le bot de test des benchmarks (`ia/bot-test.ts`) : les lancers d'éphémères et de rituels depuis la main, et les
+ * Pour le bot de test des benchmarks (`ia/bot-test.ts`) : les lancers d'éphémères et de rituels depuis la main, les
+ * sorts lançables depuis le cimetière, et les
  * activations de capacités de ses permanents (ou de son cimetière), que le bot simple ne tente jamais. `limit` borne
  * les variantes par carte (cibles, modes, X).
  */
@@ -565,7 +566,7 @@ export function testBotExtras(g: GameState, playerId: PlayerId, limit = 6): { sp
 export function testBotSources(g: GameState, playerId: PlayerId): { spells: CardInstanceId[]; abilities: CardInstanceId[] } {
   const me = g.players[playerId]!;
   return {
-    spells: me.zones.hand.filter((id) => testBotCastsFromHand(g, g.cards[id]!)),
+    spells: [...me.zones.hand.filter((id) => testBotCastsFromHand(g, g.cards[id]!)), ...me.zones.graveyard.filter((id) => testBotCastsFromGraveyard(g, playerId, g.cards[id]!))],
     abilities: [...me.zones.battlefield.filter((id) => g.cards[id]!.controllerId === playerId), ...me.zones.graveyard, ...me.zones.command],
   };
 }
@@ -599,6 +600,17 @@ function testBotCastsFromHand(g: GameState, card: CardInstance): boolean {
   // Abhorrent Oculus : « As an additional cost to cast this spell, exile six cards from your graveyard » : le bot simple ne choisit pas les cartes (#578).
   if (/as an additional cost to cast this spell/i.test(data?.oracleText ?? "")) return true;
   return /\{X\}/.test(data?.manaCost ?? "");
+}
+
+/**
+ * Cartes du cimetière que le bot test essaie de lancer (#1167) : rétrospective et mots-clés voisins, ou une permission
+ * (Haakon, Gravecrawler, Muldrotha…). Le moteur juge ensuite chaque variante. Le tri évite d'essayer tout le cimetière.
+ */
+function testBotCastsFromGraveyard(g: GameState, playerId: PlayerId, card: CardInstance): boolean {
+  const data = g.cardData[card.cardId];
+  const types = data?.faces && data.faces.length > 1 ? data.faces.map((f) => f.typeLine) : [data?.typeLine ?? ""];
+  if (types.every((t) => /\bLand\b/.test(t))) return false;
+  return /\b(Flashback|Escape|Disturb|Aftermath|Jump-start|Retrace)\b/.test(oracleOf(g, card)) || !!graveyardPlayOption(g, card, playerId);
 }
 
 function spellsAndAbilities(ctx: Ctx): void {

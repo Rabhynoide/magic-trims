@@ -144,7 +144,11 @@ export function playBotGame(options: SimOptions): SimGame {
       break;
     }
     let played = false;
-    for (const id of ids) {
+    // Attaquants déclarés : le bot test interroge les autres joueurs avant que le joueur actif quitte l'étape (#1167).
+    const combat = (g.turn.step === "declareAttackers" || g.turn.step === "declareBlockers") && !!g.combat && Object.keys(g.combat.attackers).length > 0;
+    const actif = g.turn.activePlayerId;
+    const ordre = combat && options.bots?.includes("test") ? [...ids.filter((id) => id !== actif), actif] : ids;
+    for (const id of ordre) {
       if (refusedAt.get(id) === g.version) continue;
       let action: GameAction | null;
       try {

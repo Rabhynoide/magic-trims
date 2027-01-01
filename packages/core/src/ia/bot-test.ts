@@ -88,6 +88,26 @@ export function coupNuisible(g: GameState, botId: PlayerId, a: GameAction, aleat
   return false;
 }
 
+/** Éphémère qui ne se lance que pendant un combat ou le tour d'un adversaire (Take the Bait) : le bot doit garder le mana pour lui (#1167). */
+const RE_MOMENT_ADVERSE = /cast this spell only [^.\n]*(opponent's turn|declare attackers step|declare blockers step|during combat)/i;
+
+function ephemeresDeCombat(g: GameState, botId: PlayerId): string[] {
+  return g.players[botId]!.zones.hand.filter((id) => {
+    const data = g.cardData[g.cards[id]!.cardId];
+    return /\bInstant\b/.test(data?.typeLine ?? "") && RE_MOMENT_ADVERSE.test(data?.oracleText ?? "");
+  });
+}
+
+/** Un tour sur deux, s'il a les terrains pour le payer, il ne dépense pas son mana à son tour : l'éphémère reste lançable chez l'adversaire. */
+function gardeSonMana(g: GameState, botId: PlayerId): boolean {
+  const cartes = ephemeresDeCombat(g, botId);
+  if (cartes.length === 0) return false;
+  const terrains = g.players[botId]!.zones.battlefield.filter((id) => /\bLand\b/.test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? "")).length;
+  if (!cartes.some((id) => (g.cardData[g.cards[id]!.cardId]?.manaValue ?? 0) <= terrains)) return false;
+  // Décidé une fois par tour (pas à chaque version de l'état), pour que le mana reste vraiment dégagé.
+  return hasard({ ...g, version: 0 }, botId, 11) < 0.5;
+}
+
 export function chooseTestAction(g: GameState, botId: PlayerId): GameAction | null {
   const base = chooseBotAction(g, botId);
   if (g.priority) return base?.type === "passPriority" ? (reponse(g, botId) ?? base) : base;
@@ -97,6 +117,13 @@ export function chooseTestAction(g: GameState, botId: PlayerId): GameAction | nu
   // les éphémères de combat (« cast this spell only during combat », « attacking creature ») n'ont pas d'autre moment.
   const enCombat = (g.turn.step === "declareAttackers" || g.turn.step === "declareBlockers") && !!g.combat && Object.keys(g.combat.attackers).length > 0;
   if (enCombat) {
+    // Au tour d'un adversaire, l'éphémère qui n'a que ce moment est lancé dès qu'il peut l'être.
+    if (!isActivePlayer(g, botId)) {
+      for (const carte of ephemeresDeCombat(g, botId)) {
+        const coup = withLayerScope(g, () => testBotVariantes(g, botId, carte, "spells").find((x) => !coupNuisible(g, botId, x, 1) && tryAction(g, { actorId: botId, action: x }).ok));
+        if (coup) return coup;
+      }
+    }
     if (hasard(g, botId, 4) < 0.5) return base;
   } else {
     if (g.turn.step !== "main1" && g.turn.step !== "main2") return base;
@@ -105,6 +132,7 @@ export function chooseTestAction(g: GameState, botId: PlayerId): GameAction | nu
     if (holdsManaForAttackTax(g, botId)) return base;
     // Un terrain d'abord (comme le bot simple) ; sinon, une fois sur deux avant les permanents, sinon quand il n'a plus rien d'autre.
     if (base?.type === "playLand") return base;
+    if (gardeSonMana(g, botId)) return base?.type === "castSpell" || base?.type === "activateAbility" ? { type: "nextStep", to: g.turn.step === "main1" ? "declareAttackers" : "cleanup" } : base;
     const passe = base?.type === "nextStep";
     if (!passe && hasard(g, botId, 1) < 0.5) return base;
   }
