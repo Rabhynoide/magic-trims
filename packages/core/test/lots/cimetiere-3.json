@@ -1,7 +1,7 @@
 {
  "lot": "cimetiere-3",
  "titre": "Cimetière d'un autre joueur, lot 3 (#52)",
- "moteur": 253,
+ "moteur": 351,
  "cartes": [
   {
    "carte": {
@@ -621,7 +621,7 @@
         "targets": [],
         "effects": [
          {
-          "type": "exileEventCard"
+          "type": "exileSelfPermanent"
          },
          {
           "type": "life",
@@ -630,7 +630,8 @@
           "ifPaid": true
          }
         ],
-        "unknown": []
+        "unknown": [],
+        "exileSelf": true
        },
        "ifUntapped": false,
        "optional": false

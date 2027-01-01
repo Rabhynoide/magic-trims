@@ -16,7 +16,7 @@ import { inscrireLeDonneur, nommeLeDonneur } from "./donneur.js";
  */
 import { evaluateLayers, evaluateLayersUpTo6, finishLayers, type LayerEffect, type LayerProgress } from "./layer-engine.js";
 import { interditPour } from "./interdits-objet.js";
-import { CANT_ATTACK_ONLY_PLAYER, CANT_ATTACK_PLAYER, CANT_ATTACK_SOURCE_CONTROLLER, CANT_ATTACK_SOURCE_CONTROLLER_ONLY, GOADED, GOADED_BY, oracleLines, PROTECTION_DE_SES_COULEURS, RE_TEXTE_A_PALIERS, selfToTilde, stationText } from "./text.js";
+import { CANT_ATTACK_ONLY_PLAYER, CANT_ATTACK_PLAYER, CANT_ATTACK_SOURCE_CONTROLLER, CANT_ATTACK_SOURCE_CONTROLLER_ONLY, GOADED, GOADED_BY, oracleLines, PROTECTION_DE_SES_COULEURS, RE_TEXTE_A_PALIERS, renameSelf, selfToTilde, stationText } from "./text.js";
 import { countAtLeast, countValue, type CountSpec, isCreatureSubtype, matchesFilter, matchesFilterState, rawStaticsOf, staticsOfData, seigneursDonnes, type PermFilter, staticConditionHolds, type StaticAbility, type StaticCondition, partagentUnType, typesDeCreatureDe } from "./statics.js";
 import type { ActiveesPretees, StatiqueEnPlus } from "./statics-types.js";
 import type { CardData, CardInstance, CardInstanceId, ContinuousEffect, EffectDuration, GameState, PlayerId } from "./types.js";
@@ -540,7 +540,8 @@ function lignesDonnees(data: CardData, own: string): string[] {
   return oracleLines(data.oracleText ?? "")
     .map((l) => l.replace(/\s*\([^)]*\)/g, "").trim())
     .filter((l) => /^(?:[A-Z][A-Za-z' -]+ — )?(?:When|Whenever|At)\b/.test(l) || /^(?:Equip|Crew|Reconfigure)\b/.test(l) || /^[^."]*?(?:\{[^}]+\}|\bSacrifice\b|\bTap\b|\bPay\b|\bRemove\b|\bExile\b|\bDiscard\b)[^."]*?: /.test(l))
-    .map((l) => (data.name ? l.replaceAll(data.name, own) : l));
+    // 201.5b : la capacité prise à une autre carte la nomme (nom complet ou court) : c'est désormais l'objet qui l'a.
+    .map((l) => (data.name ? renameSelf(l, data.name, own) : l));
 }
 
 /** Les conditions « as long as … » déjà vérifiées pendant une évaluation, par condition et par source. */

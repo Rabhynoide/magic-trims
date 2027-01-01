@@ -129,6 +129,11 @@ export function matchesFilterState(g: GameState, card: CardInstance, st: CardSta
   if (filter.historic && !has("artifact") && !has("legendary") && !stateHasCreatureType(st, "Saga") && !st.subtypes.includes("Saga")) return false;
   if (filter.anyOf && !filter.anyOf.some((f) => matchesFilterState(g, card, st, f, source))) return false;
   if (filter.named && !porteLeNom(g, card, filter.named, source.instanceId, st.name)) return false;
+  if (filter.memeNomQueLaSource) {
+    const nomDe = (c: CardInstance) => g.cardData[c.cardId]?.faces?.[c.faceIndex]?.name ?? g.cardData[c.cardId]?.name;
+    const src = g.cards[source.instanceId];
+    if (!src || src.faceDown || card.faceDown || (st.name ?? nomDe(card)) !== (characteristicsBeforePT(g, src).name ?? nomDe(src))) return false;
+  }
   if (filter.nomExile && (card.faceDown || !nomsExilesPar(g, source.instanceId).includes(st.name ?? g.cardData[card.cardId]?.faces?.[card.faceIndex]?.name ?? g.cardData[card.cardId]?.name ?? ""))) return false;
   if (filter.nomChoisi && !(!card.faceDown && filtreParNom(filter, st.name ?? g.cardData[card.cardId]?.faces?.[card.faceIndex]?.name ?? g.cardData[card.cardId]?.name, g.cards[source.instanceId] ?? source))) return false;
   if (filter.basePTIs !== undefined) {

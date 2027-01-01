@@ -1210,8 +1210,9 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       // « Exile ~, then return it to the battlefield transformed » : « it » est la source, pas l'objet d'un événement.
       if (exilee.zone === "exile") state.sourceExilee = exilee.instanceId;
       log(g, null, `${name} est exilé(e).`);
-      // « When you do » (603.12) : seulement si l'exil a eu lieu.
+      // « When you do » (603.12) et « If you do » (`ifPaid`) : seulement si l'exil a eu lieu.
       state.paid = true;
+      state.optionalDone = true;
       break;
     }
     case "chooseKeepExileOthers": {

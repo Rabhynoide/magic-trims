@@ -34,6 +34,9 @@ export const RE_EN_PLUS = /\bin addition to (?:its|their|his|her) other (?:creat
 /** Endless Ranks of HYDRA : une capacité déclenchée d'un éphémère ou d'un rituel qui fonctionne depuis le cimetière (113.6b), pas un effet du sort. */
 export const RE_DECLENCHEE_D_UN_SORT = /^Whenever [^.]+, you may pay (?:\{[^}]+\})+\. If you do, return (?:this card|~) from your graveyard to your hand\.?$/i;
 
+/** « When you cycle this card, … » : capacité déclenchée d'une carte recyclée (702.29d). */
+export const RE_DECLENCHEE_DE_RECYCLAGE = /^When you cycle (?:this card|~)(?=[ ,])/i;
+
 /**
  * Une ligne d'éphémère ou de rituel qui est une capacité activée depuis la main ou le cimetière (Hammer of Bogardan, Magma Opus, Startled Awake), pas un
  * effet du sort (112.3b, 113.6) : lue comme celle d'un permanent.

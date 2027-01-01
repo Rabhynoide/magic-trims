@@ -36,6 +36,8 @@ function namesToTilde(oracleText: string, cardName: string): string {
   let text = oracleText;
   // Kher Keep : « token named Kobolds of Kher Keep » : le nom de la carte dans un nom plus long n'est pas la carte.
   const kept: string[] = [];
+  // Jeton « Squirrel » ou « Sliver » à qui une capacité est donnée : « target Squirrel » désigne le type, jamais l'objet lui-même.
+  if (/^[A-Z][a-z]+$/.test(cardName)) text = text.replace(new RegExp(`\\b[Tt]arget (?:other )?${cardName}\\b`, "g"), (whole) => `\u0000${kept.push(whole) - 1}\u0000`);
   for (const n of names) {
     const esc = n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     text = text.replace(new RegExp(`named (?:[A-Z][\\w'-]* (?:(?:of|the|and) )*)+${esc}`, "g"), (whole) => `\u0000${kept.push(whole) - 1}\u0000`);

@@ -208,6 +208,7 @@ export function parseConditionTour(t: string, lire: Lire): StaticCondition | nul
     return m[1] ? { kind: "not", cond: c } : c;
   }
   if (/^~ dealt damage to an opponent this turn$/i.test(t)) return { kind: "etatSource", etat: "blesseAdversaire" };
+  if (/^~ isn't a token$/i.test(t)) return { kind: "not", cond: { kind: "etatSource", etat: "token" } };
   if (/^~ is an enchantment$/i.test(t)) return { kind: "etatSource", etat: "enchantment" };
   if (/^~ is a creature$/i.test(t)) return { kind: "etatSource", etat: "creature" };
   if ((m = /^~ isn't an? (creature)$/i.exec(t))) return { kind: "not", cond: { kind: "etatSource", etat: "creature" } };
@@ -368,6 +369,7 @@ export function conditionTourHolds(g: GameState, cond: ConditionTour, source: Ca
     }
     case "etatSource":
       if (cond.etat === "blesseAdversaire") return source.damagedPlayers?.turn === g.turn.number && source.damagedPlayers.players.some((id) => id !== moi && !areTeammates(g, id, moi));
+      if (cond.etat === "token") return !!source.isToken;
       if (cond.etat === "creature") return source.zone === "battlefield" && isCreature(g, source);
       if (cond.etat === "enchantment") return source.zone === "battlefield" && (filterHooks.match?.(g, source, { types: ["enchantment"], notTypes: [] }, moi) ?? false);
       if (cond.etat === "echappee") return source.zone === "battlefield" && !!source.escaped;

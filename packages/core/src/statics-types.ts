@@ -1194,6 +1194,8 @@ export interface PermFilter {
   basePTIs?: number;
   /** Zinnia, Bess : « with base power 1 », « with base power and toughness 1/1 » (208.4b). */
   base?: { power: number; toughness?: number };
+  /** Mocking Doppelganger : « with the same name as ~ » (201.2 ; face cachée : aucun nom, 708.2). */
+  memeNomQueLaSource?: true;
   /** Baeloth : « with power less than ~'s power ». */
   forceSousLaSource?: true;
   /** Sage's Reverie : « Aura you control that's attached to a creature ». */
@@ -1449,7 +1451,7 @@ export type ConditionTour =
   | { kind: "plusFortes" }
   | { kind: "cimetiereSource"; seule?: true; auDessus?: number }
   /** « ~ is renowned », « ~ isn't suspected », « ~ dealt damage to an opponent this turn », « ~ isn't a creature ». */
-  | { kind: "etatSource"; etat: /** Skyway Robber : elle s'est échappée (702.138b). */ "echappee" | "renowned" | "suspected" | "monstrous" | "blesseAdversaire" | "creature" | /** Les enchantements endormis (Hidden, Opal, Veiled) : « if ~ is an enchantment ». */ "enchantment" }
+  | { kind: "etatSource"; etat: /** Skyway Robber : elle s'est échappée (702.138b). */ "echappee" | "renowned" | "suspected" | "monstrous" | "blesseAdversaire" | "creature" | /** Progenitor Mimic : « if ~ isn't a token ». */ "token" | /** Les enchantements endormis (Hidden, Opal, Veiled) : « if ~ is an enchantment ». */ "enchantment" }
   /** « enchanted creature's power is 4 or greater », « enchanted permanent is tapped » : le permanent auquel la source est attachée. */
   | { kind: "hote"; filtre: PermanentFilter };
 

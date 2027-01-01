@@ -896,6 +896,12 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
     const inner = parsePermanentFilter(dealt[1]!);
     return inner && !inner.dealtDamageToYou ? { ...inner, dealtDamageToYou: true } : null;
   }
+  // Callidus Assassin : « creature with the same name as ~ » (201.2).
+  const memeNom = /^(.+?) with the same name as ~$/i.exec(t);
+  if (memeNom) {
+    const inner = parsePermanentFilter(memeNom[1]!);
+    return inner && { ...inner, memeNom: { cible: "source" } };
+  }
   // Triumph of Gerrard : « creature you control with the greatest power » (parmi celles de son contrôleur) ; The Apprentice's Folly.
   const enTete = /^(.+? you control)(?: (with the greatest power)| that doesn't have the same name as a token you control)$/i.exec(t);
   if (enTete) {

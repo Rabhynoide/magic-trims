@@ -1,7 +1,7 @@
 {
  "lot": "noms-1",
  "titre": "Noms de cartes, lot 1",
- "moteur": 309,
+ "moteur": 351,
  "cartes": [
   {
    "carte": {
@@ -10511,10 +10511,10 @@
         "targets": [],
         "effects": [
          {
-          "type": "retirerMarqueurs",
-          "de": "event",
-          "nombre": "tous",
-          "sorte": "tide"
+          "type": "counterSelf",
+          "kind": "tide",
+          "count": 0,
+          "all": true
          }
         ],
         "unknown": []
