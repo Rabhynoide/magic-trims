@@ -797,7 +797,7 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
   }
   if (card.zone === "graveyard" && !spec.choice && graveyardsUntargetable(g)) return false;
   if (card.zone === "battlefield") {
-    if (spec.permanent && (spec.permanent.chosenType || spec.permanent.couleurChoisie || spec.permanent.partage || spec.permanent.face || spec.permanent.saufHote || spec.permanent.sansNom === "~" || spec.permanent.named === "~" || spec.permanent.objets?.some((o) => o !== "event" && o !== "source" && o !== "choisis" && o !== "blesses") || spec.permanent.attaque || spec.permanent.anyOf?.some((f) => f.face))) spec = { ...spec, permanent: resoudreTypes(g, spec.permanent, sourceId ? g.cards[sourceId] : undefined) };
+    if (spec.permanent && (spec.permanent.chosenType || spec.permanent.couleurChoisie || spec.permanent.partage || spec.permanent.face || spec.permanent.saufHote || spec.permanent.sansNom === "~" || spec.permanent.named === "~" || spec.permanent.memeNom?.cible === "source" || spec.permanent.objets?.some((o) => o !== "event" && o !== "source" && o !== "choisis" && o !== "blesses") || spec.permanent.attaque || spec.permanent.anyOf?.some((f) => f.face))) spec = { ...spec, permanent: resoudreTypes(g, spec.permanent, sourceId ? g.cards[sourceId] : undefined) };
     if (!spec.permanent || !matchesPermanent(g, card, spec.permanent.threshold ? withThresholdBounds(spec.permanent, thresholdValue(g, spec.permanent.threshold.amount, casterId, sourceId, xValue)) : spec.permanent, casterId)) return false;
     if (spec.crewedIt) {
       const src = sourceId ? g.cards[sourceId] : undefined;

@@ -8,6 +8,7 @@ Dernière mise à jour : 2026-12-31. **30 507 cartes Commander « full »** (mot
 
 | Date | Lot | Moteur | Total full | Reste notable |
 |---|---|---|---|---|
+| 01/01 | Défauts du benchmark, cartes simples (#1236, #1241, #1242) : Mazemind Tome exilé, « target Squirrel/Sliver », capacités prises à une autre carte, Decree of Justice, capacités ajoutées aux copies | 351 | 30 507 → 30 507 (=, 0 baisse) | Bot : #1240 |
 | 31/12 | Gels du benchmark, cartes délicates (#1235, #1237, #1238, #1239, PR 1246) : copie de la carte exilée, paiement impossible, cibles d'un joueur parti, blocs obligatoires | 350 | 30 506 → 30 507 (+1) | Suite (Sonnet) : #1236, #1241, #1242 ; bot : #1240 |
 | 31/12 | Écarts aux règles (#231, PR 1234) : événements simultanés, 615.7, 107.4f, types hors du champ de bataille, 400.7, 508.1d | 349 | 30 506 (=, 0 baisse) | Restes par famille : `ecarts.md` |
 | 31/12 | Cartes mal lues, lot 2 (#845, PR 1233, Opus) : ≈ 110 cartes « full » jouées de travers corrigées ; contrôle en CI (`etudes.md`) | 348 | 30 506 (=, 0 baisse) | Effets muets hors préconstruits non triés |

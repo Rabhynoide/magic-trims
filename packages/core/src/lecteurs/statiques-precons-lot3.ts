@@ -63,6 +63,9 @@ export function lireStatiquePreconsLot3(ligne: string, lire: Lire): StaticAbilit
   // Baeloth : provoquées tant que leur force reste inférieure à celle de la source (701.15).
   if (/^creatures your opponents control with power less than ~'s power are goaded$/i.test(l))
     return [{ kind: "groupDuty", duty: "attacks each combat if able", goad: true, filter: { types: ["creature"], whose: "opponents", forceSousLaSource: true } }];
+  // Mocking Doppelganger (capacité ajoutée à la copie, 707.9a).
+  if (/^other creatures with the same name as ~ are goaded$/i.test(l))
+    return [{ kind: "groupDuty", duty: "attacks each combat if able", goad: true, filter: { types: ["creature"], whose: "all", others: true, memeNomQueLaSource: true } }];
   // Twins of Discord : soif de sang (702.54a) donnée à un groupe, un remplacement d'arrivée.
   if ((m = /^(each other .+? you control) has bloodthirst (\d+)$/i.exec(l))) {
     const st = lire(`${m[1]!} enters with an additional +1/+1 counter on it`);

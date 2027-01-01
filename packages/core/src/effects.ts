@@ -56,7 +56,7 @@ import { relirePreconsLot5c } from "./lecteurs/precons-lot5c.js";
 import { relirePreconsLot5d } from "./lecteurs/precons-lot5d.js";
 import { relirePreconsLot5e } from "./lecteurs/precons-lot5e.js";
 import { relirePreconsLot5f } from "./lecteurs/precons-lot5f.js";
-import { RE_ACTIVEE_D_UN_SORT, RE_DECLENCHEE_D_UN_SORT, RE_BONUS_DE_COUT_ET_EFFET } from "./motifs-phrases.js";
+import { RE_ACTIVEE_D_UN_SORT, RE_DECLENCHEE_D_UN_SORT, RE_DECLENCHEE_DE_RECYCLAGE, RE_BONUS_DE_COUT_ET_EFFET } from "./motifs-phrases.js";
 
 export { selfToTilde };
 export { expandTargetSpecs, fixerNombresDeCibles, graveyardLabel, multiTargetSpecs, specAt, targetGroup, apresSaut, cibleAuRang, ciblesParRang, rangCible, rangerCibles, rangsFiables, rangsValides, choisiesPourMot, cibleDuMot, depuis, placerCible, rangsDepuis, remplacerCible } from "./effects-types.js";
@@ -106,7 +106,8 @@ type OptionsLecture = { alternative?: boolean; /** Brique « dessus de la biblio
 
 function lireTexte(oracleText: string, cardName: string, options: { alternative?: boolean; dessus?: boolean; /** Relecture interne (`parseReferentSentence`) : « draw …, then discard … » restent deux effets ; nombre de relectures imbriquées. */ relecture?: number } = {}): SpellEffects {
   // Hammer of Bogardan : « {2}{R}{R}{R}: Return this card from your graveyard to your hand. » : une capacité activée de la carte, pas un effet du sort.
-  if (oracleText.includes("\n")) oracleText = oracleText.split("\n").filter((l) => !RE_ACTIVEE_D_UN_SORT.test(l) && !RE_DECLENCHEE_D_UN_SORT.test(l)).join("\n");
+  // « When you cycle this card, … » (702.29d) est une capacité déclenchée, lue à part : aucune de ses phrases n'est un effet du sort (Decree of Justice : « If you do, … »).
+  if (oracleText.includes("\n")) oracleText = oracleText.split("\n").filter((l) => !RE_ACTIVEE_D_UN_SORT.test(l) && !RE_DECLENCHEE_D_UN_SORT.test(l) && !RE_DECLENCHEE_DE_RECYCLAGE.test(l)).join("\n");
   // « you get {E}{E} (two energy counters). » : le rappel s'en va avec l'espace qui le précède (sinon « {E}{E} . »).
   oracleText = oracleText.replace(/ \([^)]*\)(?=[ .,])/g, "");
   // Intrépidité (702.125a) : « This spell costs {1} less to cast for each opponent » (le rappel de la règle, lu comme la réduction ordinaire).

@@ -771,7 +771,8 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       // Woolly Razorback : « Whenever ~ blocks, remove an ice counter from it » : « it » est ~, le seul objet de l'événement.
       if (condition && (("self" in condition && condition.self) || (condition.on === "combat" && /^whenever ~ (?:attacks|blocks|attacks or blocks),/i.test(tilde)))) body = body.replace(/^(remove an? \S+ counter from) it(?=\.?$)/i, "$1 ~");
       // Force Bubble : « When there are four or more depletion counters on ~, sacrifice it » : « it » est aussi ~.
-      if (condition?.on === "stateHolds" && condition.condition.kind === "selfCounters") body = body.replace(/^sacrifice it(?=\.?$)/i, "sacrifice ~");
+      // Mazemind Tome : « exile it. If you do, … », Homarid : « remove all tide counters from it » : de même (pas d'objet d'événement).
+      if (condition?.on === "stateHolds" && condition.condition.kind === "selfCounters") body = body.replace(/^sacrifice it(?=\.?$)/i, "sacrifice ~").replace(/^exile it(?=\.)/i, "exile ~").replace(/^(remove all \S+ counters from) it(?=\.?$)/i, "$1 ~");
       // Fusion (701.42, 603.4) : « if you both own and control ~ and a creature named Bruna, …, exile them, then meld them » :
       // condition d'intervention, vérifiée aussi au déclenchement (l'effet `meld` la revérifie à la résolution).
       const meldIf = /^if you both own and control ~ and (?:a|an) (creature|land|artifact) named (.+?), exile them, then meld them into /i.exec(body);
