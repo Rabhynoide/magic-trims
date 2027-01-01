@@ -5,6 +5,10 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Bots : ils lancent désormais des sorts depuis le cimetière et gardent du mana pour leurs éphémères de combat ; ils ne restent plus bloqués sur des cibles, des modes ou des attaques impossibles (PR 1248).
+- Règles : une créature qui ne peut attaquer que seule n'entre plus en conflit avec les autres créatures obligées d'attaquer, et une capacité « choisissez deux » sans assez de choix possibles quitte la pile (PR 1248).
+- Correctif : Mazemind Tome est exilé à quatre marqueurs page (la partie ne boucle plus), et plusieurs effets laissés à la main sont joués (Decree of Justice, jetons Squirrel et Sliver, capacités prises à une autre carte) (PR 1247)
+- Correctif : les capacités ajoutées aux copies par Progenitor Mimic, Callidus Assassin, Mocking Doppelganger et Estrid's Invocation fonctionnent (PR 1247)
 - **Correctif : parties figées ou sans fin** : Anikthea copie bien l'enchantement exilé (et rien sans cible) au lieu de se copier elle-même à l'infini ; Mordor on the March et Nemesis Trap créent de nouveau leur copie ; un coût impossible à payer (Signet ou terrain filtre seul) n'est plus proposé pendant une résolution ; la capacité de Time Reaper ne bloque plus la partie quand ses blessures éliminent un joueur ; les blocages face à une créature que tout le monde doit bloquer se vérifient aussitôt, même avec vingt bloqueurs. Kaya, Intangible Slayer est maintenant gérée. Moteur 350 (PR 1246).
 - Table : la bibliothèque et les autres cases de ta colonne ne sont plus collées au cadre (ni rognées sur les grandes fenêtres). Non vérifié à l'écran Windows. (PR 1245)
 - Table : la carte lancée n'arrive plus en boucle dans la pile (PR 1244).
