@@ -276,7 +276,8 @@ button.puce:hover {
 /* Sa colonne : zones 2 × 2 puis portrait et nom, à gauche de son champ de bataille. */
 .colonne-moi {
   flex: none;
-  width: clamp(150px, 26cqh, 204px);
+  /* Au moins la largeur des deux cases (voir --pile-h plus bas) : sinon la grille déborde et la bibliothèque touche le cadre. */
+  width: max(clamp(150px, 26cqh, 204px), calc(min(128px, (74cqh - 68px) / 2) * 126 / 88 + 6px));
   min-height: 0;
   display: flex;
   flex-direction: column;
