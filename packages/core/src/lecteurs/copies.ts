@@ -7,6 +7,7 @@
 import { parseSpellEffects } from "../effects.js";
 import { amount, parsePermanentFilter } from "../effects-filters.js";
 import { parseCopyExcept } from "../effects-helpers.js";
+import type { CopyExcept, Effect } from "../effects-types.js";
 import { knownKeyword } from "../effects-support.js";
 import { keywordList, NUM } from "../text.js";
 import { parseSpellFilter, spellLabel } from "../effects-match.js";
@@ -230,6 +231,18 @@ export function lireCopies(c: Lecture): boolean {
   // (« it » : la carte ciblée que la phrase d'avant vient d'exiler, pas la carte d'un événement.)
   // The Apprentice's Folly : « Choose target nontoken creature …. Create a token that's a copy of it » : la créature choisie par la phrase d'avant.
   const exiled = prev?.type === "exileGraveyardCard" ? prev.target : undefined;
+  // Anikthea : « Exile up to one target … card from your graveyard. Create a token that's a copy of that card » : la carte exilée ainsi, aucune sans cible
+  // (608.2b) ; Mordor on the March : la carte choisie à la résolution ; Nemesis Trap : la créature ciblée qui vient de partir (608.2h).
+  const copieDeLObjet = (o: { except?: CopyExcept } = {}): Effect =>
+    exiled !== undefined
+      ? { type: "copyEventCard", ...o, target: exiled }
+      : prev?.type === "graveyardCards" && prev.to === "exile"
+        ? { type: "copyEventCard", eachExiled: true, ...o }
+        : prev?.type === "graveyardPick" && prev.to === "exile"
+          ? { type: "jetonsCopies", de: "exiled", ...o }
+          : prev?.type === "exile" && typeof prev.target === "number"
+            ? { type: "jetonsCopies", de: "cible", target: prev.target, ...o }
+            : { type: "copyEventCard", ...o };
   if (!prev && result.targets.length === 1 && c.index > 0 && /^choose target /i.test(c.sentences[c.index - 1] ?? "") && (m = /^(create a token that's a copy of) it((?:, except .+)?)$/i.exec(s))) {
     const lu = parseSpellEffects(`Cr${m[1]!.slice(2)} target creature${m[2]!}.`, c.cardName);
     if (lu.unknown.length === 0 && lu.targets.length === 1) {
@@ -261,7 +274,7 @@ export function lireCopies(c: Lecture): boolean {
     return true;
   }
   if (/^create a token that's a copy of it$/i.test(s)) {
-    result.effects.push({ type: "copyEventCard", ...(exiled !== undefined ? { target: exiled } : {}) });
+    result.effects.push(copieDeLObjet());
     return true;
   }
   // Ratadrabik : « create a token that's a copy of that creature, except it's not legendary and it's a 2/2 black Zombie… ».
@@ -269,7 +282,7 @@ export function lireCopies(c: Lecture): boolean {
   if (!(prev?.type === "mayPayCost" && prev.cost.exileFromGraveyard) && (m = /^create a token that's a copy of (?:it|that creature|that card)(?:, except (.+))?$/i.exec(s))) {
     const except = m[1] ? parseCopyExcept(m[1]) : {};
     if (except) {
-      result.effects.push({ type: "copyEventCard", ...(m[1] ? { except } : {}), ...(exiled !== undefined ? { target: exiled } : {}) });
+      result.effects.push(copieDeLObjet(m[1] ? { except } : {}));
       return true;
     }
   }

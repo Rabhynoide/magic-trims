@@ -13,7 +13,7 @@ import { resoudreDepuisLeDonneur } from "./donneur.js";
 import { unSeulBloqueur, motCleDeSortControle, hasCreatureType, combatDuties, sourceLastKnown, staticsOfKind } from "./statics.js";
 import { battlefield } from "./statics-acces.js";
 import { withLayerScope, withReadOnlyLayers } from "./layers.js";
-import { blockedBy, blockersOf, blockLimit, type CombatState, blockRestriction, minBlockersOf, canBlockFree, cantBlock, isCreature } from "./combat.js";
+import { blockedBy, blockersOf, blockLimit, type CombatState, blockRestriction, minBlockersOf, canBlockFree, cantBlock, isCreature, maxBlockersOf } from "./combat.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PlayerState } from "./types.js";
 import { areTeammates, comptesDeJoueurs } from "./modes.js";
 import { modesAlreadyChosen, startModes, tirerLeMode, withModes } from "./reducer-sorts.js";
@@ -95,7 +95,7 @@ export function modesVisentJoueursDifferents(g: GameState, card: CardInstance, c
 
 
 /** Les rangs des cibles obligatoires (601.2c) : un « up to one target » peut rester vide, même suivi d'une cible obligatoire. */
-function obligatoires(specs: TargetSpec[]): number[] {
+export function obligatoires(specs: TargetSpec[]): number[] {
   return specs.flatMap((s, i) => (s.upTo || s.anyNumber ? [] : [i]));
 }
 
@@ -578,12 +578,15 @@ function blockRequirementsIn(g: GameState, playerId: PlayerId): BlockRequirement
 }
 
 
+/** Déclarations partielles gardées à chaque étape de `planBlockRequirements`. */
+const MAX_PARTIELLES = 4000;
+
 /**
  * Le nombre maximal d'exigences de blocage qu'une déclaration légale peut respecter (509.1c), et une déclaration qui l'atteint.
  * Une déclaration est légale si chaque bloqueur peut bloquer son attaquant, si un attaquant avec la menace a zéro ou au moins
  * deux bloqueurs, et (`oneOnly`) si une seule créature bloque. Les créatures sans exigence complètent un blocage de menace ou
- * couvrent un « must be blocked ». Une créature qui peut bloquer plusieurs attaquants (`blockLimit`) compte autant de fois. Recherche exhaustive sur les créatures qui ont une exigence (peu nombreuses), puis recherche
- * d'affectation pour les autres.
+ * couvrent un « must be blocked ». Une créature qui peut bloquer plusieurs attaquants (`blockLimit`) compte autant de fois. Les créatures qui ont une exigence sont placées une à
+ * une en réunissant les déclarations équivalentes (un leurre et vingt bloqueurs ne font qu'un cas, #1239), puis recherche d'affectation pour les autres.
  */
 export function planBlockRequirements(g: GameState, playerId: PlayerId, requirements: BlockRequirement[], oneOnly: boolean): { best: number; blocks: { cardId: CardInstanceId; attackerId: CardInstanceId }[] } {
   const combat = g.combat!;
@@ -609,61 +612,125 @@ export function planBlockRequirements(g: GameState, playerId: PlayerId, requirem
     return [...singles, ...groups.filter((x) => x.length > 1 && x.length <= limit)];
   });
   const minOf = (a: CardInstance) => minBlockersOf(g, a);
+  const convient = new Map<string, boolean>();
+  const peut = (c: CardInstance, { a, sub }: { a: CardInstance; sub?: string }): boolean => {
+    const cle = `${c.instanceId}:${a.instanceId}:${sub ?? ""}`;
+    const su = convient.get(cle);
+    if (su !== undefined) return su;
+    const oui = !blockRestriction(g, c, a) && (!sub || hasCreatureType(g, c, sub));
+    convient.set(cle, oui);
+    return oui;
+  };
+  /** Le même problème quand chaque bloqueur libre n'en bloque qu'un : couplage par chaînes augmentantes, sans essayer toutes les répartitions. */
+  const assignUn = (slots: { a: CardInstance; sub?: string }[]): CardInstance[] | null => {
+    if (slots.length > free.length) return null;
+    const pris = new Map<CardInstance, number>();
+    const placer = (i: number, vus: Set<CardInstance>): boolean => {
+      for (const c of free) {
+        if (vus.has(c) || !peut(c, slots[i]!)) continue;
+        vus.add(c);
+        const occupant = pris.get(c);
+        if (occupant !== undefined && !placer(occupant, vus)) continue;
+        pris.set(c, i);
+        return true;
+      }
+      return false;
+    };
+    if (!slots.every((_, i) => placer(i, new Set()))) return null;
+    const out: CardInstance[] = [];
+    for (const [c, i] of pris) out[i] = c;
+    return out;
+  };
   /** Affecte un bloqueur libre distinct à chaque emplacement (un attaquant à bloquer). */
   const assign = (slots: { a: CardInstance; sub?: string }[], used: { c: CardInstance; a: CardInstance }[] = []): CardInstance[] | null => {
     if (slots.length === 0) return [];
+    if (used.length === 0 && free.every((c) => limits.get(c.instanceId)! < 2)) return assignUn(slots);
     const [first, ...rest] = slots;
     for (const c of free) {
       const mine = used.filter((u) => u.c === c);
-      if (mine.length >= limits.get(c.instanceId)! || mine.some((u) => u.a === first!.a) || blockRestriction(g, c, first!.a) || (first!.sub && !hasCreatureType(g, c, first!.sub))) continue;
+      if (mine.length >= limits.get(c.instanceId)! || mine.some((u) => u.a === first!.a) || !peut(c, first!)) continue;
       const tail = assign(rest, [...used, { c, a: first!.a }]);
       if (tail) return [c, ...tail];
     }
     return null;
   };
+  const parAttaquant = new Map(attackers.map((a) => {
+    const siennes = requirements.filter((r) => r.attackerId === a.instanceId);
+    const max = maxBlockersOf(g, a);
+    const min = minOf(a);
+    const sansBloqueur = siennes.filter((r) => !r.blockerId);
+    // Combien de bloqueurs il faut distinguer : aucun compte pour un simple leurre, ce qui réunit toutes ses déclarations équivalentes.
+    const plafond = Math.max(min > 1 ? min : 0, sansBloqueur.length > 0 ? 1 : 0, sansBloqueur.some((r) => r.exactlyOne) ? 2 : 0, Number.isFinite(max) ? max : 0);
+    return [a.instanceId, { a, min, max, plafond, exigee: siennes.length > 0, sousTypes: sansBloqueur.filter((r) => r.bySubtype).map((r) => r.bySubtype!), simples: sansBloqueur.filter((r) => !r.bySubtype && !r.exactlyOne).length, seuls: sansBloqueur.filter((r) => r.exactlyOne).length }];
+  }));
+  type Suivi = typeof parAttaquant extends Map<string, infer T> ? T : never;
+  const suivis = [...parAttaquant.values()];
+  /** Des déclarations partielles équivalentes pour la suite : mêmes comptes utiles par attaquant. On garde celle qui respecte le plus d'exigences. */
+  interface Partielle { comptes: number[]; sous: string[]; creatures: number; respectees: number; blocs: { cardId: CardInstanceId; attackerId: CardInstanceId }[] }
+  let partielles: Partielle[] = [{ comptes: suivis.map(() => 0), sous: [], creatures: 0, respectees: 0, blocs: [] }];
+  bearers.forEach((id, k) => {
+    const siennes = requirements.filter((r) => r.blockerId === id);
+    const nimporte = siennes.some((r) => !r.attackerId);
+    // Bloquer un attaquant qu'aucune exigence ne désigne ne sert qu'à une créature qui doit bloquer sans autre précision.
+    const choix = [[], ...options[k]!.filter((pris) => nimporte || pris.every((a) => parAttaquant.get(a.instanceId)!.exigee))].map((pris: CardInstance[]) => ({
+      pris,
+      rangs: pris.map((a) => suivis.findIndex((s) => s.a === a)),
+      gain: siennes.filter((r) => (r.attackerId ? pris.some((a) => a.instanceId === r.attackerId) : pris.length > 0)).length,
+      sous: pris.flatMap((a) => parAttaquant.get(a.instanceId)!.sousTypes.filter((sub) => hasCreatureType(g, g.cards[id]!, sub)).map((sub) => `${a.instanceId}:${sub}`)),
+    }));
+    const suite = new Map<string, Partielle>();
+    for (const p of partielles) {
+      for (const c of choix) {
+        const creatures = p.creatures + (c.pris.length > 0 ? 1 : 0);
+        if (oneOnly && creatures > 1) continue;
+        if (c.rangs.some((r) => p.comptes[r]! >= suivis[r]!.max)) continue;
+        const comptes = [...p.comptes];
+        for (const r of c.rangs) comptes[r] = Math.min(suivis[r]!.plafond, comptes[r]! + 1);
+        const sous = c.sous.length > 0 ? [...new Set([...p.sous, ...c.sous])].sort() : p.sous;
+        const cle = `${comptes.join(",")}|${sous.join(",")}|${oneOnly ? creatures : ""}`;
+        const respectees = p.respectees + c.gain;
+        const deja = suite.get(cle);
+        if (deja && deja.respectees >= respectees) continue;
+        suite.set(cle, { comptes, sous, creatures, respectees, blocs: [...p.blocs, ...c.pris.map((a) => ({ cardId: id, attackerId: a.instanceId }))] });
+      }
+    }
+    partielles = [...suite.values()];
+    // Garde-fou : jamais de gel, même avec des dizaines d'attaquants à menace ; les déclarations les plus prometteuses suffisent alors.
+    if (partielles.length > MAX_PARTIELLES) partielles = partielles.sort((x, y) => y.respectees - x.respectees).slice(0, MAX_PARTIELLES);
+  });
   let best = -1;
   let bestBlocks: { cardId: CardInstanceId; attackerId: CardInstanceId }[] = [];
-  const choice: (CardInstance[] | null)[] = [];
-  const walk = (i: number): void => {
-    if (i < bearers.length) {
-      for (const pick of [null, ...options[i]!]) {
-        choice[i] = pick;
-        walk(i + 1);
-      }
-      return;
-    }
-    const picked = bearers.flatMap((id, k) => (choice[k] ?? []).map((a) => ({ cardId: id, attackerId: a.instanceId })));
-    const creatures = choice.slice(0, bearers.length).filter(Boolean).length;
-    if (oneOnly && creatures > 1) return;
-    const count = (a: CardInstance) => picked.filter((p) => p.attackerId === a.instanceId).length;
-    const needy = attackers.flatMap((a) => (count(a) > 0 && count(a) < minOf(a) ? Array<CardInstance>(minOf(a) - count(a)).fill(a) : []));
-    if (oneOnly && needy.length > 0) return;
-    const bearerObeyed = requirements.filter((r) => r.blockerId).filter((r) => (r.attackerId ? !!choice[bearers.indexOf(r.blockerId!)]?.some((a) => a.instanceId === r.attackerId) : choice[bearers.indexOf(r.blockerId!)] !== null)).length;
-    const mustBeBlocked = (a: CardInstance) => requirements.filter((r) => !r.blockerId && !r.bySubtype && !r.exactlyOne && r.attackerId === a.instanceId).length;
-    const oneBlocker = (a: CardInstance) => requirements.filter((r) => r.exactlyOne && r.attackerId === a.instanceId).length;
+  const compteDe = (p: Partielle, s: Suivi) => p.comptes[suivis.indexOf(s)]!;
+  // Le plus qu'on puisse encore gagner avec les créatures sans exigence.
+  const gainMax = suivis.reduce((n, s) => n + s.simples + s.seuls + s.sousTypes.length, 0);
+  for (const p of partielles.sort((x, y) => y.respectees - x.respectees)) {
+    if (p.respectees + gainMax <= best) break;
+    const needy = suivis.flatMap((s) => (compteDe(p, s) > 0 && compteDe(p, s) < s.min ? Array<CardInstance>(s.min - compteDe(p, s)).fill(s.a) : []));
+    if (oneOnly && needy.length > 0) continue;
     // Ace's Baseball Bat : « must be blocked by a Dalek if able » : couverte seulement par un bloqueur de ce type.
-    const bySub = (a: CardInstance) => requirements.filter((r) => r.bySubtype && r.attackerId === a.instanceId).map((r) => r.bySubtype!);
-    const pickedSub = (a: CardInstance, sub: string) => picked.some((p) => p.attackerId === a.instanceId && hasCreatureType(g, g.cards[p.cardId]!, sub));
-    const covered = attackers.filter((a) => count(a) > 0).reduce((n, a) => n + mustBeBlocked(a) + (count(a) === 1 ? oneBlocker(a) : 0), 0) + attackers.reduce((n, a) => n + bySub(a).filter((sub) => pickedSub(a, sub)).length, 0);
+    const pris = (s: Suivi, sub: string) => p.sous.includes(`${s.a.instanceId}:${sub}`);
+    const covered = suivis.reduce((n, s) => n + (compteDe(p, s) > 0 ? s.simples + (compteDe(p, s) === 1 ? s.seuls : 0) : 0) + s.sousTypes.filter((sub) => pris(s, sub)).length, 0);
     // Les attaquants à bloquer qui n'ont encore aucun bloqueur : un bloqueur libre (deux avec la menace) les couvre.
-    type Need = { a: CardInstance; sub?: string; gain: number };
+    type Need = { s: Suivi; sub?: string; gain: number };
     const optional: Need[] = [
-      ...attackers.filter((a) => count(a) === 0 && mustBeBlocked(a) + oneBlocker(a) > 0).map((a) => ({ a, gain: mustBeBlocked(a) + oneBlocker(a) })),
-      ...attackers.flatMap((a) => bySub(a).filter((sub) => !pickedSub(a, sub)).map((sub) => ({ a, sub, gain: 1 }))),
+      ...suivis.filter((s) => compteDe(p, s) === 0 && s.simples + s.seuls > 0).map((s) => ({ s, gain: s.simples + s.seuls })),
+      ...suivis.flatMap((s) => (compteDe(p, s) < s.max ? s.sousTypes : []).filter((sub) => !pris(s, sub)).map((sub) => ({ s, sub, gain: 1 }))),
     ];
     for (let mask = 0; mask < 1 << optional.length; mask++) {
       const chosen = optional.filter((_, k) => mask & (1 << k));
-      const slotNeeds: { a: CardInstance; sub?: string }[] = [...needy.map((a) => ({ a })), ...chosen.flatMap((n) => [{ a: n.a, ...(n.sub ? { sub: n.sub } : {}) }, ...Array.from({ length: Math.max(1, minOf(n.a)) - 1 - (count(n.a) > 0 ? Math.max(1, minOf(n.a)) - 1 : 0) }, () => ({ a: n.a }))])];
-      if (oneOnly && creatures + slotNeeds.length > 1) continue;
       const gain = chosen.reduce((n, c) => n + c.gain, 0);
-      if (bearerObeyed + covered + gain <= best) continue;
+      if (p.respectees + covered + gain <= best) continue;
+      const slotNeeds: { a: CardInstance; sub?: string }[] = [
+        ...needy.map((a) => ({ a })),
+        ...chosen.flatMap(({ s, sub }) => [{ a: s.a, ...(sub ? { sub } : {}) }, ...Array.from({ length: compteDe(p, s) > 0 ? 0 : Math.max(1, s.min) - 1 }, () => ({ a: s.a }))]),
+      ];
+      if (oneOnly && p.creatures + slotNeeds.length > 1) continue;
       const who = assign(slotNeeds);
       if (!who) continue;
-      best = bearerObeyed + covered + gain;
-      bestBlocks = [...picked, ...who.map((c, k) => ({ cardId: c.instanceId, attackerId: slotNeeds[k]!.a.instanceId }))];
+      best = p.respectees + covered + gain;
+      bestBlocks = [...p.blocs, ...who.map((c, k) => ({ cardId: c.instanceId, attackerId: slotNeeds[k]!.a.instanceId }))];
     }
-  };
-  walk(0);
+  }
   return { best: Math.max(best, 0), blocks: bestBlocks };
 }
 

@@ -3,15 +3,16 @@
  * aux sorts, aux capacités activées et aux coûts payés pendant une résolution (garde, « unless you … », « you may … »).
  */
 import { creatureStats, isCreature } from "./combat.js";
-import { editCardOf, liveCard } from "./etat-copie.js";
+import { editCard, editCardOf, liveCard } from "./etat-copie.js";
 import { parseManaCost } from "./mana.js";
 import type { CoutPaye } from "./mana-regle.js";
 import { noirsEnVie, sansNoirs } from "./noir-en-vie.js";
-import { currentTypeLine, manaSurelyShort, restrictionFits } from "./reducer-mana.js";
+import { cardManaOptions, currentTypeLine, manaSurelyShort, restrictionFits } from "./reducer-mana.js";
 import { addCounters, avecPoseur } from "./reducer-marqueurs.js";
 import { cardName, plural } from "./reducer-divers.js";
 import { emit } from "./reducer-instances.js";
 import { tapCard } from "./reducer-permanents.js";
+import { essaiDePaiement, payMana } from "./reducer-pile.js";
 import { ActionError } from "./reducer-types.js";
 import { getCard, moveCardTo } from "./reducer-zones.js";
 import { askReplacementChoice } from "./replacement.js";
@@ -75,12 +76,27 @@ export function choisirMaitriseEau(g: GameState, actor: PlayerState, cost: strin
 
 /** Ce joueur peut-il payer ce coût de maîtrise de l'eau, en mana ou en engageant ses permanents ? */
 export function peutMaitriserEau(g: GameState, actor: PlayerState, cost: string): boolean {
-  return !manaInsuffisant(g, actor, cost, 0, -Math.min(manaGenerique(cost), engageablesMaitriseEau(g, actor.id).length));
+  const engageables = engageablesMaitriseEau(g, actor.id);
+  const max = Math.min(manaGenerique(cost), engageables.length);
+  if (manaInsuffisant(g, actor, cost, 0, -max)) return false;
+  // Les permanents qui ne produisent pas de mana s'engagent d'abord : les autres servent au reste du coût.
+  const ordre = engageables.sort((a, b) => cardManaOptions(g, a).length - cardManaOptions(g, b).length);
+  for (let n = 0; n <= max; n++) {
+    const paye = essaiDePaiement(g, actor, (essai, lui) => {
+      for (const c of ordre.slice(0, n)) tapCard(essai, editCard(essai, c.instanceId));
+      return payMana(essai, lui, cost, 0, -n, undefined, "payer ce coût");
+    });
+    if (paye) return true;
+  }
+  return false;
 }
 
-/** Ce joueur peut-il payer ce coût de mana pendant une résolution (Chain Lightning) ? */
+/**
+ * Ce joueur peut-il payer ce coût de mana pendant une résolution (Chain Lightning) ? 118.3 : un coût impossible ne se propose pas. Le majorant
+ * écarte vite les cas sûrs ; le paiement lui-même est essayé ensuite sur une copie (un Signet seul n'a rien pour payer son {1}, #1237).
+ */
 export function peutPayerMana(g: GameState, actor: PlayerState, cost: string): boolean {
-  return !manaInsuffisant(g, actor, cost, 0, 0);
+  return !manaInsuffisant(g, actor, cost, 0, 0) && essaiDePaiement(g, actor, (essai, lui) => payMana(essai, lui, cost, 0, 0, undefined, "payer ce coût")) !== null;
 }
 
 /**

@@ -68,7 +68,7 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
         // Hour of Eternity : un jeton par carte exilée ainsi, copie de ses valeurs copiables (707.2 ; face avant hors du champ, 712.8a) avec l'exception (707.9b).
         for (const id of [...state.exiledThisWay]) {
           const ex = g.cards[id];
-          if (ex && ex.zone === "exile" && g.cardData[ex.cardId]) creerJetonsCopies(c, { dataId: ex.cardId, faceIndex: 0 }, { except: effect.except });
+          if (ex && ex.zone === "exile" && g.cardData[ex.cardId]) creerJetonsCopies(c, { dataId: ex.cardId, faceIndex: 0 }, { except: effect.except, haste: effect.haste, duration: effect.duration });
         }
         break;
       }
