@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Table : la bibliothèque et les autres cases de ta colonne ne sont plus collées au cadre (ni rognées sur les grandes fenêtres). Non vérifié à l'écran Windows. (PR 1245)
 - Table : la carte lancée n'arrive plus en boucle dans la pile (PR 1244).
 - **Règles : une cinquantaine d'écarts corrigés** : ce qui meurt, arrive ou inflige des blessures ensemble le fait vraiment en même temps (Kalitas ou Rest in Peace détruits avec le reste exilent quand même les autres cartes) ; les cartes de ta main, de ta bibliothèque et de ton cimetière reçoivent les types donnés par Maskwood Nexus ou Conspiracy ; un permanent qui part et revient ne retrouve plus les cartes exilées avant. Moteur 349 (PR 1234).
 - **Nouveaux choix** : payer un symbole phyrexian en mana ou en points de vie, et choisir quelles blessures un bouclier « les N prochaines blessures » prévient. Chaque adversaire peut accepter les blessures de Vexing Devil (PR 1234).
