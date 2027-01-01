@@ -25,7 +25,7 @@ import { opponentsOf } from "./reducer-degats.js";
 import { enResolution } from "./reducer-effets.js";
 import { declarationAttendue } from "./declaration.js";
 import { modalAtStack, tirerLeMode } from "./reducer-sorts.js";
-import { abilityEffects, assignAbilityTargets, legalModes, modesMin, targetName } from "./reducer-cibles.js";
+import { abilityEffects, assignAbilityTargets, legalModes, assezDeModes, targetName } from "./reducer-cibles.js";
 
 /**
  * La source d'une capacité retardée (603.7) : l'objet lui-même, ou, s'il a cessé d'exister (copie de sort, jeton : 707.10a, 111.7),
@@ -767,8 +767,7 @@ export function flushTriggers(g: GameState): boolean {
       instance.modes = { atStack: true };
       instance.targets = [];
       // 603.3c / 700.2b : un mode sans cible légale ne peut pas être choisi ; sans assez de modes possibles, la capacité est retirée.
-      const spec = trigger.effects.modes!;
-      if (!spec.countX && legalModes(g, instance).length < modesMin(spec)) {
+      if (!assezDeModes(g, instance)) {
         delete g.cards[instance.instanceId];
         log(g, null, `La capacité de ${sourceName} n'a aucun mode possible (pas de cible légale) : elle est retirée.`);
         continue;

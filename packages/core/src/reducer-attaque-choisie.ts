@@ -83,7 +83,7 @@ export function attaqueImposee(g: GameState, actor: PlayerState): Attaque[] | nu
 }
 
 /** Le plus petit groupe légal connu, proposé d'office : les créatures obligées d'attaquer (508.1d) ; `null` si aucun n'est trouvé. */
-function groupeConseille(g: GameState, actor: PlayerState, libres: CardInstance[]): CardInstanceId[] | null {
+export function groupeConseille(g: GameState, actor: PlayerState, libres: CardInstance[]): CardInstanceId[] | null {
   if (trouverAttaque(g, actor, [])) return [];
   const obliges = libres
     .filter((c) => combatDuties(g, c).has(ATTACKS_EACH_COMBAT) || goadersOf(g, c).length > 0 || !!forcedAttackFor(g, actor.id, c.instanceId) || !!forcedPlayerAttackFor(g, c.instanceId) || lesPlusRiches(g, c).length > 0)

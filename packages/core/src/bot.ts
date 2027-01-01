@@ -8,9 +8,10 @@
  * encore) : il lance donc surtout des permanents.
  */
 import { blocageAFaire } from "./combat-choisi.js";
-import { attaqueImposee } from "./reducer-attaque-choisie.js";
+import { attaqueImposee, groupeConseille, trouverAttaque } from "./reducer-attaque-choisie.js";
 import type { GameAction } from "./actions.js";
 import { blockLimit, canAttack, canAttackFree, canBlockFree as canBlockAttacker, cantAttackPlayer, cantBlock, creatureStats, hasKeyword, isCreature, maxBlockersOf, minBlockersOf } from "./combat.js";
+import { targetSetError } from "./effects-match.js";
 import { fixerNombresDeCibles, isLegalTarget, placerCible, rangsFiables, spellEffectsOf, type Target } from "./effects.js";
 import { abilitiesOf, stackAbilityEffects, stackTrigger } from "./triggers.js";
 import { areTeammates, isActivePlayer, playersChoosingOpeningHand, teamOf, turnDriverId } from "./modes.js";
@@ -22,7 +23,7 @@ import { payXMax } from "./reducer-effets.js";
 import { exchangePairLegal, stackTargetSpecs } from "./reducer-cibles.js";
 import { activeTurnControl, controlledToAct } from "./clock.js";
 import { CANT_CREW } from "./restrictions-combat.js";
-import { grantedTo, attackTaxFor, attackTaxPerCreature, combatDuties, landPlaysAllowed, crewCost, crewPower, goadersOf, maxOneCreature } from "./statics.js";
+import { grantedTo, attackTaxFor, attackTaxPerCreature, combatDuties, landPlaysAllowed, crewCost, crewPower, goadersOf, maxOneCreature, isCreatureSubtype } from "./statics.js";
 import { ATTACKS_A_PLAYER, ATTACKS_EACH_COMBAT } from "./text.js";
 import { withLayerScope } from "./layers.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
@@ -227,7 +228,8 @@ export function stackDecision(g: GameState, botId: PlayerId): GameAction | null 
       }
       // Une cible « distincte » (115.3, « another target ») se cherche parmi les objets pas encore choisis :
       // sinon la 2e reprenait la 1re (Saheeli + Repeated Reverberation) et le bot passait la priorité en boucle.
-      const t = candidates.find((c) => isLegalTarget(g, spec, c, waiting.controllerId, waiting.instanceId) && !(spec.distinct && picked.some((p) => p.kind === c.kind && p.id === c.id)));
+      // Les contraintes d'ensemble du moteur (« another target », « controlled by different players ») se vérifient au fur et à mesure (#1240).
+      const t = candidates.find((c) => isLegalTarget(g, spec, c, waiting.controllerId, waiting.instanceId) && !(spec.distinct && picked.some((p) => p.kind === c.kind && p.id === c.id)) && !targetSetError(g, specs, [...picked, placerCible(specs, rang, picked.length, c)], waiting.xValue));
       if (t && !spec.anyNumber) picked.push(placerCible(specs, rang, picked.length, t));
       else if (!spec.upTo && !spec.anyNumber) ok = false;
     }
@@ -250,7 +252,7 @@ export function stackDecision(g: GameState, botId: PlayerId): GameAction | null 
       // Aucune paire légale : le bot ne propose rien (la capacité n'aurait pas dû rester en attente, 603.3d).
       if (specs.length > 0 && search(0)) return { type: "chooseTargets", cardId: waiting.instanceId, targets: [...found] };
     }
-    if (ok) return { type: "chooseTargets", cardId: waiting.instanceId, targets: picked };
+    if (ok) return coupAccepte(g, botId, { type: "chooseTargets", cardId: waiting.instanceId, targets: picked });
   }
 
   // Ses copies de sorts dont il peut changer les cibles : il garde les mêmes.
@@ -356,7 +358,7 @@ export function stackDecision(g: GameState, botId: PlayerId): GameAction | null 
     const n = effects?.modes?.countX ? (choosing.xValue ?? 0) : Math.max(1, effects?.modes?.min ?? 1);
     // 700.2b : seulement des modes possibles (une cible légale pour chacun) ; le moteur refuse les autres.
     const possible = choosing.ability && (choosing.modes?.atStack || choosing.ability.activated) ? legalModes(g, choosing) : Array.from({ length: effects?.modes?.list.length ?? n }, (_, i) => i);
-    return { type: "chooseModes", cardId: choosing.instanceId, modes: effects?.modes?.repeat ? Array.from({ length: n }, (_, i) => possible[i % Math.max(1, possible.length)] ?? 0) : (possible.length >= n ? possible : Array.from({ length: n }, (_, i) => i)).slice(0, n) };
+    return coupAccepte(g, botId, { type: "chooseModes", cardId: choosing.instanceId, modes: effects?.modes?.repeat ? Array.from({ length: n }, (_, i) => possible[i % Math.max(1, possible.length)] ?? 0) : (possible.length >= n ? possible : Array.from({ length: n }, (_, i) => i)).slice(0, n) });
   }
 
   // Son regard : il garde tout au-dessus.
@@ -431,6 +433,15 @@ function pendingCastAction(g: GameState, botId: PlayerId): GameAction | null {
 }
 
 /** Le premier coup accepté par le moteur parmi les candidats. */
+/**
+ * La réponse simple du bot si le moteur l'accepte ; sinon le premier coup de la même sorte parmi tous les coups légaux
+ * (modes visant des joueurs différents, mode déjà choisi…) : un refus répété figeait la partie (#1240).
+ */
+function coupAccepte(g: GameState, botId: PlayerId, voulu: GameAction): GameAction {
+  if (accepted(g, botId, voulu)) return voulu;
+  return legalActions(g, botId).actions.find((a) => a.type === voulu.type) ?? voulu;
+}
+
 function firstValid(g: GameState, botId: PlayerId, candidates: GameAction[]): GameAction | null {
   for (const action of candidates) {
     if (accepted(g, botId, action)) return action;
@@ -557,7 +568,12 @@ function affordableAttacks(g: GameState, botId: PlayerId, attackers: { cardId: C
     if (spread) return spread;
     kept.pop();
   }
-  return kept;
+  if (accepted(g, botId, { type: "declareAttackers", attackers: kept })) return kept;
+  // Aucun attaquant n'est pas une déclaration légale (508.1d : Master of Cruelties obligée, qui n'attaque que seule ;
+  // Gideon Jura) : un groupe légal qui contient les créatures obligées.
+  const libres = attackersOf(g, botId);
+  const groupe = groupeConseille(g, g.players[botId]!, libres);
+  return (groupe && trouverAttaque(g, g.players[botId]!, groupe)) ?? kept;
 }
 
 export type BotAttack = { cardId: CardInstanceId; defender: PlayerId; permanent?: CardInstanceId };
@@ -834,6 +850,8 @@ export function defaultNameType(g: GameState): GameAction | null {
   if (!pending) return null;
   const host = g.cards[g.cards[pending.cardId]?.attachedTo ?? ""];
   const data = host ? g.cardData[host.cardId] : undefined;
-  const type = ((data?.typeLine ?? "").split("—")[1] ?? "").trim().split(/\s+/).find(Boolean) ?? "Human";
+  // « Time Lord » est un seul type (205.3m) ; un type qui n'est pas un type de créature (véhicule, équipement) est refusé.
+  const types = ((data?.typeLine ?? "").split("—")[1] ?? "").replace("Time Lord", "Time-Lord").trim().split(/\s+/).filter((t) => t && isCreatureSubtype(t));
+  const type = types[0]?.replace("Time-Lord", "Time Lord") ?? "Human";
   return { type: "chooseNameType", cardId: pending.cardId, name: data?.name ?? "Psychic Paper", creatureType: type };
 }

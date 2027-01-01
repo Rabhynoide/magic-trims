@@ -11,7 +11,7 @@ import { ActionError } from "./reducer-types.js";
 import { getCard, getPlayer } from "./reducer-zones.js";
 import { cardName, names } from "./reducer-divers.js";
 import { permanentDefender } from "./reducer-combat.js";
-import { attackDutyBreach, attackRequirementsObeyed, bestSingleAttack, forcedAttackFor, forcedPlayerAttackFor, goadViolationUnavoidable, lesPlusRiches } from "./reducer-tour.js";
+import { attackDutyBreach, attackRequirementsObeyed, bestSingleAttack, forcedAttackFor, forcedPlayerAttackFor, goadViolationUnavoidable, lesPlusRiches, ecarteePourSeule } from "./reducer-tour.js";
 
 type Declaration = Extract<GameAction, { type: "declareAttackers" }>["attackers"];
 
@@ -96,6 +96,9 @@ export function verifierAttaque(g: GameState, actor: PlayerState, attackers: Dec
         if (!forced) continue;
         if (!canAttackFree(g, c) || cantAttackPlayer(g, c, forced.controllerId) || attackTaxPerCreature(g, forced.controllerId, true) > 0) continue;
         if (attackers.some((a) => a.cardId === id && a.permanent === forced.instanceId)) continue;
+        // 508.1d : elle ne peut pas attaquer à la fois ce planeswalker et le joueur qu'un autre effet lui désigne : l'un ou l'autre.
+        const joueur = forcedPlayerAttackFor(g, id);
+        if (joueur && attackers.some((a) => a.cardId === id && a.defender === joueur && !a.permanent)) continue;
         // 508.1d : avec « une seule créature peut attaquer », une créature obligée qui attaque son planeswalker remplit déjà l'obligation maximale.
         if (maxOneCreature(g, true) && attackers.some((a) => { const f = forcedAttackFor(g, actor.id, a.cardId); return !!f && a.permanent === f.instanceId; })) continue;
         throw new ActionError(`${cardName(g, c)} doit attaquer ${cardName(g, forced)} si elle le peut.`);
@@ -107,6 +110,8 @@ export function verifierAttaque(g: GameState, actor: PlayerState, attackers: Dec
       const defender = forcedPlayerAttackFor(g, id);
       if (!defender || !canAttackFree(g, c) || cantAttackPlayer(g, c, defender) || attackTaxPerCreature(g, defender) > 0) continue;
       if (attackers.some((a) => a.cardId === id && a.defender === defender && !a.permanent)) continue;
+      const planeswalker = forcedAttackFor(g, actor.id, id)?.instanceId;
+      if (planeswalker && attackers.some((a) => a.cardId === id && a.permanent === planeswalker)) continue;
       if (maxOneCreature(g, true) && attackers.some((a) => forcedPlayerAttackFor(g, a.cardId) === a.defender && !a.permanent)) continue;
       // 508.1d : une créature provoquée par le joueur que Ravener lui désigne ne peut remplir les deux obligations (« un autre joueur que le provocateur »
       // et « ce joueur ») : l'une ou l'autre attaque respecte autant d'obligations, donc celle qui attaque un autre joueur est permise.
@@ -143,6 +148,7 @@ export function verifierAttaque(g: GameState, actor: PlayerState, attackers: Dec
       const declared = attackers.find((a) => a.cardId === id);
       const name = cardName(g, c);
       if (!declared) {
+        if (ecarteePourSeule(g, actor, c, attackers.map((a) => a.cardId))) continue;
         // 508.1d : si une seule créature peut attaquer, une autre créature obligée d'attaquer remplit déjà l'obligation maximale.
         if (maxOneCreature(g, true) && attackers.some((a) => { const o = g.cards[a.cardId]!; return goadersOf(g, o).length > 0 || combatDuties(g, o).has(ATTACKS_EACH_COMBAT); })) continue;
         throw new ActionError(`${name} est provoqué(e) : elle doit attaquer.`);

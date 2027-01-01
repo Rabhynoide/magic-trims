@@ -94,6 +94,22 @@ export function modesVisentJoueursDifferents(g: GameState, card: CardInstance, c
 }
 
 
+/**
+ * 603.3c : reste-t-il assez de modes choisissables ensemble pour cette capacité ? Sinon elle quitte la pile (Shadrix Silverquill
+ * face à un seul joueur ciblable : « each mode must target a different player » ; Lita : tous les modes déjà choisis ce tour).
+ */
+export function assezDeModes(g: GameState, card: CardInstance): boolean {
+  const spec = card.ability && stackAbilityEffects(g.cardData[card.cardId], card.ability)?.modes;
+  if (!spec || spec.countX) return true;
+  const possibles = legalModes(g, card);
+  const min = modesMin(spec);
+  if (possibles.length < min) return false;
+  const chercher = (debut: number, pris: number[]): boolean =>
+    pris.length === min ? modesVisentJoueursDifferents(g, card, pris) : possibles.slice(debut).some((i, k) => chercher(debut + k + 1, [...pris, i]));
+  return chercher(0, []);
+}
+
+
 /** Les rangs des cibles obligatoires (601.2c) : un « up to one target » peut rester vide, même suivi d'une cible obligatoire. */
 export function obligatoires(specs: TargetSpec[]): number[] {
   return specs.flatMap((s, i) => (s.upTo || s.anyNumber ? [] : [i]));
