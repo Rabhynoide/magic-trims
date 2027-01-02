@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- **69 cartes de plus gérées (30 629)** : Agatha's Soul Cauldron, Mycosynth Lattice, Nowhere to Run, Damping Sphere, Delay, Uba Mask, Goblin Charbelcher, Fblthp, Invoke Calamity, Guile, Secret of Bloodbending… Moteur 354 (PR 1251).
+- **Correctifs** : « Si vous faites ainsi, A, puis B » n'applique plus B quand le coût n'est pas payé ; un joueur à 0 point de vie ou moins (Phyrexian Unlife) peut de nouveau lancer ses sorts (PR 1251).
 - Moteur : 53 cartes Commander parmi les plus jouées sont maintenant gérées (30 560 au total), dont Self-Destruct, Lively Dirge, Omnath, Light-Paws, Lobelia, Street Wraith. (PR 1250)
 - Bots : ils lancent désormais des sorts depuis le cimetière et gardent du mana pour leurs éphémères de combat ; ils ne restent plus bloqués sur des cibles, des modes ou des attaques impossibles (PR 1248).
 - Règles : une créature qui ne peut attaquer que seule n'entre plus en conflit avec les autres créatures obligées d'attaquer, et une capacité « choisissez deux » sans assez de choix possibles quitte la pile (PR 1248).
