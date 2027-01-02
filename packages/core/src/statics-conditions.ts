@@ -211,6 +211,8 @@ function lireCondition(text: string): StaticCondition | null {
   if (/^you(?:'re| are) the monarch$/i.test(t)) return { kind: "designation", which: "monarch" };
   // Queen Marchesa : « if an opponent is the monarch ».
   if (/^an opponent is the monarch$/i.test(t)) return { kind: "designation", which: "opponentMonarch" };
+  const pasFini = /^you haven't completed (Tomb of Annihilation)$/i.exec(t);
+  if (pasFini) return { kind: "not", cond: { kind: "designation", which: "completedDungeon", donjon: pasFini[1]! } };
   if (/^you(?:'ve| have) completed a dungeon$/i.test(t)) return { kind: "designation", which: "completedDungeon" };
   if (/^you have the initiative$/i.test(t)) return { kind: "designation", which: "initiative" };
   // Vitesse maximale (702.179f) : « Max speed — … » se lit « as long as your speed is 4 ».
@@ -557,7 +559,7 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
       return ["W", "U", "B", "R", "G"].every((c) => seen.has(c));
     }
     case "designation":
-      if (cond.which === "completedDungeon") return (g.players[source.controllerId]?.completedDungeons?.length ?? 0) > 0;
+      if (cond.which === "completedDungeon") return (g.players[source.controllerId]?.completedDungeons ?? []).some((d) => !cond.donjon || d === cond.donjon);
       if (cond.which === "enduringStory") return !!g.players[source.controllerId]?.enduringStory;
       if (cond.which === "initiative") return g.initiative === source.controllerId;
       if (cond.which === "opponentMonarch") return !!g.monarch && !areTeammates(g, g.monarch, source.controllerId);

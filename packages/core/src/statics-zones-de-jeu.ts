@@ -33,7 +33,7 @@ export function canAttackAsThoughHaste(g: GameState, card: CardInstance, /** Le 
 
 /** Oracle of Mul Daya : la carte du dessus de la bibliothèque de ce joueur est révélée à tous. */
 export function playsTopRevealed(g: GameState, playerId: PlayerId): boolean {
-  return controls(g, playerId, "topRevealed");
+  return controls(g, playerId, "topRevealed") || g.turnOrder.some((id) => g.players[id]!.zones.battlefield.some((c) => staticsOfKind(g, g.cards[c]!, "topRevealed").some((s) => s.kind === "topRevealed" && !!s.tous)));
 }
 
 

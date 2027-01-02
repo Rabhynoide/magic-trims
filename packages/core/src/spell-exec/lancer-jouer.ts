@@ -11,12 +11,38 @@ import { ATTACKS_THAT_PLAYER } from "../text.js";
 import { legalTargets, defendingPlayerOf, addRevealed, currentTypeLine, applySpellEffects, copyTokenKind, copyTokenReplacement, tokenCount, shuffleLibrary, eachSearchKey, sacrificeOrder, removeCounters, cardName, emit, emitEnters, faceTypeLine, grantAbilityText, grantKeywords, log, moveCardTo, newInstance, opponentsOf, plural, prepare, unprepare } from "../reducer.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import { isSuspended, landPlaysAllowed, madnessCostFor, miracleCostFor, suspendInfo } from "../statics.js";
-import type { CardInstance, CardInstanceId, CastRecord, GameState } from "../types.js";
+import type { CardInstance, CardInstanceId, CastRecord, GameState, PlayerState } from "../types.js";
 import type { EffectContext } from "./context.js";
 import { filtreCartes, lancerCopies, lancerGratuit } from "./lancer-gratuit.js";
 import { donnerPermission, exilerAuHasard } from "./permission-exil.js";
 
 /** Lancer ou jouer des cartes depuis une zone, cascade, suspension, rejouer des cartes exilées. Retourne faux si l'effet n'est pas de cette famille. */
+/** 701.57a : comme la cascade, mais valeur de mana N ou moins, et la carte non lancée va en main. */
+export function decouvrir(contexte: EffectContext, p: PlayerState, n: number): void {
+  const { g, source, state } = contexte;
+  const exiled: CardInstanceId[] = [];
+  let hit: CardInstance | undefined;
+  while (p.zones.library.length > 0) {
+    const c = moveCardTo(g, p.zones.library[0]!, "exile", "top");
+    const d = g.cardData[c.cardId];
+    const typeLine = d?.faces?.[0]?.typeLine ?? d?.typeLine ?? "";
+    if (d && !/\bLand\b/.test(typeLine) && d.manaValue <= n) {
+      hit = c;
+      break;
+    }
+    exiled.push(c.instanceId);
+  }
+  g.rngState = shuffleInPlace(exiled, g.rngState);
+  for (const id of exiled) moveCardTo(g, id, "library", "bottom");
+  emit(g, { type: "discovered", playerId: p.id, amount: n });
+  if (hit) {
+    state.decouverte = hit.instanceId;
+    hit.castPermission = { free: true, turn: g.turn.number, ignoreTiming: true, reason: `découvrir ${n}` };
+    g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: hit.instanceId, playerId: p.id, declined: "hand" };
+    log(g, null, `${p.name} découvre ${n} : ${cardName(g, hit)} (${plural(exiled.length, "autre carte mise", "autres cartes mises")} dessous) ; à lancer sans payer son coût, sinon dans sa main.`);
+  } else log(g, null, `${p.name} découvre ${n} : aucune carte trouvée.`);
+}
+
 export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolean {
   const { g, eventPlayer, source, effects, targets, legal, caster, ability, sourceName, state, self, card, amountOf, whoOf, player } = c;
   switch (effect.type) {
@@ -293,30 +319,9 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       break;
     }
     case "discover": {
-      // 701.57a : comme la cascade, mais valeur de mana N ou moins, et la carte non lancée va en main.
       const n = amountOf(effect.count);
       for (const p of effect.who ? whoOf(effect.who) : [caster]) {
-        const exiled: CardInstanceId[] = [];
-        let hit: CardInstance | undefined;
-        while (p.zones.library.length > 0) {
-          const c = moveCardTo(g, p.zones.library[0]!, "exile", "top");
-          const d = g.cardData[c.cardId];
-          const typeLine = d?.faces?.[0]?.typeLine ?? d?.typeLine ?? "";
-          if (d && !/\bLand\b/.test(typeLine) && d.manaValue <= n) {
-            hit = c;
-            break;
-          }
-          exiled.push(c.instanceId);
-        }
-        g.rngState = shuffleInPlace(exiled, g.rngState);
-        for (const id of exiled) moveCardTo(g, id, "library", "bottom");
-        emit(g, { type: "discovered", playerId: p.id, amount: n });
-        if (hit) {
-          state.decouverte = hit.instanceId;
-          hit.castPermission = { free: true, turn: g.turn.number, ignoreTiming: true, reason: `découvrir ${n}` };
-          g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: hit.instanceId, playerId: p.id, declined: "hand" };
-          log(g, null, `${p.name} découvre ${n} : ${cardName(g, hit)} (${plural(exiled.length, "autre carte mise", "autres cartes mises")} dessous) ; à lancer sans payer son coût, sinon dans sa main.`);
-        } else log(g, null, `${p.name} découvre ${n} : aucune carte trouvée.`);
+        decouvrir(c, p, n);
         break; // un seul lancer en attente à la fois
       }
       break;

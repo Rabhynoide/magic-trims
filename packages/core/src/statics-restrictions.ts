@@ -172,6 +172,11 @@ function castRestrictionIn(g: GameState, playerId: PlayerId, typeLine: string, s
       const card = g.cards[id]!;
       for (const s of staticsOf(g, card)) {
         const name = g.cardData[card.cardId]?.name ?? "?";
+        // Phyrexian Censor : seuls les sorts qui ne sont pas de ce sous-type comptent, pour tous les joueurs.
+        if (s.kind === "oneSpellPerTurn" && s.sauf) {
+          const hors = (ligne: string) => !new RegExp(`\\b${s.sauf}\\b`, "i").test(ligne);
+          if (hors(typeLine) && record?.turn === g.turn.number && record.spells.some((r) => hors(r.typeLine))) return `${name} : un seul sort non-${s.sauf} par tour.`;
+        }
         if (s.kind === "oneSpellPerTurn" && s.opponents && spellsThisTurn >= 1 && owner !== playerId && !areTeammates(g, owner, playerId)) return `${name} : un seul sort par tour.`;
         if (s.kind === "opponentsCantCastOnYourTurn" && (!s.when || staticConditionHolds(g, s.when, card)) && owner !== playerId && g.turn.activePlayerId === owner && !areTeammates(g, owner, playerId)) return `${name} : tu ne peux pas lancer de sort pendant le tour de ${g.players[owner]!.name}.`;
         if (s.kind === "oneNonartifactSpellPerTurn" && castNonartifact && !/\bartifact\b/i.test(type)) return `${name} : tu as déjà lancé un sort non-artefact ce tour.`;
@@ -185,7 +190,7 @@ function castRestrictionIn(g: GameState, playerId: PlayerId, typeLine: string, s
       if (s.kind === "cantCast" && s.types.some((t) => (t.startsWith("non") ? !type.includes(t.slice(3)) : new RegExp(`\\b${t}\\b`).test(type)))) {
         return `${name} t'empêche de lancer ce sort.`;
       }
-      if (s.kind === "oneSpellPerTurn" && !s.opponents && spellsThisTurn >= 1) return `${name} : un seul sort par tour.`;
+      if (s.kind === "oneSpellPerTurn" && !s.opponents && !s.sauf && spellsThisTurn >= 1) return `${name} : un seul sort par tour.`;
     }
   }
   return null;
@@ -355,7 +360,11 @@ export function extraTurnSkippedBy(g: GameState, playerId: PlayerId): PlayerId |
 
 /** Transcendence : ce joueur ne perd pas la partie pour avoir 0 point de vie ou moins. */
 export function noLoseAtZeroLife(g: GameState, playerId: PlayerId): boolean {
-  return controls(g, playerId, "noLoseAtZeroLife");
+  if (!controls(g, playerId, "noLoseAtZeroLife")) return false;
+  // Pact Weapon : seulement tant qu'elle est attachée (un Équipement ne reste attaché qu'à une créature, 704.5n).
+  const attache = (c: CardInstance) => staticsOfKind(g, c, "noLoseAtZeroLife").some((s) => s.kind === "noLoseAtZeroLife" && s.attache);
+  const porteurs = g.players[playerId]!.zones.battlefield.map((id) => g.cards[id]!).filter((c) => staticsOfKind(g, c, "noLoseAtZeroLife").length > 0);
+  return porteurs.length === 0 || porteurs.some((c) => !attache(c) || (!!c.attachedTo && g.cards[c.attachedTo]?.zone === "battlefield"));
 }
 
 
@@ -418,10 +427,10 @@ export function drawsLimitedToOne(g: GameState, playerId: PlayerId): boolean {
 
 
 /** Angel of Jubilation : un permanent interdit-il à tous les joueurs de payer ce genre de coût pour lancer un sort ou activer une capacité (118.3) ? */
-export function costPaymentBarred(g: GameState, what: "life" | "sacrificeCreatures"): boolean {
+export function costPaymentBarred(g: GameState, what: "life" | "sacrificeCreatures" | "sacrificeNonland"): boolean {
   return g.turnOrder.some((id) => !g.players[id]!.hasConceded && g.players[id]!.zones.battlefield.some((cid) => {
     const c = g.cards[cid]!;
-    return !c.faceDown && staticsOfKind(g, c, "cantPayCosts").some((s) => s.kind === "cantPayCosts" && (what === "life" ? s.life : s.sacrificeCreatures));
+    return !c.faceDown && staticsOfKind(g, c, "cantPayCosts").some((s) => s.kind === "cantPayCosts" && (what === "life" ? s.life : what === "sacrificeCreatures" ? s.sacrificeCreatures : !!s.sacrificeNonland));
   }));
 }
 

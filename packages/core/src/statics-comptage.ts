@@ -107,6 +107,7 @@ export function matchesFilterState(g: GameState, card: CardInstance, st: CardSta
   if (filter.others && card.instanceId === source.instanceId) return false;
   if (filter.attaqueAuDernierTour && (card.attackedTurn === undefined || card.attackedTurn !== dernierTourDe(g, card.controllerId))) return false;
   if (filter.self) return card.instanceId === source.instanceId;
+  if (filter.suspecte && !card.suspected) return false;
   if (filter.paired && !pairedWithSource(g, card, source)) return false;
   if (filter.whose === "you" && card.controllerId !== source.controllerId) return false;
   if (filter.whose === "enchante" && g.cards[source.instanceId]?.attachedPlayer !== card.controllerId) return false;

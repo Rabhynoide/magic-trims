@@ -177,6 +177,12 @@ export function parseSujetsCombat(text: string): PermFilter[] | null {
 export function parsePermanentSubject(text: string): PermFilter | null {
   let m: RegExpExecArray | null;
   let t = text.trim().replace(/^each (?=.+ (?:you control|your opponents control|an opponent controls)\b)/i, "").replace(/^(non[a-z]+), (?=non)/i, "$1 ");
+  // Case of the Stashed Skeleton : « suspected Skeletons you control ».
+  const suspect = /^suspected (.+)$/i.exec(t);
+  if (suspect) {
+    const base = parsePermanentSubject(suspect[1]!);
+    return base && { ...base, suspecte: true };
+  }
   // Combadge : « creatures you control with a Communicator attached to them ».
   const porte = /^(.+) with an? ([A-Z][a-z]+) attached to (?:it|them)$/.exec(t);
   if (porte) {

@@ -77,7 +77,7 @@ export function canSee(g: GameState, card: CardInstance, viewerId: PlayerId): bo
   if (card.zone === "library" && g.players[card.ownerId]?.zones.library[0] === card.instanceId && playsTopRevealed(g, card.ownerId)) return true;
   if (HIDDEN_ORDERED_ZONES.has(card.zone)) return false;
   if (card.zone === "hand") {
-    return card.ownerId === viewerId || statiquesActifs(g, undefined, "mainsRevelees").length > 0 || (g.settings.teammatesSeeHands && areTeammates(g, card.ownerId, viewerId));
+    return card.ownerId === viewerId || statiquesActifs(g, undefined, "mainsRevelees").some((a) => !a.s.adversaires || (a.controllerId !== card.ownerId && !areTeammates(g, a.controllerId, card.ownerId))) || (g.settings.teammatesSeeHands && areTeammates(g, card.ownerId, viewerId));
   }
   // 406.3 : une carte exilée face cachée depuis la bibliothèque d'un autre joueur (Siphon Insight, Gonti) n'est vue que de ceux à qui elle est montrée.
   if (card.faceDown && card.zone === "exile" && card.revealedTo.length > 0) return false;

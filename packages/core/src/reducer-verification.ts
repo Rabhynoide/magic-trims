@@ -1,4 +1,4 @@
-import { defaiteEstRemplacee } from "./remplacements-actifs.js";
+import { defaiteEstRemplacee, statiquesActifs } from "./remplacements-actifs.js";
 import { editCard } from "./etat-copie.js";
 import { eliminationReason, areTeammates, teamOf } from "./modes.js";
 import { isLegalTarget, matchesPermanent, auraTarget } from "./effects.js";
@@ -62,7 +62,7 @@ export function scanStateBasedActions(g: GameState): StateBasedScan {
       });
     }
     // 704.5i : planeswalker sans loyauté.
-    if (card.hasLoyalty && (card.counters["loyalty"] ?? 0) <= 0 && /\bPlaneswalker\b/.test(currentTypeLine(g, card))) {
+    if (card.hasLoyalty && (card.counters["loyalty"] ?? 0) <= 0 && /\bPlaneswalker\b/.test(currentTypeLine(g, card)) && !statiquesActifs(g, card.controllerId, "loyauteNulleGardee").length) {
       const name = cardName(g, card);
       actions.push(() => {
         if (!present(id)) return;

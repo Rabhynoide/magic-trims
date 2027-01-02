@@ -254,7 +254,7 @@ export type StaticAbility =
   /** Sunspine Lynx : « Players can't gain life. » (tous les joueurs, dont son contrôleur). */
   | { kind: "playersCantGainLife" }
   /** Angel of Jubilation : « Players can't pay life or sacrifice creatures to cast spells or activate abilities. » (118.3 : un coût impossible à payer). */
-  | { kind: "cantPayCosts"; life: boolean; sacrificeCreatures: boolean }
+  | { kind: "cantPayCosts"; life: boolean; sacrificeCreatures: boolean; /** Yasharn : ni sacrifier un permanent non-terrain. */ sacrificeNonland?: true }
   /** Sunspine Lynx : « Damage can't be prevented. » (615.12, toute blessure). */
   | { kind: "allDamageUnpreventable"; /** Frenzied Baloth : « Combat damage can't be prevented. » (seulement les blessures de combat, de toutes les créatures). */ combat?: boolean }
   /** Narset, Parter of Veils : « Each opponent can't draw more than one card each turn. » */
@@ -262,7 +262,7 @@ export type StaticAbility =
   /** Platinum Emperion : « Your life total can't change. » (ni gain, ni perte, ni paiement de PV). */
   | { kind: "pvFiges" }
   /** Transcendence : « You don't lose the game for having 0 or less life. » (704.5a ne s'applique plus à vous). */
-  | { kind: "noLoseAtZeroLife" }
+  | { kind: "noLoseAtZeroLife"; /** Pact Weapon : seulement tant que la source est attachée à une créature. */ attache?: true }
   /** Platinum Angel, Herald of Eternal Dawn : « You can't lose the game and your opponents can't win the game. » (104.3b, 104.2b). */
   | { kind: "gameShield"; lose?: boolean; opponentsCantWin?: boolean; /** Abyssal Persecutor : « You can't win the game and your opponents can't lose the game. » */ persecuteur?: true }
   /** Trouble in Pairs : « If an opponent would begin an extra turn, that player skips that turn instead. » (614.10) */
@@ -802,7 +802,7 @@ export type StaticAbility =
   /** « Each opponent can cast spells only any time they could cast a sorcery » (Teferi, Mage of Zhalfir), « Players can cast spells only during their own turns » (Dosan). */
   | { kind: "castTiming"; who: "opponents" | "players"; mode: "sorcery" | "ownTurn" }
   /** « You can't cast more than one spell each turn. » ; `opponents` : « Each opponent can't cast more than one spell each turn. » (I Bask in Your Silent Awe). */
-  | { kind: "oneSpellPerTurn"; opponents?: boolean }
+  | { kind: "oneSpellPerTurn"; opponents?: boolean; /** Phyrexian Censor : « non-Phyrexian spell » : les sorts de ce sous-type ne comptent pas. */ sauf?: string }
   /** « If a source would deal damage to you, it deals double that damage to you instead. » (`self` : à ce permanent) */
   | { kind: "doubleDamage"; self: boolean }
   /** « Prevent all damage that would be dealt to you. » ; `counter` : Nine Lives (un marqueur à la place). */
@@ -965,7 +965,11 @@ export type StaticAbility =
   /** Guile : un sort que contrecarrerait un de tes sorts ou capacités est exilé à la place, et tu peux le jouer sans payer son coût de mana. */
   | { kind: "contreExile" }
   /** Zur's Weirding : « Players play with their hands revealed. » (`view.ts`). */
-  | { kind: "mainsRevelees" }
+  | { kind: "mainsRevelees"; /** Telepathy : seulement les mains des adversaires de son contrôleur. */ adversaires?: true }
+  /** Sanctum Lurker : ses planeswalkers à 0 de loyauté restent sur le champ de bataille (704.5i). */
+  | { kind: "loyauteNulleGardee" }
+  /** Overwhelming Splendor : le joueur enchanté n'active que des capacités de mana et de loyauté. */
+  | { kind: "enchanteSansActivees" }
   /** Mystic Barrier : chacun n'attaque que l'adversaire le plus proche dans la direction choisie (`directionChoisie` de la source). */
   | { kind: "attaqueDansLaDirection" }
   /** Pramikon, Emissary of Grudges, Seal of the Guildpact : « As ~ enters, choose left or right / secretly choose an opponent / choose two colors » (`choix-d-arrivee.ts`). */
@@ -1023,7 +1027,7 @@ export type StaticAbility =
   /** Primitive Etchings, Keranos, God-Eternal Kefnet : « Reveal the first card you draw each turn » ; `facultatif` : « You may reveal … as you draw it » ; `tonTour` : « on each of your turns ». */
   | { kind: "revelePremiere"; facultatif?: true; tonTour?: true }
   /** Oracle of Mul Daya : « Play with the top card of your library revealed. » (visible de tous les joueurs). */
-  | { kind: "topRevealed" }
+  | { kind: "topRevealed"; /** Lantern of Insight : le dessus de chaque bibliothèque est révélé. */ tous?: true }
   /** Bohn, Beguiling Balladeer : « Each nonland card in your hand without foretell has foretell. Its foretell cost is equal to its mana cost reduced by {2}. » */
   | { kind: "grantForetell"; reduction: number }
   /**
@@ -1106,6 +1110,8 @@ export interface BlockerMatch {
 
 /** Quels permanents un effet statique touche ou compte (« other legendary creatures you control »). */
 export interface PermFilter {
+  /** « suspected Skeletons » (701.60). */
+  suspecte?: true;
   /** « a permanent with mana value 4 or greater » (Ascendant Packleader) : valeur de mana au moins égale. */
   valeurMin?: number;
   /** Types de carte exigés, tous à la fois (« artifact creatures ») ; vide : tout permanent. */
@@ -1622,7 +1628,7 @@ export type StaticCondition =
   /** « you have the city's blessing » (702.131), « you're the monarch » (724). */
   /** Spirit of Resistance : « you control a permanent of each color » (105.2 : les cinq couleurs parmi tes permanents). */
   | { kind: "controlsEachColor" }
-  | { kind: "designation"; which: "citysBlessing" | "monarch" | "completedDungeon" | "initiative" | "opponentMonarch" | "enduringStory" }
+  | { kind: "designation"; which: "citysBlessing" | "monarch" | "completedDungeon" | "initiative" | "opponentMonarch" | "enduringStory"; /** Acererak : « Tomb of Annihilation » : ce donjon-là. */ donjon?: string }
   /** « a creature died this turn » (Purple Worm, Diregraf Rebirth) : une créature est morte pendant le tour en cours. */
   | { kind: "creatureDied" }
   /** Coven (Augur of Autumn) : « you control three or more creatures with different powers ». */
