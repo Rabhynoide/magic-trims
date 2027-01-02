@@ -72,7 +72,7 @@ const MOTIFS: Motif[] = [
   [/^Until end of turn, your opponents and creatures your opponents control with hexproof can be the targets of spells and abilities you control as though they didn't have hexproof\.$/i, () => lu([{ type: "statiqueTour", statique: { kind: "malgreTalisman", joueurs: true } }])],
   // Delirium : « that player » est l'adversaire dont c'est le tour (le sort ne se lance que pendant son tour).
   [/^Tap target creature that player controls\. That creature deals damage equal to its power to the player\. (Prevent all combat damage that would be dealt to and dealt by the creature this turn\.)$/i, (m, lire) => {
-    const r = lire(`Tap target creature an opponent controls. That creature deals damage equal to its power to its controller. ${m[1]!}`);
+    const r = lire(`Tap target creature an opponent controls. That creature deals damage equal to its power to its controller. ${m[1]!.replace("by the creature", "by that creature")}`);
     return complet(r) ? { ...r, targets: r.targets.map((t) => ({ ...t, duJoueurActif: true as const })) } : null;
   }],
   // Quicksilver Elemental.

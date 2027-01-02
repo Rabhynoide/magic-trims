@@ -32,6 +32,8 @@ export interface DrawReplace {
   firstEachTurn?: boolean;
   /** « while your library has no cards in it » (Living Conundrum). */
   libraryEmpty?: boolean;
+  /** Scion of Halaster : la capacité est donnée à ces permanents ; chacun a la sienne, pour son contrôleur. */
+  porteurs?: import("./statics-types.js").PermFilter;
   /** « you may … instead » : le joueur choisit d'appliquer ou non (614.1a, remplacement facultatif). */
   may?: boolean;
   /** Ce qui arrive à la place : piocher N cartes, ne rien piocher, poser un marqueur sur le permanent qui porte l'effet ; `loseLife` en plus (Blood Scrivener). */

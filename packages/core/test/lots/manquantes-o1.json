@@ -1,0 +1,5561 @@
+{
+ "lot": "manquantes-o1",
+ "titre": "Cartes manquantes, lot O1 (remplacements)",
+ "moteur": 354,
+ "cartes": [
+  {
+   "carte": {
+    "id": "d7149359-bb3f-413c-b21d-e4cd88618e56",
+    "oracleId": "61a23402-3244-4b5e-9134-98e1f82eda65",
+    "name": "Abstruse Appropriation",
+    "manaCost": "{2}{W}{B}",
+    "manaValue": 4,
+    "typeLine": "Instant",
+    "oracleText": "Devoid (This card has no color.)\nExile target nonland permanent. You may cast that card for as long as it remains exiled, and you may spend colorless mana as though it were mana of any color to cast that spell.",
+    "colors": [],
+    "colorIdentity": [
+     "B",
+     "W"
+    ],
+    "keywords": [
+     "Devoid"
+    ],
+    "commanderLegality": "legal",
+    "set": "mh3",
+    "collectorNumber": "177",
+    "artist": "Jason Rainville",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "permanent non-terrain",
+       "permanent": {
+        "types": [],
+        "notTypes": [
+         "land"
+        ]
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "exile",
+       "target": 0
+      },
+      {
+       "type": "permissionExil",
+       "from": "thisWay",
+       "castOnly": true,
+       "until": "exiled",
+       "incoloreLibre": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "a6335319-6c92-40d4-ab2d-c06c79049c30",
+    "oracleId": "a63eb744-71c4-447d-9372-c3a734f022c5",
+    "name": "Accumulate Wisdom",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Instant — Lesson",
+    "oracleText": "Look at the top three cards of your library. Put one of those cards into your hand and the rest on the bottom of your library in any order. Put each of those cards into your hand instead if there are three or more Lesson cards in your graveyard.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "tla",
+    "collectorNumber": "44",
+    "artist": "Gemi",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "digTop",
+       "count": 3,
+       "take": 1,
+       "reveal": false,
+       "rest": "bottom",
+       "ifCond": {
+        "kind": "count",
+        "count": {
+         "kind": "graveyard",
+         "types": [],
+         "whose": "you",
+         "subtype": "Lesson"
+        },
+        "min": 3
+       },
+       "condNote": "a-la-place",
+       "condNon": true
+      },
+      {
+       "type": "topLook",
+       "who": "you",
+       "count": 3,
+       "how": "look",
+       "ifCond": {
+        "kind": "count",
+        "count": {
+         "kind": "graveyard",
+         "types": [],
+         "whose": "you",
+         "subtype": "Lesson"
+        },
+        "min": 3
+       },
+       "condNote": "a-la-place"
+      },
+      {
+       "type": "topTake",
+       "hits": true,
+       "max": "all",
+       "to": "hand",
+       "ifCond": {
+        "kind": "count",
+        "count": {
+         "kind": "graveyard",
+         "types": [],
+         "whose": "you",
+         "subtype": "Lesson"
+        },
+        "min": 3
+       },
+       "condNote": "a-la-place"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "019b51b0-e5c6-4208-922b-7736686dddcd",
+    "oracleId": "c259e16f-2a44-4552-8678-815f757a02e8",
+    "name": "Agatha's Soul Cauldron",
+    "manaCost": "{2}",
+    "manaValue": 2,
+    "typeLine": "Legendary Artifact",
+    "oracleText": "You may spend mana as though it were mana of any color to activate abilities of creatures you control.\nCreatures you control with +1/+1 counters on them have all activated abilities of all creature cards exiled with Agatha's Soul Cauldron.\n{T}: Exile target card from a graveyard. When a creature card is exiled this way, put a +1/+1 counter on target creature you control.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "woe",
+    "collectorNumber": "242",
+    "artist": "Jason A. Engle",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{T}: Exile target card from a graveyard. When a creature card is exiled this way, put a +1/+1 counter on target creature you control.",
+       "costText": "{T}",
+       "cost": {
+        "mana": "",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "carte d'un cimetière",
+          "graveyard": {
+           "types": [],
+           "whose": "any"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "exileGraveyardCard",
+          "target": 0
+         },
+         {
+          "type": "reflexive",
+          "ceci": {
+           "to": "exile",
+           "types": [
+            "Creature"
+           ]
+          },
+          "effects": {
+           "targets": [
+            {
+             "label": "créature que tu contrôles",
+             "permanent": {
+              "types": [
+               "creature"
+              ],
+              "notTypes": [],
+              "controller": "you"
+             }
+            }
+           ],
+           "effects": [
+            {
+             "type": "counterTarget",
+             "target": 0,
+             "kind": "+1/+1",
+             "count": 1
+            }
+           ],
+           "unknown": []
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "activationsToutesCouleurs",
+       "tesCreatures": true
+      },
+      {
+       "kind": "imprintAbilities",
+       "activees": {
+        "zone": "exileAvecElle",
+        "type": "creature"
+       },
+       "pour": {
+        "types": [
+         "creature"
+        ],
+        "whose": "you",
+        "withCounter": "+1/+1"
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "f7dc55a8-290f-4666-90ce-aa632e87c5e7",
+    "oracleId": "402c3afe-7041-41a3-8fcd-64a060c12d4a",
+    "name": "Anoint with Affliction",
+    "manaCost": "{1}{B}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Exile target creature if it has mana value 3 or less.\nCorrupted — Exile that creature instead if its controller has three or more poison counters.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Corrupted"
+    ],
+    "commanderLegality": "legal",
+    "set": "one",
+    "collectorNumber": "81",
+    "artist": "David Astruga",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "effects": [
+      {
+       "type": "manquantesO1",
+       "op": {
+        "op": "exilerSiFaible",
+        "cible": 0,
+        "mv": 3,
+        "poison": 3
+       }
+      }
+     ],
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "dbfe803d-88d7-4ad2-b3d8-c41c123d8bf3",
+    "oracleId": "5966c464-5f63-4c71-9317-e2ca79da5aba",
+    "name": "Archmage Ascension",
+    "manaCost": "{2}{U}",
+    "manaValue": 3,
+    "typeLine": "Enchantment",
+    "oracleText": "At the beginning of each end step, if you drew two or more cards this turn, you may put a quest counter on this enchantment.\nAs long as this enchantment has six or more quest counters on it, if you would draw a card, you may instead search your library for a card, put that card into your hand, then shuffle.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "zen",
+    "collectorNumber": "42",
+    "artist": "Christopher Moeller",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of each end step, if you drew two or more cards this turn, you may put a quest counter on this enchantment.",
+       "condition": {
+        "on": "step",
+        "step": "end",
+        "whose": "any"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterSelf",
+          "kind": "quest",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true,
+       "si": [
+        {
+         "de": "etat",
+         "cond": {
+          "kind": "player",
+          "whose": "you",
+          "stat": "drawnThisTurn",
+          "min": 2
+         }
+        }
+       ]
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "drawReplace",
+       "rep": {
+        "who": "you",
+        "may": true,
+        "effets": [
+         {
+          "type": "topSearch",
+          "who": "you",
+          "zones": [
+           "library"
+          ],
+          "lots": [
+           {
+            "max": 1
+           }
+          ]
+         },
+         {
+          "type": "topTake",
+          "max": 1,
+          "to": "hand"
+         },
+         {
+          "type": "topShuffle"
+         }
+        ]
+       },
+       "when": {
+        "kind": "selfCounters",
+        "counter": "quest",
+        "min": 6
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "daf30e1c-436d-4f23-b1d2-570619a4b7f5",
+    "oracleId": "7c9e351d-2e6c-4050-9c3d-b15bb9255a4d",
+    "name": "Azula, Cunning Usurper",
+    "manaCost": "{2}{U}{B}{B}",
+    "manaValue": 5,
+    "typeLine": "Legendary Creature — Human Noble Rogue",
+    "oracleText": "Firebending 2 (Whenever this creature attacks, add {R}{R}. This mana lasts until end of combat.)\nWhen Azula enters, target opponent exiles a nontoken creature they control, then they exile a nonland card from their graveyard.\nDuring your turn, you may cast cards exiled with Azula and you may cast them as though they had flash. Mana of any type can be spent to cast those spells.",
+    "colors": [
+     "B",
+     "U"
+    ],
+    "colorIdentity": [
+     "B",
+     "U"
+    ],
+    "keywords": [
+     "Firebending"
+    ],
+    "commanderLegality": "legal",
+    "set": "tla",
+    "collectorNumber": "208",
+    "artist": "Evyn Fong",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature attacks, add {R}{R}. This mana lasts until end of combat.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "mana",
+          "mana": [
+           "R",
+           "R"
+          ],
+          "persistCombat": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "When Azula enters, target opponent exiles a nontoken creature they control, then they exile a nonland card from their graveyard.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "adversaire",
+          "player": true,
+          "opponent": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "exilerLesSiens",
+          "who": {
+           "target": 0
+          },
+          "nombre": 1,
+          "filtre": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "nontoken": true
+          }
+         },
+         {
+          "type": "playerGraveyardChoose",
+          "who": {
+           "target": 0
+          },
+          "types": [
+           "nonland"
+          ],
+          "to": "exile"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "permissionDeJouer",
+       "zone": "exilAvec",
+       "quand": "tonTour",
+       "sorts": [
+        {}
+       ],
+       "avec": {
+        "flash": true
+       },
+       "toutMana": "type"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "660845b5-96fa-4484-822b-aa0508801306",
+    "oracleId": "ee3d21b9-58b4-480c-bae3-26de50f1a5c6",
+    "name": "Back for Seconds",
+    "manaCost": "{2}{B}",
+    "manaValue": 3,
+    "typeLine": "Sorcery",
+    "oracleText": "Bargain (You may sacrifice an artifact, enchantment, or token as you cast this spell.)\nReturn up to two target creature cards from your graveyard to your hand. If this spell was bargained, you may put one of those cards with mana value 4 or less onto the battlefield instead of putting it into your hand.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Bargain"
+    ],
+    "commanderLegality": "legal",
+    "set": "woe",
+    "collectorNumber": "80",
+    "artist": "Julia Metzger",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "carte de créature de ton cimetière",
+       "graveyard": {
+        "types": [
+         "creature"
+        ],
+        "whose": "you"
+       },
+       "upTo": true,
+       "distinct": true
+      },
+      {
+       "label": "carte de créature de ton cimetière",
+       "graveyard": {
+        "types": [
+         "creature"
+        ],
+        "whose": "you"
+       },
+       "upTo": true,
+       "distinct": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "manquantesO1",
+       "op": {
+        "op": "reprendreUneEnJeu",
+        "cibles": [
+         0,
+         1
+        ],
+        "mv": 4
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "19f81099-f657-4f7d-84ad-f472ae87d9c5",
+    "oracleId": "8089c3eb-99a8-40ca-882a-c1d4e30075ee",
+    "name": "Bane's Contingency",
+    "manaCost": "{1}{U}{U}",
+    "manaValue": 3,
+    "typeLine": "Instant",
+    "oracleText": "Counter target spell. If that spell targets a commander you control, instead counter that spell, scry 2, then draw a card.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Scry"
+    ],
+    "commanderLegality": "legal",
+    "set": "clb",
+    "collectorNumber": "57",
+    "artist": "Hector Ortiz",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "sort",
+       "spell": {
+        "types": [],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "counter",
+       "target": 0,
+       "ifCond": {
+        "kind": "cibleViseTonCommandant"
+       },
+       "condNote": "a-la-place",
+       "condNon": true
+      },
+      {
+       "type": "counter",
+       "target": 0,
+       "ifCond": {
+        "kind": "cibleViseTonCommandant"
+       },
+       "condNote": "a-la-place"
+      },
+      {
+       "type": "scry",
+       "count": 2,
+       "after": true,
+       "ifCond": {
+        "kind": "cibleViseTonCommandant"
+       },
+       "condNote": "a-la-place"
+      },
+      {
+       "type": "draw",
+       "who": "you",
+       "count": 1,
+       "ifCond": {
+        "kind": "cibleViseTonCommandant"
+       },
+       "condNote": "a-la-place"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "484c7f83-8339-4ae1-8350-68ce1f7d05a3",
+    "oracleId": "72a9a85d-7cfc-4b3c-82db-9d35be6c0982",
+    "name": "Bilbo, Thief in the Night",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Legendary Creature — Halfling Rogue",
+    "oracleText": "Spells you cast from anywhere other than your hand cost {1} less to cast.\nWhenever Bilbo attacks, you may cast an artifact, instant, or sorcery spell from your graveyard. If an instant or sorcery spell cast this way would be put into your graveyard, exile it instead.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "hob",
+    "collectorNumber": "33",
+    "artist": "Nia Kovalevski",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever Bilbo attacks, you may cast an artifact, instant, or sorcery spell from your graveyard. If an instant or sorcery spell cast this way would be put into your graveyard, exile it instead.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "effects": [
+         {
+          "type": "castFree",
+          "from": "graveyard",
+          "pay": true,
+          "exileInstead": true,
+          "exilSiSort": true,
+          "filter": {
+           "types": [
+            "artifact",
+            "instant",
+            "sorcery"
+           ]
+          }
+         }
+        ],
+        "targets": [],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "costReduction",
+       "amount": 1,
+       "colors": [],
+       "types": [],
+       "notTypes": [],
+       "fromZone": "notHand"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d38c9891-36d1-4565-9c4a-1cd9dbf8c048",
+    "oracleId": "923d44a9-774d-459c-9cec-1d5b081b51f0",
+    "name": "Biomancer's Familiar",
+    "manaCost": "{G}{U}",
+    "manaValue": 2,
+    "typeLine": "Creature — Mutant",
+    "oracleText": "Activated abilities of creatures you control cost {2} less to activate. This effect can't reduce the mana in that cost to less than one mana.\n{T}: The next time target creature adapts this turn, it adapts as though it had no +1/+1 counters on it.",
+    "colors": [
+     "G",
+     "U"
+    ],
+    "colorIdentity": [
+     "G",
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "rna",
+    "collectorNumber": "158",
+    "artist": "Izzy",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{T}: The next time target creature adapts this turn, it adapts as though it had no +1/+1 counters on it.",
+       "costText": "{T}",
+       "cost": {
+        "mana": "",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "effects": [
+         {
+          "type": "manquantesO1",
+          "op": {
+           "op": "adaptationLibre",
+           "cible": 0
+          }
+         }
+        ],
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "abilityCostReduction",
+       "type": "creature",
+       "amount": 2,
+       "each": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "45bcb839-4cff-4349-9892-0c76ae81929c",
+    "oracleId": "0fb70b94-0847-4155-8953-cb53fef82ef1",
+    "name": "Curse of Hospitality",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "typeLine": "Enchantment — Aura Curse",
+    "oracleText": "Enchant player\nCreatures attacking enchanted player have trample.\nWhenever a creature deals combat damage to enchanted player, that player exiles the top card of their library. Until end of turn, that creature's controller may play that card and they may spend mana as though it were mana of any color to cast that spell.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "vow",
+    "collectorNumber": "152",
+    "artist": "Dominik Mayer",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever a creature deals combat damage to enchanted player, that player exiles the top card of their library. Until end of turn, that creature's controller may play that card and they may spend mana as though it were mana of any color to cast that spell.",
+       "condition": {
+        "on": "combatDamage",
+        "self": false,
+        "creature": "any",
+        "player": "any",
+        "auJoueurEnchante": true
+       },
+       "effects": {
+        "effects": [
+         {
+          "type": "manquantesO1",
+          "op": {
+           "op": "exilerPourLAttaquant"
+          }
+         }
+        ],
+        "targets": [],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "anthem",
+       "filters": [
+        {
+         "types": [
+          "creature"
+         ],
+         "whose": "all",
+         "attaque": "enchante"
+        }
+       ],
+       "keywords": [
+        "trample"
+       ],
+       "power": 0,
+       "toughness": 0
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d96f1c41-3d11-48a8-b962-db46a2d054de",
+    "oracleId": "cf3234f2-09d7-4d8b-b871-3bf0fcb75b6d",
+    "name": "Cut Propulsion",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "typeLine": "Instant",
+    "oracleText": "Target creature deals damage to itself equal to its power. If that creature has flying, it deals twice that much damage to itself instead.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "eoe",
+    "collectorNumber": "130",
+    "artist": "Andrea Piparo",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damageSelf",
+       "target": 0,
+       "ifTargetIs": {
+        "target": 0,
+        "keyword": "Flying",
+        "not": true
+       }
+      },
+      {
+       "type": "damageSelf",
+       "target": 0,
+       "fois": 2,
+       "ifTargetIs": {
+        "target": 0,
+        "keyword": "Flying"
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "550860b4-887d-423a-8add-816c2a8da615",
+    "oracleId": "fd50d76c-7654-47b9-a5b6-d075874e4357",
+    "name": "Damping Sphere",
+    "manaCost": "{2}",
+    "manaValue": 2,
+    "typeLine": "Artifact",
+    "oracleText": "If a land is tapped for two or more mana, it produces {C} instead of any other type and amount.\nEach spell a player casts costs {1} more to cast for each other spell that player has cast this turn.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "dmr",
+    "collectorNumber": "219",
+    "artist": "Adam Paquette",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "costReduction",
+       "amount": -1,
+       "colors": [],
+       "types": [],
+       "notTypes": [],
+       "everyone": true,
+       "parSortLance": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "52ce799e-cb9e-4d74-8b13-a5f4559e13a9",
+    "oracleId": "8c8f93d7-d89a-401b-8764-76be71ad16e3",
+    "name": "Deification",
+    "manaCost": "{1}{W}",
+    "manaValue": 2,
+    "typeLine": "Enchantment",
+    "oracleText": "As this enchantment enters, choose a planeswalker type.\nPlaneswalkers you control of the chosen type have hexproof.\nAs long as you control a creature, if damage dealt to a planeswalker you control of the chosen type would result in all loyalty counters on it being removed, instead all but one of those counters are removed.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mat",
+    "collectorNumber": "2",
+    "artist": "Maxime Minard",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "chooseType",
+       "what": "option",
+       "options": [
+        "Ajani",
+        "Aminatou",
+        "Angrath",
+        "Arlinn",
+        "Ashiok",
+        "Bahamut",
+        "Basri",
+        "Bolas",
+        "Calix",
+        "Chandra",
+        "Comet",
+        "Dack",
+        "Dakkon",
+        "Daretti",
+        "Davriel",
+        "Dellian",
+        "Dihada",
+        "Domri",
+        "Dovin",
+        "Ellywick",
+        "Elminster",
+        "Elspeth",
+        "Estrid",
+        "Freyalise",
+        "Garruk",
+        "Gideon",
+        "Grist",
+        "Guff",
+        "Huatli",
+        "Jace",
+        "Jared",
+        "Jaya",
+        "Jeska",
+        "Kaito",
+        "Karn",
+        "Kasmina",
+        "Kaya",
+        "Kiora",
+        "Koth",
+        "Liliana",
+        "Lolth",
+        "Lukka",
+        "Minsc",
+        "Mordenkainen",
+        "Nahiri",
+        "Narset",
+        "Niko",
+        "Nissa",
+        "Nixilis",
+        "Oko",
+        "Quintorius",
+        "Ral",
+        "Rowan",
+        "Saheeli",
+        "Samut",
+        "Sarkhan",
+        "Serra",
+        "Sivitri",
+        "Sorin",
+        "Szat",
+        "Tamiyo",
+        "Tasha",
+        "Teferi",
+        "Teyo",
+        "Tezzeret",
+        "Tibalt",
+        "Tyvar",
+        "Ugin",
+        "Urza",
+        "Venser",
+        "Vivien",
+        "Vraska",
+        "Vronos",
+        "Will",
+        "Windgrace",
+        "Wrenn",
+        "Xenagos",
+        "Yanggu",
+        "Yanling",
+        "Zariel"
+       ]
+      },
+      {
+       "kind": "anthem",
+       "filters": [
+        {
+         "types": [
+          "planeswalker"
+         ],
+         "whose": "you",
+         "chosenType": true
+        }
+       ],
+       "keywords": [
+        "hexproof"
+       ],
+       "power": 0,
+       "toughness": 0
+      },
+      {
+       "kind": "dernierLoyaute"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "3906d538-f1ca-4799-b91c-2e0d2934f241",
+    "oracleId": "983caa3f-7089-4e66-825d-4086a5adb9bb",
+    "name": "Delay",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Counter target spell. If the spell is countered this way, exile it with three time counters on it instead of putting it into its owner's graveyard. If it doesn't have suspend, it gains suspend. (At the beginning of its owner's upkeep, they remove a time counter. When the last is removed, they may play it without paying its mana cost. If it's a creature, it has haste.)",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "tsr",
+    "collectorNumber": "61",
+    "artist": "Svetlin Velinov",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "effects": [
+      {
+       "type": "manquantesO1",
+       "op": {
+        "op": "contrerEtSuspendre",
+        "cible": 0,
+        "n": 3
+       }
+      }
+     ],
+     "targets": [
+      {
+       "label": "sort",
+       "spell": {
+        "types": [],
+        "notTypes": []
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "c52981ea-1173-4f4b-a929-705a11c6e381",
+    "oracleId": "a00e5eb6-b916-4cd6-8ff2-c02f4929abc7",
+    "name": "Delirium",
+    "manaCost": "{1}{B}{R}",
+    "manaValue": 3,
+    "typeLine": "Instant",
+    "oracleText": "Cast this spell only during an opponent's turn.\nTap target creature that player controls. That creature deals damage equal to its power to the player. Prevent all combat damage that would be dealt to and dealt by the creature this turn.",
+    "colors": [
+     "B",
+     "R"
+    ],
+    "colorIdentity": [
+     "B",
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mir",
+    "collectorNumber": "260",
+    "artist": "Terese Nielsen",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature d'un adversaire",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "opponent"
+       },
+       "duJoueurActif": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "tap",
+       "target": 0
+      },
+      {
+       "type": "biteController",
+       "a": 0
+      },
+      {
+       "type": "preventDamage",
+       "combat": true,
+       "both": true,
+       "to": {
+        "target": 0
+       },
+       "by": {
+        "target": 0
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "f4245160-274e-4c39-9bcd-c64e9a44dfdb",
+    "oracleId": "d8328d27-e27f-4c84-8ab5-cabb80a34f54",
+    "name": "Desperate Gambit",
+    "manaCost": "{R}",
+    "manaValue": 1,
+    "typeLine": "Instant",
+    "oracleText": "Choose a source you control and flip a coin. If you win the flip, the next time that source would deal damage this turn, it deals double that damage instead. If you lose the flip, the next time it would deal damage this turn, prevent that damage.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Double"
+    ],
+    "commanderLegality": "legal",
+    "set": "wth",
+    "collectorNumber": "96",
+    "artist": "Pete Venters",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "effects": [
+      {
+       "type": "manquantesO1",
+       "op": {
+        "op": "doubleOuRien"
+       }
+      }
+     ],
+     "targets": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "02f99756-d334-4dba-a375-ba3d91ecae62",
+    "oracleId": "93695c16-c441-492d-af12-b57df9739846",
+    "name": "Detection Tower",
+    "manaCost": "",
+    "manaValue": 0,
+    "typeLine": "Land",
+    "oracleText": "{T}: Add {C}.\n{1}, {T}: Until end of turn, your opponents and creatures your opponents control with hexproof can be the targets of spells and abilities you control as though they didn't have hexproof.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "m19",
+    "collectorNumber": "249",
+    "artist": "Adam Paquette",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{1}, {T}: Until end of turn, your opponents and creatures your opponents control with hexproof can be the targets of spells and abilities you control as though they didn't have hexproof.",
+       "costText": "{1}, {T}",
+       "cost": {
+        "mana": "{1}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "effects": [
+         {
+          "type": "statiqueTour",
+          "statique": {
+           "kind": "malgreTalisman",
+           "joueurs": true
+          }
+         }
+        ],
+        "targets": [],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "3a06bf6c-1b18-4b00-84a4-d7e36b7ae0c1",
+    "oracleId": "7237d607-2613-4786-96d6-55792c2e02b9",
+    "name": "Dragon's Fire",
+    "manaCost": "{1}{R}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "As an additional cost to cast this spell, you may reveal a Dragon card from your hand or choose a Dragon you control.\nDragon's Fire deals 3 damage to target creature or planeswalker. If you revealed a Dragon card or chose a Dragon as you cast this spell, Dragon's Fire deals damage equal to the power of that card or creature instead.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "j25",
+    "collectorNumber": "134",
+    "artist": "Diego Gisbert",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature ou planeswalker",
+       "permanent": {
+        "types": [
+         "creature",
+         "planeswalker"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 3,
+       "ifExtra": false
+      },
+      {
+       "type": "manquantesO1",
+       "op": {
+        "op": "blesserForceMontree",
+        "cible": 0
+       },
+       "ifExtra": true
+      }
+     ],
+     "unknown": [],
+     "optionalCost": {
+      "cost": {
+       "kind": "behold",
+       "subtype": "Dragon"
+      }
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "bbda000f-3cf7-48b6-96ff-c23a3a64eab5",
+    "oracleId": "7abc2a1b-b758-480b-9415-f8f5369ab52f",
+    "name": "Drana and Linvala",
+    "manaCost": "{1}{W}{W}{B}",
+    "manaValue": 4,
+    "typeLine": "Legendary Creature — Vampire Angel",
+    "oracleText": "Flying, vigilance\nActivated abilities of creatures your opponents control can't be activated.\nDrana and Linvala has all activated abilities of all creatures your opponents control. You may spend mana as though it were mana of any color to activate those abilities.",
+    "colors": [
+     "B",
+     "W"
+    ],
+    "colorIdentity": [
+     "B",
+     "W"
+    ],
+    "keywords": [
+     "Flying",
+     "Vigilance"
+    ],
+    "commanderLegality": "legal",
+    "set": "mom",
+    "collectorNumber": "222",
+    "artist": "Raluca Marinescu",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "anthem",
+       "filters": [
+        {
+         "types": [
+          "creature"
+         ],
+         "whose": "opponents"
+        }
+       ],
+       "keywords": [
+        "can't activate abilities"
+       ],
+       "power": 0,
+       "toughness": 0
+      },
+      {
+       "kind": "imprintAbilities",
+       "activees": {
+        "zone": "creaturesAdverses"
+       }
+      },
+      {
+       "kind": "activationsToutesCouleurs"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "bd84f688-a2bb-4f1e-ae24-1a5cf8a05445",
+    "oracleId": "610d9f58-4182-49cb-855c-9b6030e7f714",
+    "name": "Fated Clash",
+    "manaCost": "{3}{W}{W}",
+    "manaValue": 5,
+    "typeLine": "Sorcery",
+    "oracleText": "You may cast this spell as though it had flash if a creature is attacking and a creature is blocking.\nTarget creature you control and target creature an opponent controls each gain indestructible until end of turn. Then destroy all creatures.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "fic",
+    "collectorNumber": "449",
+    "artist": "Lius Lasahido",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature que tu contrôles",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       }
+      },
+      {
+       "label": "créature d'un adversaire",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "opponent"
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "pumpTarget",
+       "target": 0,
+       "power": 0,
+       "toughness": 0,
+       "keywords": [
+        "indestructible"
+       ]
+      },
+      {
+       "type": "pumpTarget",
+       "target": 1,
+       "power": 0,
+       "toughness": 0,
+       "keywords": [
+        "indestructible"
+       ]
+      },
+      {
+       "type": "destroyAll",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "79b2c547-0d9e-4fd7-a399-347ad908c70b",
+    "oracleId": "ba5a7ac0-b625-42e9-af05-2680a01a95ed",
+    "name": "Fblthp, the Lost",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Legendary Creature — Homunculus",
+    "oracleText": "When Fblthp enters, draw a card. If it entered from your library or was cast from your library, draw two cards instead.\nWhen Fblthp becomes the target of a spell, shuffle Fblthp into its owner's library.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "rvr",
+    "collectorNumber": "44",
+    "artist": "Jesper Ejsing",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When Fblthp enters, draw a card. If it entered from your library or was cast from your library, draw two cards instead.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "effects": [
+         {
+          "type": "manquantesO1",
+          "op": {
+           "op": "piocherSelonProvenance"
+          }
+         }
+        ],
+        "targets": [],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "When Fblthp becomes the target of a spell, shuffle Fblthp into its owner's library.",
+       "condition": {
+        "on": "targeted",
+        "by": "any",
+        "spellOnly": true,
+        "filter": {
+         "types": [],
+         "notTypes": []
+        },
+        "subject": "self"
+       },
+       "effects": {
+        "effects": [
+         {
+          "type": "manquantesO1",
+          "op": {
+           "op": "melangerSource"
+          }
+         }
+        ],
+        "targets": [],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d518fffb-542f-4752-be05-d0dbcf4dd6c2",
+    "oracleId": "f9d72bd4-8b4c-47bb-9361-a8cb5e5f64cb",
+    "name": "Frenzied Saddlebrute",
+    "manaCost": "{4}{R}",
+    "manaValue": 5,
+    "typeLine": "Creature — Orc Warrior",
+    "oracleText": "Haste\nAll creatures can attack your opponents and planeswalkers your opponents control as though those creatures had haste.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Haste"
+    ],
+    "commanderLegality": "legal",
+    "set": "cmr",
+    "collectorNumber": "180",
+    "artist": "Wisnu Tan",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attackAsHaste",
+       "contreTesAdversaires": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "8ebf2a25-9bee-4146-af83-f22aab6db2a8",
+    "oracleId": "6696d2e4-28ee-4ba7-8710-c1b735745270",
+    "name": "Gandalf's Sanction",
+    "manaCost": "{1}{U}{R}",
+    "manaValue": 3,
+    "typeLine": "Sorcery",
+    "oracleText": "Gandalf's Sanction deals X damage to target creature, where X is the number of instant and sorcery cards in your graveyard. Excess damage is dealt to that creature's controller instead.",
+    "colors": [
+     "R",
+     "U"
+    ],
+    "colorIdentity": [
+     "R",
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "ltr",
+    "collectorNumber": "208",
+    "artist": "Tatiana Veryayskaya",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "manquantesO1",
+       "op": {
+        "op": "blesserExcesAuControleur",
+        "cible": 0,
+        "montant": {
+         "q": {
+          "count": {
+           "kind": "graveyard",
+           "types": [
+            "instant",
+            "sorcery"
+           ],
+           "whose": "you",
+           "anyOf": true
+          }
+         }
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "a6070239-54a7-49d4-bd3c-d5c4cda971db",
+    "oracleId": "21570481-190e-4cfa-a5fd-a0642e2af569",
+    "name": "Glaring Spotlight",
+    "manaCost": "{1}",
+    "manaValue": 1,
+    "typeLine": "Artifact",
+    "oracleText": "Creatures your opponents control with hexproof can be the targets of spells and abilities you control as though they didn't have hexproof.\n{3}, Sacrifice this artifact: Creatures you control gain hexproof until end of turn and can't be blocked this turn.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "gtc",
+    "collectorNumber": "229",
+    "artist": "Adam Paquette",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{3}, Sacrifice this artifact: Creatures you control gain hexproof until end of turn and can't be blocked this turn.",
+       "costText": "{3}, Sacrifice ~",
+       "cost": {
+        "mana": "{3}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "grantAll",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          },
+          "keywords": [
+           "hexproof",
+           "can't be blocked"
+          ],
+          "power": 0,
+          "toughness": 0
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "malgreTalisman"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "240344ff-404d-4894-a6e9-4401cd68cf50",
+    "oracleId": "c9b1557b-70b1-44f2-9fc2-7aa0b035b187",
+    "name": "Goblin Charbelcher",
+    "manaCost": "{4}",
+    "manaValue": 4,
+    "typeLine": "Artifact",
+    "oracleText": "{3}, {T}: Reveal cards from the top of your library until you reveal a land card. This artifact deals damage equal to the number of nonland cards revealed this way to any target. If the revealed land card was a Mountain, this artifact deals double that damage instead. Put the revealed cards on the bottom of your library in any order.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [
+     "Double"
+    ],
+    "commanderLegality": "legal",
+    "set": "ddt",
+    "collectorNumber": "57",
+    "artist": "Jesper Ejsing",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{3}, {T}: Reveal cards from the top of your library until you reveal a land card. This artifact deals damage equal to the number of nonland cards revealed this way to any target. If the revealed land card was a Mountain, this artifact deals double that damage instead. Put the revealed cards on the bottom of your library in any order.",
+       "costText": "{3}, {T}",
+       "cost": {
+        "mana": "{3}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "n'importe quelle cible",
+          "player": true,
+          "permanent": {
+           "types": [
+            "creature",
+            "planeswalker",
+            "battle"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "you",
+          "count": 1,
+          "how": "reveal",
+          "until": [
+           {
+            "mots": [
+             "land"
+            ]
+           }
+          ]
+         },
+         {
+          "type": "manquantesO1",
+          "op": {
+           "op": "blesserSelonReveles",
+           "cible": 0,
+           "double": "Mountain"
+          }
+         },
+         {
+          "type": "topRest",
+          "to": "bottom"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "184c985d-cb70-41a7-9f66-3506708b7e26",
+    "oracleId": "0221330a-3e7a-40aa-9c78-85c88a4c1a53",
+    "name": "Green Sun's Twilight",
+    "manaCost": "{X}{G}",
+    "manaValue": 1,
+    "typeLine": "Sorcery",
+    "oracleText": "Reveal the top X plus one cards of your library. Choose a creature card and/or a land card from among them. Put those cards into your hand and the rest on the bottom of your library in a random order. If X is 5 or more, instead put the chosen cards onto the battlefield or into your hand and the rest on the bottom of your library in a random order.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "one",
+    "collectorNumber": "169",
+    "artist": "Yeong-Hao Han",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "effects": [
+      {
+       "type": "manquantesO1",
+       "op": {
+        "op": "creatureEtTerrain",
+        "seuil": 5
+       }
+      }
+     ],
+     "targets": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "b9021f91-0b92-44ff-9ccb-bcf1e81232c2",
+    "oracleId": "591bbf84-259d-4885-8b5f-b29c04222d41",
+    "name": "Guile",
+    "manaCost": "{3}{U}{U}{U}",
+    "manaValue": 6,
+    "typeLine": "Creature — Elemental Incarnation",
+    "oracleText": "This creature can't be blocked except by three or more creatures.\nIf a spell or ability you control would counter a spell, instead exile that spell and you may play that card without paying its mana cost.\nWhen Guile is put into a graveyard from anywhere, shuffle it into its owner's library.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mm2",
+    "collectorNumber": "46",
+    "artist": "Zoltan Boros & Gabor Szikszai",
+    "duelLegality": "legal",
+    "power": "6",
+    "toughness": "6"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When Guile is put into a graveyard from anywhere, shuffle it into its owner's library.",
+       "condition": {
+        "on": "toGraveyard",
+        "whose": "any",
+        "selfOnly": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "shuffleEventCard"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "fromGraveyard": true
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "minBlockers",
+       "n": 3
+      },
+      {
+       "kind": "contreExile"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "13f5bcdc-70bb-4d67-99e1-282f166ee4bf",
+    "oracleId": "11293f96-3263-45e5-89fc-850df6b25a63",
+    "name": "Increasing Confusion",
+    "manaCost": "{X}{U}",
+    "manaValue": 1,
+    "typeLine": "Sorcery",
+    "oracleText": "Target player mills X cards. If this spell was cast from a graveyard, that player mills twice that many cards instead.\nFlashback {X}{U} (You may cast this card from your graveyard for its flashback cost. Then exile it.)",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Flashback",
+     "Mill"
+    ],
+    "commanderLegality": "legal",
+    "set": "dka",
+    "collectorNumber": "41",
+    "artist": "Dan Murayama Scott",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "joueur",
+       "player": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "mill",
+       "who": {
+        "target": 0
+       },
+       "count": "X",
+       "ifCastFromGraveyard": false
+      },
+      {
+       "type": "mill",
+       "who": {
+        "target": 0
+       },
+       "count": {
+        "q": {
+         "xPaid": true
+        },
+        "times": 2
+       },
+       "ifCastFromGraveyard": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "a52d30a3-a436-4854-91e9-2c359c40457b",
+    "oracleId": "a06fa827-900b-46d4-8f48-b4e15964951a",
+    "name": "Intellect Devourer",
+    "manaCost": "{3}{B}",
+    "manaValue": 4,
+    "typeLine": "Creature — Horror",
+    "oracleText": "Devour Intellect — When this creature enters, each opponent exiles a card from their hand until this creature leaves the battlefield.\nBody Thief — You may play lands and cast spells from among cards exiled with this creature. If you cast a spell this way, you may spend mana as though it were mana of any color to cast it.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Devour Intellect",
+     "Body Thief"
+    ],
+    "commanderLegality": "legal",
+    "set": "clb",
+    "collectorNumber": "132",
+    "artist": "Brian Valeza",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Devour Intellect — When this creature enters, each opponent exiles a card from their hand until this creature leaves the battlefield.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "effects": [
+         {
+          "type": "manquantesO1",
+          "op": {
+           "op": "exilerDeLeurMain"
+          }
+         }
+        ],
+        "targets": [],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "permissionDeJouer",
+       "zone": "exilAvec",
+       "terrains": [
+        {}
+       ],
+       "sorts": [
+        {}
+       ],
+       "toutMana": "couleur"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "fe666c86-6734-4c47-9244-bcd26b54068d",
+    "oracleId": "5b3f041e-ad4a-47ea-bdc4-1be2353f2e18",
+    "name": "Invoke Calamity",
+    "manaCost": "{1}{R}{R}{R}{R}",
+    "manaValue": 5,
+    "typeLine": "Instant",
+    "oracleText": "You may cast up to two instant and/or sorcery spells with total mana value 6 or less from your graveyard and/or hand without paying their mana costs. If those spells would be put into your graveyard, exile them instead. Exile Invoke Calamity.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "neo",
+    "collectorNumber": "147",
+    "artist": "Svetlin Velinov",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "effects": [
+      {
+       "type": "castFree",
+       "from": "handOrGraveyard",
+       "any": true,
+       "max": 2,
+       "totalMv": 6,
+       "exileInstead": true,
+       "filter": {
+        "types": [
+         "instant",
+         "sorcery"
+        ]
+       }
+      }
+     ],
+     "targets": [],
+     "unknown": [],
+     "exileSelf": true
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "5160e700-3bca-4992-a772-48f1f124cee6",
+    "oracleId": "7d1769d0-d942-45b3-a31c-2bbe45e68661",
+    "name": "Island Sanctuary",
+    "manaCost": "{1}{W}",
+    "manaValue": 2,
+    "typeLine": "Enchantment",
+    "oracleText": "If you would draw a card during your draw step, instead you may skip that draw. If you do, until your next turn, you can't be attacked except by creatures with flying and/or islandwalk.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "me4",
+    "collectorNumber": "15",
+    "artist": "Mark Poole",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "drawReplace",
+       "rep": {
+        "who": "you",
+        "may": true,
+        "etapeDePioche": true,
+        "effets": [
+         {
+          "type": "emblem",
+          "text": "Creatures without flying or islandwalk can't attack you.",
+          "duration": "untilYourNextTurn"
+         }
+        ]
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "48caf4c4-745c-4072-bf3d-1a3fa7c3bc9c",
+    "oracleId": "b1fbfcf3-6921-4417-a58e-0f5e5d34a105",
+    "name": "Jeska, Thrice Reborn",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "typeLine": "Legendary Planeswalker — Jeska",
+    "oracleText": "Jeska enters with a loyalty counter on her for each time you've cast a commander from the command zone this game.\n0: Choose target creature. Until your next turn, if that creature would deal combat damage to one of your opponents, it deals triple that damage to that player instead.\n−X: Jeska deals X damage to each of up to three targets.\nJeska, Thrice Reborn can be your commander.\nPartner",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Triple",
+     "Partner"
+    ],
+    "commanderLegality": "legal",
+    "set": "cmr",
+    "collectorNumber": "186",
+    "artist": "Yongjae Choi",
+    "duelLegality": "legal",
+    "loyalty": "0"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "0: Choose target creature. Until your next turn, if that creature would deal combat damage to one of your opponents, it deals triple that damage to that player instead.",
+       "costText": "0",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "loyalty": 0
+       },
+       "effects": {
+        "effects": [
+         {
+          "type": "manquantesO1",
+          "op": {
+           "op": "modifierBlessures",
+           "cible": 0,
+           "jusquATonTour": true,
+           "texte": "If a creature would deal combat damage to an opponent, it deals triple that damage instead"
+          }
+         }
+        ],
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "−X: Jeska deals X damage to each of up to three targets.",
+       "costText": "−X",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "loyalty": 0,
+        "loyaltyX": true
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "n'importe quelle cible",
+          "player": true,
+          "permanent": {
+           "types": [
+            "creature",
+            "planeswalker",
+            "battle"
+           ],
+           "notTypes": []
+          },
+          "distinct": true,
+          "upTo": true
+         },
+         {
+          "label": "n'importe quelle cible",
+          "player": true,
+          "permanent": {
+           "types": [
+            "creature",
+            "planeswalker",
+            "battle"
+           ],
+           "notTypes": []
+          },
+          "distinct": true,
+          "upTo": true
+         },
+         {
+          "label": "n'importe quelle cible",
+          "player": true,
+          "permanent": {
+           "types": [
+            "creature",
+            "planeswalker",
+            "battle"
+           ],
+           "notTypes": []
+          },
+          "distinct": true,
+          "upTo": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "damage",
+          "target": 0,
+          "amount": "X"
+         },
+         {
+          "type": "damage",
+          "target": 1,
+          "amount": "X",
+          "ensemble": true
+         },
+         {
+          "type": "damage",
+          "target": 2,
+          "amount": "X",
+          "ensemble": true
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "entersWithCounters",
+       "counter": "loyalty",
+       "count": 1,
+       "per": {
+        "kind": "commanderCasts"
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "2327bf49-348c-44e5-9a6b-97ef1c810079",
+    "oracleId": "eb226c0d-a71b-4f9c-9fce-47d61dcfa8f8",
+    "name": "Judgment of Alexander",
+    "manaCost": "{2}{W}",
+    "manaValue": 3,
+    "typeLine": "Instant",
+    "oracleText": "Prevent all damage that would be dealt to you this turn by sources your opponents control. Whenever damage from a creature is prevented this way, each commander creature you control deals damage equal to its power to that creature.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "fic",
+    "collectorNumber": "455",
+    "artist": "Erion Makuo",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "effects": [
+      {
+       "type": "preventDamage",
+       "to": {
+        "you": true
+       },
+       "by": {
+        "notYours": true
+       },
+       "thenFrom": {
+        "types": [
+         "creature"
+        ]
+       },
+       "then": [
+        {
+         "type": "reflexive",
+         "effects": {
+          "effects": [
+           {
+            "type": "manquantesO1",
+            "op": {
+             "op": "commandantsFrappent"
+            }
+           }
+          ],
+          "targets": [],
+          "unknown": []
+         }
+        }
+       ]
+      }
+     ],
+     "targets": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "645911b4-7728-4380-9097-e4139b986423",
+    "oracleId": "dd893746-e8bd-49fa-a1ce-755d5bd4f513",
+    "name": "Let's Play a Game",
+    "manaCost": "{3}{B}",
+    "manaValue": 4,
+    "typeLine": "Sorcery",
+    "oracleText": "Delirium — Choose one. If there are four or more card types among cards in your graveyard, choose one or more instead.\n• Creatures your opponents control get -1/-1 until end of turn.\n• Each opponent discards two cards.\n• Each opponent loses 3 life and you gain 3 life.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Delirium"
+    ],
+    "commanderLegality": "legal",
+    "set": "dsk",
+    "collectorNumber": "105",
+    "artist": "Riccardo Federici",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [],
+     "unknown": [],
+     "modes": {
+      "min": 1,
+      "max": 1,
+      "list": [
+       {
+        "label": "Creatures your opponents control get -1/-1 until end of turn.",
+        "effects": [
+         {
+          "type": "grantAll",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "opponent"
+          },
+          "keywords": [],
+          "power": -1,
+          "toughness": -1
+         }
+        ]
+       },
+       {
+        "label": "Each opponent discards two cards.",
+        "effects": [
+         {
+          "type": "discardPlayers",
+          "who": "opponents",
+          "count": 2
+         }
+        ]
+       },
+       {
+        "label": "Each opponent loses 3 life and you gain 3 life.",
+        "effects": [
+         {
+          "type": "life",
+          "who": "opponents",
+          "amount": -3
+         },
+         {
+          "type": "life",
+          "who": "you",
+          "amount": 3
+         }
+        ]
+       }
+      ],
+      "maxSi": {
+       "cond": {
+        "kind": "count",
+        "count": {
+         "kind": "graveyardTypes"
+        },
+        "min": 4
+       },
+       "max": 3
+      }
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "21b31d2b-ef66-4e16-a75e-4e27eb5ebfe9",
+    "oracleId": "467f756f-75db-4748-99d3-62651776adfe",
+    "name": "Lord Skitter's Butcher",
+    "manaCost": "{2}{B}",
+    "manaValue": 3,
+    "typeLine": "Creature — Rat Peasant",
+    "oracleText": "When this creature enters, choose one —\n• Create a 1/1 black Rat creature token with \"This token can't block.\"\n• You may sacrifice another creature. If you do, scry 2, then draw a card.\n• Creatures you control gain menace until end of turn.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Scry"
+    ],
+    "commanderLegality": "legal",
+    "set": "woe",
+    "collectorNumber": "99",
+    "artist": "Leesha Hannigan",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, choose one — • Create a 1/1 black Rat creature token with \"This token can't block.\" • You may sacrifice another creature. If you do, scry 2, then draw a card. • Creatures you control gain menace until end of turn.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [],
+        "unknown": [],
+        "modes": {
+         "min": 1,
+         "max": 1,
+         "list": [
+          {
+           "label": "Create a 1/1 black Rat creature token with \"This token can't block.\"",
+           "effects": [
+            {
+             "type": "token",
+             "count": 1,
+             "token": {
+              "power": "1",
+              "toughness": "1",
+              "colors": [
+               "B"
+              ],
+              "subtypes": [
+               "Rat"
+              ],
+              "keywords": [],
+              "abilities": [
+               "This token can't block."
+              ],
+              "artifact": false
+             },
+             "tapped": false
+            }
+           ]
+          },
+          {
+           "label": "You may sacrifice another creature. If you do, scry 2, then draw a card.",
+           "effects": [
+            {
+             "type": "mayPayCost",
+             "cost": {
+              "text": "sacrifice another creature",
+              "sacrifice": {
+               "filter": {
+                "types": [
+                 "creature"
+                ],
+                "notTypes": [],
+                "controller": "you"
+               },
+               "count": 1,
+               "another": true
+              }
+             }
+            },
+            {
+             "type": "scry",
+             "count": 2,
+             "after": true,
+             "ifPaid": true
+            },
+            {
+             "type": "draw",
+             "who": "you",
+             "count": 1,
+             "ifPaid": true
+            }
+           ]
+          },
+          {
+           "label": "Creatures you control gain menace until end of turn.",
+           "effects": [
+            {
+             "type": "grantAll",
+             "filter": {
+              "types": [
+               "creature"
+              ],
+              "notTypes": [],
+              "controller": "you"
+             },
+             "keywords": [
+              "menace"
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d6b2507f-4035-47d5-8295-0a3773f187fb",
+    "oracleId": "bb9e77c0-eb94-4bba-9b71-1935be280b75",
+    "name": "Masako the Humorless",
+    "manaCost": "{2}{W}",
+    "manaValue": 3,
+    "typeLine": "Legendary Creature — Human Advisor",
+    "oracleText": "Flash\nTapped creatures you control can block as though they were untapped.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Flash"
+    ],
+    "commanderLegality": "legal",
+    "set": "chk",
+    "collectorNumber": "33",
+    "artist": "Ben Thompson",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "bloqueEngagee"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "8b3d521f-31cd-4bd2-b6b6-771c79252789",
+    "oracleId": "1c248187-0be3-4a03-a817-14f68f638ae7",
+    "name": "Mavinda, Students' Advocate",
+    "manaCost": "{2}{W}",
+    "manaValue": 3,
+    "typeLine": "Legendary Creature — Bird Advisor",
+    "oracleText": "Flying\n{0}: You may cast target instant or sorcery card from your graveyard this turn. If that spell doesn't target a creature you control, it costs {8} more to cast this way. If that spell would be put into your graveyard, exile it instead. Activate only once each turn. (You still pay the spell's costs. Timing rules for the spell still apply.)",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "stx",
+    "collectorNumber": "21",
+    "artist": "Wesley Burt",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{0}: You may cast target instant or sorcery card from your graveyard this turn. If that spell doesn't target a creature you control, it costs {8} more to cast this way. If that spell would be put into your graveyard, exile it instead. Activate only once each turn.",
+       "costText": "{0}",
+       "cost": {
+        "mana": "{0}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "effects": [
+         {
+          "type": "manquantesO1",
+          "op": {
+           "op": "lancerDuCimetiereCher",
+           "cible": 0,
+           "surcout": 8
+          }
+         }
+        ],
+        "targets": [
+         {
+          "label": "carte de éphémère ou rituel de ton cimetière",
+          "graveyard": {
+           "types": [
+            "instant",
+            "sorcery"
+           ],
+           "whose": "you"
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "2487d124-210b-4808-888c-cd0a78aebd90",
+    "oracleId": "f0d1636e-6f80-44fe-869a-1749ab249815",
+    "name": "Molten Collapse",
+    "manaCost": "{B}{R}",
+    "manaValue": 2,
+    "typeLine": "Sorcery",
+    "oracleText": "Choose one. If you descended this turn, you may choose both instead. (You descended if a permanent card was put into your graveyard from anywhere.)\n• Destroy target creature or planeswalker.\n• Destroy target noncreature, nonland permanent with mana value 1 or less.",
+    "colors": [
+     "B",
+     "R"
+    ],
+    "colorIdentity": [
+     "B",
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "lci",
+    "collectorNumber": "234",
+    "artist": "Kasia 'Kafis' Zielińska",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [],
+     "unknown": [],
+     "modes": {
+      "min": 1,
+      "max": 1,
+      "list": [
+       {
+        "label": "Destroy target creature or planeswalker.",
+        "effects": [
+         {
+          "type": "destroy",
+          "target": 0
+         }
+        ],
+        "targets": [
+         {
+          "label": "créature ou planeswalker",
+          "permanent": {
+           "types": [
+            "creature",
+            "planeswalker"
+           ],
+           "notTypes": []
+          }
+         }
+        ]
+       },
+       {
+        "label": "Destroy target noncreature, nonland permanent with mana value 1 or less.",
+        "effects": [
+         {
+          "type": "destroy",
+          "target": 0
+         }
+        ],
+        "targets": [
+         {
+          "label": "permanent non-créature, non-terrain de valeur de mana 1 ou moins",
+          "permanent": {
+           "types": [],
+           "notTypes": [
+            "creature",
+            "land"
+           ],
+           "maxManaValue": 1
+          }
+         }
+        ]
+       }
+      ],
+      "maxSi": {
+       "cond": {
+        "kind": "player",
+        "whose": "you",
+        "stat": "descendedThisTurn",
+        "min": 1
+       },
+       "max": 2
+      }
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "94f89714-3b26-46a2-b9a8-3e664f391cd9",
+    "oracleId": "ae1f2ab5-c6a5-4d49-a746-3cb4668bf805",
+    "name": "Mycosynth Lattice",
+    "manaCost": "{6}",
+    "manaValue": 6,
+    "typeLine": "Artifact",
+    "oracleText": "All permanents are artifacts in addition to their other types.\nAll cards that aren't on the battlefield, spells, and permanents are colorless.\nPlayers may spend mana as though it were mana of any color.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "bbd",
+    "collectorNumber": "241",
+    "artist": "Anthony S. Waters & Cara Mitten",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "layered",
+       "filters": [
+        {
+         "types": [],
+         "whose": "all"
+        }
+       ],
+       "addTypes": [
+        "Artifact"
+       ]
+      },
+      {
+       "kind": "anthem",
+       "filters": [
+        {
+         "types": [],
+         "whose": "all"
+        }
+       ],
+       "keywords": [],
+       "power": 0,
+       "toughness": 0,
+       "setColors": []
+      },
+      {
+       "kind": "toutIncolore"
+      },
+      {
+       "kind": "depenseLibre",
+       "tous": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "2712a1a3-dd28-44c8-a661-5bcf68d3acaa",
+    "oracleId": "4b0b4d16-1d2b-497e-a1ae-bfb89eece665",
+    "name": "Mythos of Snapdax",
+    "manaCost": "{2}{W}{W}",
+    "manaValue": 4,
+    "typeLine": "Sorcery",
+    "oracleText": "Each player chooses an artifact, a creature, an enchantment, and a planeswalker from among the nonland permanents they control, then sacrifices the rest. If {B}{R} was spent to cast this spell, you choose the permanents for each player instead.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "B",
+     "R",
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "iko",
+    "collectorNumber": "24",
+    "artist": "Seb McKinnon",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "effects": [
+      {
+       "type": "sacrificeKeep",
+       "who": "all",
+       "pool": {
+        "types": [],
+        "notTypes": [
+         "land"
+        ],
+        "controller": "you"
+       },
+       "groups": [
+        {
+         "filter": {
+          "types": [
+           "artifact"
+          ],
+          "notTypes": [],
+          "controller": "you"
+         },
+         "count": 1
+        },
+        {
+         "filter": {
+          "types": [
+           "creature"
+          ],
+          "notTypes": [],
+          "controller": "you"
+         },
+         "count": 1
+        },
+        {
+         "filter": {
+          "types": [
+           "enchantment"
+          ],
+          "notTypes": [],
+          "controller": "you"
+         },
+         "count": 1
+        },
+        {
+         "filter": {
+          "types": [
+           "planeswalker"
+          ],
+          "notTypes": [],
+          "controller": "you"
+         },
+         "count": 1
+        }
+       ],
+       "ifManaSpent": {
+        "symbols": "BR",
+        "not": true
+       }
+      },
+      {
+       "type": "manquantesO1",
+       "op": {
+        "op": "garderPourChacun",
+        "types": [
+         "artifact",
+         "creature",
+         "enchantment",
+         "planeswalker"
+        ]
+       },
+       "ifManaSpent": {
+        "symbols": "BR"
+       }
+      }
+     ],
+     "targets": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "fee60e9d-9ee7-444a-88f3-c1929e1888fb",
+    "oracleId": "da82ca96-a613-4d00-9e6b-1fece4fc23d0",
+    "name": "Nowhere to Run",
+    "manaCost": "{1}{B}",
+    "manaValue": 2,
+    "typeLine": "Enchantment",
+    "oracleText": "Flash\nWhen this enchantment enters, target creature an opponent controls gets -3/-3 until end of turn.\nCreatures your opponents control can be the targets of spells and abilities as though they didn't have hexproof. Ward abilities of those creatures don't trigger.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Flash"
+    ],
+    "commanderLegality": "legal",
+    "set": "dsk",
+    "collectorNumber": "111",
+    "artist": "Jodie Muir",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this enchantment enters, target creature an opponent controls gets -3/-3 until end of turn.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature d'un adversaire",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "opponent"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "pumpTarget",
+          "target": 0,
+          "power": -3,
+          "toughness": -3,
+          "keywords": []
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "malgreTalisman",
+       "parTous": true,
+       "sansGarde": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "33d94ecf-758b-4f68-a7be-6bf3ff1047f4",
+    "oracleId": "26445dc7-8363-4205-aee8-1cafeb4ba4c0",
+    "name": "Omnath, Locus of All",
+    "manaCost": "{W}{U}{B/P}{R}{G}",
+    "manaValue": 5,
+    "typeLine": "Legendary Creature — Phyrexian Elemental",
+    "oracleText": "If you would lose unspent mana, that mana becomes black instead.\nAt the beginning of your first main phase, look at the top card of your library. You may reveal that card if it has three or more colored mana symbols in its mana cost. If you do, add three mana in any combination of its colors and put it into your hand. If you don't reveal it, put it into your hand.",
+    "colors": [
+     "B",
+     "G",
+     "R",
+     "U",
+     "W"
+    ],
+    "colorIdentity": [
+     "B",
+     "G",
+     "R",
+     "U",
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mom",
+    "collectorNumber": "249",
+    "artist": "Bryan Sola",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of your first main phase, look at the top card of your library. You may reveal that card if it has three or more colored mana symbols in its mana cost. If you do, add three mana in any combination of its colors and put it into your hand. If you don't reveal it, put it into your hand.",
+       "condition": {
+        "on": "step",
+        "step": "main1",
+        "whose": "you"
+       },
+       "effects": {
+        "effects": [
+         {
+          "type": "manquantesO1",
+          "op": {
+           "op": "regarderTroisSymboles"
+          }
+         }
+        ],
+        "targets": [],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "manaDevientIncolore",
+       "couleur": "B"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "a98b1550-4609-4a2f-9371-4afe1cdc613e",
+    "oracleId": "7472af8e-2e93-43b2-bc32-a3741f6d7502",
+    "name": "Ozai, the Phoenix King",
+    "manaCost": "{2}{B}{B}{R}{R}",
+    "manaValue": 6,
+    "typeLine": "Legendary Creature — Human Noble",
+    "oracleText": "Trample, firebending 4, haste\nIf you would lose unspent mana, that mana becomes red instead.\nOzai has flying and indestructible as long as you have six or more unspent mana.",
+    "colors": [
+     "B",
+     "R"
+    ],
+    "colorIdentity": [
+     "B",
+     "R"
+    ],
+    "keywords": [
+     "Haste",
+     "Trample",
+     "Firebending"
+    ],
+    "commanderLegality": "legal",
+    "set": "tla",
+    "collectorNumber": "235",
+    "artist": "Kekai Kotaki",
+    "duelLegality": "legal",
+    "power": "7",
+    "toughness": "7"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature attacks, add {R}{R}{R}{R}. This mana lasts until end of combat.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "mana",
+          "mana": [
+           "R",
+           "R",
+           "R",
+           "R"
+          ],
+          "persistCombat": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "manaDevientIncolore",
+       "couleur": "R"
+      },
+      {
+       "kind": "conditionalSelf",
+       "condition": {
+        "kind": "count",
+        "count": {
+         "kind": "manaEnReserve"
+        },
+        "min": 6
+       },
+       "power": 0,
+       "toughness": 0,
+       "keywords": [
+        "flying",
+        "indestructible"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "b4a1e16a-39f0-47ab-aba8-73e82ba9ab18",
+    "oracleId": "6598d988-d60e-4441-88b6-8d0995c4675a",
+    "name": "Phyrexian Unlife",
+    "manaCost": "{2}{W}",
+    "manaValue": 3,
+    "typeLine": "Enchantment",
+    "oracleText": "You don't lose the game for having 0 or less life.\nAs long as you have 0 or less life, all damage is dealt to you as though its source had infect. (Damage is dealt to you in the form of poison counters.)",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "nph",
+    "collectorNumber": "18",
+    "artist": "Jason Chan",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "noLoseAtZeroLife"
+      },
+      {
+       "kind": "infectSansPv"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "fc4eb560-97a7-4f5f-bf12-1f9e1be63095",
+    "oracleId": "f578465d-f3a5-48da-bcab-cffbbdd88be8",
+    "name": "Pulmonic Sliver",
+    "manaCost": "{3}{W}{W}",
+    "manaValue": 5,
+    "typeLine": "Creature — Sliver",
+    "oracleText": "All Sliver creatures have flying.\nAll Slivers have \"If this permanent would be put into a graveyard, you may put it on top of its owner's library instead.\"",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "tsr",
+    "collectorNumber": "34",
+    "artist": "Jeff Easley",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "anthem",
+       "filters": [
+        {
+         "types": [
+          "creature"
+         ],
+         "whose": "all",
+         "subtype": "Sliver"
+        }
+       ],
+       "keywords": [
+        "flying"
+       ],
+       "power": 0,
+       "toughness": 0
+      },
+      {
+       "kind": "graveyardReplace",
+       "rep": {
+        "to": "libraryTop",
+        "facultatif": true,
+        "groupe": {
+         "types": [],
+         "whose": "all",
+         "subtype": "Sliver"
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "2905f6ac-d054-454b-8e1a-9c32db13a581",
+    "oracleId": "c88e3aff-c539-4e8b-8ee1-a43b3d0962b4",
+    "name": "Quicksilver Elemental",
+    "manaCost": "{3}{U}{U}",
+    "manaValue": 5,
+    "typeLine": "Creature — Elemental",
+    "oracleText": "{U}: This creature gains all activated abilities of target creature until end of turn. (If any of the abilities use that creature's name, use this creature's name instead.)\nYou may spend blue mana as though it were mana of any color to pay the activation costs of this creature's abilities.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mrd",
+    "collectorNumber": "47",
+    "artist": "Tony Szczudlo",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{U}: This creature gains all activated abilities of target creature until end of turn.",
+       "costText": "{U}",
+       "cost": {
+        "mana": "{U}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "effects": [
+         {
+          "type": "manquantesO1",
+          "op": {
+           "op": "gagnerActivees",
+           "cible": 0
+          }
+         }
+        ],
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "activationsToutesCouleurs",
+       "de": "U"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "5741bbad-a6e4-45e0-b827-73f48c9975bf",
+    "oracleId": "84d648c7-655e-4590-a3e0-366a8a4a4cb3",
+    "name": "Radagast of Rhosgobel",
+    "manaCost": "{2}{G}{G}",
+    "manaValue": 4,
+    "typeLine": "Legendary Creature — Avatar Wizard",
+    "oracleText": "The first creature spell you cast each turn costs {2} less to cast and can be cast as though it had flash.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "hob",
+    "collectorNumber": "136",
+    "artist": "Anna Podedworna",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "costReduction",
+       "amount": 2,
+       "colors": [],
+       "types": [
+        "creature"
+       ],
+       "notTypes": [],
+       "firstEachTurn": true
+      },
+      {
+       "kind": "flashFor",
+       "types": [
+        "creature"
+       ],
+       "premierDuTour": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d20ce47d-f08f-475d-a8c3-8a4ebeb0b4f2",
+    "oracleId": "9cfac390-4638-4654-8b50-65c0f0886b18",
+    "name": "Ravenous Tyrannosaurus",
+    "manaCost": "{4}{R}{G}",
+    "manaValue": 6,
+    "typeLine": "Creature — Dinosaur",
+    "oracleText": "Devour 3 (As this creature enters, you may sacrifice any number of creatures. It enters with three times that many +1/+1 counters on it.)\nWhenever this creature attacks, it deals damage equal to its power to up to one other target creature. Excess damage is dealt to that creature's controller instead.",
+    "colors": [
+     "G",
+     "R"
+    ],
+    "colorIdentity": [
+     "G",
+     "R"
+    ],
+    "keywords": [
+     "Devour"
+    ],
+    "commanderLegality": "legal",
+    "set": "mar",
+    "collectorNumber": "93",
+    "artist": "Jack Kirby",
+    "duelLegality": "legal",
+    "power": "6",
+    "toughness": "6"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature attacks, it deals damage equal to its power to up to one other target creature. Excess damage is dealt to that creature's controller instead.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          },
+          "another": true,
+          "upTo": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "manquantesO1",
+          "op": {
+           "op": "blesserExcesAuControleur",
+           "cible": 0,
+           "montant": {
+            "q": {
+             "stat": "power",
+             "of": "self"
+            }
+           }
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d467517a-1e6f-4c1f-adb5-bf60df1284e2",
+    "oracleId": "251ff4e4-3be4-424e-8dd7-eb4ede7b415c",
+    "name": "Revelation",
+    "manaCost": "{G}",
+    "manaValue": 1,
+    "typeLine": "World Enchantment",
+    "oracleText": "Players play with their hands revealed.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "chr",
+    "collectorNumber": "68",
+    "artist": "Kaja Foglio",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "mainsRevelees"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "0ecbe097-ba51-42e5-957c-382eb66c08f0",
+    "oracleId": "4df0d381-fc05-4d30-9307-48963aa2ecfd",
+    "name": "Robber of the Rich",
+    "manaCost": "{1}{R}",
+    "manaValue": 2,
+    "typeLine": "Creature — Human Archer Rogue",
+    "oracleText": "Reach, haste\nWhenever this creature attacks, if defending player has more cards in hand than you, exile the top card of their library. During any turn you attacked with a Rogue, you may cast that card and you may spend mana as though it were mana of any color to cast that spell.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Reach",
+     "Haste"
+    ],
+    "commanderLegality": "legal",
+    "set": "eld",
+    "collectorNumber": "138",
+    "artist": "Paul Scott Canavan",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature attacks, if defending player has more cards in hand than you, exile the top card of their library. During any turn you attacked with a Rogue, you may cast that card and you may spend mana as though it were mana of any color to cast that spell.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "effects": [
+         {
+          "type": "manquantesO1",
+          "op": {
+           "op": "volerEnAttaquant",
+           "sousType": "Rogue"
+          }
+         }
+        ],
+        "targets": [],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "onlyIf": "defenderMoreHand"
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "c876f9b3-b4f6-4177-9c43-443ae2a028d0",
+    "oracleId": "227ddf6c-d21a-48da-84fb-395c7e096914",
+    "name": "Scion of Halaster",
+    "manaCost": "{1}{B}",
+    "manaValue": 2,
+    "typeLine": "Legendary Enchantment — Background",
+    "oracleText": "Commander creatures you own have \"The first time you would draw a card each turn, instead look at the top two cards of your library. Put one of them into your graveyard and the other back on top of your library. Then draw a card.\"",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "clb",
+    "collectorNumber": "145",
+    "artist": "Milivoj Ćeran",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "drawReplace",
+       "rep": {
+        "who": "you",
+        "firstEachTurn": true,
+        "effets": [
+         {
+          "type": "manquantesO1",
+          "op": {
+           "op": "trierPuisPiocher"
+          }
+         }
+        ],
+        "porteurs": {
+         "types": [
+          "creature"
+         ],
+         "commander": true,
+         "owned": true,
+         "whose": "all"
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "9bb928ae-f636-4aee-9146-a7885e6a8976",
+    "oracleId": "743fa824-18cb-4225-ba7b-5b0bbc3c8d41",
+    "name": "Secret of Bloodbending",
+    "manaCost": "{U}{U}{U}{U}",
+    "manaValue": 4,
+    "typeLine": "Sorcery — Lesson",
+    "oracleText": "As an additional cost to cast this spell, you may waterbend {10}.\nYou control target opponent during their next combat phase. If this spell's additional cost was paid, you control that player during their next turn instead. (You see all cards that player could see and make all decisions for them.)\nExile Secret of Bloodbending.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Waterbend"
+    ],
+    "commanderLegality": "legal",
+    "set": "tla",
+    "collectorNumber": "69",
+    "artist": "Olena Richards",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "adversaire",
+       "player": true,
+       "opponent": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "manquantesO1",
+       "op": {
+        "op": "controlerCombat",
+        "cible": 0
+       },
+       "ifExtra": false
+      },
+      {
+       "type": "controlPlayerTurn",
+       "target": 0,
+       "ifExtra": true
+      }
+     ],
+     "unknown": [],
+     "optionalCost": {
+      "cost": {
+       "kind": "payMana",
+       "mana": "{10}",
+       "waterbend": true
+      }
+     },
+     "exileSelf": true
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "91af15cc-fdd5-4d72-a53a-314fa5353527",
+    "oracleId": "b23c1f40-291d-43b3-971d-97ded8b367cb",
+    "name": "See the Truth",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Sorcery",
+    "oracleText": "Look at the top three cards of your library. Put one of those cards into your hand and the rest on the bottom of your library in any order. If this spell was cast from anywhere other than your hand, put each of those cards into your hand instead.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "m21",
+    "collectorNumber": "69",
+    "artist": "Ekaterina Burmak",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "digTop",
+       "count": 3,
+       "take": 1,
+       "reveal": false,
+       "rest": "bottom",
+       "ifCond": {
+        "kind": "sourceCeTour",
+        "quoi": "horsMain"
+       },
+       "condNote": "a-la-place",
+       "condNon": true
+      },
+      {
+       "type": "topLook",
+       "who": "you",
+       "count": 3,
+       "how": "look",
+       "ifCond": {
+        "kind": "sourceCeTour",
+        "quoi": "horsMain"
+       },
+       "condNote": "a-la-place"
+      },
+      {
+       "type": "topTake",
+       "hits": true,
+       "max": "all",
+       "to": "hand",
+       "ifCond": {
+        "kind": "sourceCeTour",
+        "quoi": "horsMain"
+       },
+       "condNote": "a-la-place"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "9e6aba35-bee5-4058-a2df-d73506d225c2",
+    "oracleId": "71ac4d8c-5b58-4ea8-996b-f0289717c4bb",
+    "name": "Shilgengar, Sire of Famine",
+    "manaCost": "{3}{B}{B}",
+    "manaValue": 5,
+    "typeLine": "Legendary Creature — Elder Demon",
+    "oracleText": "Flying\nSacrifice another creature: Create a Blood token. If you sacrificed an Angel this way, create a number of Blood tokens equal to its toughness instead.\n{W/B}{W/B}{W/B}, Sacrifice six Blood tokens: Return each creature card from your graveyard to the battlefield with a finality counter on it. Those creatures are Vampires in addition to their other types.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B",
+     "W"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "mh3",
+    "collectorNumber": "109",
+    "artist": "Chris Rallis",
+    "duelLegality": "legal",
+    "power": "6",
+    "toughness": "6"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "Sacrifice another creature: Create a Blood token. If you sacrificed an Angel this way, create a number of Blood tokens equal to its toughness instead.",
+       "costText": "Sacrifice another creature",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "sacrifice": {
+         "types": [
+          "creature"
+         ],
+         "notTypes": [],
+         "controller": "you"
+        },
+        "sacrificeOther": true
+       },
+       "effects": {
+        "effects": [
+         {
+          "type": "namedToken",
+          "name": "Blood",
+          "count": 1,
+          "tapped": false,
+          "ifSacrificed": {
+           "type": "Angel",
+           "not": true
+          }
+         },
+         {
+          "type": "namedToken",
+          "name": "Blood",
+          "count": {
+           "q": {
+            "sacrificed": "toughness"
+           }
+          },
+          "tapped": false,
+          "ifSacrificed": {
+           "type": "Angel"
+          }
+         }
+        ],
+        "targets": [],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "{W/B}{W/B}{W/B}, Sacrifice six Blood tokens: Return each creature card from your graveyard to the battlefield with a finality counter on it. Those creatures are Vampires in addition to their other types.",
+       "costText": "{W/B}{W/B}{W/B}, Sacrifice six Blood tokens",
+       "cost": {
+        "mana": "{W/B}{W/B}{W/B}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "sacrifice": {
+         "types": [
+          "artifact"
+         ],
+         "notTypes": [],
+         "subtype": "Blood",
+         "token": true,
+         "controller": "you"
+        },
+        "sacrificeCount": 6
+       },
+       "effects": {
+        "effects": [
+         {
+          "type": "manquantesO1",
+          "op": {
+           "op": "ramenerToutFinal",
+           "sousType": "Vampire"
+          }
+         }
+        ],
+        "targets": [],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "c06274ff-892e-418b-8ba5-4d3b3231e327",
+    "oracleId": "a986d83d-22f1-45c3-bc2d-f5b210c539fb",
+    "name": "Sorcerous Squall",
+    "manaCost": "{6}{U}{U}{U}",
+    "manaValue": 9,
+    "typeLine": "Sorcery",
+    "oracleText": "Delve (Each card you exile from your graveyard while casting this spell pays for {1}.)\nTarget opponent mills nine cards, then you may cast an instant or sorcery spell from that player's graveyard without paying its mana cost. If that spell would be put into a graveyard, exile it instead.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Delve",
+     "Mill"
+    ],
+    "commanderLegality": "legal",
+    "set": "ltc",
+    "collectorNumber": "504",
+    "artist": "Matt Stewart",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "adversaire",
+       "player": true,
+       "opponent": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "mill",
+       "who": {
+        "target": 0
+       },
+       "count": 9
+      },
+      {
+       "type": "castFree",
+       "from": "cimetiereDe",
+       "de": 0,
+       "exileInstead": true,
+       "filter": {
+        "types": [
+         "instant",
+         "sorcery"
+        ]
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "ea660d42-a441-48d8-98c1-00933cde94a4",
+    "oracleId": "495ebe60-f0e5-4f0f-9d99-b2c64c95dbf4",
+    "name": "Starnheim Unleashed",
+    "manaCost": "{2}{W}{W}",
+    "manaValue": 4,
+    "typeLine": "Sorcery",
+    "oracleText": "Create a 4/4 white Angel Warrior creature token with flying and vigilance. If this spell was foretold, create X of those tokens instead.\nForetell {X}{X}{W} (During your turn, you may pay {2} and exile this card from your hand face down. Cast it on a later turn for its foretell cost.)",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Foretell"
+    ],
+    "commanderLegality": "legal",
+    "set": "khm",
+    "collectorNumber": "33",
+    "artist": "Johannes Voss",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "token",
+       "count": 1,
+       "token": {
+        "power": "4",
+        "toughness": "4",
+        "colors": [
+         "W"
+        ],
+        "subtypes": [
+         "Angel",
+         "Warrior"
+        ],
+        "keywords": [
+         "Flying",
+         "Vigilance"
+        ],
+        "artifact": false
+       },
+       "tapped": false,
+       "ifCond": {
+        "kind": "sourceCeTour",
+        "quoi": "presagee"
+       },
+       "condNote": "a-la-place",
+       "condNon": true
+      },
+      {
+       "type": "token",
+       "count": "X",
+       "token": {
+        "power": "4",
+        "toughness": "4",
+        "colors": [
+         "W"
+        ],
+        "subtypes": [
+         "Angel",
+         "Warrior"
+        ],
+        "keywords": [
+         "Flying",
+         "Vigilance"
+        ],
+        "artifact": false
+       },
+       "tapped": false,
+       "ifCond": {
+        "kind": "sourceCeTour",
+        "quoi": "presagee"
+       },
+       "condNote": "a-la-place"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "1643af0b-fcbf-4636-8c50-77ec77eaa34d",
+    "oracleId": "17327d50-be12-423d-9d37-d6bae519f50c",
+    "name": "Taii Wakeen, Perfect Shot",
+    "manaCost": "{R}{W}",
+    "manaValue": 2,
+    "typeLine": "Legendary Creature — Human Mercenary",
+    "oracleText": "Whenever a source you control deals noncombat damage to a creature equal to that creature's toughness, draw a card.\n{X}, {T}: If a source you control would deal noncombat damage to a permanent or player this turn, it deals that much damage plus X instead.",
+    "colors": [
+     "R",
+     "W"
+    ],
+    "colorIdentity": [
+     "R",
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "otj",
+    "collectorNumber": "234",
+    "artist": "David Auden Nash",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever a source you control deals noncombat damage to a creature equal to that creature's toughness, draw a card.",
+       "condition": {
+        "on": "dealsDamage",
+        "by": "yours",
+        "noncombat": true,
+        "to": "creature",
+        "egalesALEndurance": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "draw",
+          "who": "you",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "{X}, {T}: If a source you control would deal noncombat damage to a permanent or player this turn, it deals that much damage plus X instead.",
+       "costText": "{X}, {T}",
+       "cost": {
+        "mana": "{X}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "effects": [
+         {
+          "type": "manquantesO1",
+          "op": {
+           "op": "modifierBlessures",
+           "texte": "If a source you control would deal noncombat damage to a permanent or player, it deals that much damage plus X instead"
+          }
+         }
+        ],
+        "targets": [],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "c5da13a1-8be2-4312-a660-f3e102c552b6",
+    "oracleId": "a3a26df4-a9d5-48f5-942f-76862bdcd146",
+    "name": "Talent of the Telepath",
+    "manaCost": "{2}{U}{U}",
+    "manaValue": 4,
+    "typeLine": "Sorcery",
+    "oracleText": "Target opponent reveals the top seven cards of their library. You may cast an instant or sorcery spell from among them without paying its mana cost. Then that player puts the rest into their graveyard.\nSpell mastery — If there are two or more instant and/or sorcery cards in your graveyard, you may cast up to two instant and/or sorcery spells from among the revealed cards instead of one.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Spell mastery"
+    ],
+    "commanderLegality": "legal",
+    "set": "ori",
+    "collectorNumber": "78",
+    "artist": "Peter Mohrbacher",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "effects": [
+      {
+       "type": "castFree",
+       "from": "dessusDe",
+       "de": 0,
+       "count": 7,
+       "reveal": true,
+       "rest": "graveyard",
+       "filter": {
+        "types": [
+         "instant",
+         "sorcery"
+        ]
+       },
+       "ifCond": {
+        "kind": "count",
+        "count": {
+         "kind": "graveyard",
+         "types": [
+          "instant",
+          "sorcery"
+         ],
+         "whose": "you",
+         "anyOf": true
+        },
+        "min": 2
+       },
+       "condNote": "a-la-place",
+       "condNon": true
+      },
+      {
+       "type": "castFree",
+       "from": "dessusDe",
+       "de": 0,
+       "count": 7,
+       "reveal": true,
+       "rest": "graveyard",
+       "filter": {
+        "types": [
+         "instant",
+         "sorcery"
+        ]
+       },
+       "any": true,
+       "max": 2,
+       "ifCond": {
+        "kind": "count",
+        "count": {
+         "kind": "graveyard",
+         "types": [
+          "instant",
+          "sorcery"
+         ],
+         "whose": "you",
+         "anyOf": true
+        },
+        "min": 2
+       },
+       "condNote": "a-la-place"
+      }
+     ],
+     "targets": [
+      {
+       "label": "adversaire",
+       "player": true,
+       "opponent": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "967148b1-2bb6-4bc0-95e6-c45fcf99afd2",
+    "oracleId": "6ac3abba-cf55-4d97-a253-bce45972b050",
+    "name": "Teachings of the Archaics",
+    "manaCost": "{2}{U}",
+    "manaValue": 3,
+    "typeLine": "Sorcery — Lesson",
+    "oracleText": "If an opponent has more cards in hand than you, draw two cards. Draw three cards instead if an opponent has at least four more cards in hand than you.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "stx",
+    "collectorNumber": "57",
+    "artist": "Lius Lasahido",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "effects": [
+      {
+       "type": "draw",
+       "who": "you",
+       "count": 2,
+       "ifCond": {
+        "kind": "all",
+        "conds": [
+         {
+          "kind": "opponentHasMore",
+          "stat": "hand"
+         },
+         {
+          "kind": "not",
+          "cond": {
+           "kind": "count",
+           "count": {
+            "kind": "playersCompared",
+            "opponents": true,
+            "stat": "hand",
+            "cmp": "more",
+            "by": 4
+           },
+           "min": 1
+          }
+         }
+        ]
+       },
+       "condNote": "premier"
+      },
+      {
+       "type": "draw",
+       "who": "you",
+       "count": 3,
+       "ifCond": {
+        "kind": "all",
+        "conds": [
+         {
+          "kind": "count",
+          "count": {
+           "kind": "playersCompared",
+           "opponents": true,
+           "stat": "hand",
+           "cmp": "more",
+           "by": 4
+          },
+          "min": 1
+         },
+         {
+          "kind": "not",
+          "cond": {
+           "kind": "all",
+           "conds": [
+            {
+             "kind": "opponentHasMore",
+             "stat": "hand"
+            },
+            {
+             "kind": "not",
+             "cond": {
+              "kind": "count",
+              "count": {
+               "kind": "playersCompared",
+               "opponents": true,
+               "stat": "hand",
+               "cmp": "more",
+               "by": 4
+              },
+              "min": 1
+             }
+            }
+           ]
+          }
+         }
+        ]
+       },
+       "condNote": "second"
+      }
+     ],
+     "targets": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d0d1f5b0-f842-40d5-ae51-015eefe68fa1",
+    "oracleId": "497e9c7c-a16d-43e5-a7ec-04153aa2566a",
+    "name": "The Blue Spirit",
+    "manaCost": "{3}{U}",
+    "manaValue": 4,
+    "typeLine": "Legendary Creature — Human Rogue Ally",
+    "oracleText": "You may cast the first creature spell you cast each turn as though it had flash.\nWhenever a nontoken creature you control enters during combat, draw a card.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "tle",
+    "collectorNumber": "90",
+    "artist": "Claudiu-Antoniu Magherusan",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever a nontoken creature you control enters during combat, draw a card.",
+       "condition": {
+        "on": "enters",
+        "self": false,
+        "another": false,
+        "creature": true,
+        "nontoken": true,
+        "whose": "you",
+        "pendantCombat": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "draw",
+          "who": "you",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "flashFor",
+       "types": [
+        "creature"
+       ],
+       "premierDuTour": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "0bda1b62-47fc-42c2-a841-ccad8ea0db48",
+    "oracleId": "169a4a77-12ff-4997-9550-bdcd456aa2f7",
+    "name": "The Eagles Are Coming!",
+    "manaCost": "{1}{W}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Kicker {2}{W}{W} (You may pay an additional {2}{W}{W} as you cast this spell.)\nChoose target creature you own. If this spell was kicked, instead choose any number of target creatures you own. Return each chosen creature to your hand. At the beginning of the next upkeep, create a 4/4 white Bird Soldier creature token with flying for each creature returned to your hand this way.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Kicker"
+    ],
+    "commanderLegality": "legal",
+    "set": "hob",
+    "collectorNumber": "12",
+    "artist": "Zezhou Chen",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature que tu possèdes",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "owner": "you"
+       }
+      },
+      {
+       "label": "créature que tu possèdes",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "owner": "you"
+       },
+       "anyNumber": true,
+       "distinct": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "manquantesO1",
+       "op": {
+        "op": "renvoyerPuisJetons",
+        "depuis": 0,
+        "jeton": "4/4 white Bird Soldier creature token with flying"
+       },
+       "ifKicked": false
+      },
+      {
+       "type": "manquantesO1",
+       "op": {
+        "op": "renvoyerPuisJetons",
+        "depuis": 1,
+        "tous": true,
+        "jeton": "4/4 white Bird Soldier creature token with flying"
+       },
+       "ifKicked": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "fa3ecb4e-d08f-4fac-8842-c3e772b95bd5",
+    "oracleId": "766c644c-04fe-4b01-93dd-09a50d78d01f",
+    "name": "Uba Mask",
+    "manaCost": "{4}",
+    "manaValue": 4,
+    "typeLine": "Artifact",
+    "oracleText": "If a player would draw a card, that player exiles that card face up instead.\nEach player may play lands and cast spells from among cards they exiled with this artifact this turn.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "chk",
+    "collectorNumber": "272",
+    "artist": "Randy Gallegos",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "drawReplace",
+       "rep": {
+        "who": "player",
+        "effets": [
+         {
+          "type": "exileTop",
+          "who": "you",
+          "count": 1
+         }
+        ]
+       }
+      },
+      {
+       "kind": "permissionDeJouer",
+       "zone": "exilAvec",
+       "chacun": true,
+       "parExileur": true,
+       "exileeCeTour": true,
+       "terrains": [
+        {}
+       ],
+       "sorts": [
+        {}
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "712fb9e5-bd67-4173-a2d4-061aeb6253b5",
+    "oracleId": "4b1da9aa-a30c-44b8-a10e-f9dc3fe70b6f",
+    "name": "Urabrask // The Great Work",
+    "manaCost": "{2}{R}{R}",
+    "manaValue": 4,
+    "typeLine": "Legendary Creature — Phyrexian Praetor // Enchantment — Saga",
+    "oracleText": "First strike\nWhenever you cast an instant or sorcery spell, Urabrask deals 1 damage to target opponent. Add {R}.\n{R}: Exile Urabrask, then return it to the battlefield transformed under its owner's control. Activate only as a sorcery and only if you've cast three or more instant and/or sorcery spells this turn.\n//\n(As this Saga enters and after your draw step, add a lore counter.)\nI — This Saga deals 3 damage to target opponent and each creature they control.\nII — Create three Treasure tokens.\nIII — Until end of turn, you may cast instant and sorcery spells from any graveyard. If a spell cast this way would be put into a graveyard, exile it instead. Exile this Saga, then return it to the battlefield (front face up).",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Transform",
+     "First strike",
+     "Treasure"
+    ],
+    "commanderLegality": "legal",
+    "set": "mom",
+    "collectorNumber": "169",
+    "artist": "Campbell White",
+    "duelLegality": "legal",
+    "faces": [
+     {
+      "name": "Urabrask",
+      "manaCost": "{2}{R}{R}",
+      "typeLine": "Legendary Creature — Phyrexian Praetor",
+      "oracleText": "First strike\nWhenever you cast an instant or sorcery spell, Urabrask deals 1 damage to target opponent. Add {R}.\n{R}: Exile Urabrask, then return it to the battlefield transformed under its owner's control. Activate only as a sorcery and only if you've cast three or more instant and/or sorcery spells this turn.",
+      "power": "4",
+      "toughness": "4",
+      "colors": [
+       "R"
+      ],
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/7/1/712fb9e5-bd67-4173-a2d4-061aeb6253b5.jpg?1783916984",
+       "normal": "https://cards.scryfall.io/normal/front/7/1/712fb9e5-bd67-4173-a2d4-061aeb6253b5.jpg?1783916984",
+       "large": "https://cards.scryfall.io/large/front/7/1/712fb9e5-bd67-4173-a2d4-061aeb6253b5.jpg?1783916984",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/7/1/712fb9e5-bd67-4173-a2d4-061aeb6253b5.jpg?1783916984"
+      }
+     },
+     {
+      "name": "The Great Work",
+      "manaCost": "",
+      "typeLine": "Enchantment — Saga",
+      "oracleText": "(As this Saga enters and after your draw step, add a lore counter.)\nI — This Saga deals 3 damage to target opponent and each creature they control.\nII — Create three Treasure tokens.\nIII — Until end of turn, you may cast instant and sorcery spells from any graveyard. If a spell cast this way would be put into a graveyard, exile it instead. Exile this Saga, then return it to the battlefield (front face up).",
+      "colors": [
+       "R"
+      ],
+      "image": {
+       "small": "https://cards.scryfall.io/small/back/7/1/712fb9e5-bd67-4173-a2d4-061aeb6253b5.jpg?1783916984",
+       "normal": "https://cards.scryfall.io/normal/back/7/1/712fb9e5-bd67-4173-a2d4-061aeb6253b5.jpg?1783916984",
+       "large": "https://cards.scryfall.io/large/back/7/1/712fb9e5-bd67-4173-a2d4-061aeb6253b5.jpg?1783916984",
+       "artCrop": "https://cards.scryfall.io/art_crop/back/7/1/712fb9e5-bd67-4173-a2d4-061aeb6253b5.jpg?1783916984"
+      }
+     }
+    ]
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever you cast an instant or sorcery spell, Urabrask deals 1 damage to target opponent. Add {R}.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [
+         "instant",
+         "sorcery"
+        ],
+        "notTypes": []
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "adversaire",
+          "player": true,
+          "opponent": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "damage",
+          "target": 0,
+          "amount": 1
+         },
+         {
+          "type": "mana",
+          "mana": [
+           "R"
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "{R}: Exile Urabrask, then return it to the battlefield transformed under its owner's control. Activate only as a sorcery and only if you've cast three or more instant and/or sorcery spells this turn.",
+       "costText": "{R}",
+       "cost": {
+        "mana": "{R}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "exileSelfPermanent"
+         },
+         {
+          "type": "returnEventCard",
+          "tapped": false,
+          "owner": true,
+          "transformed": true
+         }
+        ],
+        "unknown": [],
+        "exileSelf": true
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false,
+       "activateIf": {
+        "kind": "sortsLances",
+        "qui": "you",
+        "types": [
+         "instant",
+         "sorcery"
+        ],
+        "min": 3
+       }
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    },
+    {
+     "triggers": [
+      {
+       "text": "I — This Saga deals 3 damage to target opponent and each creature they control.",
+       "condition": {
+        "on": "chapter",
+        "chapters": [
+         1
+        ]
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "adversaire",
+          "player": true,
+          "opponent": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "damage",
+          "target": 0,
+          "amount": 3
+         },
+         {
+          "type": "damageCreaturesOf",
+          "target": 0,
+          "amount": 3,
+          "ensemble": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "II — Create three Treasure tokens.",
+       "condition": {
+        "on": "chapter",
+        "chapters": [
+         2
+        ]
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "namedToken",
+          "name": "Treasure",
+          "count": 3,
+          "tapped": false
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "III — Until end of turn, you may cast instant and sorcery spells from any graveyard. If a spell cast this way would be put into a graveyard, exile it instead. Exile this Saga, then return it to the battlefield.",
+       "condition": {
+        "on": "chapter",
+        "chapters": [
+         3
+        ]
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "statiqueTour",
+          "statique": {
+           "kind": "permissionDeJouer",
+           "zone": "cimetiere",
+           "tousLesCimetieres": true,
+           "exileSpell": true,
+           "sorts": [
+            {
+             "types": [
+              "instant"
+             ]
+            },
+            {
+             "types": [
+              "sorcery"
+             ]
+            }
+           ]
+          }
+         },
+         {
+          "type": "exileSelfPermanent"
+         },
+         {
+          "type": "returnEventCard",
+          "tapped": false,
+          "owner": true
+         }
+        ],
+        "unknown": [],
+        "exileSelf": true
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "f239682a-2b81-4f62-a474-60e8db343200",
+    "oracleId": "adc1f850-9217-4a90-8e6a-02ed226ef8df",
+    "name": "Urdnan, Dromoka Warrior",
+    "manaCost": "{1}{W}",
+    "manaValue": 2,
+    "typeLine": "Legendary Creature — Human Warrior",
+    "oracleText": "When Urdnan enters, put a +1/+1 counter on target creature.\nWhenever you attack, target attacking creature with a +1/+1 counter on it gains first strike until end of turn. If that creature has two or more +1/+1 counters on it, it gains double strike until end of turn instead.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "j25",
+    "collectorNumber": "34",
+    "artist": "Yakotakos",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When Urdnan enters, put a +1/+1 counter on target creature.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "counterTarget",
+          "target": 0,
+          "kind": "+1/+1",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Whenever you attack, target attacking creature with a +1/+1 counter on it gains first strike until end of turn. If that creature has two or more +1/+1 counters on it, it gains double strike until end of turn instead.",
+       "condition": {
+        "on": "attack",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature attaquant(e)",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "withCounter": "+1/+1",
+           "state": "attacking"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "pumpTarget",
+          "target": 0,
+          "power": 0,
+          "toughness": 0,
+          "keywords": [
+           "first strike"
+          ],
+          "ifTargetIs": {
+           "target": 0,
+           "minCounters": {
+            "kind": "+1/+1",
+            "atLeast": 2
+           },
+           "not": true
+          }
+         },
+         {
+          "type": "pumpTarget",
+          "target": 0,
+          "power": 0,
+          "toughness": 0,
+          "keywords": [
+           "double strike"
+          ],
+          "ifTargetIs": {
+           "target": 0,
+           "minCounters": {
+            "kind": "+1/+1",
+            "atLeast": 2
+           }
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "2869efd2-060f-4af3-b0dc-b7dc5e1143b8",
+    "oracleId": "59015068-6868-4235-981b-96137123c685",
+    "name": "Wandering Eye",
+    "manaCost": "{2}{U}",
+    "manaValue": 3,
+    "typeLine": "Creature — Illusion",
+    "oracleText": "Flying\nPlayers play with their hands revealed.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "nem",
+    "collectorNumber": "50",
+    "artist": "Sam Wood",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "mainsRevelees"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "edeb20aa-b253-49b8-9947-c397a3a4002a",
+    "oracleId": "78dbbc15-9304-4178-b9b2-1db6c64ca11a",
+    "name": "Wishing Well",
+    "manaCost": "{3}{U}",
+    "manaValue": 4,
+    "typeLine": "Artifact",
+    "oracleText": "{T}: Put a coin counter on this artifact. When you do, you may cast target instant or sorcery card with mana value equal to the number of coin counters on this artifact from your graveyard without paying its mana cost. If that spell would be put into your graveyard, exile it instead. Activate only as a sorcery.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "blb",
+    "collectorNumber": "81",
+    "artist": "Steven Belledin",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{T}: Put a coin counter on this artifact. When you do, you may cast target instant or sorcery card with mana value equal to the number of coin counters on this artifact from your graveyard without paying its mana cost. If that spell would be put into your graveyard, exile it instead. Activate only as a sorcery.",
+       "costText": "{T}",
+       "cost": {
+        "mana": "",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterSelf",
+          "kind": "coin",
+          "count": 1
+         },
+         {
+          "type": "reflexive",
+          "effects": {
+           "targets": [
+            {
+             "label": "carte de éphémère ou rituel (valeur de mana = une quantité) de ton cimetière",
+             "graveyard": {
+              "types": [
+               "instant",
+               "sorcery"
+              ],
+              "whose": "you",
+              "threshold": {
+               "stat": "manaValue",
+               "cmp": "eq",
+               "amount": {
+                "q": {
+                 "counters": "coin"
+                }
+               }
+              }
+             }
+            }
+           ],
+           "effects": [
+            {
+             "type": "castGraveyardFree",
+             "target": 0,
+             "exileInstead": true
+            }
+           ],
+           "unknown": []
+          },
+          "optional": true
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "b540c7c6-5b9e-4606-ac84-e583a62a3647",
+    "oracleId": "6c0e22f2-f0f3-43e6-87c5-c543032112d8",
+    "name": "Yidaro, Wandering Monster",
+    "manaCost": "{5}{R}{R}",
+    "manaValue": 7,
+    "typeLine": "Legendary Creature — Dinosaur Turtle",
+    "oracleText": "Trample, haste\nCycling {1}{R}\nWhen you cycle this card, shuffle it into your library from your graveyard. If you've cycled a card named Yidaro, Wandering Monster four or more times this game, put it onto the battlefield from your graveyard instead. (Do this before you draw.)",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Haste",
+     "Trample",
+     "Cycling"
+    ],
+    "commanderLegality": "legal",
+    "set": "iko",
+    "collectorNumber": "141",
+    "artist": "Jesper Ejsing",
+    "duelLegality": "legal",
+    "power": "8",
+    "toughness": "8"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When you cycle this card, shuffle it into your library from your graveyard. If you've cycled a card named Yidaro, Wandering Monster four or more times this game, put it onto the battlefield from your graveyard instead.",
+       "condition": {
+        "on": "cycled",
+        "whose": "you",
+        "self": true
+       },
+       "effects": {
+        "effects": [
+         {
+          "type": "manquantesO1",
+          "op": {
+           "op": "recyclerVersJeu",
+           "n": 4
+          }
+         }
+        ],
+        "targets": [],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "Cycling {1}{R}",
+       "costText": "{1}{R}",
+       "cost": {
+        "mana": "{1}{R}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "discardSelf": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "draw",
+          "who": "you",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "hand",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "741612e3-fe3a-4099-9d2b-4a654c4ce949",
+    "oracleId": "c6eaa147-3566-43a9-999a-d58b877496f5",
+    "name": "Zur's Weirding",
+    "manaCost": "{3}{U}",
+    "manaValue": 4,
+    "typeLine": "Enchantment",
+    "oracleText": "Players play with their hands revealed.\nIf a player would draw a card, they reveal it instead. Then any other player may pay 2 life. If a player does, put that card into its owner's graveyard. Otherwise, that player draws a card.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "9ed",
+    "collectorNumber": "114",
+    "artist": "rk post",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "mainsRevelees"
+      },
+      {
+       "kind": "drawReplace",
+       "rep": {
+        "who": "player",
+        "effets": [
+         {
+          "type": "manquantesO1",
+          "op": {
+           "op": "piocheDisputee",
+           "pv": 2
+          }
+         }
+        ]
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  }
+ ]
+}

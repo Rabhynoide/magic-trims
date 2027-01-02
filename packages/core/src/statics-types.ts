@@ -60,6 +60,8 @@ export interface GraveyardReplace {
   anywhere?: boolean;
   /** Pulmonic Sliver : « you may put it … instead » : le contrôleur du permanent choisit. */
   facultatif?: true;
+  /** Pulmonic Sliver : la capacité est donnée à ce groupe (« All Slivers have "If this permanent would be put into a graveyard, …" »). */
+  groupe?: PermFilter;
   to: "exile" | "libraryTop" | "libraryBottom" | "libraryShuffle" | "hand";
   /** Dauthi Voidwalker : « instead exile it with a void counter on it » (le marqueur est mis sur la carte exilée, 122.1). */
   counter?: string;

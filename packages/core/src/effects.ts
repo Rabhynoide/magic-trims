@@ -390,7 +390,8 @@ function lireTexte(oracleText: string, cardName: string, options: { alternative?
     c.index = index;
     // Dans un découpage, la condition de tête (« If you control a Wizard, … ») porte sur toutes les propositions : pas de clôture entre elles.
     if (!c.group) {
-      flushIf();
+      // 608.2c : « If you do, draw a card, then scry 2 » : la condition de tête vaut pour toute la phrase, donc pour ce qui suit « , then » (#1249).
+      if (!c.suitesDePhrase.has(sentence) || index === 0 || /^(?:if|for each) /i.test(sentence) || c.pendingPerVote || c.pendingPaid === null) flushIf();
       c.beforePreviousStart = c.previousStart;
       c.previousStart = c.sentenceStart;
       c.sentenceStart = result.effects.length;
@@ -432,7 +433,7 @@ function lireTexte(oracleText: string, cardName: string, options: { alternative?
   if (!options.relecture) for (let i = result.effects.length - 1; i > 0; i--) {
     const e = result.effects[i]!;
     const prev = result.effects[i - 1]!;
-    if (e.type === "discardChoose" && prev.type === "draw" && prev.who === "you" && !prev.ifControls && prev.ifKicked === e.ifKicked && prev.ifExtra === e.ifExtra) {
+    if (e.type === "discardChoose" && prev.type === "draw" && prev.who === "you" && !prev.ifControls && prev.ifKicked === e.ifKicked && prev.ifExtra === e.ifExtra && prev.ifPaid === e.ifPaid) {
       e.drawFirst = prev.count;
       // Ancient Excavation : « discard a card for each card drawn this way » : les cartes vraiment piochées (608.2c).
       if (typeof e.countAmount === "object" && "q" in e.countAmount && "thisWay" in e.countAmount.q) {

@@ -98,11 +98,13 @@ export function lireStatiqueManquantesO1(ligne: string, lire: Lire): StaticAbili
     return [{ kind: "drawReplace", rep: { who: "player", effets: [{ type: "manquantesO1", op: { op: "piocheDisputee", pv: parseInt(m[1]!, 10) } }] } }];
   if (/^players play with their hands revealed$/i.test(l)) return [{ kind: "mainsRevelees" }];
 
-  // Pulmonic Sliver, Scion of Halaster : un remplacement donné à un groupe (le texte suit le permanent, couche 6).
-  if ((m = /^((?:All|Commander) [^"]+ have) "((?:If|The first time) [^"]+)"$/.exec(l))) {
-    const corps = lireStatiqueManquantesO1(m[2]!, lire) ?? lire(m[2]!);
-    const groupe = corps && lire(`${m[1]!} "Whenever ~ attacks, draw a card."`);
-    return groupe?.kind === "anthem" ? [{ ...groupe, grantText: [m[2]!] }] : null;
+  // Pulmonic Sliver, Scion of Halaster : un remplacement donné à un groupe ; le même remplacement, appliqué par permanent du groupe.
+  if ((m = /^(.+) have "((?:If|The first time) [^"]+)"$/.exec(l))) {
+    const pour = parsePermanentSubject(m[1]!);
+    const corps = lireStatiqueManquantesO1(m[2]!.replace(/\.$/, ""), lire)?.[0] ?? lire(m[2]!);
+    if (pour && corps?.kind === "graveyardReplace" && corps.rep.self && corps.rep.facultatif) return [{ ...corps, rep: { to: corps.rep.to, facultatif: true, groupe: pour } }];
+    if (pour && corps?.kind === "drawReplace" && !corps.when) return [{ ...corps, rep: { ...corps.rep, porteurs: pour } }];
+    return null;
   }
   // Guile.
   if (/^if a spell or ability you control would counter a spell, instead exile that spell and you may play that card without paying its mana cost$/i.test(l)) return [{ kind: "contreExile" }];
