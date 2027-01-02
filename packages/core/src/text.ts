@@ -29,7 +29,7 @@ function namesToTilde(oracleText: string, cardName: string): string {
   const shortOf = !cardName.includes(",") && !cardName.includes("//") ? /^([A-ZÀ-Þ][A-Za-zÀ-ÿ'-]{2,}(?: [A-Z][A-Za-zÀ-ÿ'-]+)?) of (?:the )?[A-Z]/.exec(cardName)?.[1] : undefined;
   // « Garruk Relentless » s'appelle « Garruk » dans son texte (planeswalkers à deux mots) : le premier mot, comme le nom court avant « of ».
   const front = cardName.split(" // ")[0]!;
-  const shortTwo = /^([A-ZÀ-Þ][a-zß-ÿ'-]{2,}) [A-ZÀ-Þ][a-zß-ÿ'-]+(?:-[A-Z][a-z]+)?$/.exec(front.split(",")[0]!)?.[1];
+  const shortTwo = /^([A-ZÀ-Þ][a-zß-ÿ'-]{2,}) [A-ZÀ-Þ][a-zß-ÿ'-]+(?:(?<=[-'])[A-Z][a-zß-ÿ'-]+)*$/.exec(front.split(",")[0]!)?.[1];
   // « Lieutenant Hikaru Sulu » s'appelle « Lieutenant Sulu » dans son texte : le titre et le nom de famille, sans le prénom.
   const titre = /^((?:Captain|Commander|Lieutenant|Ensign|Dr\.|Doctor|Admiral|Chief|Professor|Sergeant|Colonel|General|Agent) )(?:\S+ )+([A-ZÀ-Þ][A-Za-zÀ-ÿ'-]+)$/.exec(front.split(",")[0]!);
   // « King Darien XLVIII » s'appelle « King Darien » dans son texte.
@@ -43,6 +43,9 @@ function namesToTilde(oracleText: string, cardName: string): string {
   for (const n of names) {
     const esc = n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     text = text.replace(new RegExp(`named (?:[A-Z][\\w'-]* (?:(?:of|the|and) )*)+${esc}`, "g"), (whole) => `\u0000${kept.push(whole) - 1}\u0000`);
+    // Stangg, Echo Warrior : « create Stangg Twin, a legendary … token … attached to Stangg Twin » : le nom du jeton, partout dans le texte.
+    const jeton = new RegExp(`\\bcreate (${esc} [A-Z][a-z]+), an? `, "i").exec(text)?.[1];
+    if (jeton) text = text.split(jeton).join(`\u0000${kept.push(jeton) - 1}\u0000`);
     // Tuktuk the Explorer : « create Tuktuk the Returned, a legendary … token » : un autre nom qui commence pareil.
     text = text.replace(new RegExp(`(?<=\\bcreate )${esc} the [A-Z][\\w'-]*(?=, )`, "gi"), (whole) => `\u0000${kept.push(whole) - 1}\u0000`);
     // Galactus, Devourer of Worlds : « a creature named Silver Surfer, Galactus's Herald » : le nom de la carte dans la fin d'un autre nom.

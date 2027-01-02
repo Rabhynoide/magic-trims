@@ -134,9 +134,11 @@ export type ActionEnArrivant =
   /** Thief of Blood : tous les marqueurs de tous les permanents ; un marqueur +1/+1 pour chacun. */
   | { a: "retirerMarqueurs" }
   /** Living Lore : « exile an instant or sorcery card from your graveyard » (la carte reste liée à la créature). */
-  | { a: "exilerDuCimetiere"; types: string[] }
+  | { a: "exilerDuCimetiere"; types: string[]; /** Dermotaxi : « from a graveyard ». */ tous?: true; /** Mimeoplasm, Revered One : « up to X … from your graveyard », et autant de marqueurs +1/+1 par carte exilée ainsi. */ jusquaX?: { marqueurs: number } }
   /** Sin, Unending Cataclysm : les marqueurs retirés des permanents choisis donnent `fois` autant de marqueurs +1/+1. */
   | { a: "retirerChoisis"; fois: number }
+  /** Metamorphic Alteration : « choose a creature » : ses valeurs copiables sont fixées (`CardInstance.copieChoisie`). */
+  | { a: "choisirModele" }
   /** Phyrexian Processor : « pay any amount of life » (`CardInstance.viePayeeEnArrivant`). */
   | { a: "payerVie" }
   /** Archangel of Strife : « each player chooses war or peace » (`CardInstance.choixDesJoueurs`). */

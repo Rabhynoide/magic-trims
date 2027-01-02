@@ -425,6 +425,10 @@ export interface PermanentFilter {
   named?: string;
   /** Winnow : « if another permanent with the same name is on the battlefield » : un autre permanent porte son nom (201.2). */
   nomPartage?: true;
+  /** Yenna : « that doesn't have the same name as another permanent you control » (201.2, face cachée : aucun nom). */
+  nomUniqueChezToi?: true;
+  /** Barroom Brawl : « the opponent to your left controls » : l'adversaire en jeu le plus proche à gauche. */
+  chezAdversaireDeGauche?: true;
   /** Clever Conjurer : « permanent not named ~ » (`~` : le nom de la source). */
   sansNom?: string;
   /**

@@ -286,7 +286,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         if (!unless) continue;
         const part = parts[i]!;
         result.triggers.push({
-          text: `Ward ${unless.waterbend ? `— Waterbend ${unless.mana}` : unless.blight ? `— Blight ${unless.blight}` : unless.evidence ? `— Collect evidence ${unless.evidence}` : unless.mana ? (unless.life ? `${unless.mana}, pay ${unless.life} life` : unless.mana) : (unless.life ? `— Pay ${unless.life} life` : unless.permanent ? `— ${part.trim().replace(/^ward\s*[—-]\s*/i, "").replace(/\.$/, "")}` : "— Discard a card")}`,
+          text: `Ward ${unless.waterbend ? `— Waterbend ${unless.mana}` : unless.blight ? `— Blight ${unless.blight}` : unless.evidence ? `— Collect evidence ${unless.evidence}` : unless.mana ? (unless.life ? `${unless.mana}, pay ${unless.life} life` : unless.mana) : (unless.life ? `— Pay ${unless.life} life` : unless.permanent ? `— ${part.trim().replace(/^ward\s*[—-]\s*/i, "").replace(/\.$/, "")}` : unless.discardTypes ? `— ${part.trim().replace(/^ward\s*[—-]\s*/i, "").replace(/\.$/, "")}` : "— Discard a card")}`,
           condition: { on: "targeted", garde: true },
           effects: { targets: [], effects: [{ type: "counterTriggering" }], unknown: [] },
           ifUntapped: false,

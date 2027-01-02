@@ -329,7 +329,7 @@ export function lireGesteSuite(phrase: string, targets: TargetSpec[], effets: Ef
     };
     const choix = (par: "controleur" | "toi"): Effect => ({ type: "uneDesCibles", target: r, parmi: n - 2, nombre: 2, par });
     const dejaChoisi = effets.some((e) => e.type === "uneDesCibles");
-    if (/^(?:that player|their controller) (?:sacrifices one of them of their choice|chooses and sacrifices one of (?:them|those creatures))$/i.test(phrase)) return { targets: [], effects: [{ ...choix("controleur"), sacrifiee: true } as Effect] };
+    if (/^(?:that player|their controller) (?:sacrifices one of them of their choice|chooses and sacrifices one of (?:them|those creatures))$/i.test(phrase)) return { targets: [], effects: [{ type: "uneDesCibles", target: r, parmi: n - 2, nombre: 2, par: "controleur", sacrifiee: true }] };
     if (/^that player chooses one of those creatures$/i.test(phrase)) return seul(choix("controleur"));
     if ((m = /^exile one of those creatures and (put .+?) on the other$/i.exec(phrase))) {
       const autre = sur(`${m[1]!} on target creature`, r + 1);

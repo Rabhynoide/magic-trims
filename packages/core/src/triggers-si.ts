@@ -6,7 +6,8 @@
  * Dans chaque cas, la ligne est relue sans Y (ou une fois par événement) par le même lecteur, puis Y est ajouté aux déclencheurs obtenus (`TriggeredAbility.si`).
  * Rien n'est changé pour une ligne déjà lue.
  */
-import { matchesPermanent } from "./effects-match.js";
+import { matchesPermanent, nomActuel } from "./effects-match.js";
+import { memeNomQue, nomsDeCarte } from "./statics-noms.js";
 import { parsePermanentFilterText } from "./effects.js";
 import { areTeammates } from "./modes.js";
 import { creatureStats } from "./combat.js";
@@ -79,6 +80,12 @@ export type SiDeclencheur = (
   | { de: "etape"; etape: string }
   /** Cemetery Protector : « if it shares a card type with the exiled card » (la carte jouée ou le sort lancé, et une carte exilée par la source, 607.2a). */
   | { de: "typeDeLExilee" }
+  /** Spellweaver Helix : « if it has the same name as one of the cards exiled with ~ » (201.2, 607.2a). */
+  | { de: "nomDUneExilee" }
+  /** Ochre Jelly : « if it had two or more +1/+1 counters on it » (dernière information connue, 603.10a). */
+  | { de: "marqueursAuMoins"; marqueur: string; min: number }
+  /** Thousand-Faced Shadow : « enters from your hand » : mise sur le champ de bataille depuis ta main, pas lancée (110.2a). */
+  | { de: "depuisTaMain" }
   /** Obscura Ascendancy : « if its mana value is equal to 1 plus the number of soul counters on ~ ». */
   | { de: "valeurSelonMarqueurs"; marqueur: string; plus: number }
   /** Comment la capacité de l'événement a été activée : « if life was paid to activate it » (Verrak), « if one or more permanents were sacrificed to activate it » (Ashnod). */
@@ -99,6 +106,14 @@ export function relireDeclencheur(tilde: string, lire: Lire): TriggeredAbility[]
   if (reecrite !== tilde) return lireLigne(reecrite, lire);
   const mot = m[1]!;
   const suite = m[2]!;
+  // Ran and Shaw : « When Ran and Shaw enter, if you cast them … » : un nom au pluriel, un seul objet.
+  if (/^~ enter, /.test(suite)) return lireLigne(`${mot} ${suite.replace(/^~ enter, /, "~ enters, ").replace(/, except it's not legendary\b/, ", except it isn't legendary")}`, lire);
+  // Ran and Shaw : « if you cast them and there are three or more Dragon and/or Lesson cards in your graveyard » : la seconde moitié a son propre lecteur.
+  const lancee = /^~ enters, if you cast (?:it|them) and (there are \w+ or more \w+ and\/or \w+ cards in your graveyard, .+)$/s.exec(suite);
+  if (lancee) return lireLigne(`${mot} ~ enters, if ${lancee[1]!}`, lire)?.map((t) => ({ ...t, si: [...(t.si ?? []), { de: "lance", lance: "toi" }] })) ?? null;
+  // Thousand-Faced Shadow.
+  const main = /^~ enters from your hand, (.+)$/s.exec(suite);
+  if (main) return lireLigne(`${mot} ~ enters, ${main[1]!}`, lire)?.map((t) => ({ ...t, si: [...(t.si ?? []), { de: "depuisTaMain" }] })) ?? null;
   // Anje Falkenrath : « Whenever you discard a card, if it has madness, … » : une qualité imprimée de la carte défaussée, la même au déclenchement et à la résolution.
   const motCle = /^((?:you|an opponent|a player) discards? a card), if it has (madness|flashback|cycling|disturb), (.+)$/is.exec(suite);
   if (motCle) return lireLigne(`${mot} ${motCle[1]!} with ${motCle[2]!}, ${motCle[3]!}`, lire);
@@ -184,6 +199,8 @@ function autantQueLaCondition(si: string, corps: string): string {
 /** L'effet parle d'un joueur, d'un objet ou d'un nombre introduits par la condition : sans elle, il serait lu de travers. */
 function renvoieALaCondition(si: string, corps: string): boolean {
   // Verrak : « if life was paid to activate it, you may pay that much life again » : la quantité est celle de l'événement (`eventAmount`).
+  // Ochre Jelly : « half that many +1/+1 counters » : compté sur la créature morte (`scissionPlusTard`).
+  if (/^it had two or more \+1\/\+1 counters on it$/i.test(si) && /\bwith half that many \+1\/\+1 counters on it\b/i.test(corps)) return false;
   if (/^life was paid to activate it$/i.test(si) && /^you may pay that much life again\./i.test(corps)) return false;
   if (/\b(?:that (?:many|much)|the difference)\b/i.test(corps)) return true;
   if (/\b(?:a player|an opponent|another player)\b/i.test(si) && /\b(?:that player|that opponent|they|their)\b/i.test(corps)) return true;
@@ -305,7 +322,7 @@ function lireSiArrivee(t: string, evenement: string, c: TriggerCondition): SiDec
   if (/^(?:it was|they were) cast$/i.test(t)) return [{ de: "lance", lance: "quelconque" }];
   if (/^you cast (?:it|him|her|them)$/i.test(t)) return [{ de: "lance", lance: "toi" }];
   if ((m = /^it was the (second|third) spell you cast this turn$/i.exec(t))) return [{ de: "lance", lance: "toi", rang: /^second$/i.test(m[1]!) ? 2 : 3 }];
-  if (/^(?:it|that creature) entered from a graveyard or you cast it from a graveyard$/i.test(t)) return [{ de: "lance", dUnCimetiere: true }];
+  if (/^(?:it|that creature) entered from a graveyard or you cast it from a graveyard$|^they entered or were cast from a graveyard$/i.test(t)) return [{ de: "lance", dUnCimetiere: true }];
   if (/^it wasn't put onto the battlefield with this ability$/i.test(t)) return [{ de: "pasPoseParElle" }];
   if (/^that player had another land enter the battlefield under their control this turn$/i.test(t)) return [{ de: "autreTerrain" }];
   if (/^it's during the declare attackers step$/i.test(t)) return [{ de: "etape", etape: "declareAttackers" }];
@@ -390,6 +407,7 @@ function lireSi(texte: string, evenement: string, c: TriggerCondition): SiDeclen
       const n = m[2] ? parseInt(m[2], 10) : parseInt(m[4]!, 10) - 1;
       return [{ de: "objet", filtre: { types: [], notTypes: [], [`${m[3]?.toLowerCase() === "greater" ? "min" : "max"}${cle}`]: n } }];
     }
+    if (c.on === "dies" && (m = /^it had (\w+) or more (\S+) counters on it$/i.exec(t)) && NOMBRES[m[1]!.toLowerCase()]) return [{ de: "marqueursAuMoins", marqueur: m[2]!.toLowerCase(), min: NOMBRES[m[1]!.toLowerCase()]! }];
     if ((m = /^it had no (?:([^ ]+) )?counters on it$/i.exec(t))) return [{ de: "sansMarqueur", ...(m[1] ? { marqueur: m[1].toLowerCase() } : {}) }];
   }
   // Samut, Vizier of Naktamun : « Whenever a creature you control deals combat damage to a player, if that creature entered this turn, … ».
@@ -426,6 +444,7 @@ function lireSi(texte: string, evenement: string, c: TriggerCondition): SiDeclen
       return premier.every((x) => x !== null) ? [{ de: "lance", premier: premier as { filtre: CastFilter; saufSoi?: true }[] }] : null;
     }
   }
+  if (c.on === "cast" && /^it has the same name as one of the cards exiled with ~$/i.test(t)) return [{ de: "nomDUneExilee" }];
   if ((c.on === "cast" || c.on === "landPlayed") && /^it shares a card type with the exiled card$/i.test(t)) return [{ de: "typeDeLExilee" }];
   if (c.on === "cast" && (m = /^its mana value is equal to (?:(\d+) plus )?the number of ([a-z]+) counters on ~$/i.exec(t))) return [{ de: "valeurSelonMarqueurs", marqueur: m[2]!.toLowerCase(), plus: parseInt(m[1] ?? "0", 10) }];
   if (c.on === "activated" || (c.on === "evenement" && c.quoi.ev === "active")) {
@@ -572,6 +591,12 @@ function unSiTient(g: GameState, s: SiDeclencheur, ctx: ContexteSi): boolean {
       return !ctx.event || (ctx.event.type === "ringTempted" && !!ctx.event.bearer && ctx.event.bearer !== ctx.sourceId);
     case "pasEnAttaquant":
       return !ctx.event || (ctx.event.type === "tapped" && !ctx.event.enAttaquant);
+    case "nomDUneExilee":
+      return !!objet && Object.values(g.cards).some((k) => k.zone === "exile" && k.exiledWith === ctx.sourceId && nomsDeCarte(g, k).some((n) => memeNomQue(n, nomActuel(g, objet))));
+    case "marqueursAuMoins":
+      return !ctx.event || (ctx.event.type === "dies" && (ctx.event.counters?.[s.marqueur] ?? 0) >= s.min);
+    case "depuisTaMain":
+      return !ctx.event || (ctx.event.type === "enters" && !ctx.event.cast && ctx.event.fromZone === "hand" && objet?.ownerId === ctx.controllerId);
     case "typeDeLExilee": {
       const types = (k: CardInstance | undefined): string[] => {
         const d = k && g.cardData[k.cardId];

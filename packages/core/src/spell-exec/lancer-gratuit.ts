@@ -258,14 +258,14 @@ export function cartesLiees(g: GameState, holder: CardInstanceId, moves?: number
  * Brique « lancer une copie d'une carte » (707.12) : une copie de chaque carte est créée en exil, puis proposée pendant la résolution (608.2g).
  * Les règles d'un lancer normal s'appliquent (cibles, modes, coûts supplémentaires) ; une copie non lancée cesse d'exister (704.5e, `reducer.ts`).
  */
-export function lancerCopies(c: EffectContext, effect: Extract<Effect, { type: "castCopies" }>): void {
+export function lancerCopies(c: EffectContext, effect: Extract<Effect, { type: "castCopies" }>, /** Les cartes copiées, quand l'effet les a déjà trouvées (Zethi, Spellweaver Helix). */ cartes?: CardInstanceId[]): void {
   const { g, source, ability, sourceName, amountOf } = c;
   const caster = effect.who === "event" ? c.eventPlayer : c.caster;
   if (!caster) return;
   const holder = ability?.sourceId ?? source.instanceId;
   const convient = filtreCartes(c, effect.filter ?? {});
   const estTerrain = (id: CardInstanceId) => /\bLand\b/.test(g.cardData[g.cards[id]!.cardId]?.faces?.[0]?.typeLine ?? g.cardData[g.cards[id]!.cardId]?.typeLine ?? "");
-  let pool = typeof effect.from === "object" ? [...(c.player(effect.from.mainDe)?.zones.hand ?? [])] : effect.from === "thisWay" ? exileesAinsi(c) : cartesLiees(g, holder, ability?.sourceMoves).map((x) => x.instanceId);
+  let pool = cartes ?? (typeof effect.from === "object" ? [...(c.player(effect.from.mainDe)?.zones.hand ?? [])] : effect.from === "thisWay" ? exileesAinsi(c) : cartesLiees(g, holder, ability?.sourceMoves).map((x) => x.instanceId));
   // 305.9 : un terrain ne se lance pas, sa copie non plus.
   pool = pool.filter((id) => convient(id) && !estTerrain(id));
   if (effect.une && pool.length > 1) {

@@ -1,3 +1,4 @@
+import { currentTypeLine } from "./reducer-mana.js";
 import { toutFletrit } from "./combat.js";
 import { applyNomsEffect } from "./spell-exec/noms.js";
 import { applyRemplacementsEffect } from "./spell-exec/remplacements.js";
@@ -21,6 +22,7 @@ import { applyPreconsLot5e } from "./spell-exec/precons-lot5e.js";
 import { applyPreconsLot5f } from "./spell-exec/precons-lot5f.js";
 import { applyManquantesO1 } from "./spell-exec/manquantes-o1.js";
 import { applyManquantesS2 } from "./spell-exec/manquantes-s2.js";
+import { applyManquantesO2 } from "./spell-exec/manquantes-o2.js";
 import { applyManquantesS1 } from "./spell-exec/manquantes-s1.js";
 import { applyCiblesFacultativesEffect } from "./spell-exec/cibles-facultatives.js";
 import { applyDefausseEffect } from "./spell-exec/defausse.js";
@@ -315,7 +317,7 @@ function infliger(g: GameState, sourceName: string, t: Target, raw: number, from
     else card.damage = (card.damage ?? 0) + amount;
     if (from.sourceId && !card.damagedBy?.includes(from.sourceId)) (card.damagedBy ??= []).push(from.sourceId);
     if (!card.blesseePar?.includes(from.controllerId)) card.blesseePar = [...(card.blesseePar ?? []), from.controllerId];
-    noterBlessuresRecues(g, card, from.controllerId, amount);
+    noterBlessuresRecues(g, card, from.controllerId, amount, dealer);
   }
   const partner = pairedPartner(g, card);
   emit(g, { type: "damaged", cardId: card.instanceId, sourceControllerId: from.controllerId, amount, ...(partner ? { pairedWith: partner.instanceId } : {}), first: card.lastDamagedTurn !== g.turn.number, ...(from.combat ? { combat: true } : {}), ...(!card.faceDown ? { was: { controllerId: card.controllerId, dataId: card.cardId, faceIndex: card.faceIndex } } : {}) });
@@ -723,7 +725,7 @@ export function createRoleTokens(g: GameState, owner: PlayerState, role: string,
 
 
 /** Les familles d'effets, essayées dans l'ordre ; chacune ignore les effets qui ne sont pas les siens. */
-export const EFFECT_FAMILIES: ((c: EffectContext, effect: Effect) => boolean)[] = [applyBlocsImperatifsEffect, applyBlocsImperatifsSuiteEffect, applyBlocsImperatifsFinEffect, applyLancementEffect, applyEphemeresEffect, applySortsSuiteEffect, applyArriveeEffect, applyEffetsIsoles, applyPreconsBibliotheque, applyPreconsLot2, applyPreconsLot3, applyPreconsLot4, applyPreconsLot5a, applyPreconsLot5b, applyPreconsLot5c, applyPreconsLot5d, applyPreconsLot5e, applyPreconsLot5f, applyManquantesS1, applyManquantesS2, applyManquantesO1, applyEquipementEffect, applyCiblesFacultativesEffect, applyNomsEffect, applyDesEtPiecesEffect, applyChapitresEffect, applyTypesCreatureEffect, applyDevientCopieEffect, applyRetraitMarqueursEffect, applyEnPlusEffect, applySuitesDObjetEffect, applyVotesDesSallesEffect, applyChoixTableEffect, applyDessusEffect, applyFouilleEffect, applyRetraitEffect, applyBibliothequeEffect, applyLancerJouerEffect, applyCopiesEffect, applyJetonsCopiesEffect, applyJetonsMarqueursEffect, applyManaEffect, applyBlessuresVieEffect, applyModificationsEffect, applyTourCombatEffect, applyRemplacementsEffect, applyPeutPayerEffect, applyDefausseEffect, applyEntretienEffect, applyCouleursEffect, applyAttaqueEffect, applyActiveesEffect, applyActiveesSuiteEffect, applyMortsEffect, applyRaresEffect, applyBlessuresDeCombatEffect, applyDeCetteFaconEffect];
+export const EFFECT_FAMILIES: ((c: EffectContext, effect: Effect) => boolean)[] = [applyBlocsImperatifsEffect, applyBlocsImperatifsSuiteEffect, applyBlocsImperatifsFinEffect, applyLancementEffect, applyEphemeresEffect, applySortsSuiteEffect, applyArriveeEffect, applyEffetsIsoles, applyPreconsBibliotheque, applyPreconsLot2, applyPreconsLot3, applyPreconsLot4, applyPreconsLot5a, applyPreconsLot5b, applyPreconsLot5c, applyPreconsLot5d, applyPreconsLot5e, applyPreconsLot5f, applyManquantesS1, applyManquantesS2, applyManquantesO2, applyManquantesO1, applyEquipementEffect, applyCiblesFacultativesEffect, applyNomsEffect, applyDesEtPiecesEffect, applyChapitresEffect, applyTypesCreatureEffect, applyDevientCopieEffect, applyRetraitMarqueursEffect, applyEnPlusEffect, applySuitesDObjetEffect, applyVotesDesSallesEffect, applyChoixTableEffect, applyDessusEffect, applyFouilleEffect, applyRetraitEffect, applyBibliothequeEffect, applyLancerJouerEffect, applyCopiesEffect, applyJetonsCopiesEffect, applyJetonsMarqueursEffect, applyManaEffect, applyBlessuresVieEffect, applyModificationsEffect, applyTourCombatEffect, applyRemplacementsEffect, applyPeutPayerEffect, applyDefausseEffect, applyEntretienEffect, applyCouleursEffect, applyAttaqueEffect, applyActiveesEffect, applyActiveesSuiteEffect, applyMortsEffect, applyRaresEffect, applyBlessuresDeCombatEffect, applyDeCetteFaconEffect];
 
 
 /** Undead Alchemist (614.1a) : le joueur meule `n` cartes à la place des blessures (701.17a), au moment de l'événement remplacé. */
@@ -749,9 +751,12 @@ function damageCausesNoLifeLoss(g: GameState, playerId: PlayerId): boolean {
 
 
 /** Les blessures infligées à cette créature ce tour, combat ou non, même effacées par une régénération ou mises en marqueurs -1/-1 (120.6). */
-export function noterBlessuresRecues(g: GameState, card: CardInstance, source: PlayerId, amount: number): void {
+export function noterBlessuresRecues(g: GameState, card: CardInstance, source: PlayerId, amount: number, objet?: CardInstance): void {
   const recues = card.blessuresRecues?.turn === g.turn.number ? card.blessuresRecues.par : {};
   card.blessuresRecues = { turn: g.turn.number, par: { ...recues, [source]: (recues[source] ?? 0) + amount } };
+  // Shelob : la source telle qu'elle était en infligeant ces blessures (ou en quittant le champ de bataille, 608.2h).
+  const types = objet && (objet.zone === "battlefield" ? currentTypeLine(g, objet) : (objet.lastKnown?.typeLine ?? currentTypeLine(g, objet)));
+  if (types && !card.sourcesDeBlessures?.some((b) => b.par === source && b.types === types)) card.sourcesDeBlessures = [...(card.sourcesDeBlessures ?? []), { par: source, types }];
 }
 
 

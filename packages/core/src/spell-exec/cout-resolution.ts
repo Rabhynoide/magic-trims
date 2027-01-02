@@ -334,7 +334,10 @@ function preparerCout(c: EffectContext, caster: PlayerState, brut: ResolutionCos
   } else for (const k of toExile) moveCardTo(g, k.instanceId, "exile", "top");
   if (cost.exileSelfFromGraveyard && host) moveCardTo(g, host.instanceId, "exile", "top");
   for (const k of toDiscard) discardCard(g, k.instanceId, { cost: true });
-  if (aFletrir) addCounters(g, aFletrir, "-1/-1", cost.blight!);
+  if (aFletrir) {
+    addCounters(g, aFletrir, "-1/-1", cost.blight!);
+    state.fletrie = aFletrir.instanceId;
+  }
   if (cost.evidence) exilerPreuves(g, caster.id, aExilerPreuves);
   state.paid = true;
   state.optionalDone = true;

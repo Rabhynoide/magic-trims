@@ -1,6 +1,6 @@
 # État du moteur et des chantiers
 
-Dernière mise à jour : 2027-01-02. **30 678 cartes Commander « full »** (moteur 355, bulk du 01/01), **186 préconstruits sur 186 à 100 %**.
+Dernière mise à jour : 2027-01-02. **30 740 cartes Commander « full »** (moteur 356, bulk du 01/01), **186 préconstruits sur 186 à 100 %**.
 
 **Règle de mise à jour : une PR ajoute UNE ligne (≤ 300 caractères) au tableau ci-dessous** (date, lot, moteur, PR, total « Commander full » avant → après, reste éventuel) et remplace le total ci-dessus ; le détail va dans la PR et `changelog.d/`, pas ici. Au-delà d'une douzaine de lignes, supprimer les plus anciennes (les PR les gardent).
 
@@ -8,6 +8,7 @@ Dernière mise à jour : 2027-01-02. **30 678 cartes Commander « full »** (mot
 
 | Date | Lot | Moteur | Total full | Reste notable |
 |---|---|---|---|---|
+| 02/01 | Cartes manquantes, lot O2 (PR 1253) : copies (707), 62 des 82 cartes visées | 356 | 30 678 → 30 740 (+62) | 20 cartes (Transformers, Attractions, draft, autocollants, Kefnet, Garth…) ; 1 906 cartes ; puis S3 (Sonnet), O3 |
 | 02/01 | Cartes manquantes, lot S2 (PR 1252) : 45 des 120 cartes simples visées (+ 4 au passage) | 355 | 30 629 → 30 678 (+49) | 75 cartes visées restent (plan du projet) ; 1 968 cartes ; puis O2 (Opus) |
 | 02/01 | Cartes manquantes, lot O1 (PR 1251) : remplacements et prévention, 66 des 70 cartes visées (+ 3) ; « If you do, A, then B » (#1249) | 354 | 30 560 → 30 629 (+69) | Megatron, Celestial Reunion, Sokrates, Xanathar ; 2 017 cartes ; puis S2 (Sonnet), O2 |
 | 02/01 | Cartes manquantes, lot S1 : 53 des cartes les plus jouées (rang EDHREC) ; plan des lots suivants dans `inventaire/plan-cartes-manquantes.txt` (fichiers du projet) | 353 | 30 507 → 30 560 (+53) | |

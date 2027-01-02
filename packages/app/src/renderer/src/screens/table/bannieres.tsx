@@ -4,6 +4,7 @@ import { parseSpellEffects, stackAbilityEffects, stackTrigger, fixerNombresDeCib
 import { ManaText } from "../../components/ManaText";
 import { cardName, abilityText, abilitySourceName } from "../../cards";
 import { playItems, emplacementsVue } from "../../menus";
+import { DISCARD_TYPES_FR } from "../../menus/commun";
 import { ui, useUi } from "../../ui-store";
 import { session, useSession } from "../../session";
 import { act, hasPriority } from "./utils";
@@ -146,7 +147,7 @@ export function DecisionBanner(props: { view: GameView }) {
   const accept = async () => {
     if (unless?.discard && unless.discardRandom) return void act({ type: "decideOptional", cardId: id, accept: true });
     if (unless?.discard) {
-      const chosen = await ui.chooseTargets(sourceName, id, [{ label: unless.discardType ? `carte de type ${unless.discardType} de ta main à défausser` : "carte de ta main à défausser", hand: true, choice: true }]);
+      const chosen = await ui.chooseTargets(sourceName, id, [{ label: unless.discardType || unless.discardTypes ? `carte de type ${(unless.discardTypes ?? [unless.discardType!]).map((t) => DISCARD_TYPES_FR[t] ?? t).join(" ou ")} de ta main à défausser` : "carte de ta main à défausser", hand: true, choice: true }]);
       if (!chosen) return;
       return void act({ type: "decideOptional", cardId: id, accept: true, choice: chosen[0]!.id });
     }

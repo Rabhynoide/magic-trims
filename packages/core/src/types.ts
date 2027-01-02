@@ -392,6 +392,8 @@ export interface CardInstance {
   damagedBy?: CardInstanceId[];
   /** Les joueurs qui contrôlaient les sources de ces blessures (« dealt damage this turn by a source you controlled », Etching of Kumano). */
   blesseePar?: PlayerId[];
+  /** Shelob : les sources de ces blessures, telles qu'elles étaient (contrôleur, ligne de type). */
+  sourcesDeBlessures?: { par: PlayerId; types: string }[];
   /** Les blessures reçues au tour `turn`, par joueur qui contrôlait la source (Grothama). */
   blessuresRecues?: { turn: number; par: Record<PlayerId, number> };
   /** Numéro du dernier tour où ce permanent a subi des blessures (Hercules : « for the first time each turn »). */
@@ -462,6 +464,12 @@ export interface CardInstance {
   copieJusquaFaceCachee?: { copie: string; revert: string };
   /** Zygon Infiltrator : copie de `of` tant que ce permanent reste engagé ; `revert` : les données d'avant. */
   copyWhileTapped?: { of: CardInstanceId; revert: string };
+  /** Assimilation Aegis, Secret Invasion (`par` : cet objet reste attaché à lui, ou en jeu), Niko (`finAuTour` : jusqu'à l'étape de fin de ce tour) : la copie `copie`, et ce qu'il redevient. */
+  /** Metamorphic Alteration, Dinosaur Headdress : les valeurs choisies pour l'hôte, et l'hôte qui les a déjà reçues (`copies-choisies.ts`). */
+  copieChoisie?: { dataId: string; faceIndex: number; hote?: string };
+  /** Exilée pour façonner cet objet (702.167) : « used to craft ~ ». */
+  faconne?: CardInstanceId;
+  copieLiee?: { copie: string; revert: string; par?: { id: CardInstanceId; moves: number; attachee: boolean }; finAuTour?: number };
   /**
    * Devenu créature-artefact par un effet (« becomes an artifact creature », Katsumasa, Tezzeret) : jusqu'à la fin
    * du tour, ou pour toujours si `forever`. `power` / `toughness` : sa force et son endurance de base (« 4/4 »).
@@ -521,6 +529,8 @@ export interface CardInstance {
   sacrificeAtCleanup?: boolean;
   /** Unearth (702.84a) : « If it would leave the battlefield, exile it instead of putting it anywhere else. » */
   exileIfLeavesBattlefield?: boolean;
+  /** Elemental Expressionist : « until end of turn, it gains "If this creature would leave the battlefield, exile it instead …" » : le tour où cela vaut. */
+  exilSiPartAuTour?: number;
   /** « If that creature would die this turn, exile it instead. » (614.1a) : numéro du tour pour lequel le remplacement vaut. */
   exileIfDiesTurn?: number;
   /** Nombre de changements de zone de la carte (400.7 : chaque changement en fait un nouvel objet). */
@@ -555,6 +565,8 @@ export interface CardInstance {
   /** Mystic Barrier : la dernière direction choisie (gauche : le joueur suivant dans l'ordre du tour). */
   directionChoisie?: "left" | "right";
   /** Wall of Stolen Identity : la créature copiée en arrivant, le temps que la capacité réflexe se déclenche. */
+  /** The Fourteenth Doctor : arrive en copie et gagne la célérité jusqu'à la fin du tour (fait par `choixDArrivee`). */
+  celeriteEnCopie?: true;
   copieAGeler?: { id: CardInstanceId; moves: number };
   /** Seal of the Guildpact : « As ~ enters, choose two colors ». */
   couleursChoisies?: string[];
@@ -1112,6 +1124,8 @@ export interface StackAbility {
   eventAttachedIds?: CardInstanceId[];
   /** Vesuvan Duplimancy : la seule cible du sort de l'événement (« a spell that targets only a single creature …, that creature »). */
   eventCibleId?: CardInstanceId;
+  /** Blade of Shared Souls : « becomes attached to a creature … that creature ». */
+  eventHostId?: CardInstanceId;
   /** Infinite Reflection : « enters attached to a creature … that creature » : la créature d'alors (`eventCardId`), à copier telle qu'elle était si elle est partie (608.2h). */
   eventHote?: { moves: number; copie: { dataId: string; faceIndex: number } };
   /** Force et endurance de la créature morte (dernière information connue, 608.2h) : « equal to its power ». */
@@ -1657,6 +1671,8 @@ export interface GameState {
   graveyardReplaces?: { controllerId: PlayerId; sourceName: string; rep: GraveyardReplace }[];
   /** Gather Specimens : jusqu'à la fin du tour, les créatures qui arriveraient sous le contrôle d'un adversaire de `controllerId` arrivent sous le sien (616.1b). */
   enterControls?: { controllerId: PlayerId; sourceName: string }[];
+  /** Mystic Reflection : la prochaine fois ce tour que des créatures ou planeswalkers arrivent, ils arrivent en copies de ces valeurs ; `premier` : le premier arrivé ainsi (les autres du même événement aussi). */
+  prochainesEnCopies?: { dataId: string; faceIndex: number; sourceName: string; premier?: CardInstanceId }[];
   /** 614.11 « The next time you would draw a card this turn, … instead » (Words of Worship), consommés par `drawReplacement`, effacés au nettoyage. */
   drawShields?: DrawShield[];
   /** 611.2 : remplacements « until end of turn » (Kaya, Prairie Dog, Angel of Grace, Stunning Reversal), lus par `statiquesActifs`, effacés au nettoyage. */

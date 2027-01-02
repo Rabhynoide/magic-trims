@@ -123,7 +123,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     const token = adj.includes("token") || !!m[4];
     if (token && adj.includes("nontoken")) return null;
     if (kind === "Equipment") {
-      return { on: "enters", self: false, another: !/^an?$/.test(m[1]!), creature: false, equipment: true, ...(m[1] === "~ or another" ? { orSelf: true } : {}), whose: controls === "you control" ? "you" : controls ? "opponent" : "any" };
+      return { on: "enters", self: false, another: !/^an?$/.test(m[1]!), creature: false, equipment: true, ...(adj.includes("nontoken") ? { nontoken: true } : {}), ...(m[1] === "~ or another" ? { orSelf: true } : {}), whose: controls === "you control" ? "you" : controls ? "opponent" : "any" };
     }
     return {
       on: "enters",
@@ -300,6 +300,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^an ability of (?:equipped|enchanted) creature is activated$/i.test(t)) return { on: "activated", whose: "any", attachedHost: true };
   // Avalanche of Sector 7 : « an opponent activates an ability of an artifact they control » ; Wizened Mentor : « … of a permanent that isn't a mana ability » (un événement d'activation n'existe que pour les capacités qui ne sont pas de mana, 605.5a).
   if ((m = /^(you|a player|an opponent) activates? an ability( of an artifact(?: (?:they|you) control)?)?( of a permanent that isn't a mana ability)?$/i.exec(t))) return { on: "activated", whose: whose(m[1]!)!, ...(m[2] ? { artifact: true } : {}) };
+  // Dynaheir (605.5a : une capacité de mana ne passe pas par la pile, donc pas par cet événement).
+  if ((m = /^(you|a player|an opponent) activates? an ability that isn't a mana ability by spending (\w+) or more mana to activate it$/i.exec(t)) && NUMBER_WORDS[m[2]!.toLowerCase()]) return { on: "activated", whose: whose(m[1]!)!, minMana: NUMBER_WORDS[m[2]!.toLowerCase()]! };
   if ((m = /^(you|a player|an opponent) activates? an ability that targets only ~$/i.exec(t))) return { on: "activated", whose: whose(m[1]!)!, targetsOnlySelf: true };
   if ((m = /^(you|a player|an opponent) activates? an ability with \{X\} in its activation cost$/i.exec(t))) return { on: "activated", whose: whose(m[1]!)!, hasX: true };
   // Jaya's Phoenix, Repeated Reverberation : « you activate a loyalty ability » ; Leori : « you activate an ability of a Jace planeswalker ».
@@ -386,6 +388,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^an? (creature|[A-Z][a-z]+) you control becomes blocked$/.exec(t))) return { on: "becomesBlocked", whose: "you", ...(m[1] !== "creature" ? { subtype: m[1]! } : {}) };
   if (/^equipped creature becomes blocked by a creature$/i.test(t)) return { on: "becomesBlockedBy", attached: true };
   if (/^~ becomes blocked by an? (?:creature|[a-z]+ creature)$/i.test(t) && /by a creature$/i.test(t)) return { on: "becomesBlockedBy" };
+  // Shelob, Child of Ungoliant : la source des blessures telle qu'elle était en les infligeant (« you controlled »).
+  if ((m = /^another creature dealt damage this turn by an? ([A-Z][a-z]+) you controlled dies$/.exec(t))) return { on: "dies", self: false, others: true, whose: "any", blesseeParTon: m[1]! };
   // Rot Wolf : « a creature dealt damage by ~ this turn dies ».
   if (/^a creature dealt damage by ~ this turn dies$/i.test(t)) return { on: "dies", self: false, others: true, whose: "any", damagedBySelf: true };
   if (/^~ blocks or becomes blocked$/i.test(t)) return { on: "combat", attacks: false, blocks: true, orBecomesBlocked: true };
@@ -777,6 +781,13 @@ export function parseTriggerConditions(text: string): TriggerCondition[] | null 
     const a = parseTriggerCondition("~ enters");
     const b = parseTriggerConditions(entersAnd[1]!);
     if (a && b) return [a, ...b];
+  }
+  // Curse of Shaken Faith : « enchanted player casts a spell other than the first spell they cast each turn or copies a spell ».
+  const copie = /^(enchanted player) (casts .+) or (copies a spell)$/i.exec(text.trim());
+  if (copie) {
+    const a = parseTriggerCondition(`${copie[1]!} ${copie[2]!}`);
+    const b = parseTriggerCondition(`${copie[1]!} ${copie[3]!}`);
+    if (a && b) return [a, b];
   }
   // Recycle, Juju Bubble : « you play a card » : jouer un terrain ou lancer un sort (701.14a).
   const jouer = /^(you|an opponent|a player) plays? a card$/i.exec(text.trim());

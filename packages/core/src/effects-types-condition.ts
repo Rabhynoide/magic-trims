@@ -48,6 +48,8 @@ export interface Unless {
   discardRandom?: boolean;
   /** « unless you discard a land card » : seule une carte de ce type convient. */
   discardType?: string;
+  /** Saruman of Many Colors : « Ward—Discard an enchantment, instant, or sorcery card » : une carte d'un de ces types. */
+  discardTypes?: string[];
   perAge?: boolean;
   /** Karplusan Minotaur : « Cumulative upkeep—Flip a coin » : lancer autant de pièces (fois les marqueurs d'âge) est le coût (702.24a). */
   pieces?: number;

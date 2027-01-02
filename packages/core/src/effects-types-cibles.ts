@@ -102,6 +102,8 @@ export interface TargetSpec {
   exiledOfOpponent?: boolean;
   /** Pull from Eternity : « target face-up exiled card » (toute carte face visible en exil). */
   exiledFaceUp?: boolean;
+  /** The Animus : avec `exiledFaceUp`, seulement une carte de ce type avec ce marqueur (122.1). */
+  exileeMarquee?: { marqueur: string; type: string };
   /** Espers to Magicite : avec `exiledFaceUp`, seulement une de ces cartes (« exiled this way »), avec leurs `moves` (400.7). */
   exileesAinsi?: Record<string, number>;
   /** Runic Repetition : avec `exiledFaceUp`, seulement une carte avec le flashback que le lanceur possède. */
