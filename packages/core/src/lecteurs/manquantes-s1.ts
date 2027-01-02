@@ -35,6 +35,22 @@ const creature = (texte: string, lire: Lire): TargetSpec | null => {
 type Motif = [RegExp, (m: RegExpExecArray, lire: Lire) => SpellEffects | null];
 
 const MOTIFS: Motif[] = [
+  // Bonny Pall.
+  [/^create Beau, a legendary blue Ox creature token with "Beau's power and toughness are each equal to the number of lands you control\."$/i, (_m, lire) =>
+    lire("Create a legendary blue Ox creature token named Beau with \"This token's power and toughness are each equal to the number of lands you control.\"")],
+  // The Sentry.
+  [/^target opponent creates The Void, a legendary 5\/5 black Horror Villain creature token with flying, indestructible, and "The Void attacks each combat if able\."$/i, (_m, lire) =>
+    lire("Target opponent creates a legendary 5/5 black Horror Villain creature token named The Void with flying, indestructible, and \"This token attacks each combat if able.\"")],
+  // You Look Upon the Tarrasque (« Gather Your Courage »).
+  [/^(?:Gather Your Courage [—-] )?Target creature gets \+5\/\+5 and gains indestructible until end of turn\. All creatures your opponents control able to block that creature this turn do so\.$/i, (_m, lire) => {
+    const a = lire("Target creature gets +5/+5 and gains indestructible until end of turn.");
+    const b = lire("All creatures able to block target creature this turn do so.");
+    return complet(a) && complet(b) ? lu([...a.effects, ...b.effects], a.targets) : null;
+  }],
+  // Full Throttle.
+  [/^At the beginning of each combat this turn, untap all creatures that attacked this turn\.$/i, () => lu([{ type: "delayedTrigger", text: "At the beginning of each combat, untap all creatures that attacked this turn.", once: false }])],
+  // Tony Stark.
+  [/^you may put an artifact card from your hand onto the battlefield\. If it's an Equipment, attach it to ~\.$/i, () => lu([lot({ op: "poserArtefactEtAttacher" })])],
   // Ajani Unrelenting.
   [/^~ deals (\d+) damage to each creature except for tokens you control\.$/i, (m) => lu([lot({ op: "blesserSaufMesJetons", n: parseInt(m[1]!, 10) })])],
   // What Must Be Done.

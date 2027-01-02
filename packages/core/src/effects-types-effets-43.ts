@@ -61,5 +61,7 @@ export type OpS1 =
   | { op: "revenirAvecMarqueursSiCreature"; cible: number; n: number }
   /** Light-Paws : cherche une Aura de valeur de mana au plus égale à celle de l'arrivante, d'un nom différent de tes Auras, attachée à la source. */
   | { op: "chercherAuraPourSource" }
+  /** Tony Stark : tu peux mettre une carte d'artefact de ta main ; un Équipement est attaché à la source. */
+  | { op: "poserArtefactEtAttacher" }
   /** Ringsight : cherche une carte partageant une couleur avec une créature légendaire que tu contrôles. */
   | { op: "chercherCouleurLegendaire" };

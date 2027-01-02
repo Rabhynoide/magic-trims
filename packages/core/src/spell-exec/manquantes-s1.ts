@@ -324,6 +324,14 @@ export function applyManquantesS1(c: EffectContext, effect: Effect): boolean {
       ] as Effect[], targets, legal);
       return true;
     }
+    case "poserArtefactEtAttacher": {
+      const [id] = choisir(c, caster.id, `${sourceName} : mettre une carte d'artefact sur le champ de bataille ?`, caster.zones.hand.filter((x) => /\bArtifact\b/.test(ligne(x))), 1, { min: 0, conseil: mv, arret: false });
+      if (!id) return true;
+      const k = moveCardTo(g, id, "battlefield", "top", { controllerId: caster.id });
+      const porteur = g.cards[ability?.sourceId ?? source.instanceId];
+      if (k.zone === "battlefield" && /\bEquipment\b/.test(currentTypeLine(g, k)) && porteur?.zone === "battlefield") attachByEffect(g, k, { kind: "card", card: porteur });
+      return true;
+    }
     case "chercherCouleurLegendaire": {
       const couleurs = new Set<string>();
       for (const k of enJeu()) {

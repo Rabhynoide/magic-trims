@@ -10,7 +10,7 @@ import { colorsAmongPermanents, goadersOf, partySize } from "./statics-divers.js
 import { porteLeNom, valeurDecompte } from "./statics-decomptes.js";
 import { estTransforme } from "./statics-conditions-en-plus.js";
 import { filtreParNom, nomsExilesPar } from "./statics-noms.js";
-import { CARD_TYPES, belowHalfStartingLife, isRingBearer, thisTurn } from "./statics-conditions.js";
+import { CARD_TYPES, belowHalfStartingLife, isRingBearer, startingLifeOf, thisTurn } from "./statics-conditions.js";
 
 /** La ligne de type actuelle : la carte, puis les effets des couches 3 à 4 (613.1d). */
 export function cardTypeLine(g: GameState, card: CardInstance): string {
@@ -413,6 +413,10 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
       return me.lifeLost?.turn === g.turn.number ? me.lifeLost.amount : 0;
     case "energySpentThisTurn":
       return me.energySpent?.turn === g.turn.number ? me.energySpent.amount : 0;
+    case "manaVertEnReserve":
+      return me.manaPool.G ?? 0;
+    case "vieSousDepart":
+      return Math.max(0, startingLifeOf(g, me.id) - me.life);
     case "lifeTotal":
       return me.life;
     case "commanderManaValue": {
