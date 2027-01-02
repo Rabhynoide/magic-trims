@@ -1,7 +1,7 @@
 import { editCardOf } from "./etat-copie.js";
 import { formatMana } from "./mana.js";
 import { attackTaxFor, combatTaxOn, blockTaxFor, maxOneCreature, unSeulBloqueur } from "./statics.js";
-import { blockersOf, blockLimit, blockRestriction, cantBlockAlone, maxBlockersOf, minBlockersOf, cantBlock, creatureStats, hasKeyword, isCreature } from "./combat.js";
+import { bloqueEngagee, blockersOf, blockLimit, blockRestriction, cantBlockAlone, maxBlockersOf, minBlockersOf, cantBlock, creatureStats, hasKeyword, isCreature } from "./combat.js";
 import { type CardInstanceId } from "./types.js";
 import type { ResolutionCost } from "./effects-types-cibles.js";
 import type { CardInstance } from "./types.js";
@@ -211,7 +211,7 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
         throw new ActionError(`${name} n'est pas une ${delegue ? `créature de ${actor.name}` : "de tes créatures"} sur le champ de bataille.`);
       }
       if (!isCreature(g, card)) throw new ActionError(`${name} n'est pas une créature.`);
-      if (card.tapped) throw new ActionError(`${name} est engagé et ne peut pas bloquer.`);
+      if (card.tapped && !bloqueEngagee(g, card)) throw new ActionError(`${name} est engagé et ne peut pas bloquer.`);
       if (cantBlock(g, card)) throw new ActionError(`${name} ne peut pas bloquer.`);
       const attacker = getCard(g, attackerId);
       const defender = combat.attackers[attackerId];

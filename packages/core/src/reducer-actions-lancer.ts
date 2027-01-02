@@ -387,7 +387,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     // Squee, Dubious Monarch : un seul coût alternatif à la fois (118.9a).
     if ((prixDonne?.mana || gyPlay?.vie) && (grant || altCost || evokeCost || alternative)) throw new ActionError("Un seul coût alternatif à la fois (118.9a).");
     const costText = prixDonne?.mana ? prixDonne.mana : permission?.free || permission?.energyForMv || permission?.lifeForMv || topByLife || grant?.cost === "free" || grant?.cost === "energy" ? "" : grant?.cost === "mana" ? grant.mana! : permission?.altCost ? permission.altCost : altCost ? altCost : permission?.foretell ? permission.foretell : gyCast ? gyCast.mana : evokeCost ? evokeCost.mana : alternative ? effects!.alternativeCost! : faceData?.manaCost || data.manaCost;
-    const tax = (fromCommand ? 2 * (actor.commanderCasts[card.instanceId] ?? 0) : 0) + (permission?.costMore ?? 0) + (prixDonne?.taxe ?? 0);
+    const tax = (fromCommand ? 2 * (actor.commanderCasts[card.instanceId] ?? 0) : 0) + (permission?.costMore ?? 0) + (prixDonne?.taxe ?? 0) + (permission?.surcoutSansTaCreature && !chosen.some((t) => t.kind === "card" && g.cards[t.id]?.zone === "battlefield" && g.cards[t.id]!.controllerId === actor.id && isCreature(g, g.cards[t.id]!)) ? permission.surcoutSansTaCreature : 0);
     const name = cardName(g, card);
     // Kicker (702.33) : combien de fois il est payé (Multikicker : autant de fois qu'on veut, 702.33c) ; coût en mana ou autre (sacrifier, engager).
     // Plusieurs kickers distincts (702.33b) : chacun se paie au plus une fois (`kickers` : leurs rangs dans l'ordre imprimé).
@@ -829,7 +829,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       if (engagesEau === 0 && !payWith?.length) exigerChoixMaitriseEau(g, actor, payableCost, xValue, extra, max);
       coutReduit += engagesEau;
     }
-    const payment = payMana(g, actor, payableCost, effects?.payLifeX ? 0 : xValue, tax - reduction - improvised.length - delved.length - coutReduit - (cutCounters.reduction + cutExile.reduction) - convoked.generic - assisted, card.instanceId, `lancer ${name}`, { typeLine, oracleText: faceData?.oracleText ?? data.oracleText, ...(card.isCommander ? { commander: true } : {}), ...(permission?.snowAnyColor ? { snowAnyColor: true } : {}), colors: faceData?.colors ?? data.colors, depuis: card.zone, kicke: kicks > 0, xImprime: /\{X\}/i.test(faceData?.manaCost ?? data.manaCost), manaValue: (faceData ? manaValueOfCost(faceData.manaCost) : data.manaValue) + xValue * ((faceData?.manaCost ?? data.manaCost).match(/\{X\}/g)?.length ?? 0) }, payWith, manaEnPlus > 0);
+    const payment = payMana(g, actor, payableCost, effects?.payLifeX ? 0 : xValue, tax - reduction - improvised.length - delved.length - coutReduit - (cutCounters.reduction + cutExile.reduction) - convoked.generic - assisted, card.instanceId, `lancer ${name}`, { typeLine, oracleText: faceData?.oracleText ?? data.oracleText, ...(card.isCommander ? { commander: true } : {}), ...(permission?.snowAnyColor ? { snowAnyColor: true } : {}), ...(permission?.incoloreLibre ? { libre: "C" } : {}), colors: faceData?.colors ?? data.colors, depuis: card.zone, kicke: kicks > 0, xImprime: /\{X\}/i.test(faceData?.manaCost ?? data.manaCost), manaValue: (faceData ? manaValueOfCost(faceData.manaCost) : data.manaValue) + xValue * ((faceData?.manaCost ?? data.manaCost).match(/\{X\}/g)?.length ?? 0) }, payWith, manaEnPlus > 0);
     noteManaSpentCasting(g, actor, payment.spent.length);
     if (lifeX > 0) payLifeCost(g, actor, lifeX);
     if (optionalLife > 0) {
@@ -916,9 +916,13 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
           }
           log(g, actor.id, `${actor.name} révèle ${list} pour lancer ${name}.`);
           break;
-        case "behold":
+        case "behold": {
+          // Dragon's Fire : « the power of that card or creature », telle qu'elle est en payant le coût (608.2h).
+          const { power, manaValue } = objectInfo(g, cards[0]!);
+          revelee = { power, manaValue };
           log(g, actor.id, `${actor.name} choisit ${list} (behold) pour lancer ${name}.`);
           break;
+        }
         case "exilePermanent":
           for (const c of cards) moveCardTo(g, c.instanceId, "exile", "top");
           log(g, actor.id, `${actor.name} exile ${list} pour lancer ${name}.`);
@@ -1082,6 +1086,8 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     if (delved.length > 0) cast.fouillees = delved.map((c) => c.instanceId);
     else delete cast.fouillees;
     if (fromHand) cast.castFromHand = true;
+    if (fromZone === "library") cast.castFromLibrary = true;
+    else delete cast.castFromLibrary;
     if (fromZone === "exile") cast.castFromExile = true;
     else delete cast.castFromExile;
     if (fromZone === "graveyard") cast.castFromGraveyard = true;

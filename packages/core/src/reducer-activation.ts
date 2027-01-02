@@ -44,10 +44,13 @@ import { filtreCimetiereX, halve } from "./effects-match.js";
 import { donneurDe } from "./donneur.js";
 import { cartesLiees } from "./spell-exec/lancer-gratuit.js";
 import { RE_SUFFIXE_QUE_TU_CONTROLES } from "./motifs-phrases.js";
+import { statiquesEnVigueur } from "./statiques-en-vigueur.js";
 
 /** 609.4b : le mana qui paie cette capacité comme s'il était de toute couleur (Manascape Refractor ; Grell Philosopher : le bleu, pour les capacités données ce tour). */
 function manaLibre(g: GameState, card: CardInstance, ability: ActivatedAbility): { libre?: true | string } {
-  if (staticsOfKind(g, card, "activationsToutesCouleurs").length > 0) return { libre: true };
+  const soi = staticsOfKind(g, card, "activationsToutesCouleurs").find((s) => s.kind === "activationsToutesCouleurs" && !s.tesCreatures);
+  if (soi?.kind === "activationsToutesCouleurs") return { libre: soi.de ?? true };
+  if (card.zone === "battlefield" && isCreature(g, card) && statiquesEnVigueur(g, card.controllerId, "activationsToutesCouleurs").some((a) => a.s.tesCreatures)) return { libre: true };
   const don = card.manaPourCapacites;
   return don?.turn === g.turn.number && don.textes.includes((ability.texteDonne ?? ability.text).trim()) ? { libre: don.couleur } : {};
 }

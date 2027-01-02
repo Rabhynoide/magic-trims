@@ -358,7 +358,14 @@ function noteEvenement(g: GameState, event: TriggerEvent): void {
   if (event.type === "discarded") return noteFait(g, { k: "defausse", p: event.playerId });
   if (event.type === "landPlayed") return noteFait(g, { k: "terrain", p: event.playerId, ...(event.zone ? { genre: event.zone } : {}) });
   if (event.type === "leftGraveyard") return noteFait(g, { k: "cimetiere", p: event.playerId, types: event.typeLine });
-  if (event.type === "cycled") return noteFait(g, { k: "recycle", p: event.playerId });
+  if (event.type === "cycled") {
+    // Yidaro : combien de fois ce joueur a recyclé une carte de ce nom pendant la partie.
+    const carte = g.cards[event.cardId];
+    const nom = carte ? g.cardData[carte.cardId]?.name : undefined;
+    const joueur = g.players[event.playerId];
+    if (nom && joueur) joueur.recyclees = { ...joueur.recyclees, [nom]: (joueur.recyclees?.[nom] ?? 0) + 1 };
+    return noteFait(g, { k: "recycle", p: event.playerId });
+  }
   if (event.type === "activated") return event.duCimetiere ? noteFait(g, { k: "activeCimetiere", p: event.playerId }) : undefined;
   if (event.type === "damageDealt") return noteBlessures(g, event);
   if (event.type === "scried") return noteFait(g, { k: "regard", p: event.playerId });

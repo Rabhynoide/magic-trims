@@ -2,7 +2,7 @@ import { toutFletrit } from "./combat.js";
 import { applyNomsEffect } from "./spell-exec/noms.js";
 import { applyRemplacementsEffect } from "./spell-exec/remplacements.js";
 import { applyPeutPayerEffect } from "./spell-exec/peut-payer.js";
-import { nombreMeule, plafonnerPerte, pvSousZero, statiquesActifs } from "./remplacements-actifs.js";
+import { infecteSansPv, loyautePerdue, nombreMeule, plafonnerPerte, pvSousZero, statiquesActifs } from "./remplacements-actifs.js";
 import { applyJetonsCopiesEffect } from "./spell-exec/jetons-copies.js";
 import { applyDevientCopieEffect } from "./spell-exec/devient-copie.js";
 import { applyRetraitMarqueursEffect } from "./spell-exec/retrait-marqueurs.js";
@@ -19,6 +19,7 @@ import { applyPreconsLot5c } from "./spell-exec/precons-lot5c.js";
 import { applyPreconsLot5d } from "./spell-exec/precons-lot5d.js";
 import { applyPreconsLot5e } from "./spell-exec/precons-lot5e.js";
 import { applyPreconsLot5f } from "./spell-exec/precons-lot5f.js";
+import { applyManquantesO1 } from "./spell-exec/manquantes-o1.js";
 import { applyManquantesS1 } from "./spell-exec/manquantes-s1.js";
 import { applyCiblesFacultativesEffect } from "./spell-exec/cibles-facultatives.js";
 import { applyDefausseEffect } from "./spell-exec/defausse.js";
@@ -244,7 +245,7 @@ function infliger(g: GameState, sourceName: string, t: Target, raw: number, from
     const src = g.cards[from.sourceId]!;
     const touche = t.kind === "card" ? g.cards[t.id] : undefined;
     const exces = touche ? Math.max(0, amount - mortelles(g, touche, hasKeyword(g, src, "Deathtouch"))) : 0;
-    emit(g, { type: "damageDealt", ...(from.spell ? { sort: true, ...(t.kind === "card" && src.targets?.length && src.targets.every((x) => x.kind === "card" && x.id === t.id) ? { cibleSeule: true } : {}) } : {}), cardId: from.sourceId, controllerId: from.controllerId, amount, combat: from.combat, ...(exces > 0 ? { excess: exces } : {}), ...(t.kind === "player" ? { playerId: t.id } : { targetId: t.id }), ...(src.zone === "battlefield" && !src.faceDown ? { was: { dataId: src.cardId, faceIndex: src.faceIndex }, ...attachmentsOf(g, src) } : {}) });
+    emit(g, { type: "damageDealt", ...(touche && isCreature(g, touche) ? { endurance: creatureStats(g, touche).toughness } : {}), ...(from.spell ? { sort: true, ...(t.kind === "card" && src.targets?.length && src.targets.every((x) => x.kind === "card" && x.id === t.id) ? { cibleSeule: true } : {}) } : {}), cardId: from.sourceId, controllerId: from.controllerId, amount, combat: from.combat, ...(exces > 0 ? { excess: exces } : {}), ...(t.kind === "player" ? { playerId: t.id } : { targetId: t.id }), ...(src.zone === "battlefield" && !src.faceDown ? { was: { dataId: src.cardId, faceIndex: src.faceIndex }, ...attachmentsOf(g, src) } : {}) });
   }
   // Infection et flétrissure (120.3) valent aussi hors combat : marqueurs poison pour un joueur, marqueurs -1/-1 pour une créature.
   let dealer = from.sourceId ? g.cards[from.sourceId] : undefined;
@@ -256,7 +257,7 @@ function infliger(g: GameState, sourceName: string, t: Target, raw: number, from
     dealer.damageDealtTurn = { turn: g.turn.number, moves: dealer.moves ?? 0, amount: (same ? prev.amount : 0) + amount };
   }
   const onBattlefield = dealer?.zone === "battlefield" && !dealer.faceDown;
-  const infect = mots.includes("Infect");
+  const infect = mots.includes("Infect") || (t.kind === "player" && infecteSansPv(g, t.id));
   const wither = infect || mots.includes("Wither") || toutFletrit(g);
   if (t.kind === "player") {
     if (infect) {
@@ -303,7 +304,7 @@ function infliger(g: GameState, sourceName: string, t: Target, raw: number, from
   if (seuil !== Infinity) V.excessDamage += Math.max(0, amount - seuil);
   // 120.3c : les blessures retirent des marqueurs de loyauté (Chandra, Fire Artisan le voit).
   if (card.hasLoyalty) {
-    removeCounters(g, card, "loyalty", amount);
+    removeCounters(g, card, "loyalty", loyautePerdue(g, card, amount));
     card = editCard(g, card.instanceId);
   }
   if (card.hasDefense) card.counters["défense"] = Math.max(0, (card.counters["défense"] ?? 0) - amount);
@@ -324,7 +325,7 @@ function infliger(g: GameState, sourceName: string, t: Target, raw: number, from
 
 
 /** 120.4a : les blessures mortelles pour ce permanent (contact mortel : 1 suffit), ce qu'il reste de sa loyauté ou de sa défense ; le plus petit si plusieurs s'appliquent. */
-function mortelles(g: GameState, card: CardInstance, contactMortel: boolean): number {
+export function mortelles(g: GameState, card: CardInstance, contactMortel: boolean): number {
   const seuils: number[] = [];
   if (isCreature(g, card)) {
     const reste = Math.max(0, creatureStats(g, card).toughness - (card.damage ?? 0));
@@ -721,7 +722,7 @@ export function createRoleTokens(g: GameState, owner: PlayerState, role: string,
 
 
 /** Les familles d'effets, essayées dans l'ordre ; chacune ignore les effets qui ne sont pas les siens. */
-export const EFFECT_FAMILIES: ((c: EffectContext, effect: Effect) => boolean)[] = [applyBlocsImperatifsEffect, applyBlocsImperatifsSuiteEffect, applyBlocsImperatifsFinEffect, applyLancementEffect, applyEphemeresEffect, applySortsSuiteEffect, applyArriveeEffect, applyEffetsIsoles, applyPreconsBibliotheque, applyPreconsLot2, applyPreconsLot3, applyPreconsLot4, applyPreconsLot5a, applyPreconsLot5b, applyPreconsLot5c, applyPreconsLot5d, applyPreconsLot5e, applyPreconsLot5f, applyManquantesS1, applyEquipementEffect, applyCiblesFacultativesEffect, applyNomsEffect, applyDesEtPiecesEffect, applyChapitresEffect, applyTypesCreatureEffect, applyDevientCopieEffect, applyRetraitMarqueursEffect, applyEnPlusEffect, applySuitesDObjetEffect, applyVotesDesSallesEffect, applyChoixTableEffect, applyDessusEffect, applyFouilleEffect, applyRetraitEffect, applyBibliothequeEffect, applyLancerJouerEffect, applyCopiesEffect, applyJetonsCopiesEffect, applyJetonsMarqueursEffect, applyManaEffect, applyBlessuresVieEffect, applyModificationsEffect, applyTourCombatEffect, applyRemplacementsEffect, applyPeutPayerEffect, applyDefausseEffect, applyEntretienEffect, applyCouleursEffect, applyAttaqueEffect, applyActiveesEffect, applyActiveesSuiteEffect, applyMortsEffect, applyRaresEffect, applyBlessuresDeCombatEffect, applyDeCetteFaconEffect];
+export const EFFECT_FAMILIES: ((c: EffectContext, effect: Effect) => boolean)[] = [applyBlocsImperatifsEffect, applyBlocsImperatifsSuiteEffect, applyBlocsImperatifsFinEffect, applyLancementEffect, applyEphemeresEffect, applySortsSuiteEffect, applyArriveeEffect, applyEffetsIsoles, applyPreconsBibliotheque, applyPreconsLot2, applyPreconsLot3, applyPreconsLot4, applyPreconsLot5a, applyPreconsLot5b, applyPreconsLot5c, applyPreconsLot5d, applyPreconsLot5e, applyPreconsLot5f, applyManquantesS1, applyManquantesO1, applyEquipementEffect, applyCiblesFacultativesEffect, applyNomsEffect, applyDesEtPiecesEffect, applyChapitresEffect, applyTypesCreatureEffect, applyDevientCopieEffect, applyRetraitMarqueursEffect, applyEnPlusEffect, applySuitesDObjetEffect, applyVotesDesSallesEffect, applyChoixTableEffect, applyDessusEffect, applyFouilleEffect, applyRetraitEffect, applyBibliothequeEffect, applyLancerJouerEffect, applyCopiesEffect, applyJetonsCopiesEffect, applyJetonsMarqueursEffect, applyManaEffect, applyBlessuresVieEffect, applyModificationsEffect, applyTourCombatEffect, applyRemplacementsEffect, applyPeutPayerEffect, applyDefausseEffect, applyEntretienEffect, applyCouleursEffect, applyAttaqueEffect, applyActiveesEffect, applyActiveesSuiteEffect, applyMortsEffect, applyRaresEffect, applyBlessuresDeCombatEffect, applyDeCetteFaconEffect];
 
 
 /** Undead Alchemist (614.1a) : le joueur meule `n` cartes à la place des blessures (701.17a), au moment de l'événement remplacé. */

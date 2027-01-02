@@ -10,6 +10,7 @@ import type { CardInstance, CardInstanceId, CastRecord, GameState, LastKnown, Pl
 import { type TriggerCondition, type TriggerEvent, type Whose } from "./triggers-types.js";
 import { statsConnues, type ContexteSi } from "./triggers-si.js";
 import { type TriggeredAbility, castExtrasMatch, castFilterMatches, nombreDeTypes } from "./triggers-lancer.js";
+import { statiquesEnVigueur } from "./statiques-en-vigueur.js";
 
 /** 506.1 : les étapes de la phase de combat. */
 const PHASE_DE_COMBAT = new Set(["beginCombat", "declareAttackers", "declareBlockers", "combatDamage", "endCombat"]);
@@ -80,6 +81,7 @@ export function conditionMatches(
       if (c.pasDepuis && event.fromZone && c.pasDepuis.some((z) => z === event.fromZone)) return false;
       if (c.fromYourGraveyard && g.cards[event.cardId]?.ownerId !== source.controllerId) return false;
       if (c.ifCast && !event.cast) return false;
+      if (c.pendantCombat && !["beginCombat", "declareAttackers", "declareBlockers", "combatDamage", "endCombat"].includes(g.turn.step)) return false;
       if (c.tapped && !event.tapped) return false;
       if (c.attachee) {
         const hote = g.cards[g.cards[source.instanceId]?.attachedTo ?? ""];
@@ -244,6 +246,8 @@ export function conditionMatches(
     }
     case "targeted":
       if (c.on === "chosenPlayer") return !!c.targeted && !!event.targetPlayerId && !!g.cards[source.instanceId]?.chosenPlayers?.includes(event.targetPlayerId);
+      // Nowhere to Run : la garde des créatures adverses ne se déclenche pas (elle n'est pas « contrecarrée »).
+      if (c.on === "targeted" && c.garde && /\bCreature\b/.test(cardTypeLine(g, g.cards[source.instanceId]!)) && statiquesEnVigueur(g, undefined, "malgreTalisman").some((a) => a.s.sansGarde && a.controllerId !== source.controllerId && !areTeammates(g, a.controllerId, source.controllerId))) return false;
       return c.on === "targeted" && event.cardId === source.instanceId && whoseMatches(g, "opponent", source.controllerId, event.playerId);
     case "attacks":
     case "blocks":
@@ -455,6 +459,7 @@ export function conditionMatches(
       if (c.by === "yours" && event.controllerId !== source.controllerId) return false;
       if (c.another && event.cardId === source.instanceId) return false;
       if (c.exactly !== undefined && event.amount !== c.exactly) return false;
+      if (c.egalesALEndurance && event.amount !== event.endurance) return false;
       if (c.color) {
         const dealer = g.cards[event.cardId];
         if (!dealer || !colorsOf(g, dealer).includes(c.color)) return false;
@@ -521,6 +526,7 @@ export function conditionMatches(
         if (!dealer || creatureStats(g, dealer).power <= basePT(g, dealer).power) return false;
       }
       if (c.toOwner && g.cards[event.cardId]?.ownerId !== event.playerId) return false;
+      if (c.auJoueurEnchante && g.cards[source.instanceId]?.attachedPlayer !== event.playerId) return false;
       if (c.whileMonarch && !(event.type === "combatDamage" && event.wasMonarch)) return false;
       if (c.goaded) {
         const dealer = g.cards[event.cardId];
@@ -889,6 +895,11 @@ export function triggerConditionHolds(g: GameState, onlyIf: TriggeredAbility["on
     const defender = eventCardId ? g.combat?.attackers[eventCardId] : undefined;
     const lands = (id: PlayerId) => g.players[id]!.zones.battlefield.filter((c) => /\bLand\b/.test(g.cardData[g.cards[c]!.cardId]?.typeLine ?? "")).length;
     return Boolean(defender && g.players[defender] && lands(defender) > lands(controllerId));
+  }
+  if (onlyIf === "defenderMoreHand") {
+    // 508.4 : la créature attaque un joueur, ou un planeswalker ou une bataille que ce joueur contrôle ou protège.
+    const defenseur = eventCardId ? g.combat?.attackers[eventCardId] : undefined;
+    return Boolean(defenseur && g.players[defenseur] && g.players[defenseur]!.zones.hand.length > g.players[controllerId]!.zones.hand.length);
   }
   if (onlyIf === "opponentMoreLife") {
     const mine = g.players[controllerId]!.life;

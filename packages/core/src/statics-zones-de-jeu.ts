@@ -1,4 +1,4 @@
-import { isActivePlayer } from "./modes.js";
+import { areTeammates, isActivePlayer } from "./modes.js";
 import { permissionDeSoi, permissionPour, sortPermis, type OptionDeJeu } from "./permissions-de-jouer.js";
 import type { AdditionalCost, AltPart } from "./effects-types-sorts.js";
 import { NUMBER_WORDS } from "./text.js";
@@ -12,13 +12,20 @@ import { hasCreatureType, typeLineHasCreatureType } from "./statics-couts.js";
 import { cardTypeLine, plusGrandGroupeDuMemeType, typesDeCreature } from "./statics-comptage.js";
 import { manaValueOfCost } from "./mana.js";
 import { RE_EPHEMERE_RITUEL, RE_ARTEFACT_LEGENDAIRE_SAGA } from "./motifs-types.js";
+import { statiquesEnVigueur } from "./statiques-en-vigueur.js";
 
 
 /** Une aura ou un équipement permet-il à cette créature d'attaquer comme si elle avait la célérité (Instill Energy) ? */
-export function canAttackAsThoughHaste(g: GameState, card: CardInstance): boolean {
+export function canAttackAsThoughHaste(g: GameState, card: CardInstance, /** Le joueur attaqué (lui-même ou un de ses planeswalkers) ; absent : au moins un ; `null` : une bataille. */ defenseur?: PlayerId | null): boolean {
+  // Frenzied Saddlebrute : toute créature, contre les adversaires de son contrôleur.
+  for (const a of statiquesEnVigueur(g, undefined, "attackAsHaste")) {
+    if (!a.s.contreTesAdversaires || defenseur === null) continue;
+    const vises = defenseur ? [defenseur] : g.turnOrder.filter((id) => !g.players[id]!.hasConceded && id !== card.controllerId && !areTeammates(g, id, card.controllerId));
+    if (vises.some((id) => id !== a.controllerId && !areTeammates(g, id, a.controllerId))) return true;
+  }
   for (const other of Object.values(g.cards)) {
     if (other.zone !== "battlefield" || other.attachedTo !== card.instanceId) continue;
-    if (staticsOfKind(g, other, "attackAsHaste").some((s) => s.kind === "attackAsHaste")) return true;
+    if (staticsOfKind(g, other, "attackAsHaste").some((s) => s.kind === "attackAsHaste" && !s.contreTesAdversaires)) return true;
   }
   return false;
 }

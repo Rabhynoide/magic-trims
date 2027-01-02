@@ -247,7 +247,7 @@ function coutAPayer(g: GameState, actor: PlayerState, costText: string, x: numbe
     cost = [...cost.filter((s) => s.kind !== "generic"), ...Array.from({ length: generique }, () => ({ kind: "color" as const, mana: spell.couleurChoisie as ManaType }))];
     extraGeneric = 0;
   }
-  const libres = statiquesActifs(g, actor.id, "depenseLibre").map((a) => a.s).filter((st) => !st.regle || (!!spell && regleTient(st.regle, spell)));
+  const libres = statiquesActifs(g, undefined, "depenseLibre").filter((a) => a.s.tous || a.controllerId === actor.id).map((a) => a.s).filter((st) => !st.regle || (!!spell && regleTient(st.regle, spell)));
   if (spell?.libre) libres.push({ kind: "depenseLibre", ...(spell.libre === true ? {} : { de: spell.libre }) });
   if (libres.length === 0) return { cost, x, extraGeneric };
   const elargir = (options: ManaType[]): ManaType[] => {

@@ -286,7 +286,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         const part = parts[i]!;
         result.triggers.push({
           text: `Ward ${unless.waterbend ? `— Waterbend ${unless.mana}` : unless.blight ? `— Blight ${unless.blight}` : unless.evidence ? `— Collect evidence ${unless.evidence}` : unless.mana ? (unless.life ? `${unless.mana}, pay ${unless.life} life` : unless.mana) : (unless.life ? `— Pay ${unless.life} life` : unless.permanent ? `— ${part.trim().replace(/^ward\s*[—-]\s*/i, "").replace(/\.$/, "")}` : "— Discard a card")}`,
-          condition: { on: "targeted" },
+          condition: { on: "targeted", garde: true },
           effects: { targets: [], effects: [{ type: "counterTriggering" }], unknown: [] },
           ifUntapped: false,
           optional: false,
@@ -586,6 +586,12 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       if (defenderLands && condition?.on === "combat") {
         onlyIf = "defenderMoreLands";
         body = defenderLands[1]!;
+      }
+      // Robber of the Rich : « if defending player has more cards in hand than you ».
+      const defenderHand = /^if defending player has more cards in hand than you, (.+)$/i.exec(body);
+      if (defenderHand && condition?.on === "combat") {
+        onlyIf = "defenderMoreHand";
+        body = defenderHand[1]!;
       }
       // Kazuul : « if you're the defending player » (le joueur attaqué par la créature de l'événement, 506.2).
       const defenderYou = /^if you're the defending player, (.+)$/i.exec(body);

@@ -439,7 +439,7 @@ export interface TriggeredAbility {
   ifCastAlt?: CastAltKind;
   /** Rocket-Powered Goblin Glider : « When this Equipment enters, if it was cast from your graveyard, … ». */
   ifCastFromGraveyard?: boolean;
-  onlyIf?: "noSpellsLastTurn" | "twoSpellsLastTurn" | "opponentMoreLands" | "opponentMoreCreatures" | "opponentMoreLife" | "uniqueName" | "noMonarch" | "wasMonarchAtStart" | "defenderMonarch" | "controlsCommander" | "creatureDied" | "defenderMoreLands" | "greatestArtifact" | "defenderYou" | "opponentsSilent" | "eventPlayerMoreCreatures" | "eventPlayerMoreLands";
+  onlyIf?: "noSpellsLastTurn" | "twoSpellsLastTurn" | "opponentMoreLands" | "opponentMoreCreatures" | "opponentMoreLife" | "uniqueName" | "noMonarch" | "wasMonarchAtStart" | "defenderMonarch" | "controlsCommander" | "creatureDied" | "defenderMoreLands" | "defenderMoreHand" | "greatestArtifact" | "defenderYou" | "opponentsSilent" | "eventPlayerMoreCreatures" | "eventPlayerMoreLands";
 }
 
 

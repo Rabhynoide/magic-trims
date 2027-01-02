@@ -12,6 +12,7 @@ import { areTeammates } from "./modes.js";
 import { commanderColors } from "./identite-commandant.js";
 import { memeNomQue, nomsDeCarte } from "./statics-noms.js";
 import type { CardInstance, CardInstanceId, GameState, MotCleDeBlessures, PlayerId } from "./types.js";
+import { statiquesEnVigueur } from "./statiques-en-vigueur.js";
 
 export interface CombatState {
   /** Les attaquants ont été déclarés (même aucun). */
@@ -168,6 +169,8 @@ export function protectionColors(g: GameState, card: CardInstance): string[] {
 /** Couleurs d'un permanent (ou d'une carte). */
 export function colorsOf(g: GameState, card: CardInstance): string[] {
   if (card.faceDown) return [];
+  // Mycosynth Lattice : ce qui n'est pas sur le champ de bataille est incolore (sur le champ de bataille, c'est la couche 5).
+  if (card.zone !== "battlefield" && statiquesEnVigueur(g, undefined, "toutIncolore").length > 0) return [];
   // Couches 1 à 6 seulement : la couche 7 ne change que la force et l'endurance (613.4).
   return (card.zone === "battlefield" ? characteristicsBeforePT(g, card) : stateOf(g, card)).colors;
 }
@@ -991,6 +994,17 @@ function blockRestrictionIn(g: GameState, blocker: CardInstance, attacker: CardI
   return null;
 }
 
+/** Masako the Humorless : cette créature engagée bloque comme si elle était dégagée (509.1a). */
+export const bloqueEngagee = (g: GameState, card: CardInstance): boolean => statiquesEnVigueur(g, card.controllerId, "bloqueEngagee").length > 0;
+
+/**
+ * Nowhere to Run, Glaring Spotlight, Detection Tower : ce joueur cible-t-il ce que contrôle `vise` comme sans défense talismanique ?
+ * « your opponents and creatures your opponents control » : les adversaires du contrôleur de l'effet.
+ */
+export function cibleMalgreTalisman(g: GameState, casterId: PlayerId, vise: PlayerId, joueur = false): boolean {
+  return statiquesEnVigueur(g, undefined, "malgreTalisman").some((a) => (a.s.parTous || a.controllerId === casterId) && (!joueur || a.s.joueurs) && isOpponent(g, a.controllerId, vise));
+}
+
 /** La créature peut-elle bloquer cet attaquant ? Sans attaquant : peut-elle bloquer tout court ? */
 export function canBlock(...args: Parameters<typeof canBlockIn>): ReturnType<typeof canBlockIn> {
   return withReadOnlyLayers(args[0], () => canBlockIn(...args));
@@ -1002,7 +1016,7 @@ export function canBlockFree(g: GameState, card: CardInstance, attacker: CardIns
   return sansTaxe(combatTaxOn(g, card, "block", [attacker])) && t.generic === 0 && t.life === 0 && !t.mana;
 }
 function canBlockIn(g: GameState, card: CardInstance, attacker?: CardInstance): boolean {
-  if (card.zone !== "battlefield" || !isCreature(g, card) || card.tapped || cantBlock(g, card)) return false;
+  if (card.zone !== "battlefield" || !isCreature(g, card) || (card.tapped && !bloqueEngagee(g, card)) || cantBlock(g, card)) return false;
   return !attacker || blockRestriction(g, card, attacker) === null;
 }
 

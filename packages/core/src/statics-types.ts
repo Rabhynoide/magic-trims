@@ -58,6 +58,8 @@ export interface GraveyardReplace {
   dies?: boolean;
   /** « from anywhere » ; sinon seulement depuis le champ de bataille. */
   anywhere?: boolean;
+  /** Pulmonic Sliver : « you may put it … instead » : le contrôleur du permanent choisit. */
+  facultatif?: true;
   to: "exile" | "libraryTop" | "libraryBottom" | "libraryShuffle" | "hand";
   /** Dauthi Voidwalker : « instead exile it with a void counter on it » (le marqueur est mis sur la carte exilée, 122.1). */
   counter?: string;
@@ -79,6 +81,12 @@ const GY_DEST: Record<string, GraveyardReplace["to"]> = {
 
 /** « If X would die [this turn], exile it instead », « If X would be put into a graveyard [from anywhere], … instead » ; `turn` : « this turn ». */
 export function parseGraveyardReplace(sentence: string): { rep: GraveyardReplace; turn: boolean } | null {
+  // Pulmonic Sliver : « …, you may put it on top of its owner's library instead. »
+  const peut = /^(if (?:~|this creature|this permanent) would be put into a graveyard,) you may (put it on top of its owner's library instead)\.?$/i.exec(sentence.trim());
+  if (peut) {
+    const base = parseGraveyardReplace(`${peut[1]!} ${peut[2]!}`);
+    return base && { ...base, rep: { ...base.rep, facultatif: true } };
+  }
   // Ravenloft Adventurer : « instead exile it and put a hit counter on it » = « instead exile it with a hit counter on it ».
   let s = sentence.trim().replace(/\.$/, "").replace(/, instead exile it and put (an? [a-z]+ counter on it)$/i, ", instead exile it with $1");
   // Wheel of Sun and Moon : « If a card would be put into enchanted player's graveyard from anywhere, instead that card is revealed and put on the bottom of that player's library. »
@@ -507,6 +515,8 @@ export type StaticAbility =
       minPower?: number;
       /** « The first artifact spell you cast each turn costs {1} less » (Artificer Class) : seulement tant que le joueur n'a lancé aucun sort de ce genre ce tour. */
       firstEachTurn?: boolean;
+      /** Damping Sphere : « for each other spell that player has cast this turn ». */
+      parSortLance?: true;
       /** Dualcast : « The second spell you cast each turn costs {2} less to cast » (2 : le deuxième, 3 : le troisième). */
       nthEachTurn?: number;
       /** Zimone, Infinite Analyst : « The first spell you cast with {X} in its mana cost each turn » : seulement un sort avec {X} dans son coût de mana. */
@@ -562,7 +572,7 @@ export type StaticAbility =
   /** Utopia Sprawl, Fertile Ground : le terrain enchanté produit un mana de plus (de la couleur choisie, ou au choix). */
   | { kind: "auraManaBonus"; color: "chosen" | "any" | "W" | "U" | "B" | "R" | "G"; /** Overgrowth : « an additional {G}{G} » (nombre de mana ajoutés, 1 par défaut). */ count?: number }
   /** Instill Energy : « Enchanted creature can attack as though it had haste » (elle n'a pas la célérité : ses capacités avec {T} restent soumises au mal d'invocation, règle 702.10). */
-  | { kind: "attackAsHaste" }
+  | { kind: "attackAsHaste"; /** Frenzied Saddlebrute : toute créature, mais seulement contre les adversaires du contrôleur et leurs planeswalkers. */ contreTesAdversaires?: true }
   /** Herald's Horn : à l'entretien, la carte du dessus en main si c'est une créature du type choisi. */
   | { kind: "heraldsHorn" }
   /**
@@ -782,7 +792,7 @@ export type StaticAbility =
   | { kind: "landsFromGraveyard" }
   /** « You may cast artifact spells as though they had flash » (Shimmer Myr) ; `historic` : artefacts, légendaires, sagas (Raff Capashen). */
   /** « You may cast Spirit spells as though they had flash », « Any player may cast creature spells … » : `classes` = plusieurs catégories de sorts (l'une suffit), `everyone` = tout joueur, `when` = « As long as … ». */
-  | { kind: "flashFor"; classes?: SpellClass[]; everyone?: boolean; when?: StaticCondition; types: string[]; historic?: boolean; /** Quicksilver : « as long as ~ is tapped ». */ whileTapped?: boolean; /** Captain Mar-Vell : « as long as an opponent has cast a spell this turn ». */ afterOpponentCast?: boolean; /** Final-Word Phantom : pendant l'étape de fin d'un adversaire. */ finTourAdverse?: true }
+  | { kind: "flashFor"; /** The Blue Spirit, Radagast : seulement le premier sort de ce genre que le joueur lance ce tour. */ premierDuTour?: true; classes?: SpellClass[]; everyone?: boolean; when?: StaticCondition; types: string[]; historic?: boolean; /** Quicksilver : « as long as ~ is tapped ». */ whileTapped?: boolean; /** Captain Mar-Vell : « as long as an opponent has cast a spell this turn ». */ afterOpponentCast?: boolean; /** Final-Word Phantom : pendant l'étape de fin d'un adversaire. */ finTourAdverse?: true }
   /** « You may cast this spell as though it had flash [if you pay {2} more to cast it | if <condition> | if X is 3 or less] » : agit depuis la main (Asinine Antics, Hungering Yeti, Silver Scrutiny). */
   | { kind: "selfFlash"; extraCost?: string; /** Tegwyll's Scouring : « by tapping three untapped creatures you control with flying » (coût supplémentaire, 601.2f). */ engager?: { filter: PermanentFilter; count: number }; /** Quantum Reduction : « if it's cast using teamwork » (le coût supplémentaire facultatif est payé). */ ifExtra?: true; when?: StaticCondition; maxX?: number; /** Spider Climb, Lightning Reflexes : lancé hors vitesse de rituel, le permanent est sacrifié au prochain nettoyage. */ sacrificeOffTiming?: boolean }
   /** « Cast this spell only during combat / the declare blockers step on an opponent's turn / if you've cast another spell this turn » (Angelic Favor, Defiant Stand, Illusory Angel) : agit depuis la main. */
@@ -939,7 +949,21 @@ export type StaticAbility =
   /** Seeker of Slaanesh : « Each opponent must attack with at least one creature each combat if able » (508.1d). */
   | { kind: "adversairesDoiventAttaquer" }
   /** Manascape Refractor : le coût des capacités activées de la source se paie avec du mana de toute couleur (609.4b). */
-  | { kind: "activationsToutesCouleurs" }
+  | { kind: "activationsToutesCouleurs"; /** Agatha's Soul Cauldron : les capacités des créatures que tu contrôles. */ tesCreatures?: true; /** Quicksilver Elemental : seulement ce mana. */ de?: string }
+  /** Mycosynth Lattice : toutes les cartes hors du champ de bataille et tous les sorts sont incolores (`colorsOf`). */
+  | { kind: "toutIncolore" }
+  /** Nowhere to Run, Glaring Spotlight, Detection Tower : ce que contrôlent les adversaires se cible comme sans défense talismanique (702.11), par tous ou par ce joueur seul ; `sansGarde` : leurs gardes ne se déclenchent pas. */
+  | { kind: "malgreTalisman"; joueurs?: true; parTous?: true; sansGarde?: true }
+  /** Phyrexian Unlife : « As long as you have 0 or less life, all damage is dealt to you as though its source had infect » (702.90). */
+  | { kind: "infectSansPv" }
+  /** Masako the Humorless : « Tapped creatures you control can block as though they were untapped » (509.1a). */
+  | { kind: "bloqueEngagee" }
+  /** Deification : des blessures ne retirent jamais le dernier marqueur de loyauté d'un de tes planeswalkers du type choisi, tant que tu contrôles une créature. */
+  | { kind: "dernierLoyaute" }
+  /** Guile : un sort que contrecarrerait un de tes sorts ou capacités est exilé à la place, et tu peux le jouer sans payer son coût de mana. */
+  | { kind: "contreExile" }
+  /** Zur's Weirding : « Players play with their hands revealed. » (`view.ts`). */
+  | { kind: "mainsRevelees" }
   /** Mystic Barrier : chacun n'attaque que l'adversaire le plus proche dans la direction choisie (`directionChoisie` de la source). */
   | { kind: "attaqueDansLaDirection" }
   /** Pramikon, Emissary of Grudges, Seal of the Guildpact : « As ~ enters, choose left or right / secretly choose an opponent / choose two colors » (`choix-d-arrivee.ts`). */
@@ -1211,7 +1235,7 @@ export interface PermFilter {
   /** Favor of the Mighty : « with the greatest mana value » : aucune autre créature n'a une valeur de mana plus grande. */
   plusGrandeValeur?: true;
   /** Boarded Window : « creatures attacking you » (`source` : le contrôleur de la source) ; Triarch Stalker : « attacking the last chosen player » (`choisi`). */
-  attaque?: "source" | "choisi";
+  attaque?: "source" | "choisi" | /** Curse of Hospitality : « creatures attacking enchanted player ». */ "enchante";
   /** Muraganda Petroglyphs : « creatures with no abilities » : ni imprimée, ni reçue (une créature face cachée aussi). */
   sansCapacite?: true;
   /** Mutagen Connoisseur : « transformed permanent you control » (701.27) : sa face arrière est visible. */
@@ -1223,7 +1247,7 @@ export interface PermFilter {
 
 /** D'où viennent des capacités activées prêtées (`imprintAbilities`). */
 export interface ActiveesPretees {
-  zone: "cimetieres" | "tonCimetiere" | "dessus" | "exileAvecElle" | /** Manascape Refractor : les terrains du champ de bataille. */ "terrains" | /** Rex, Mairsil : les cartes en exil qui portent `marqueur`. */ "exilMarque";
+  zone: "cimetieres" | "tonCimetiere" | "dessus" | "exileAvecElle" | /** Drana and Linvala : les créatures des adversaires. */ "creaturesAdverses" | /** Manascape Refractor : les terrains du champ de bataille. */ "terrains" | /** Rex, Mairsil : les cartes en exil qui portent `marqueur`. */ "exilMarque";
   type?: string;
   marqueur?: string;
   /** « cards you own ». */
@@ -1271,6 +1295,8 @@ export type CountSpec =
   | { kind: "arrivesCeTour"; filtre: PermanentFilter }
   /** Omnath, Locus of Mana : « for each unspent green mana you have ». */
   | { kind: "manaVertEnReserve" }
+  /** Ozai : « unspent mana » de toutes sortes. */
+  | { kind: "manaEnReserve" }
   /** Shadow of Mortality : la différence entre ton total de PV de départ et ton total actuel (0 si tu en as plus). */
   | { kind: "vieSousDepart" }
   /** Tam : « planeswalker types among planeswalkers you control » (205.3j). */
@@ -1497,7 +1523,9 @@ export type ConditionEnPlus =
 /** Conditions de `conditions-activation.ts` : « Activate only if … » (602.5b). */
 export type ConditionFinDeTour =
   /** « ~ wasn't kicked », « ~ was dealt damage this turn », « ~ regenerated this turn ». */
-  | { kind: "sourceCeTour"; quoi: "kicke" | "blessee" | "regeneree" }
+  | { kind: "sourceCeTour"; quoi: "kicke" | "blessee" | "regeneree" | /** See the Truth : le sort a été lancé d'ailleurs que de la main (une copie n'est pas lancée). */ "horsMain" | /** Starnheim Unleashed (702.143). */ "presagee" }
+  /** Bane's Contingency : le sort ciblé (première cible) cible un commandant que tu contrôles. */
+  | { kind: "cibleViseTonCommandant" }
   /** Wolverine : « ~ dealt damage to another creature this turn » ; Thirsting Axe : le permanent auquel la source est attachée. */
   | { kind: "aBlesse"; qui: "soi" | "hote"; combat?: true; autre?: true }
   /** Dragon Cultist : une même source que vous contrôliez a infligé au moins N blessures ce tour. */

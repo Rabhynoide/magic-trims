@@ -26,6 +26,8 @@ export interface DrawReplace {
   who: ReplaceWho;
   /** « except the first one you draw in each of your draw steps » (Alhammarret's Archive, Bard, Teferi's Ageless Insight). */
   exceptFirst?: boolean;
+  /** Island Sanctuary : « during your draw step ». */
+  etapeDePioche?: true;
   /** « The first time you would draw a card each turn » (Reed Richards) : une seule fois par tour. */
   firstEachTurn?: boolean;
   /** « while your library has no cards in it » (Living Conundrum). */

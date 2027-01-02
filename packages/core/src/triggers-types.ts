@@ -177,7 +177,7 @@ export type TriggerEvent =
    * le destinataire est un joueur (`playerId`) ou un permanent (`targetId`). Une capacité « Whenever ~ deals damage » ne se déclenche
    * qu'une fois pour des blessures infligées en même temps (603.2c) : voir le regroupement dans `flushTriggers`.
    */
-  | { type: "damageDealt"; /** L'événement parmi ceux d'une même résolution (`V.lot`), pour le regroupement 603.2c. */ lot?: number; /** La source est un sort (« an instant or sorcery spell you control deals damage »). */ sort?: boolean; /** Ce sort ne cible que le permanent blessé (Imodane) : noté tout de suite, ses cibles s'effacent quand il quitte la pile. */ cibleSeule?: boolean; cardId: CardInstanceId; controllerId: PlayerId; amount: number; combat: boolean; /** Blessures en surplus infligées à une créature (120.4a). */ excess?: number; playerId?: PlayerId; targetId?: CardInstanceId; /** La source si c'est un permanent (elle peut mourir de blessures simultanées : sa capacité se déclenche quand même, 603.2). */ was?: { dataId: string; faceIndex: number }; /** Les Auras et Équipements attachés à la source à ce moment-là (Armadillo Cloak : « enchanted creature deals damage », même si la créature meurt). */ attachments?: { cardId: CardInstanceId; controllerId: PlayerId; dataId: string; faceIndex: number }[] }
+  | { type: "damageDealt"; /** L'endurance de la créature blessée, au moment des blessures. */ endurance?: number; /** L'événement parmi ceux d'une même résolution (`V.lot`), pour le regroupement 603.2c. */ lot?: number; /** La source est un sort (« an instant or sorcery spell you control deals damage »). */ sort?: boolean; /** Ce sort ne cible que le permanent blessé (Imodane) : noté tout de suite, ses cibles s'effacent quand il quitte la pile. */ cibleSeule?: boolean; cardId: CardInstanceId; controllerId: PlayerId; amount: number; combat: boolean; /** Blessures en surplus infligées à une créature (120.4a). */ excess?: number; playerId?: PlayerId; targetId?: CardInstanceId; /** La source si c'est un permanent (elle peut mourir de blessures simultanées : sa capacité se déclenche quand même, 603.2). */ was?: { dataId: string; faceIndex: number }; /** Les Auras et Équipements attachés à la source à ce moment-là (Armadillo Cloak : « enchanted creature deals damage », même si la créature meurt). */ attachments?: { cardId: CardInstanceId; controllerId: PlayerId; dataId: string; faceIndex: number }[] }
   /** Des marqueurs sont mis sur un permanent (122.6) : `before` = le nombre de marqueurs de ce genre avant (Shang-Chi : « the tenth +1/+1 counter »). */
   | { type: "countersPut"; lot?: number; cardId: CardInstanceId; kind: string; amount: number; before: number; /** Première pose de cette sorte de marqueurs sur ce permanent ce tour. */ premierDuGenre?: true; /** Première pose de marqueurs sur ce permanent ce tour (Danny Pink). */ first?: boolean; /** Le joueur dont l'effet a mis les marqueurs (Captain Marvel : « Whenever you put one or more counters on another creature »). */ by?: PlayerId }
   /** Une créature inflige des blessures de combat à un joueur. */
@@ -305,6 +305,8 @@ type TriggerConditionBase =
       fromExile?: boolean;
       /** Curse of the Restless Dead : « a land enchanted player controls enters » (le joueur ensorcelé par cette Aura). */
       enchantedPlayer?: boolean;
+      /** The Blue Spirit : « enters during combat ». */
+      pendantCombat?: true;
     }
   /** `batched` : « one or more … die » se déclenche une fois par action, quel que soit le nombre de morts. */
   /** `damagedBySelf` : « a creature dealt damage by ~ this turn dies » (Rot Wolf). `notOwned` : « a creature you control but don't own dies » (Thieving Amalgam). */
@@ -441,6 +443,8 @@ type TriggerConditionBase =
    */
   | {
       on: "combatDamage";
+      /** Curse of Hospitality : « … to enchanted player ». */
+      auJoueurEnchante?: true;
       /** Hellish Rebuke : « deals damage to the player who cast ~ » : ce joueur, par son nom. */
       joueurNomme?: string;
       self: boolean;
@@ -511,6 +515,8 @@ type TriggerConditionBase =
       another?: boolean;
       /** Ghyrson Starn : « deals exactly 1 damage » (les blessures de l'événement valent exactement ce nombre). */
       exactly?: number;
+      /** Taii Wakeen : « equal to that creature's toughness » (les blessures déjà marquées ne comptent pas). */
+      egalesALEndurance?: true;
       /** Ghyrson Starn : « … to a permanent or player » : un déclenchement par destinataire (le destinataire est « that permanent or player »). */
       recipient?: boolean;
     }
@@ -518,7 +524,7 @@ type TriggerConditionBase =
   /** `kind: "*"` : n'importe quel marqueur ; `firstEachTurn` : « one or more counters are put on ~ for the first time each turn » (Danny Pink). */
   | { on: "countersPut"; kind: string; nth?: number; firstEachTurn?: boolean; /** Terrasymbiosis : « on a creature you control ». */ yours?: boolean; /** « you put one or more -1/-1 counters on a creature » (Nest of Scarabs) : sur n'importe quelle créature, par vous. */ byYouOnAny?: boolean; /** Captain Marvel, Apex Avenger : « you put one or more counters on another creature » (une autre créature, par vous). */ byYouOnOther?: boolean; /** Kate Stewart : « you put one or more time counters on a permanent you control » (tout permanent, par vous). */ byYouOnPermanent?: boolean }
   /** Garde (ward) : « Whenever ~ becomes the target of a spell or ability an opponent controls ». */
-  | { on: "targeted"; /** Agrus Kos : « of an ability that targets only it » (une capacité, dont chaque cible est la source). */ capaciteSeule?: true; /** « of an instant or sorcery spell », « of an Aura spell » : le sort a l'un de ces types. */ sortDe?: string[]; /** « for the first time each turn » (quel que soit le joueur). */ premiereDuTour?: boolean; /** Unsettled Mariner : « you or a permanent you control becomes the target … » : le contrôleur de la source compte aussi. */ orYou?: boolean; /** Conditions en pièces : « … a spell or ability an opponent controls » (qui contrôle le sort). */ by?: Whose; /** « … the target of a spell » (pas d'une capacité). */ spellOnly?: boolean; /** Valiant : « … you control for the first time each turn » (première fois ce tour par ce joueur, `event.nth`). */ first?: boolean }
+  | { on: "targeted"; /** La garde elle-même (702.21) : Nowhere to Run l'empêche de se déclencher. */ garde?: true; /** Agrus Kos : « of an ability that targets only it » (une capacité, dont chaque cible est la source). */ capaciteSeule?: true; /** « of an instant or sorcery spell », « of an Aura spell » : le sort a l'un de ces types. */ sortDe?: string[]; /** « for the first time each turn » (quel que soit le joueur). */ premiereDuTour?: boolean; /** Unsettled Mariner : « you or a permanent you control becomes the target … » : le contrôleur de la source compte aussi. */ orYou?: boolean; /** Conditions en pièces : « … a spell or ability an opponent controls » (qui contrôle le sort). */ by?: Whose; /** « … the target of a spell » (pas d'une capacité). */ spellOnly?: boolean; /** Valiant : « … you control for the first time each turn » (première fois ce tour par ce joueur, `event.nth`). */ first?: boolean }
   /** Capacité réflexe (603.12) : « When you do, … » ; ne répond à aucun événement, elle est mise sur la pile par l'effet qui la crée. */
   | { on: "reflexive" }
   /** Chapitre d'une saga (« I, II — … »). */

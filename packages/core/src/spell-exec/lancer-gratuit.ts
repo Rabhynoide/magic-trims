@@ -41,9 +41,11 @@ export function lancerGratuit(c: EffectContext, effect: CastFree): void {
     pool = Object.values(g.cards).filter((x) => x.zone === "exile" && x.exiledWith === holder && !x.isToken).map((x) => x.instanceId);
   } else if (effect.from === "exil") {
     pool = caster.zones.exile.filter((id) => !g.cards[id]!.isToken && (!effect.marqueur || (g.cards[id]!.counters[effect.marqueur] ?? 0) > 0));
+  } else if (effect.from === "cimetiereDe") {
+    pool = [...(joueurDe(c, effect.de)?.zones.graveyard ?? [])];
   } else {
     const n = Math.max(0, amountOf(effect.count ?? 1));
-    pool = caster.zones.library.slice(0, n);
+    pool = (effect.from === "dessusDe" ? (joueurDe(c, effect.de)?.zones.library ?? []) : caster.zones.library).slice(0, n);
     for (const id of pool) {
       if (effect.reveal) addRevealed(g, g.cards[id]!, g.turnOrder);
       else addRevealed(g, g.cards[id]!, [caster.id]);
@@ -77,7 +79,7 @@ export function lancerGratuit(c: EffectContext, effect: CastFree): void {
       caster: caster.id,
       ...(x.zone === "hand" ? { fromHand: true } : {}),
       ...(x.zone === "library" ? { fromLibrary: true } : {}),
-      ...(effect.exileInstead ? { exileInstead: true } : {}),
+      ...(effect.exileInstead && (!effect.exilSiSort || /\b(?:Instant|Sorcery)\b/.test(typeOf(x))) ? { exileInstead: true } : {}),
       ...(effect.anyType ? { anyType: true } : {}),
     };
   };
@@ -161,6 +163,11 @@ export function lancerGratuit(c: EffectContext, effect: CastFree): void {
   permission(pick);
   g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: pick, playerId: caster.id, declined: declinedOf(effect), ...(moved.length > 0 ? { randomBottom: moved } : {}), ...onDecline };
   log(g, null, `${caster.name} peut lancer ${cardName(g, g.cards[pick]!)}${gratuit} (${sourceName}).`);
+}
+
+/** Le joueur ciblé dont on prend les cartes (`de`), si la cible est légale. */
+function joueurDe(c: EffectContext, de: number | undefined) {
+  return de !== undefined && c.legal[de] ? c.player(de) : undefined;
 }
 
 /** Ce que devient la carte proposée si le lanceur y renonce : « the rest » la suit, sinon elle reste où elle est. */

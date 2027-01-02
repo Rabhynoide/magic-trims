@@ -120,6 +120,15 @@ export function permissionPour(g: GameState, card: CardInstance, playerId: Playe
       if (!meilleure || prix(option) < prix(meilleure)) meilleure = option;
     }
   }
+  // The Great Work : la permission d'un effet, jusqu'à la fin du tour (`GameState.statiquesTour`).
+  for (const e of g.statiquesTour ?? []) {
+    const st = e.statique;
+    if (st.kind !== "permissionDeJouer" || e.controllerId !== playerId || st.zone !== zone || zone === "exilAvec" || (card.ownerId !== playerId && !st.tousLesCimetieres)) continue;
+    const source = { ...(g.cards[e.source.instanceId] ?? e.source), controllerId: playerId };
+    if (!permise(g, st, source, card, playerId, faceIndex)) continue;
+    const option: OptionDeJeu = { sourceId: source.instanceId, exileIfLeaves: false, sansLimite: true, ...(st.exileSpell ? { exileSpell: true as const } : {}) };
+    if (!meilleure || prix(option) < prix(meilleure)) meilleure = option;
+  }
   return meilleure;
 }
 

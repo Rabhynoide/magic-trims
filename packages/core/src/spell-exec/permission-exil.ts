@@ -54,6 +54,7 @@ export function donnerPermission(c: EffectContext, effect: Permission): void {
       caster: player.id,
       ...(effect.castOnly ? {} : { lands: true }),
       ...(effect.anyColor ? { anyColor: true } : {}),
+      ...(effect.incoloreLibre ? { incoloreLibre: true as const } : {}),
       ...(effect.anyType ? { anyType: true } : {}),
       ...(effect.exileInstead ? { exileInstead: true } : {}),
       ...(effect.altCost ? { altCost: effect.altCost } : {}),

@@ -281,6 +281,7 @@ export function drawReplacement(g: GameState, player: PlayerState, stolen: Set<s
           const r = s.rep;
           if (stolen.has(rid) || !replaceWhoMatches(g, r.who, p.id, player.id) || (r.exceptFirst && firstInDrawStep) || (r.firstEachTurn && usedThisTurn.includes(rid))) return;
           if (r.libraryEmpty && player.zones.library.length > 0) return;
+          if (r.etapeDePioche && !(g.turn.step === "draw" && isActivePlayer(g, player.id))) return;
           if (s.when && !staticConditionHolds(g, s.when, source)) return;
           const name = cardName(g, source);
           sourceNames.set(rid, name);

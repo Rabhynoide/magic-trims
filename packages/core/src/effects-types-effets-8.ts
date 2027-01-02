@@ -43,6 +43,7 @@ import { type EffectPart40 } from "./effects-types-effets-40.js";
 import { type EffectPart41 } from "./effects-types-effets-41.js";
 import { type EffectPart42 } from "./effects-types-effets-42.js";
 import { type EffectPart43 } from "./effects-types-effets-43.js";
+import { type EffectPart44 } from "./effects-types-effets-44.js";
 import { type EffectPart30 } from "./effects-types-effets-30.js";
 import { type EffectPart31 } from "./effects-types-effets-31.js";
 import { type EffectPart32 } from "./effects-types-effets-32.js";
@@ -353,7 +354,7 @@ export type EffectPart8 =
        * `hand` / `graveyard` (les siennes), `graveyards` (« from a graveyard »), `thisWay` (cartes exilées ou meulées par l'effet précédent),
        * `libraryTop` (les `count` cartes du dessus de sa bibliothèque, regardées ou révélées, `reveal`), `exiledWith` (cartes exilées avec la source, 607.2a).
        */
-      from: "hand" | /** Anrakyr : « from your hand or graveyard ». */ "handOrGraveyard" | /** Mindleech Mass : la main du joueur de l'événement. */ "eventHand" | /** My Wish Is Your Command : les mains que les adversaires viennent de révéler. */ "opponentsHands" | "graveyard" | "graveyards" | "thisWay" | /** Jace's Mindseeker : les cartes meulées par l'effet précédent, encore au cimetière. */ "milled" | "libraryTop" | "exiledWith" | /** Dragon-Kami's Egg : « cards you own in exile with hatching counters on them » (`marqueur`). */ "exil";
+      from: "hand" | "cimetiereDe" | "dessusDe" | /** Anrakyr : « from your hand or graveyard ». */ "handOrGraveyard" | /** Mindleech Mass : la main du joueur de l'événement. */ "eventHand" | /** My Wish Is Your Command : les mains que les adversaires viennent de révéler. */ "opponentsHands" | "graveyard" | "graveyards" | "thisWay" | /** Jace's Mindseeker : les cartes meulées par l'effet précédent, encore au cimetière. */ "milled" | "libraryTop" | "exiledWith" | /** Dragon-Kami's Egg : « cards you own in exile with hatching counters on them » (`marqueur`). */ "exil";
       marqueur?: string;
       /** Esper Valigarmanda : « mana of any type can be spent to cast that spell » (avec `pay`). */
       anyType?: boolean;
@@ -363,6 +364,10 @@ export type EffectPart8 =
       any?: boolean;
       /** « If that spell would be put into a graveyard, exile it instead » (614.1a). */
       exileInstead?: boolean;
+      /** Bilbo : l'exil à la place seulement pour un éphémère ou un rituel lancé ainsi. */
+      exilSiSort?: true;
+      /** Sorcerous Squall, Talent of the Telepath : le joueur ciblé dont on prend le cimetière (`cimetiereDe`) ou le dessus de la bibliothèque (`dessusDe`). */
+      de?: number;
       /** Djinn of Wishes, Evercoat Ursine : « play that card » : un terrain aussi, avec le jeu de terrain du tour (305.2, 305.3). */
       play?: boolean;
       /** Vaan, Evolving Door : « You may cast that card » sans « without paying » ni durée : lancée pendant la résolution (608.2g) en payant ses coûts. */
@@ -407,6 +412,8 @@ export interface PermissionExil {
   /** « During any turn you attacked with a Rogue » : la permission ne vaut que quand la condition est vraie. */
   when?: StaticCondition;
   anyColor?: boolean;
+  /** Abstruse Appropriation : seul le mana incolore paie comme s'il était de toute couleur. */
+  incoloreLibre?: true;
   anyType?: boolean;
   /** « one of those cards » : une seule du groupe. */
   oneOf?: boolean;
@@ -473,4 +480,4 @@ export interface FiltreLancerGratuit {
 }
 
 
-export type EffectBase = EffectPart1 | EffectPart2 | EffectPart3 | EffectPart4 | EffectPart5 | EffectPart6 | EffectPart7 | EffectPart8 | EffectPart9 | EffectPart10 | EffectPart11 | EffectPart12 | EffectPart13 | EffectPart14 | EffectPart15 | EffectPart16 | EffectPart17 | EffectPart18 | EffectPart19 | EffectPart20 | EffectPart21 | EffectPart22 | EffectPart23 | EffectPart24 | EffectPart25 | EffectPart26 | EffectPart27 | EffectPart28 | EffectPart29 | EffectPart30 | EffectPart31 | EffectPart32 | EffectPart33 | EffectPart34 | EffectPart35 | EffectPart36 | EffectPart37 | EffectPart38 | EffectPart39 | EffectPart40 | EffectPart41 | EffectPart42 | EffectPart43;
+export type EffectBase = EffectPart1 | EffectPart2 | EffectPart3 | EffectPart4 | EffectPart5 | EffectPart6 | EffectPart7 | EffectPart8 | EffectPart9 | EffectPart10 | EffectPart11 | EffectPart12 | EffectPart13 | EffectPart14 | EffectPart15 | EffectPart16 | EffectPart17 | EffectPart18 | EffectPart19 | EffectPart20 | EffectPart21 | EffectPart22 | EffectPart23 | EffectPart24 | EffectPart25 | EffectPart26 | EffectPart27 | EffectPart28 | EffectPart29 | EffectPart30 | EffectPart31 | EffectPart32 | EffectPart33 | EffectPart34 | EffectPart35 | EffectPart36 | EffectPart37 | EffectPart38 | EffectPart39 | EffectPart40 | EffectPart41 | EffectPart42 | EffectPart43 | EffectPart44;

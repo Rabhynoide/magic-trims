@@ -3,56 +3,36 @@
  * `GameState.statiquesTour`), et l'exécution immédiate de ce qui arrive à la place d'un événement (614.6, 614.11a).
  */
 import type { Effect, Target } from "./effects-types.js";
-import { withReadOnlyLayers } from "./layers.js";
 import { areTeammates } from "./modes.js";
 import { cardName, drawCards, log, transformPermanent } from "./reducer-divers.js";
 import { replaceWhoMatches } from "./reducer-degats.js";
 import { applySpellEffects } from "./reducer-effets.js";
 import { V } from "./reducer-variables.js";
 import { resolveReplacements, type Replacement } from "./replacement.js";
-import { aStatiqueImprime, staticsOf } from "./statics-acces.js";
-import { staticConditionHolds } from "./statics-conditions.js";
+import { statiquesEnVigueur, type StatiqueEnVigueur } from "./statiques-en-vigueur.js";
+import { cardTypeLine } from "./statics-comptage.js";
 import { matchesPermanent, type StaticAbility } from "./statics-types.js";
 import type { CardInstance, GameState, PlayerId, PlayerState } from "./types.js";
 
-interface StatiqueActif<K extends StaticAbility["kind"]> {
-  s: Extract<StaticAbility, { kind: K }>;
-  /** Identité stable de l'effet (614.5). */
-  id: string;
-  /** Le permanent qui porte l'effet, ou la source de l'effet du tour. */
-  source: CardInstance;
-  controllerId: PlayerId;
+interface StatiqueActif<K extends StaticAbility["kind"]> extends StatiqueEnVigueur<K> {
   nom: string;
-  /** « The next time … » : à appeler quand l'effet s'applique (il est alors consommé). */
-  consommer?: () => void;
 }
 
-/** Les statiques de ces sortes, conditions vérifiées ; `playerId` : seulement ceux que contrôle ce joueur. */
+/** Les statiques de ces sortes, conditions vérifiées, avec le nom de leur source (`statiquesEnVigueur`) ; `playerId` : seulement ceux que contrôle ce joueur. */
 export function statiquesActifs<K extends StaticAbility["kind"]>(g: GameState, playerId: PlayerId | undefined, ...kinds: K[]): StatiqueActif<K>[] {
-  return withReadOnlyLayers(g, () => statiquesActifsIn(g, playerId, ...kinds));
+  return statiquesEnVigueur(g, playerId, ...kinds).map((a) => ({ ...a, nom: a.nomDEffet ?? cardName(g, a.source) }));
 }
 
-function statiquesActifsIn<K extends StaticAbility["kind"]>(g: GameState, playerId: PlayerId | undefined, ...kinds: K[]): StatiqueActif<K>[] {
-  const out: StatiqueActif<K>[] = [];
-  const veut = (s: StaticAbility): s is Extract<StaticAbility, { kind: K }> => (kinds as string[]).includes(s.kind);
-  for (const pid of playerId ? [playerId] : g.turnOrder) {
-    const p = g.players[pid];
-    if (!p || p.hasConceded) continue;
-    for (const id of p.zones.battlefield) {
-      const source = g.cards[id]!;
-      if (source.faceDown || !aStatiqueImprime(g, source, ...kinds)) continue;
-      staticsOf(g, source).forEach((s, i) => {
-        if (!veut(s) || ("when" in s && s.when && !staticConditionHolds(g, s.when, source))) return;
-        out.push({ s, id: `${s.kind}:${id}:${i}`, source, controllerId: pid, nom: cardName(g, source) });
-      });
-    }
-  }
-  for (const e of g.statiquesTour ?? []) {
-    if ((playerId && e.controllerId !== playerId) || !veut(e.statique)) continue;
-    const source = { ...(g.cards[e.source.instanceId] ?? e.source), controllerId: e.controllerId };
-    out.push({ s: e.statique, id: `tour:${e.id}`, source, controllerId: e.controllerId, nom: e.sourceName, ...(e.uneFois ? { consommer: () => void (g.statiquesTour = (g.statiquesTour ?? []).filter((x) => x.id !== e.id)) } : {}) });
-  }
-  return out;
+/** Phyrexian Unlife : à 0 PV ou moins, toutes les blessures sont infligées à ce joueur comme si leur source avait l'infection (702.90b). */
+export const infecteSansPv = (g: GameState, playerId: PlayerId): boolean => (g.players[playerId]?.life ?? 1) <= 0 && statiquesActifs(g, playerId, "infectSansPv").length > 0;
+
+/** Deification : combien de marqueurs de loyauté ces blessures retirent ; tous, sauf un si l'effet s'applique à ce planeswalker. */
+export function loyautePerdue(g: GameState, card: CardInstance, amount: number): number {
+  const loyaute = card.counters["loyalty"] ?? 0;
+  if (loyaute === 0 || amount < loyaute) return amount;
+  const protege = statiquesActifs(g, card.controllerId, "dernierLoyaute").some(({ source }) => !!source.chosenType && new RegExp(`\\b${source.chosenType}\\b`).test(cardTypeLine(g, card).split("—")[1] ?? ""))
+    && g.players[card.controllerId]!.zones.battlefield.some((id) => /\bCreature\b/.test(cardTypeLine(g, g.cards[id]!)));
+  return protege ? loyaute - 1 : amount;
 }
 
 /** 614.6 : exécute sur-le-champ ce qui arrive à la place d'un événement ; `controllerId` joue l'effet, `amount` vaut « that many » et `cardId` « that creature ». */
