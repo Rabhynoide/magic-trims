@@ -526,7 +526,7 @@ function parsePermanentFilterCore(text: string): PermanentFilter | null {
 }
 
 /** Mots-clés lisibles dans « with … » (en minuscules). */
-const FILTER_KEYWORDS = "flying|reach|trample|haste|vigilance|deathtouch|lifelink|menace|first strike|double strike|hexproof|indestructible|defender|infect|wither|shroud|fear|intimidate|skulk|shadow|horsemanship";
+const FILTER_KEYWORDS = "flying|reach|trample|haste|vigilance|deathtouch|lifelink|menace|first strike|double strike|hexproof|indestructible|defender|infect|wither|shroud|fear|intimidate|skulk|shadow|horsemanship|flash";
 
 /**
  * Lecture d'un filtre de permanent. `parsePermanentFilterCore` lit les formes déjà connues ; ce qui lui échappe passe par

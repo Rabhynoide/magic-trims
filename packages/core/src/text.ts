@@ -32,7 +32,9 @@ function namesToTilde(oracleText: string, cardName: string): string {
   const shortTwo = /^([A-ZÀ-Þ][a-zß-ÿ'-]{2,}) [A-ZÀ-Þ][a-zß-ÿ'-]+(?:-[A-Z][a-z]+)?$/.exec(front.split(",")[0]!)?.[1];
   // « Lieutenant Hikaru Sulu » s'appelle « Lieutenant Sulu » dans son texte : le titre et le nom de famille, sans le prénom.
   const titre = /^((?:Captain|Commander|Lieutenant|Ensign|Dr\.|Doctor|Admiral|Chief|Professor|Sergeant|Colonel|General|Agent) )(?:\S+ )+([A-ZÀ-Þ][A-Za-zÀ-ÿ'-]+)$/.exec(front.split(",")[0]!);
-  const names = [cardName, ...cardName.split(" // "), cardName.split(",")[0]!, ...(shortThe ? [shortThe] : []), ...(titre ? [titre[1]! + titre[2]!] : [])].filter(Boolean);
+  // « King Darien XLVIII » s'appelle « King Darien » dans son texte.
+  const sansNumero = /^(.+) [IVXL]{3,}$/.exec(cardName)?.[1];
+  const names = [cardName, ...cardName.split(" // "), cardName.split(",")[0]!, ...(sansNumero ? [sansNumero] : []), ...(shortThe ? [shortThe] : []), ...(titre ? [titre[1]! + titre[2]!] : [])].filter(Boolean);
   let text = oracleText;
   // Kher Keep : « token named Kobolds of Kher Keep » : le nom de la carte dans un nom plus long n'est pas la carte.
   const kept: string[] = [];

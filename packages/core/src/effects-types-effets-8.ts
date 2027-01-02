@@ -44,6 +44,7 @@ import { type EffectPart41 } from "./effects-types-effets-41.js";
 import { type EffectPart42 } from "./effects-types-effets-42.js";
 import { type EffectPart43 } from "./effects-types-effets-43.js";
 import { type EffectPart44 } from "./effects-types-effets-44.js";
+import { type EffectPart45 } from "./effects-types-effets-45.js";
 import { type EffectPart30 } from "./effects-types-effets-30.js";
 import { type EffectPart31 } from "./effects-types-effets-31.js";
 import { type EffectPart32 } from "./effects-types-effets-32.js";
@@ -480,4 +481,4 @@ export interface FiltreLancerGratuit {
 }
 
 
-export type EffectBase = EffectPart1 | EffectPart2 | EffectPart3 | EffectPart4 | EffectPart5 | EffectPart6 | EffectPart7 | EffectPart8 | EffectPart9 | EffectPart10 | EffectPart11 | EffectPart12 | EffectPart13 | EffectPart14 | EffectPart15 | EffectPart16 | EffectPart17 | EffectPart18 | EffectPart19 | EffectPart20 | EffectPart21 | EffectPart22 | EffectPart23 | EffectPart24 | EffectPart25 | EffectPart26 | EffectPart27 | EffectPart28 | EffectPart29 | EffectPart30 | EffectPart31 | EffectPart32 | EffectPart33 | EffectPart34 | EffectPart35 | EffectPart36 | EffectPart37 | EffectPart38 | EffectPart39 | EffectPart40 | EffectPart41 | EffectPart42 | EffectPart43 | EffectPart44;
+export type EffectBase = EffectPart1 | EffectPart2 | EffectPart3 | EffectPart4 | EffectPart5 | EffectPart6 | EffectPart7 | EffectPart8 | EffectPart9 | EffectPart10 | EffectPart11 | EffectPart12 | EffectPart13 | EffectPart14 | EffectPart15 | EffectPart16 | EffectPart17 | EffectPart18 | EffectPart19 | EffectPart20 | EffectPart21 | EffectPart22 | EffectPart23 | EffectPart24 | EffectPart25 | EffectPart26 | EffectPart27 | EffectPart28 | EffectPart29 | EffectPart30 | EffectPart31 | EffectPart32 | EffectPart33 | EffectPart34 | EffectPart35 | EffectPart36 | EffectPart37 | EffectPart38 | EffectPart39 | EffectPart40 | EffectPart41 | EffectPart42 | EffectPart43 | EffectPart44 | EffectPart45;

@@ -85,6 +85,7 @@ export function payLifeCost(g: GameState, actor: PlayerState, amount: number): v
 /** Sacrifier un permanent comme coût d'un sort ou d'une capacité activée (Angel of Jubilation : pas de créature, 118.3). */
 export function sacrificeCost(g: GameState, card: CardInstance): void {
   if (isCreature(g, card) && costPaymentBarred(g, "sacrificeCreatures")) throw new ActionError("Un effet interdit de sacrifier des créatures pour lancer un sort ou activer une capacité.");
+  if (costPaymentBarred(g, "sacrificeNonland") && !/\bLand\b/.test(currentTypeLine(g, card))) throw new ActionError("Un effet interdit de sacrifier des permanents non-terrains pour lancer un sort ou activer une capacité.");
   sacrificePermanent(g, card, true);
 }
 

@@ -373,8 +373,10 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   }
   if ((m = /^(you|an opponent|a player) plays? a legendary land$/i.exec(t))) return { on: "landPlayed", whose: whose(m[1]!)!, legendary: true };
   // Unsettled Mariner : « you or a permanent you control becomes the target of a spell or ability an opponent controls » (une fois par objet ciblé).
-  if ((m = /^you or an? (permanent|creature|artifact|land|enchantment) you control becomes the target of a spell or ability an opponent controls$/i.exec(t)) && parsePermanentFilterText(`${m[1]!} you control`)) {
-    return { on: "targeted", by: "opponent", orYou: true, filter: parsePermanentFilterText(`${m[1]!} you control`)! };
+  if ((m = /^you or (an?|another) (permanent|creature|artifact|land|enchantment) you control becomes the target of a spell or ability an opponent controls$/i.exec(t))) {
+    // Reidane : « another permanent » : pas la source.
+    const filter = parsePermanentFilterText(`${m[2]!} you control`);
+    if (filter) return { on: "targeted", by: "opponent", orYou: true, filter, ...(m[1]!.toLowerCase() === "another" ? { another: true } : {}) };
   }
   // Black Bolt : « ~ becomes the target of a spell or ability an opponent controls ».
   // Agrus Kos, Eternal Soldier : « ~ becomes the target of an ability that targets only it ».

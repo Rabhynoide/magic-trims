@@ -1,4 +1,5 @@
 import { assertManaPermis, assertPeutAgir } from "./declaration.js";
+import { statiquesActifs } from "./remplacements-actifs.js";
 import { ensembleConvient, libelleEnsemble } from "./couts-ensembles.js";
 import { annoncerDes } from "./reducer-divers.js";
 import { lancerDes } from "./des.js";
@@ -105,6 +106,10 @@ export function activateAbility(
     if (locked) throw new ActionError(locked);
   }
   // Moment : vitesse de rituel, ou dès qu'on a la priorité (les capacités de mana, à tout moment).
+  // Overwhelming Splendor : le joueur enchanté n'active que des capacités de mana et de loyauté.
+  if (!ability.mana && ability.cost.loyalty === undefined && !ability.speciale && statiquesActifs(g, undefined, "enchanteSansActivees").some((a) => a.source.attachedPlayer === actor.id)) {
+    throw new ActionError("Un effet t'empêche d'activer des capacités qui ne sont ni de mana ni de loyauté.");
+  }
   if (ability.ownTurn && !isActivePlayer(g, actor.id)) throw new ActionError("Cette capacité ne s'active que pendant ton tour.");
   if (ability.onlyDraw && g.turn.step !== "draw") throw new ActionError("Cette capacité ne s'active que pendant ton étape de pioche.");
   if (ability.beforeEndStep && ["end", "cleanup"].includes(g.turn.step)) throw new ActionError("Cette capacité ne s'active que pendant ton tour, avant l'étape de fin de tour.");
