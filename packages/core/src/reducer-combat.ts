@@ -581,7 +581,7 @@ function applyRoutedCombatHit(g: GameState, hit: { source: CardInstanceId; card?
       } else {
         target.damage = (target.damage ?? 0) + hit.amount;
       }
-      if (isCreature(g, target)) noterBlessuresRecues(g, target, source.controllerId, hit.amount);
+      if (isCreature(g, target)) noterBlessuresRecues(g, target, source.controllerId, hit.amount, source);
       if (isCreature(g, target) && !target.damagedBy?.includes(source.instanceId)) (target.damagedBy ??= []).push(source.instanceId);
       if (isCreature(g, target) && !target.blesseePar?.includes(source.controllerId)) target.blesseePar = [...(target.blesseePar ?? []), source.controllerId];
     }

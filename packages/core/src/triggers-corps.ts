@@ -11,6 +11,7 @@ import { corpsPreconsLot5f } from "./lecteurs/precons-lot5f.js";
 import { corpsManquantesS1 } from "./lecteurs/manquantes-s1.js";
 import { corpsManquantesS2 } from "./lecteurs/manquantes-s2.js";
 import { corpsManquantesO1 } from "./lecteurs/manquantes-o1.js";
+import { corpsManquantesO2 } from "./lecteurs/manquantes-o2.js";
 import { lireBlocImperatif } from "./lecteurs/blocs-imperatifs.js";
 import { corpsPeutPayer } from "./lecteurs/peut-payer.js";
 import { corpsChapitres } from "./lecteurs/chapitres.js";
@@ -92,6 +93,7 @@ export function parseWard(part: string): Unless | null {
   if ((m = /^ward\s*[—-]\s*blight (\d+)$/i.exec(p))) return { payer: "event", blight: parseInt(m[1]!, 10) };
   if ((m = /^ward\s*[—-]\s*collect evidence (\d+)$/i.exec(p))) return { payer: "event", evidence: parseInt(m[1]!, 10) };
   if (/^ward\s*[—-]\s*discard a card$/i.test(p)) return { payer: "event", discard: 1 };
+  if ((m = /^ward\s*[—-]\s*discard an? ([a-z]+(?:, [a-z]+)*,? or [a-z]+) card$/i.exec(p))) return { payer: "event", discard: 1, discardTypes: m[1]!.toLowerCase().split(/,? or |, /) };
   if (/^ward\s*[—-]\s*discard a card at random$/i.test(p)) return { payer: "event", discard: 1, discardRandom: true };
   // Ulamog, the Defiler : « Ward—Sacrifice two permanents. » ; Valgavoth, Terror Eater : « Ward—Sacrifice three nonland permanents. »
   if ((m = /^ward\s*[—-]\s*sacrifice (two|three|four) ((?:nonland |noncreature )?(?:permanents|creatures|artifacts|lands))$/i.exec(p))) {
@@ -196,6 +198,8 @@ export function parseTriggerBody(text: string): ReturnType<typeof lireCorps> {
   if (s2) return { effects: s2, optional: false };
   const o1 = corpsManquantesO1(text);
   if (o1) return { effects: o1, optional: false };
+  const o2 = corpsManquantesO2(text);
+  if (o2) return o2;
   // Paiement proposé pendant la résolution que rien d'autre ne lit (lecteurs/peut-payer.ts).
   const paye = /\bmay pay\b/i.test(text) ? corpsPeutPayer(text) : null;
   if (paye) return { effects: paye, optional: false };

@@ -1,6 +1,7 @@
 import { askReplacementChoice } from "./replacement.js";
 import { cardName, log } from "./reducer-divers.js";
 import { poserReflexe } from "./declencheur-reflexe.js";
+import { addContinuousEffect } from "./layers.js";
 import { areTeammates } from "./modes.js";
 import { MANA_LABELS, type ManaType } from "./mana.js";
 import { staticsOfData } from "./statics.js";
@@ -21,6 +22,10 @@ export function choixDArrivee(g: GameState, entered: CardInstance): void {
       text: "When you do, tap the copied creature and it doesn't untap during its controller's untap step for as long as you control this creature.",
       effects: [{ type: "preconsLot5b", op: { op: "gelerLaCopiee", ...copieAGeler } }],
     });
+  }
+  if (entered.celeriteEnCopie) {
+    delete entered.celeriteEnCopie;
+    addContinuousEffect(g, { layer: 6, duration: { type: "endOfTurn" }, affected: [entered.instanceId], mod: { kind: "keywords", keywords: ["haste"] } });
   }
   if (entered.faceDown) return;
   const joueur = g.players[entered.controllerId]!;

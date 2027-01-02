@@ -164,7 +164,7 @@ export function activateAbility(
   if (ability.maxPerTurn && used.filter((i) => i === usedKey).length >= ability.maxPerTurn) throw new ActionError(`Cette capacité ne s'active pas plus de ${ability.maxPerTurn === 1 ? "une fois" : `${ability.maxPerTurn} fois`} par tour.`);
   if (cost.tap) {
     if (card.tapped) throw new ActionError(`${name} est déjà engagé.`);
-    if (card.summoningSick && isCreature(g, card) && !hasKeyword(g, card, "Haste") && !abilitiesAsThoughHaste(g, card.controllerId)) {
+    if (card.summoningSick && isCreature(g, card) && !hasKeyword(g, card, "Haste") && !abilitiesAsThoughHaste(g, card.controllerId, card.instanceId)) {
       throw new ActionError(`${name} vient d'arriver : mal d'invocation.`);
     }
   }
@@ -181,7 +181,7 @@ export function activateAbility(
   const seDegage = !!cost.untapSelf && !cost.tap;
   if (seDegage) {
     if (!card.tapped) throw new ActionError(`${name} n'est pas engagé(e) : {Q} impossible.`);
-    if (card.summoningSick && isCreature(g, card) && !hasKeyword(g, card, "Haste") && !abilitiesAsThoughHaste(g, card.controllerId)) {
+    if (card.summoningSick && isCreature(g, card) && !hasKeyword(g, card, "Haste") && !abilitiesAsThoughHaste(g, card.controllerId, card.instanceId)) {
       throw new ActionError(`${name} vient d'arriver : mal d'invocation.`);
     }
   }
@@ -748,7 +748,11 @@ export function activateAbility(
   }
   if (materials.length > 0) {
     const names = materials.map((c) => cardName(g, c));
-    for (const c of materials) moveCardTo(g, c.instanceId, "exile", "top");
+    for (const k of Object.values(g.cards)) if (k.faconne === card.instanceId) delete editCardOf(g, k).faconne;
+    for (const c of materials) {
+      const exilee = moveCardTo(g, c.instanceId, "exile", "top");
+      if (exilee.zone === "exile" && g.cards[exilee.instanceId]) editCardOf(g, exilee).faconne = card.instanceId;
+    }
     costParts.push(`en exilant ${names.join(", ")} (fabrication)`);
   }
   if (cost.revealSelf) {
@@ -794,7 +798,7 @@ export function activateAbility(
   const viePayee = lifeCost + (paid?.life ?? 0);
   const sacrifie = cost.sacrificeSelf || (!!sacrificed && !cost.sacrificeReturn && !cost.sacrificeExile);
   // Rings of Brighthearth : « Whenever you activate an ability » (602.2 : la capacité est activée une fois mise sur la pile et payée).
-  emit(g, { type: "activated", ...(cost.tap ? { engage: true as const } : {}), ...(ability.zone === "graveyard" ? { duCimetiere: true as const } : {}), playerId: actor.id, cardId: instance.instanceId, sourceId: card.instanceId, typeLine: currentTypeLine(g, card), ...(cost.loyalty !== undefined ? { loyalty: true } : {}), ...(viePayee > 0 ? { viePayee } : {}), ...(sacrifie ? { sacrifie: true as const } : {}), ...(/\{X\}/.test(ability.costText) ? { hasX: true } : {}), ...(ability.exhaust ? { genre: "exhaust" } : ability.boast ? { genre: "boast" } : g.cardData[card.cardId]?.keywords.includes("Outlast") && /\{T\}: Put a \+1\/\+1 counter on this creature\. Activate only as a sorcery\.$/i.test(ability.text) ? { genre: "outlast" } : {}) });
+  emit(g, { type: "activated", ...(paid && paid.spent.length > 0 ? { mana: paid.spent.filter((x) => /^[WUBRGC]$/.test(x)).length } : {}), ...(cost.tap ? { engage: true as const } : {}), ...(ability.zone === "graveyard" ? { duCimetiere: true as const } : {}), playerId: actor.id, cardId: instance.instanceId, sourceId: card.instanceId, typeLine: currentTypeLine(g, card), ...(cost.loyalty !== undefined ? { loyalty: true } : {}), ...(viePayee > 0 ? { viePayee } : {}), ...(sacrifie ? { sacrifie: true as const } : {}), ...(/\{X\}/.test(ability.costText) ? { hasX: true } : {}), ...(ability.exhaust ? { genre: "exhaust" } : ability.boast ? { genre: "boast" } : g.cardData[card.cardId]?.keywords.includes("Outlast") && /\{T\}: Put a \+1\/\+1 counter on this creature\. Activate only as a sorcery\.$/i.test(ability.text) ? { genre: "outlast" } : {}) });
 }
 
 

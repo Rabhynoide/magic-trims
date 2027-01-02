@@ -96,6 +96,7 @@ export function conditionMatches(
       if (c.equipment) {
         const entered = g.cards[event.cardId];
         if (!entered || entered.zone !== "battlefield" || !/\bEquipment\b/.test((g.cardData[entered.cardId]?.faces?.[entered.faceIndex]?.typeLine ?? g.cardData[entered.cardId]?.typeLine ?? ""))) return false;
+        if (c.nontoken && entered.isToken) return false;
         if (entered.instanceId === source.instanceId) return !!c.orSelf;
         return whoseMatches(g, c.whose, source.controllerId, event.controllerId);
       }
@@ -158,6 +159,7 @@ export function conditionMatches(
       if (c.attacking && !event.attacking) return false;
       if (c.auCombat && !event.attacking && !event.blocking) return false;
       if (c.provoquee && !event.provoquee) return false;
+      if (c.blesseeParTon && !event.sourcesDeBlessures?.some((b) => b.par === source.controllerId && new RegExp(`\\b${c.blesseeParTon}\\b`).test(b.types))) return false;
       if (c.damagedBySelf && !event.damagedBy?.includes(source.instanceId)) return false;
       if (c.notOwned && g.cards[event.cardId]?.ownerId === event.controllerId) return false;
       if (event.cardId === source.instanceId) return c.self;
@@ -645,6 +647,7 @@ export function conditionMatches(
       if (c.artifact && !/\bArtifact\b/.test(event.typeLine)) return false;
       if (c.loyalty && !event.loyalty) return false;
       if (c.hasX && !event.hasX) return false;
+      if (c.minMana !== undefined && (event.mana ?? 0) < c.minMana) return false;
       if (c.targetsOnlySelf) {
         const ts = g.cards[event.cardId]?.targets ?? [];
         if (ts.length === 0 || !ts.every((t) => t.kind === "card" && t.id === source.instanceId)) return false;

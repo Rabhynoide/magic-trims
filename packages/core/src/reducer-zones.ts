@@ -360,9 +360,9 @@ export function enterAsCopyOptions(g: GameState, card: CardInstance, asCopy: Ent
       .map((c) => c.instanceId);
   }
   if (asCopy.cimetiere) {
-    const { type, own, mortCeTour } = asCopy.cimetiere;
+    const { type, own, mortCeTour, deBibliotheque } = asCopy.cimetiere;
     return Object.values(g.cards)
-      .filter((c) => c.zone === "graveyard" && c.instanceId !== card.instanceId && !c.isToken && new RegExp(`\\b${type}\\b`).test(g.cardData[c.cardId]?.faces?.[0]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? "") && (!own || c.ownerId === controllerId) && (!mortCeTour || (c.graveyardCause?.turn === g.turn.number && c.graveyardCause.kind === "battlefield")))
+      .filter((c) => c.zone === "graveyard" && c.instanceId !== card.instanceId && !c.isToken && new RegExp(`\\b${type}\\b`).test(g.cardData[c.cardId]?.faces?.[0]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? "") && (!deBibliotheque || (c.graveyardCause?.turn === g.turn.number && (c.graveyardCause.kind === "library" || c.graveyardCause.kind === "mill"))) && (!own || c.ownerId === controllerId) && (!mortCeTour || (c.graveyardCause?.turn === g.turn.number && c.graveyardCause.kind === "battlefield")))
       .map((c) => c.instanceId);
   }
   const filtre = asCopy.filter?.threshold ? withThresholdBounds(asCopy.filter, thresholdValue(g, asCopy.filter.threshold.amount, controllerId, card.instanceId)) : asCopy.filter;
@@ -377,10 +377,10 @@ export function enterAsCopyData(g: GameState, card: CardInstance, asCopy: EnterA
   // Une carte en exil : ses valeurs imprimées (707.2).
   const values = copied.zone === "battlefield" ? copiable(g, copied) : { dataId: copied.cardId, faceIndex: copied.faceIndex };
   let copyDataId = enterCopyData(g, card.cardId, values.dataId, values.faceIndex, asCopy.keepOthers, asCopy.vehicleCrew);
-  if (asCopy.except || asCopy.extra?.ptDeSoi) {
+  if (asCopy.except || asCopy.extra?.ptDeSoi || asCopy.extra?.couleurDeSoi) {
     // Hulking Metamorph : sa force et son endurance imprimées sont celles de la copie (707.9b).
     const propre = g.cardData[card.cardId];
-    copyDataId = copyDataWith(g, copyDataId, 0, { ...(asCopy.except ?? {}), ...(asCopy.extra?.ptDeSoi && propre?.power !== undefined ? { power: String(propre.power), toughness: String(propre.toughness ?? 0) } : {}) });
+    copyDataId = copyDataWith(g, copyDataId, 0, { ...(asCopy.except ?? {}), ...(asCopy.extra?.ptDeSoi && propre?.power !== undefined ? { power: String(propre.power), toughness: String(propre.toughness ?? 0) } : {}), ...(asCopy.extra?.couleurDeSoi ? { setColors: [...(propre?.colors ?? [])] } : {}) });
   }
   // Vizier of Many Faces (702.128a) : le jeton d'embaumement (sans coût de mana) reste blanc, Zombie et sans coût une fois devenu la copie.
   if (asCopy.extra?.embaume && card.isToken && !g.cardData[card.cardId]?.manaCost) copyDataId = copyDataWith(g, copyDataId, 0, { noManaCost: true, setColors: ["W"], subtypes: ["Zombie"] });
@@ -391,6 +391,8 @@ export function enterAsCopyData(g: GameState, card: CardInstance, asCopy: EnterA
   }
   // Wall of Stolen Identity : « When you do, … » (603.12) : se déclenche une fois la créature arrivée (`choixDArrivee`).
   if (asCopy.extra?.gelerCopie && copied.zone === "battlefield") card.copieAGeler = { id: copied.instanceId, moves: copied.moves ?? 0 };
+  // The Fourteenth Doctor : la célérité est donnée une fois la copie arrivée (`choixDArrivee`).
+  if (asCopy.extra?.celerite) card.celeriteEnCopie = true;
   // Spark Double : un marqueur en plus selon ce qu'est la copie (+1/+1 pour une créature, loyauté pour un planeswalker).
   if (asCopy.except?.extraX && (card.xValue ?? 0) > 0) card.enterExtraCounters = [...(card.enterExtraCounters ?? []), { kind: asCopy.except.extraX, n: card.xValue! }];
   // Moritte of the Frost : « if it's a creature, it enters with two additional +1/+1 counters on it ».
@@ -582,7 +584,7 @@ export function moveCardTo(
     to = "exile";
   }
   // Unearth (702.84a) : un permanent revenu ainsi qui quitterait le champ de bataille est exilé à la place.
-  if (from === "battlefield" && card.exileIfLeavesBattlefield && to !== "exile" && to !== "battlefield") {
+  if (from === "battlefield" && (card.exileIfLeavesBattlefield || card.exilSiPartAuTour === g.turn.number) && to !== "exile" && to !== "battlefield") {
     log(g, null, `${cardName(g, card)} est exilé(e) à la place.`);
     to = "exile";
   }
@@ -893,6 +895,7 @@ export function moveCardTo(
           ...(isModified(g, card) ? { modified: true } : {}),
           ...(grantedTexts.length > 0 ? { granted: grantedTexts } : {}),
           ...(card.damagedBy?.length ? { damagedBy: [...card.damagedBy] } : {}),
+          ...(card.sourcesDeBlessures?.length ? { sourcesDeBlessures: [...card.sourcesDeBlessures] } : {}),
           ...(Object.values(card.counters).some((n) => n > 0) ? { counters: { ...card.counters } } : {}),
           ...auraControllersOf(g, card),
           stats: { ...creatureStats(g, card), typesCreature: typesDeCreature(g, card) },
@@ -1096,6 +1099,7 @@ export function moveCardTo(
     // 722.3c : la copie du sort préparé cesse d'exister quand le permanent quitte le champ de bataille.
     if (card.prepared) unprepare(g, card);
     delete card.exileIfLeavesBattlefield;
+    delete card.exilSiPartAuTour;
     delete card.exileIfDiesTurn;
     // Mysterious Limousine : les cartes exilées « jusqu'à ce que ~ quitte le champ de bataille » reviennent.
     for (const other of Object.values(g.cards)) {
@@ -1147,6 +1151,7 @@ export function moveCardTo(
     delete card.deathtouched;
     delete card.damagedBy;
     delete card.blesseePar;
+    delete card.sourcesDeBlessures;
     delete card.blockRequirements;
     { delete card.ptBoost; delete card.ptBoostFrom; }
     delete card.ptSwitches;
@@ -1159,6 +1164,8 @@ export function moveCardTo(
     delete card.copyUntilTurnOf;
     delete card.copieJusquaFaceCachee;
     delete card.copyWhileTapped;
+    delete card.copieLiee;
+    delete card.copieChoisie;
     delete card.animated;
     delete card.usedAbilities;
     delete card.activationsDuTour;
@@ -1307,6 +1314,7 @@ export function moveCardTo(
   if ((from === "exile" || from === "graveyard") && to !== from) {
     delete card.castPermission;
     delete card.exiledWith;
+    delete card.faconne;
     delete card.exiledWithMoves;
     delete card.lienPerime;
     delete card.jetonsLies;

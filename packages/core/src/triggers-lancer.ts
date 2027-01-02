@@ -53,7 +53,7 @@ export function parseCastFilter(text: string): CastFilter | null {
   }
   let perTurn = false;
   // « a spell other than your first spell each turn » (Nettlecyst's kin) : à partir du deuxième sort du tour.
-  const autre = / other than (?:your|the|their) first spell (?:you cast |that player casts )?each turn$/i.exec(t);
+  const autre = / other than (?:your|the|their) first spell (?:you cast |that player casts |they cast )?each turn$/i.exec(t);
   if (autre) {
     f.minNth = 2;
     t = t.slice(0, autre.index);

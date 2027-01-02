@@ -9,7 +9,7 @@ import { cardName, log, plural, setDayNight } from "./reducer-divers.js";
 import { opponentsOf } from "./reducer-degats.js";
 import { announceReveal } from "./reducer-instances.js";
 import { currentTypeLine } from "./reducer-mana.js";
-import { removeCounters } from "./reducer-marqueurs.js";
+import { copiable, removeCounters } from "./reducer-marqueurs.js";
 import { payLife, sacrificePermanent } from "./reducer-permanents.js";
 import { discardCards, millTop, moveCardTo } from "./reducer-zones.js";
 import { applySpellEffects } from "./reducer-effets.js";
@@ -105,14 +105,46 @@ export function enArrivant(g: GameState, card: CardInstance, action: ActionEnArr
       return undefined;
     }
     case "exilerDuCimetiere": {
-      const possibles = p.zones.graveyard.filter((id) => id !== card.instanceId && action.types.some((t) => new RegExp(`\\b${t}\\b`).test(currentTypeLine(g, g.cards[id]!))));
+      const cimetieres = action.tous ? g.turnOrder.flatMap((x) => g.players[x]!.zones.graveyard) : p.zones.graveyard;
+      const choisies: CardInstanceId[] = [];
+      if (action.jusquaX) {
+        for (let n = card.xValue ?? 0; n > 0; n--) {
+          const reste = cimetieres.filter((id) => id !== card.instanceId && !choisies.includes(id) && action.types.some((t) => new RegExp(`\\b${t}\\b`).test(currentTypeLine(g, g.cards[id]!))));
+          if (reste.length === 0) break;
+          const pris = askReplacementChoice(who, `${nom} : quelle carte exiler de ton cimetière ? (encore ${n} au plus)`, [...reste.map((id) => ({ id, cardId: id, label: cardName(g, g.cards[id]!) })), { id: FIN, label: "Ne plus en exiler" }], [...reste].sort((a, b) => mv(b) - mv(a))[0]!);
+          if (pris === FIN) break;
+          choisies.push(pris);
+        }
+        let exilees = 0;
+        for (const id of choisies) {
+          const quoi = cardName(g, g.cards[id]!);
+          const exilee = moveCardTo(g, id, "exile", "top");
+          if (exilee.zone !== "exile") continue;
+          exilee.exiledWith = card.instanceId;
+          exilees++;
+          log(g, who, `${p.name} exile ${quoi} de son cimetière (${nom}).`);
+        }
+        marqueurs("+1/+1", exilees * action.jusquaX.marqueurs);
+        return undefined;
+      }
+      const possibles = cimetieres.filter((id) => id !== card.instanceId && action.types.some((t) => new RegExp(`\\b${t}\\b`).test(currentTypeLine(g, g.cards[id]!))));
       if (possibles.length === 0) return undefined;
-      const pris = askReplacementChoice(who, `${nom} : quelle carte exiler de ton cimetière ?`, possibles.map((id) => ({ id, cardId: id, label: cardName(g, g.cards[id]!) })), [...possibles].sort((a, b) => mv(b) - mv(a))[0]!);
+      const pris = askReplacementChoice(who, `${nom} : quelle carte exiler ${action.tous ? "d'un cimetière" : "de ton cimetière"} ?`, possibles.map((id) => ({ id, cardId: id, label: `${cardName(g, g.cards[id]!)}${action.tous ? ` (${g.players[g.cards[id]!.ownerId]!.name})` : ""}` })), [...possibles].sort((a, b) => mv(b) - mv(a))[0]!);
       const quoi = cardName(g, g.cards[pris]!);
       const exilee = moveCardTo(g, pris, "exile", "top");
       if (exilee.zone === "exile") exilee.exiledWith = card.instanceId;
-      log(g, who, `${p.name} exile ${quoi} de son cimetière (${nom}).`);
+      log(g, who, `${p.name} exile ${quoi} ${action.tous ? "d'un cimetière" : "de son cimetière"} (${nom}).`);
       return undefined;
+    }
+    case "choisirModele": {
+      const creatures = Object.values(g.cards).filter((k) => k.zone === "battlefield" && k.instanceId !== card.instanceId && isCreature(g, k)).map((k) => k.instanceId);
+      if (creatures.length === 0) return undefined;
+      const pris = askReplacementChoice(who, `${nom} : quelle créature copier ?`, creatures.map((id) => ({ id, cardId: id, label: `${cardName(g, g.cards[id]!)} (${g.players[g.cards[id]!.controllerId]!.name})` })), [...creatures].sort((a, b) => mv(b) - mv(a))[0]!);
+      const valeurs = copiable(g, g.cards[pris]!);
+      log(g, who, `${p.name} choisit ${cardName(g, g.cards[pris]!)} (${nom}).`);
+      return (arrive) => {
+        editCardOf(g, arrive).copieChoisie = { dataId: valeurs.dataId, faceIndex: valeurs.faceIndex };
+      };
     }
     case "retirerChoisis": {
       let total = 0;

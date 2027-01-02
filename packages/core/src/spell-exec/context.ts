@@ -41,6 +41,8 @@ export interface EffectState {
   proliferes?: CardInstanceId[];
   /** Spectacular Showdown, Agitator Ant : les permanents qui ont reçu des marqueurs pendant cette résolution (« that had counters put on it this way »), par genre. */
   counteredThisWay?: { id: CardInstanceId; kind: string; by?: PlayerId }[];
+  /** Grub : « the blighted creature » : celle que « you may blight 1 » vient de faner (701.68). */
+  fletrie?: CardInstanceId;
   /** The Second Doctor : les joueurs qui ont pioché avec « each player may draw a card ». */
   drewThisWay?: PlayerId[];
   /** Nyssa of Traken : le nombre de permanents sacrifiés par « sacrifice any number of … ». */

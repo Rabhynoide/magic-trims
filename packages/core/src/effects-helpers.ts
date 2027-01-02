@@ -163,6 +163,12 @@ export function parseCopyExcept(texte: string): CopyExcept | null {
     .split(/("[^"]*")/)
     .map((p) => (p.startsWith('"') ? p : p.replace(/\b(?:he|she)'s /g, "it's ").replace(/\b(?:he|she) (?=has |isn't |gains )/g, "it ").replace(/\b(?:his|her) (?=name |other )/g, "its ")))
     .join("");
+  // Mirage Phalanx.
+  const perd = /^(.+?) and loses (soulbond)$/i.exec(text);
+  if (perd) {
+    const autres = parseCopyExcept(perd[1]!);
+    return autres && { ...autres, perd: [perd[2]!.toLowerCase()] };
+  }
   // Kimahri, Lazav, Hulkling : « its name is X, it's legendary in addition to its other types, and it has hexproof and this ability » : le nom se lit à part, le reste par les lectures générales.
   const nom = /(?:^|,? and |, )its name is (~|[A-Z][\w'’-]*(?: [A-Za-z][\w'’-]*)*?(?:, [A-Z][\w'’ -]*?)?)(?=,? and it(?:'s| isn't| has| gains| enters) |, it(?:'s| isn't| has| gains| enters) |$)/.exec(text);
   if (nom) {

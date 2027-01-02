@@ -94,7 +94,7 @@ export type Evenement =
   /** Warping Wurm, Teferi's Imp : « ~ phases in », « ~ phases out » (702.26, ce n'est pas un changement de zone). */
   | { ev: "phase"; sens: "in" | "out"; objet: Objet }
   /** Ketramose, Stonebinder's Familiar : « one or more cards are put into exile (from graveyards and/or the battlefield) » (`depuis` : zones de départ). Un jeton n'est pas une carte (111.6). */
-  | { ev: "exil"; depuis?: Zone[]; /** Ranar : de ta main, ou des permanents exilés par un de tes sorts ou capacités. */ deMaMain?: true }
+  | { ev: "exil"; depuis?: Zone[]; /** Ranar : de ta main, ou des permanents exilés par un de tes sorts ou capacités. */ deMaMain?: true; /** Kaya, Spirits' Justice : des créatures que tu contrôles et/ou des cartes de créature de ton cimetière. */ tesCreatures?: true }
   /** Tameshi : « one or more noncreature permanents are returned to hand » ; Dutiful Knowledge Seeker : « one or more cards are put into a library from anywhere ». */
   | { ev: "mouvement"; vers: "hand" | "library"; permanent?: PermanentFilter }
   /** Jokulmorder, Hidden Herd : « you play an Island », « an opponent plays a nonbasic land » (305.1 : joué, pas mis sur le champ de bataille). */
@@ -110,7 +110,7 @@ export type Evenement =
   /** Orcish Mine, Divine Intervention, Veiling Oddity : « the last ore counter is removed from ~ » ; `exil` : « while it's exiled ». */
   | { ev: "dernierMarqueur"; genre: string; exil?: true }
   /** Aboleth Spawn : « a creature entering under an opponent's control causes a triggered ability of that creature to trigger ». */
-  | { ev: "capaciteDArrivee"; chez: Whose }
+  | { ev: "capaciteDArrivee"; chez: Whose; /** Firebender Ascension : « a creature you control attacking causes a triggered ability of that creature to trigger ». */ attaque?: true }
   /** Neyith : « one or more creatures you control fight or become blocked ». */
   | { ev: "batOuBloquee"; objet: Objet }
   /** Akim : « you create one or more tokens for the first time each turn ». */
@@ -153,7 +153,7 @@ function filtreCarte(texte: string | undefined): PermanentFilter | undefined | n
 export function lireEvenement(t: string, lire: (t: string) => TriggerCondition | null): TriggerCondition | null {
   let m: RegExpExecArray | null;
   // --- Joueur ensorcelé, autre joueur ---
-  if ((m = /^enchanted (?:player|opponent) (casts|draws|loses|discards|sacrifices|gains) (.+)$/i.exec(t))) {
+  if ((m = /^enchanted (?:player|opponent) (casts|copies|draws|loses|discards|sacrifices|gains) (.+)$/i.exec(t))) {
     const c = lire(`a player ${m[1]} ${m[2]}`);
     return c && !c.filter && c.on !== "evenement" ? { ...c, joueurEnchante: true } : null;
   }
@@ -266,6 +266,7 @@ function lireRares(t: string): TriggerCondition | null {
   let m: RegExpExecArray | null;
   if (/^~ enlists a creature$/i.test(t)) return { on: "enlisted" };
   if (/^one or more cards are put into exile$/i.test(t)) return evt({ ev: "exil" });
+  if (/^one or more creatures you control and\/or creature cards in your graveyard are put into exile$/i.test(t)) return evt({ ev: "exil", tesCreatures: true });
   if (/^one or more cards are put into exile from graveyards and\/or the battlefield$/i.test(t)) return evt({ ev: "exil", depuis: ["graveyard", "battlefield"] });
   if (/^one or more cards are put into a library from anywhere$/i.test(t)) return evt({ ev: "mouvement", vers: "library" });
   if ((m = /^one or more (.*permanents) are returned to hand$/i.exec(t))) {
@@ -281,6 +282,7 @@ function lireRares(t: string): TriggerCondition | null {
     return o && !o.subject ? evt({ ev: "cible", source: "activee", par: "any", permanent: sansPluriel(o), lot: true }) : null;
   }
   if (/^a creature entering under an opponent's control causes a triggered ability of that creature to trigger$/i.test(t)) return evt({ ev: "capaciteDArrivee", chez: "opponent" });
+  if (/^a creature you control attacking causes a triggered ability of that creature to trigger$/i.test(t)) return evt({ ev: "capaciteDArrivee", chez: "you", attaque: true });
   const parQui = (x: string | undefined): Whose => (!x ? "any" : /^you/i.test(x) ? "you" : "opponent");
   if ((m = /^(.+?) becomes? the target of an? (spell or ability|spell|ability)(?: (you control|an opponent controls))?$/i.exec(t))) {
     const source = /^spell$/i.test(m[2]!) ? "sort" : /^ability$/i.test(m[2]!) ? "capacite" : "tous";
@@ -651,6 +653,13 @@ export function evenementTient(g: GameState, c: Condition, event: TriggerEvent, 
     }
     case "exil":
       if (q.deMaMain) return event.type === "putIntoExile" && ((event.from === "hand" && event.ownerId === moi && !g.cards[event.cardId]?.isToken) || (event.from === "battlefield" && event.par === moi));
+      if (q.tesCreatures) {
+        if (event.type !== "putIntoExile") return false;
+        const k = g.cards[event.cardId];
+        // 603.10a : la créature telle qu'elle était sur le champ de bataille, jeton compris ; une carte de cimetière, telle qu'elle est imprimée.
+        if (event.from === "battlefield") return !!k?.lastKnown && k.lastKnown.controllerId === moi && /\bCreature\b/.test(k.lastKnown.typeLine);
+        return event.from === "graveyard" && event.ownerId === moi && !!k && /\bCreature\b/.test(g.cardData[k.cardId]?.faces?.[0]?.typeLine ?? g.cardData[k.cardId]?.typeLine ?? "");
+      }
       return event.type === "putIntoExile" && !g.cards[event.cardId]?.isToken && (!q.depuis || (!!event.from && q.depuis.includes(event.from)));
     case "mouvement":
       if (event.type !== "mouvement" || event.vers !== q.vers) return false;
@@ -683,7 +692,7 @@ export function evenementTient(g: GameState, c: Condition, event: TriggerEvent, 
       return reste === 0;
     }
     case "capaciteDArrivee":
-      return event.type === "capaciteDArrivee" && joueurOk(g, q.chez, moi, event.playerId);
+      return event.type === "capaciteDArrivee" && !!event.attaque === !!q.attaque && joueurOk(g, q.chez, moi, event.playerId);
     case "batOuBloquee":
       return ((event.type === "action" && event.action === "bat") || event.type === "blocked") && objetOk(g, q.objet, event.cardId, source);
     case "jetons":
@@ -874,6 +883,7 @@ export function referentsEvenement(g: GameState, c: Condition, event: TriggerEve
     carte(event.cardId);
   } else if (q.ev === "attache" && event.type === "attache") {
     carte(event.cardId);
+    ability.eventHostId = event.hostId;
   } else if (q.ev === "active" && q.sansEngager && event.type === "activated") {
     carte(event.sourceId);
     ability.eventPlayerId = g.cards[event.sourceId]?.controllerId ?? event.playerId;

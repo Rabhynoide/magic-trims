@@ -430,7 +430,9 @@ export function flushTriggers(g: GameState): boolean {
           }
           const once = trigger.oncePerTurn || ((((trigger.condition.on === "dies" || trigger.condition.on === "enters" || trigger.condition.on === "leftGraveyard" || trigger.condition.on === "leaves" || trigger.condition.on === "toGraveyard") && trigger.condition.batched) || trigger.condition.on === "massZone" || (trigger.condition.on === "lifeLoss" && trigger.condition.batched)));
           // Spirit of Resilience : « from among those cards » : toutes les cartes parties en même temps.
-          if (once && event.type === "leftGraveyard") {
+          // Twilight Diviner : « a copy of one of them » : toutes les créatures arrivées en même temps.
+          const avecLot = once && (event.type === "leftGraveyard" || (event.type === "enters" && !!trigger.effects?.effects.some((e) => e.type === "jetonsCopies" && e.de === "lot")));
+          if (avecLot) {
             const memeLot = pending.filter((p) => p.source.instanceId === card.instanceId && p.index === index);
             for (const p of memeLot) p.batch?.push(event.cardId);
             if (memeLot.length > 0) return;
@@ -452,7 +454,7 @@ export function flushTriggers(g: GameState): boolean {
           // « Whenever a time counter is removed » : une fois par marqueur retiré.
           const perCounter = trigger.condition.on === "countersRemoved" && trigger.condition.perCounter && event.type === "countersRemoved" ? event.amount : 1;
           const copies = repetitions(trigger.condition, event) * perCounter * (1 + extraTriggers(g, permanents, card, dataId, faceIndex, event, events, trigger.condition));
-          for (let i = 0; i < copies; i++) pending.push({ source: card, dataId, faceIndex, index, controllerId: card.controllerId, event, trigger, ...(once && event.type === "leftGraveyard" ? { batch: [event.cardId] } : {}), ...(grantedText ? { grantedText } : {}), ...(damageKey !== undefined ? { damageKey } : {}), ...(cle !== undefined ? { damageKey: cle, montant: montantDe(event, trigger.condition), batch: [objetDuLot(event)].filter((x): x is CardInstanceId => !!x) } : {}) });
+          for (let i = 0; i < copies; i++) pending.push({ source: card, dataId, faceIndex, index, controllerId: card.controllerId, event, trigger, ...(avecLot ? { batch: [event.cardId] } : {}), ...(grantedText ? { grantedText } : {}), ...(damageKey !== undefined ? { damageKey } : {}), ...(cle !== undefined ? { damageKey: cle, montant: montantDe(event, trigger.condition), batch: [objetDuLot(event)].filter((x): x is CardInstanceId => !!x) } : {}) });
         });
       }
     }
@@ -556,14 +558,18 @@ export function flushTriggers(g: GameState): boolean {
   /** Aboleth Spawn : les capacités d'une créature qui se sont déclenchées parce qu'elle arrivait, et sous le contrôle de qui. */
   const arrivees: Extract<TriggerEvent, { type: "capaciteDArrivee" }>[] = [];
   let arrivante: PlayerId | undefined;
+  let attaquante: PlayerId | undefined;
   const pushTrigger = (instance: CardInstance) => {
     g.stack.push(instance.instanceId);
     putOn.push({ id: instance.instanceId, controllerId: instance.controllerId });
     if (arrivante) arrivees.push({ type: "capaciteDArrivee", cardId: instance.instanceId, playerId: arrivante });
+    if (attaquante) arrivees.push({ type: "capaciteDArrivee", cardId: instance.instanceId, playerId: attaquante, attaque: true });
   };
   for (const p of pending) {
     if (g.players[p.controllerId]?.hasConceded) continue;
     arrivante = p.event.type === "enters" && p.event.creature && p.event.cardId === p.source.instanceId ? p.event.controllerId : undefined;
+    const attaque = (p.event.type === "attacks" && p.event.cardId === p.source.instanceId) || (p.event.type === "attackDeclared" && p.source.instanceId in p.event.attackers);
+    attaquante = attaque ? g.cards[p.source.instanceId]?.controllerId : undefined;
     if (added >= MAX_TRIGGERS_PER_ACTION) {
       log(g, null, `Trop de capacités déclenchées d'un coup : les suivantes sont ignorées (à gérer à la main).`);
       break;

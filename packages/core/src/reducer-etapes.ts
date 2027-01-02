@@ -549,6 +549,7 @@ export function enterStep(g: GameState, step: TurnStep): void {
         delete card.deathtouched;
         delete card.damagedBy;
         delete card.blesseePar;
+        delete card.sourcesDeBlessures;
         delete card.blockRequirements;
         delete card.regenerationShield;
         delete card.regenerationSuite;
@@ -575,6 +576,7 @@ export function enterStep(g: GameState, step: TurnStep): void {
       else delete g.damageModifiers;
       delete g.graveyardReplaces;
       delete g.enterControls;
+      delete g.prochainesEnCopies;
       delete g.drawShields;
       delete g.statiquesTour;
       delete g.detruitesAuLieu;

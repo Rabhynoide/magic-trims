@@ -25,7 +25,7 @@ const ligneSansNom = (ligne: string, nom: string): string => (nom ? selfToTilde(
  * `carte` devient une copie des valeurs données (707.2, couche 1), avec les exceptions (707.9) et la durée de l'effet. Retourne son nom d'avant.
  * Sert à `becomeCopy` et à la brique `devientCopie`.
  */
-export function devenirCopie({ g, caster }: EffectContext, carte: CardInstance, values: ValeursCopie, o: { except?: CopyExcept; duration?: Duration; tantQueEngage?: string }): string {
+export function devenirCopie({ g, caster }: EffectContext, carte: CardInstance, values: ValeursCopie, o: { except?: CopyExcept; duration?: Duration; tantQueEngage?: string; /** Copie liée à un objet, ou jusqu'à une étape de fin (`CardInstance.copieLiee`). */ liee?: Pick<NonNullable<CardInstance["copieLiee"]>, "par" | "finAuTour"> }): string {
   let except = o.except ?? {};
   const self = editCardOf(g, carte);
   // Thespian's Stage : « except it has this ability » : la ligne de la capacité activée qui fait la copie (prise dans le texte d'origine).
@@ -38,7 +38,12 @@ export function devenirCopie({ g, caster }: EffectContext, carte: CardInstance, 
   if (except.name === "~") except = { ...except, name: g.cardData[self.copyBaseId ?? self.cardId]?.name ?? cardName(g, self) };
   const copyId = copyDataWith(g, values.dataId, values.faceIndex, except);
   const before = cardName(g, self);
-  if (o.tantQueEngage) self.copyWhileTapped = { of: o.tantQueEngage, revert: self.copyWhileTapped?.revert ?? self.cardId };
+  if (o.liee) {
+    // 613.7 : la plus récente recouvre les copies temporaires d'avant, et leur survit.
+    self.copieLiee = { ...o.liee, copie: copyId, revert: self.copieLiee?.revert ?? self.copyUntilTurnOf?.revert ?? self.tempCopyRevert ?? self.cardId };
+    delete self.tempCopyRevert;
+    delete self.copyUntilTurnOf;
+  } else if (o.tantQueEngage) self.copyWhileTapped = { of: o.tantQueEngage, revert: self.copyWhileTapped?.revert ?? self.cardId };
   else if (o.duration === "untilYourNextTurn") {
     // 613.7 : posée après une copie « jusqu'à la fin du tour », elle la recouvre et lui survit.
     self.copyUntilTurnOf = { playerId: caster.id, revert: self.copyUntilTurnOf?.revert ?? self.tempCopyRevert ?? self.cardId };
@@ -49,6 +54,7 @@ export function devenirCopie({ g, caster }: EffectContext, carte: CardInstance, 
     delete self.tempCopyRevert;
     delete self.copyUntilTurnOf;
     delete self.copieJusquaFaceCachee;
+    delete self.copieLiee;
   }
   self.copyBaseId ??= self.cardId;
   self.cardId = copyId;

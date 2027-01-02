@@ -26,7 +26,7 @@ import { apportMaximal } from "./mana-convertisseurs.js";
 
 /** Mal d'invocation (302.6) : une créature arrivée ce tour ne peut pas s'engager ({T}) pour du mana, sauf célérité. */
 export function manaTapSick(g: GameState, card: CardInstance): boolean {
-  return !!card.summoningSick && isCreature(g, card) && !hasKeyword(g, card, "Haste") && !abilitiesAsThoughHaste(g, card.controllerId);
+  return !!card.summoningSick && isCreature(g, card) && !hasKeyword(g, card, "Haste") && !abilitiesAsThoughHaste(g, card.controllerId, card.instanceId);
 }
 
 

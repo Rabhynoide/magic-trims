@@ -5,7 +5,7 @@ import { symbolesDepenses } from "./mana.js";
 import { RE_CHANGELIN, TOUS_LES_TYPES } from "./motifs-phrases.js";
 /** Filtres de sorts et de permanents, cibles légales, modes et valeur des quantités. */
 import { basePT, ligneHorsChamp, withReadOnlyLayers } from "./layers.js";
-import { cibleMalgreTalisman, type CombatKeyword, colorsOf, creatureStats, isCreature, hasKeyword, objectInfo, playerProtectedFrom, protectedFromObject, protegeParTalisman } from "./combat.js";
+import { cibleMalgreTalisman, nearestOpponent, type CombatKeyword, colorsOf, creatureStats, isCreature, hasKeyword, objectInfo, playerProtectedFrom, protectedFromObject, protegeParTalisman } from "./combat.js";
 import { CARD_TYPES, COLORS, parsePermanentFilter } from "./effects-filters.js";
 import { parseAdditionalCost, parseCopyExcept } from "./effects-helpers.js";
 import { type Amount, type FilterThreshold, type GraveyardFilter, type PermanentFilter, type PlayerCount, type Quantity, type SpellEffects, type SpellFilter, type Target, type TargetSpec, cibleAuRang, rangCible, rangsFiables, specAt } from "./effects-types.js";
@@ -244,7 +244,7 @@ function laCreature(g: GameState, source: CardInstance | undefined): string | un
 }
 
 /** Le nom actuel d'un permanent (couches comprises) ; celui d'une carte ailleurs ; aucun face cachée (708.2). */
-function nomActuel(g: GameState, card: CardInstance): string | undefined {
+export function nomActuel(g: GameState, card: CardInstance): string | undefined {
   if (card.faceDown) return undefined;
   return (card.zone === "battlefield" ? stateOf(g, card).name : undefined) ?? g.cardData[card.cardId]?.faces?.[card.faceIndex]?.name ?? g.cardData[card.cardId]?.name;
 }
@@ -393,6 +393,8 @@ function matchesPermanentIn(g: GameState, card: CardInstance, filter: PermanentF
   if (filter.avecAura && !porteUneAura(g, card)) return false;
   if (filter.named && nom(card, st) !== filter.named) return false;
   if (filter.sansNom && nom(card, st) === filter.sansNom) return false;
+  if (filter.chezAdversaireDeGauche && card.controllerId !== nearestOpponent(g, casterId, "left")) return false;
+  if (filter.nomUniqueChezToi && nom(card, st) && g.players[casterId]?.zones.battlefield.some((id) => id !== card.instanceId && nom(g.cards[id]!, stateOf(g, g.cards[id]!)) === nom(card, st))) return false;
   if (filter.nomPartage && !(nom(card, st) && g.turnOrder.some((p) => g.players[p]!.zones.battlefield.some((id) => id !== card.instanceId && nom(g.cards[id]!, stateOf(g, g.cards[id]!)) === nom(card, st))))) return false;
   const total = Object.values(card.counters).reduce((a, n) => a + Math.max(0, n), 0);
   if (filter.counters === "none" && total > 0) return false;
@@ -684,7 +686,7 @@ export function targetSetError(g: GameState, specs: TargetSpec[], targets: Targe
   if (new Set(noms).size < noms.length) return "Les cartes visées doivent avoir des noms différents.";
   const controleurs = targets.flatMap((t, i) => (specOf(i)?.differentControllers && t.kind === "card" && g.cards[t.id] ? [g.cards[t.id]!.controllerId] : []));
   if (new Set(controleurs).size < controleurs.length) return "Les cibles doivent être contrôlées par des joueurs différents.";
-  const uns = targets.flatMap((t, i) => (specOf(i)?.memeControleurs && t.kind === "card" && g.cards[t.id] ? [g.cards[t.id]!.controllerId] : []));
+  const uns = targets.flatMap((t, i) => (specOf(i)?.memeControleurs ? (t.kind === "player" ? [t.id] : t.kind === "card" && g.cards[t.id] ? [g.cards[t.id]!.controllerId] : []) : []));
   if (new Set(uns).size > 1) return "Les cibles doivent être contrôlées par le même joueur.";
   const joueurs = targets.flatMap((t, i) => (specOf(i)?.differentPlayers && t.kind === "player" ? [t.id] : []));
   if (new Set(joueurs).size < joueurs.length) return "Chaque mode doit viser un joueur différent.";
@@ -930,6 +932,7 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
       return true;
     }
     if (spec.exileesAinsi && spec.exileesAinsi[card.instanceId] !== (card.moves ?? 0)) return false;
+    if (spec.exileeMarquee && (!card.counters?.[spec.exileeMarquee.marqueur] || !new RegExp(`\\b${spec.exileeMarquee.type}\\b`).test(g.cardData[card.cardId]?.faces?.[0]?.typeLine ?? g.cardData[card.cardId]?.typeLine ?? ""))) return false;
     if (spec.exiledFaceUp) return !card.faceDown && (!spec.exiledFlashbackOwned || (card.ownerId === casterId && /^Flashback\b/m.test(g.cardData[card.cardId]?.oracleText ?? "")));
     if (spec.exiledOfOpponent) return !card.faceDown && !areTeammates(g, card.ownerId, casterId);
     // Time Reaper : une carte face visible en exil du joueur de l'événement (« they own »).

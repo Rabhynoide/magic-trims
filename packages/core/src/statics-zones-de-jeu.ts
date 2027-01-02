@@ -233,8 +233,11 @@ export function coutsDeLaPermission(g: GameState, card: CardInstance, playerId: 
 }
 
 /** Thousand-Year Elixir, Tyvar : les capacités activées de ses créatures ignorent le mal d'invocation (pas pour attaquer). */
-export function abilitiesAsThoughHaste(g: GameState, playerId: PlayerId): boolean {
-  return controls(g, playerId, "abilitiesAsHaste");
+export function abilitiesAsThoughHaste(g: GameState, playerId: PlayerId, cardId?: string): boolean {
+  if (!controls(g, playerId, "abilitiesAsHaste")) return false;
+  // Dynaheir : « other creatures you control » : pas la source elle-même.
+  const siens = g.players[playerId]!.zones.battlefield.flatMap((id) => staticsOfKind(g, g.cards[id]!, "abilitiesAsHaste").map((s) => ({ id, s })));
+  return siens.length === 0 || siens.some(({ id, s }) => !(s.kind === "abilitiesAsHaste" && s.autres && id === cardId));
 }
 
 

@@ -548,6 +548,8 @@ export function emitEnters(g: GameState, card: CardInstance, cast = false, x?: n
 }
 
 
+const creatureOuPlaneswalker = (g: GameState, e: EntryEvent): boolean => /\b(?:Creature|Planeswalker)\b/.test(g.cardData[e.dataId]?.faces?.[e.faceIndex]?.typeLine ?? g.cardData[e.dataId]?.typeLine ?? "");
+
 type EntryEvent = { controllerId: PlayerId; dataId: string; faceIndex: number };
 
 
@@ -571,6 +573,8 @@ export function entryReplacement(g: GameState, card: CardInstance, controllerId:
     }
   }
   if (effects.length === 0) return start;
+  // « The next time one or more creatures or planeswalkers enter » : ce premier événement use l'effet.
+  if (creatureOuPlaneswalker(g, start)) for (const r of g.prochainesEnCopies ?? []) r.premier ??= card.instanceId;
   const out = resolveReplacements<EntryEvent>(start, effects, {
     score: (e) => (e.controllerId === controllerId ? 0 : 1),
     chooser: { playerId: controllerId, what: `Arrivée de ${cardName(g, card)} sur le champ de bataille` },
@@ -598,6 +602,17 @@ export function entryEffects(g: GameState, card: CardInstance): Replacement<Entr
       tier: "control",
       applies: (e) => isCreatureData(e) && e.controllerId !== r.controllerId && !areTeammates(g, e.controllerId, r.controllerId),
       apply: (e) => ({ ...e, controllerId: r.controllerId }),
+    });
+  });
+  (g.prochainesEnCopies ?? []).forEach((r, i) => {
+    if (r.premier && !arriveEnsemble(g, r.premier)) return;
+    const copyId = enterCopyData(g, card.cardId, r.dataId, r.faceIndex, false);
+    effects.push({
+      id: `prochainesEnCopies:${i}`,
+      label: `${r.sourceName} : en copie de ${g.cardData[r.dataId]?.faces?.[r.faceIndex]?.name ?? g.cardData[r.dataId]?.name ?? "?"}`,
+      tier: "copy",
+      applies: (e) => creatureOuPlaneswalker(g, e),
+      apply: (e) => ({ ...e, dataId: copyId, faceIndex: 0 }),
     });
   });
   for (const p of Object.values(g.players)) {

@@ -49,6 +49,8 @@ export function parseAbilityCostMod(l: string): StaticAbility | null {
     turn = "yours";
     l = l.replace(/^during your turn, /i, "");
   }
+  // Firion (capacité donnée au jeton) : « This Equipment's equip abilities cost {2} less to activate. »
+  if ((m = /^(?:this (?:equipment|creature|permanent)|~)'s equip abilities cost \{(\d+)\} less to activate$/i.exec(l))) return { kind: "abilityCostMod", amount: parseInt(m[1]!, 10), keyword: "equip", source: { types: [], whose: "all", self: true } };
   // Ghostfire Blade : « This Equipment's equip ability costs {2} less to activate if it targets a colorless creature. »
   if ((m = /^(?:this equipment|~)'s equip ability costs \{(\d+)\} less to activate if it targets an? (.+)$/i.exec(l))) {
     const filter = parsePermanentFilter(m[2]!);

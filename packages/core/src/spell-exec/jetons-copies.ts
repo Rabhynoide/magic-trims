@@ -11,6 +11,7 @@ import type { Duration } from "../effects-types-condition.js";
 import type { CardInstance, CardInstanceId, PlayerId, PlayerState } from "../types.js";
 import type { EffectContext } from "./context.js";
 import { attachByEffect } from "./modifications.js";
+import { peutEnchanter } from "./dessus.js";
 import { cartesLiees } from "./lancer-gratuit.js";
 import { choixDArrivee } from "../choix-d-arrivee.js";
 
@@ -35,6 +36,8 @@ interface OptionsCopie {
   bloque?: CardInstanceId;
   /** Three Dog : le jeton copie d'une Aura arrive attaché à ce permanent ; s'il ne peut pas l'enchanter, il n'est pas créé (303.4i). */
   attache?: CardInstanceId;
+  /** Ochre Jelly : « The token enters with N +1/+1 counters on it ». */
+  avecPlus?: number;
 }
 
 /** Crée des jetons copies (707.2, exceptions 707.9), après les effets qui changent leur nombre ou les remplacent (614). */
@@ -75,12 +78,28 @@ export function creerJetonsCopies(c: EffectContext, valeurs: ValeursCopie, o: Op
     }
     if (o.donne) grantAbilityText(g, jeton, o.donne);
     createur.zones.battlefield.push(jeton.instanceId);
+    // 303.4f, 303.4g : une Aura sans hôte désigné choisit ce qu'elle enchante ; si rien ne convient, le jeton n'est pas créé.
+    if (!o.attache && /\bAura\b/.test(currentTypeLine(g, jeton))) {
+      const hotes = [...Object.values(g.cards).filter((x) => x.zone === "battlefield" && x.instanceId !== jeton.instanceId).map((x) => ({ kind: "card" as const, id: x.instanceId })), ...g.turnOrder.filter((id) => !g.players[id]!.hasConceded).map((id) => ({ kind: "player" as const, id }))].filter((h) => peutEnchanter(g, jeton, h, createur.id));
+      const sien = (h: (typeof hotes)[number]) => (h.kind === "player" ? h.id : g.cards[h.id]!.controllerId) === createur.id;
+      const choisi = hotes.length > 1 ? askReplacementChoice(createur.id, `${c.sourceName} : que doit enchanter le jeton copie de ${cardName(g, jeton)} ?`, hotes.map((h) => (h.kind === "player" ? { id: h.id, label: g.players[h.id]!.name } : { id: h.id, cardId: h.id, label: `${cardName(g, g.cards[h.id]!)} (${g.players[g.cards[h.id]!.controllerId]!.name})` })), (hotes.find(sien) ?? hotes[0]!).id) : hotes[0]?.id;
+      const hote = hotes.find((h) => h.id === choisi);
+      if (!hote || !attachByEffect(g, jeton, hote.kind === "player" ? { kind: "player", id: hote.id } : { kind: "card", card: g.cards[hote.id]! })) {
+        createur.zones.battlefield.splice(createur.zones.battlefield.indexOf(jeton.instanceId), 1);
+        log(g, null, `Le jeton copie de ${cardName(g, jeton)} n'a rien à enchanter : il n'est pas créé.`);
+        delete g.cards[jeton.instanceId];
+        continue;
+      }
+    }
     if (o.attache && /\bAura\b/.test(currentTypeLine(g, jeton)) && !(g.cards[o.attache] && attachByEffect(g, jeton, { kind: "card", card: g.cards[o.attache]! }))) {
       createur.zones.battlefield.splice(createur.zones.battlefield.indexOf(jeton.instanceId), 1);
       delete g.cards[jeton.instanceId];
       log(g, null, `Le jeton copie de ${g.cardData[jeton.cardId]?.name ?? "l'Aura"} ne peut pas enchanter ${g.cards[o.attache] ? cardName(g, g.cards[o.attache]!) : "cette créature"} : il n'est pas créé.`);
       continue;
     }
+    // Arna, Stangg : un Équipement arrive attaché lui aussi ; s'il ne peut pas l'être, il arrive détaché (303.4i ne vaut que pour une Aura).
+    if (o.attache && g.cards[o.attache] && !/\bAura\b/.test(currentTypeLine(g, jeton))) attachByEffect(g, jeton, { kind: "card", card: g.cards[o.attache]! });
+    if (o.avecPlus) addCounters(g, jeton, "+1/+1", o.avecPlus);
     if (o.bloque) {
       if (isCreature(g, jeton)) arriverBloquante(g, jeton, o.bloque);
       if (g.combat) (g.endOfCombatExile ??= []).push(jeton.instanceId);

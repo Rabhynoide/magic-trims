@@ -21,6 +21,7 @@ import { askCommanderZone, getCard, moveCardTo } from "./reducer-zones.js";
 import { beneficiaireDesJetons, emit, shuffleLibrary } from "./reducer-instances.js";
 import { scanStateBasedActions } from "./reducer-verification.js";
 import { V } from "./reducer-variables.js";
+import { poserCopiesChoisies } from "./copies-choisies.js";
 import { currentTypeLine } from "./reducer-mana.js";
 import { ActionError } from "./reducer-types.js";
 
@@ -67,6 +68,8 @@ export function checkStateBasedActionsInner(g: GameState): void {
       if (card.copyBaseId === card.cardId) delete card.copyBaseId;
       log(g, null, `${before} n'est plus une copie : ${cardName(g, card)}.`);
     }
+    finirCopiesLiees(g);
+    poserCopiesChoisies(g, (dataId, faceIndex) => copyDataWith(g, dataId, faceIndex, {}));
     // Weeping Angel : la créature dont les blessures ont été prévenues est mélangée dans la bibliothèque de son propriétaire.
     for (const card of Object.values(g.cards)) {
       if (!card.shuffleIntoLibrary) continue;
@@ -398,6 +401,30 @@ function copieDeSalle(base: CardData, id: string, moitie: (i: number) => CardDat
   } as CardData;
 }
 
+/** Les copies liées (`CardInstance.copieLiee`) dont la condition n'est plus remplie (611.2b) prennent fin. */
+function finirCopiesLiees(g: GameState): void {
+  for (let card of Object.values(g.cards)) {
+    const l = card.copieLiee;
+    if (!l || card.zone !== "battlefield") continue;
+    const par = l.par ? g.cards[l.par.id] : undefined;
+    const tient = l.par
+      ? par?.zone === "battlefield" && (par.moves ?? 0) === l.par.moves && (!l.par.attachee || par.attachedTo === card.instanceId)
+      : !(g.turn.number > l.finAuTour! || (g.turn.number === l.finAuTour && (g.turn.step === "end" || g.turn.step === "cleanup")));
+    if (tient) continue;
+    const avant = cardName(g, card);
+    card = editCardOf(g, card);
+    delete card.copieLiee;
+    // Une copie plus récente la recouvre encore : c'est ce qu'elle rendra qui change.
+    if (card.tempCopyRevert === l.copie) card.tempCopyRevert = l.revert;
+    else if (card.copyUntilTurnOf?.revert === l.copie) card.copyUntilTurnOf = { ...card.copyUntilTurnOf, revert: l.revert };
+    else if (card.cardId === l.copie) {
+      card.cardId = l.revert;
+      if (card.copyBaseId === card.cardId) delete card.copyBaseId;
+      log(g, null, `${avant} n'est plus une copie : ${cardName(g, card)}.`);
+    }
+  }
+}
+
 export function copyDataWith(g: GameState, dataId: string, faceIndex: number, except: CopyExcept): string {
   const id = `${dataId}#copie:${faceIndex}:${JSON.stringify(except)}`;
   if (g.cardData[id]) return id;
@@ -428,9 +455,10 @@ export function copyDataWith(g: GameState, dataId: string, faceIndex: number, ex
   const dropped = [
     ...(except.setColors ? [/^Devoid\b/i, /^(?:~|this \w+|.+?) is (?:all colors|colorless)\.?$/i] : []),
     ...(except.setSubtypes || except.setCreatureTypes ? [/^Changeling\b/i] : []),
+    ...(except.perd ?? []).map((k) => new RegExp(`^${k}\\b`, "i")),
   ];
   if (dropped.length > 0) text = text.split("\n").filter((line) => !dropped.some((re) => re.test(line))).join("\n");
-  const keptKeywords = base.keywords.filter((k) => !(except.setColors && /^Devoid$/i.test(k)) && !((except.setSubtypes || except.setCreatureTypes) && /^Changeling$/i.test(k)));
+  const keptKeywords = base.keywords.filter((k) => !except.perd?.includes(k.toLowerCase()) && !(except.setColors && /^Devoid$/i.test(k)) && !((except.setSubtypes || except.setCreatureTypes) && /^Changeling$/i.test(k)));
   // 201.5 : la copie renommée parle d'elle-même sous son nouveau nom.
   // Le nom court compte aussi (« Sisay's power » pour Sisay, Weatherlight Captain, #877).
   if (except.name) text = renameSelf(text, oldName, except.name);

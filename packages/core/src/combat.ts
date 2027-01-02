@@ -751,7 +751,7 @@ function controlsMoreCreatures(g: GameState, card: CardInstance, opponentId: Pla
  * monarch, creatures with power 2 or less can't attack you »).
  */
 /** L'adversaire encore en jeu le plus proche à gauche (le suivant dans l'ordre du tour, 101.4) ou à droite (le précédent). */
-function nearestOpponent(g: GameState, playerId: PlayerId, dir: "left" | "right"): PlayerId | undefined {
+export function nearestOpponent(g: GameState, playerId: PlayerId, dir: "left" | "right"): PlayerId | undefined {
   const n = g.turnOrder.length;
   const start = g.turnOrder.indexOf(playerId);
   // Aeon Engine : l'ordre du tour est inversé, mais la place des joueurs autour de la table ne change pas.

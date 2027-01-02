@@ -287,6 +287,8 @@ export interface CopyExcept {
   thisAbility?: boolean;
   /** Spark Double : « it enters with an additional +1/+1 counter on it if it's a creature, it enters with an additional loyalty counter on it if it's a planeswalker ». */
   extraCounters?: boolean;
+  /** Mirage Phalanx : « it … loses soulbond » : ces mots-clés de l'original ne sont pas copiés (707.9a). */
+  perd?: string[];
   /** Jace, Mirror Mage : « its starting loyalty is 1 » (707.9b : une valeur copiable modifiée). */
   startingLoyalty?: string;
   /** Moritte of the Frost : « it's legendary and snow in addition to its other types » : supertypes ajoutés (en plus de `legendary`). */

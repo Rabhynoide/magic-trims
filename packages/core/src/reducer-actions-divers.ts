@@ -192,6 +192,7 @@ export const actions_divers: { [T in "revealCards" | "nextStep" | "passTurn" | "
           const chosen = choice ? g.cards[choice] : undefined;
           if (!chosen || chosen.zone !== "hand" || chosen.ownerId !== actor.id) throw new ActionError("Choisis une carte de ta main à défausser.");
           if (u.discardType && !new RegExp(`\\b${u.discardType}\\b`, "i").test(g.cardData[chosen.cardId]?.faces?.[0]?.typeLine ?? g.cardData[chosen.cardId]?.typeLine ?? "")) throw new ActionError(`Il faut défausser une carte de type ${u.discardType}.`);
+          if (u.discardTypes && !u.discardTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(g.cardData[chosen.cardId]?.faces?.[0]?.typeLine ?? g.cardData[chosen.cardId]?.typeLine ?? ""))) throw new ActionError("Cette carte n'a pas un des types demandés.");
           const name = cardName(g, chosen);
           discardCard(g, chosen.instanceId, { cost: true });
           log(g, actor.id, `${actor.name} défausse ${name}.`);
