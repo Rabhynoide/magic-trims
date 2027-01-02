@@ -1080,6 +1080,8 @@ export interface BlockerMatch {
 
 /** Quels permanents un effet statique touche ou compte (« other legendary creatures you control »). */
 export interface PermFilter {
+  /** « a permanent with mana value 4 or greater » (Ascendant Packleader) : valeur de mana au moins égale. */
+  valeurMin?: number;
   /** Types de carte exigés, tous à la fois (« artifact creatures ») ; vide : tout permanent. */
   types: string[];
   /** Types de carte exclus (« nonland permanents »). */

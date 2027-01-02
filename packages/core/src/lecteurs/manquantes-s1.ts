@@ -35,6 +35,13 @@ const creature = (texte: string, lire: Lire): TargetSpec | null => {
 type Motif = [RegExp, (m: RegExpExecArray, lire: Lire) => SpellEffects | null];
 
 const MOTIFS: Motif[] = [
+  // Ajani Unrelenting.
+  [/^~ deals (\d+) damage to each creature except for tokens you control\.$/i, (m) => lu([lot({ op: "blesserSaufMesJetons", n: parseInt(m[1]!, 10) })])],
+  // What Must Be Done.
+  [/^(?:Release Juno [—-] )?Return target historic permanent card from your graveyard to the battlefield\. It enters with two additional \+1\/\+1 counters on it if it's a creature\.$/i, () =>
+    lu([lot({ op: "revenirAvecMarqueursSiCreature", cible: 0, n: 2 })], [{ label: "carte de permanent historique de ton cimetière", graveyard: { types: ["creature", "artifact", "enchantment", "land", "planeswalker", "battle"], whose: "you", historic: true } }])],
+  // Light-Paws.
+  [/^you may search your library for an Aura card with mana value less than or equal to that Aura and with a different name than each Aura you control, put that card onto the battlefield attached to ~, then shuffle\.$/i, () => lu([lot({ op: "chercherAuraPourSource" })])],
   // Press the Enemy.
   [/^(Return target spell or nonland permanent an opponent controls to its owner's hand\.) You may cast an instant or sorcery spell with equal or lesser mana value from your hand without paying its mana cost\.$/i, (m, lire) => {
     const r = parseSpellEffects(m[1]!, "~");

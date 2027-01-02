@@ -55,5 +55,11 @@ export type OpS1 =
   | { op: "armeeFrappe" }
   /** Moonmist : transforme tous les Humains (seules les cartes double face se transforment). */
   | { op: "transformerHumains" }
+  /** Ajani Unrelenting : blessures à chaque créature sauf tes jetons. */
+  | { op: "blesserSaufMesJetons"; n: number }
+  /** What Must Be Done (« Release Juno ») : renvoie la carte ciblée ; si c'est une créature, elle arrive avec deux marqueurs +1/+1 de plus. */
+  | { op: "revenirAvecMarqueursSiCreature"; cible: number; n: number }
+  /** Light-Paws : cherche une Aura de valeur de mana au plus égale à celle de l'arrivante, d'un nom différent de tes Auras, attachée à la source. */
+  | { op: "chercherAuraPourSource" }
   /** Ringsight : cherche une carte partageant une couleur avec une créature légendaire que tu contrôles. */
   | { op: "chercherCouleurLegendaire" };

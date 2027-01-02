@@ -101,6 +101,11 @@ export function parseWard(part: string): Unless | null {
     const filter = parsePermanentFilterText(`${m[1]!} you control`);
     if (filter) return { payer: "event", permanent: { action: "sacrifice", filter: m[2] ? { ...filter, minManaValue: parseInt(m[2], 10) } : filter, count: 1 } };
   }
+  // Ygra : « Ward—Sacrifice a Food. » (un sous-type).
+  if ((m = /^[Ww]ard\s*[—-]\s*[Ss]acrifice an? (Food|Treasure|Clue|Blood)$/.exec(p))) {
+    const filter = parsePermanentFilterText(`${m[1]!} you control`);
+    if (filter) return { payer: "event", permanent: { action: "sacrifice", filter, count: 1 } };
+  }
   return null;
 }
 

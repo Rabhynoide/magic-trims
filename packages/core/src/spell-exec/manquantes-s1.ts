@@ -299,6 +299,31 @@ export function applyManquantesS1(c: EffectContext, effect: Effect): boolean {
       for (const k of enJeu().filter((x) => /\bHuman\b/.test(currentTypeLine(g, x)))) transformPermanent(g, k);
       return true;
     }
+    case "blesserSaufMesJetons": {
+      const src = g.cards[ability?.sourceId ?? source.instanceId] ?? source;
+      const cibles = enJeu().filter((k) => isCreature(g, k) && !(k.isToken && k.controllerId === caster.id));
+      withZoneBatch(g, () => {
+        for (const k of cibles) creatureDamage(g, src, { kind: "card", id: k.instanceId }, op.n);
+      });
+      return true;
+    }
+    case "revenirAvecMarqueursSiCreature": {
+      const k = legal[op.cible] ? c.card(op.cible) : undefined;
+      if (!k || k.zone !== "graveyard") return true;
+      applySpellEffects(g, source, [{ type: "fromGraveyard", target: op.cible, to: "battlefield", ...(/\bCreature\b/.test(ligne(k.instanceId)) ? { counters: { kind: "+1/+1", n: op.n } } : {}) }], targets, legal);
+      return true;
+    }
+    case "chercherAuraPourSource": {
+      const porteur = ability?.sourceId ?? source.instanceId;
+      const arrivante = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+      if (!arrivante || g.cards[porteur]?.zone !== "battlefield") return true;
+      applySpellEffects(g, source, [
+        { type: "topSearch", who: "you", may: true, zones: ["library"], lots: [{ filtre: [{ mots: ["Aura"], mv: { cmp: "le", amount: mv(arrivante.instanceId) }, autreNomQue: { permanents: { types: ["enchantment"], notTypes: [], subtype: "Aura", controller: "you" } }, peutEnchanter: "self" }], max: 1 }] },
+        { type: "topTake", hits: true, max: "all", to: "battlefield", attache: "self" },
+        { type: "topShuffle" },
+      ] as Effect[], targets, legal);
+      return true;
+    }
     case "chercherCouleurLegendaire": {
       const couleurs = new Set<string>();
       for (const k of enJeu()) {
