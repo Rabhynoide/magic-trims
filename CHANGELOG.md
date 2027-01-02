@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Moteur : 53 cartes Commander parmi les plus jouées sont maintenant gérées (30 560 au total), dont Self-Destruct, Lively Dirge, Omnath, Light-Paws, Lobelia, Street Wraith. (PR 1250)
 - Bots : ils lancent désormais des sorts depuis le cimetière et gardent du mana pour leurs éphémères de combat ; ils ne restent plus bloqués sur des cibles, des modes ou des attaques impossibles (PR 1248).
 - Règles : une créature qui ne peut attaquer que seule n'entre plus en conflit avec les autres créatures obligées d'attaquer, et une capacité « choisissez deux » sans assez de choix possibles quitte la pile (PR 1248).
 - Correctif : Mazemind Tome est exilé à quatre marqueurs page (la partie ne boucle plus), et plusieurs effets laissés à la main sont joués (Decree of Justice, jetons Squirrel et Sliver, capacités prises à une autre carte) (PR 1247)
