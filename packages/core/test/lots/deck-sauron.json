@@ -729,7 +729,8 @@
       {
        "text": "Ward — Sacrifice a legendary artifact or legendary creature",
        "condition": {
-        "on": "targeted"
+        "on": "targeted",
+        "garde": true
        },
        "effects": {
         "targets": [],

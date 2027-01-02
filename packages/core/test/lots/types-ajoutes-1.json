@@ -6434,7 +6434,8 @@
       {
        "text": "Ward {2}",
        "condition": {
-        "on": "targeted"
+        "on": "targeted",
+        "garde": true
        },
        "effects": {
         "targets": [],
@@ -7156,7 +7157,8 @@
       {
        "text": "Ward {2}",
        "condition": {
-        "on": "targeted"
+        "on": "targeted",
+        "garde": true
        },
        "effects": {
         "targets": [],

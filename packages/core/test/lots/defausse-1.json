@@ -349,7 +349,8 @@
       {
        "text": "Ward — Discard a card",
        "condition": {
-        "on": "targeted"
+        "on": "targeted",
+        "garde": true
        },
        "effects": {
         "targets": [],

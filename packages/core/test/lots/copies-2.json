@@ -2947,7 +2947,8 @@
       {
        "text": "Ward — Pay 3 life",
        "condition": {
-        "on": "targeted"
+        "on": "targeted",
+        "garde": true
        },
        "effects": {
         "targets": [],
