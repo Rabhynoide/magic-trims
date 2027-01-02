@@ -1,6 +1,6 @@
 # État du moteur et des chantiers
 
-Dernière mise à jour : 2027-01-02. **30 629 cartes Commander « full »** (moteur 354, bulk du 01/01), **186 préconstruits sur 186 à 100 %**.
+Dernière mise à jour : 2027-01-02. **30 678 cartes Commander « full »** (moteur 355, bulk du 01/01), **186 préconstruits sur 186 à 100 %**.
 
 **Règle de mise à jour : une PR ajoute UNE ligne (≤ 300 caractères) au tableau ci-dessous** (date, lot, moteur, PR, total « Commander full » avant → après, reste éventuel) et remplace le total ci-dessus ; le détail va dans la PR et `changelog.d/`, pas ici. Au-delà d'une douzaine de lignes, supprimer les plus anciennes (les PR les gardent).
 
@@ -8,6 +8,7 @@ Dernière mise à jour : 2027-01-02. **30 629 cartes Commander « full »** (mot
 
 | Date | Lot | Moteur | Total full | Reste notable |
 |---|---|---|---|---|
+| 02/01 | Cartes manquantes, lot S2 (PR 1252) : 45 des 120 cartes simples visées (+ 4 au passage) | 355 | 30 629 → 30 678 (+49) | 75 cartes visées restent (plan du projet) ; 1 968 cartes ; puis O2 (Opus) |
 | 02/01 | Cartes manquantes, lot O1 (PR 1251) : remplacements et prévention, 66 des 70 cartes visées (+ 3) ; « If you do, A, then B » (#1249) | 354 | 30 560 → 30 629 (+69) | Megatron, Celestial Reunion, Sokrates, Xanathar ; 2 017 cartes ; puis S2 (Sonnet), O2 |
 | 02/01 | Cartes manquantes, lot S1 : 53 des cartes les plus jouées (rang EDHREC) ; plan des lots suivants dans `inventaire/plan-cartes-manquantes.txt` (fichiers du projet) | 353 | 30 507 → 30 560 (+53) | |
 | 01/01 | Bot (#1167, #1240) : sorts du cimetière, éphémères de combat, plus de blocage sur cibles, modes, attaques ; règles 508.1d et 603.3c ; les 53 blocages du benchmark rejouent sans refus | 352 | 30 507 → 30 507 (lecture inchangée) | Nouveau benchmark sur le PC du user |
