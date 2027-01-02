@@ -1080,6 +1080,8 @@ export interface BlockerMatch {
 
 /** Quels permanents un effet statique touche ou compte (« other legendary creatures you control »). */
 export interface PermFilter {
+  /** « a permanent with mana value 4 or greater » (Ascendant Packleader) : valeur de mana au moins égale. */
+  valeurMin?: number;
   /** Types de carte exigés, tous à la fois (« artifact creatures ») ; vide : tout permanent. */
   types: string[];
   /** Types de carte exclus (« nonland permanents »). */
@@ -1267,6 +1269,10 @@ export type CountSpec =
   | { kind: "valeurDe"; objet: "source" | "hote" | /** Drach'Nyen, Phyrexian Ingester : la carte exilée par la source (607.2a). */ "exilee"; stat: "power" | "toughness" | "manaValue" }
   /** Kinbinding, Ellyn Harbreeze : les permanents arrivés sous votre contrôle ce tour, partis depuis ou non (journal du tour). */
   | { kind: "arrivesCeTour"; filtre: PermanentFilter }
+  /** Omnath, Locus of Mana : « for each unspent green mana you have ». */
+  | { kind: "manaVertEnReserve" }
+  /** Shadow of Mortality : la différence entre ton total de PV de départ et ton total actuel (0 si tu en as plus). */
+  | { kind: "vieSousDepart" }
   /** Tam : « planeswalker types among planeswalkers you control » (205.3j). */
   | { kind: "typesPlaneswalker"; filter: PermFilter }
   /** Odric, Blood-Cursed : « abilities from among flying, … found among creatures you control ». */

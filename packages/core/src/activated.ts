@@ -795,10 +795,25 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
   }
   // Recyclage de type (702.29e) : « Basic landcycling {2} », « Islandcycling {2} », « Slivercycling {3} » = « {coût}, Discard this card: Search your
   // library for a [type] card, reveal it, put it into your hand, then shuffle. » (lu par le tuteur ordinaire).
-  const typecycling = /^(Basic land|[A-Z][a-z]+)cycling ((?:\{[^}]+\})+)$/.exec(line);
+  // Street Wraith : « Cycling—Pay 2 life. » (702.29a : le coût est de payer des points de vie).
+  const recycleVie = /^Cycling\s*—\s*Pay (\d+) life\.?$/i.exec(line);
+  if (recycleVie) {
+    return {
+      text: line,
+      costText: `Pay ${recycleVie[1]!} life`,
+      cost: { mana: "", tap: false, life: parseInt(recycleVie[1]!, 10), sacrificeSelf: false, discardSelf: true },
+      effects: { targets: [], effects: [{ type: "draw", who: "you", count: 1 }], unknown: [] },
+      zone: "hand",
+      sorcery: false,
+      oncePerTurn: false,
+      mana: false,
+      equip: false,
+    };
+  }
+  const typecycling = /^(Basic land|Artifact land|[A-Z][a-z]+)cycling ((?:\{[^}]+\})+)$/.exec(line);
   if (typecycling) {
-    const kind = typecycling[1]!.toLowerCase() === "basic land" || typecycling[1] === "Land" ? typecycling[1]!.toLowerCase() : typecycling[1]!;
-    const effects = parseSpellEffects(`Search your library for a ${kind} card, reveal it, put it into your hand, then shuffle.`, "");
+    const kind = /^(?:basic|artifact) land$/i.test(typecycling[1]!) || typecycling[1] === "Land" ? typecycling[1]!.toLowerCase() : typecycling[1]!;
+    const effects = parseSpellEffects(`Search your library for ${/^[aeiou]/i.test(kind) ? "an" : "a"} ${kind} card, reveal it, put it into your hand, then shuffle.`, "");
     if (effects.unknown.length === 0 && effects.effects.length > 0) {
       return {
         text: line,
