@@ -783,4 +783,64 @@ describe("cartes manquantes, lot O1 : permanents", () => {
     }
     expect([...vus].sort()).toEqual([0, 6]);
   });
+
+  it("Increasing Confusion : le double depuis le cimetière", () => {
+    let g = partie();
+    let k: string;
+    [g, k] = auCimetiere(g, "p1", real("Increasing Confusion"));
+    const b = g.players["p2"]!.zones.library.length;
+    g = mana(g, { U: 1, C: 3 });
+    g = regler(act(g, "p1", { type: "castSpell", cardId: k, graveyardCast: "flashback", x: 3, targets: [joueur("p2")] } as never));
+    expect(b - g.players["p2"]!.zones.library.length).toBe(6);
+  });
+
+  it("Urdnan : initiative, ou double initiative avec deux marqueurs", () => {
+    for (const n of [1, 2]) {
+      let g = partie();
+      let a: string;
+      [g] = put(g, "p1", real("Urdnan, Dromoka Warrior", corps(1, 1)));
+      [g, a] = put(g, "p1", ours("Attaquante", 2, 2));
+      g = viserEnAttente(g, [carte(a)]);
+      g = structuredClone(g);
+      g.cards[a]!.counters = { "+1/+1": n };
+      g = viserEnAttente(attaquer(g, { [a]: "p2" }), [carte(a)]);
+      expect([hasKeyword(g, g.cards[a]!, "First strike"), hasKeyword(g, g.cards[a]!, "Double strike")]).toEqual([n === 1, n === 2]);
+    }
+  });
+
+  it("Ravenous Tyrannosaurus : l'excès au contrôleur de la créature", () => {
+    let g = partie();
+    let r: string, a: string;
+    [g, r] = put(g, "p1", real("Ravenous Tyrannosaurus", corps(6, 6)));
+    [g, a] = put(g, "p3", ours("Proie", 2, 2));
+    const vie = pv(g, "p3");
+    g = viserEnAttente(attaquer(g, { [r]: "p2" }), [carte(a)]);
+    expect([zone(g, a), pv(g, "p3")]).toEqual(["graveyard", vie - 4]);
+  });
+
+  it("Invoke Calamity : deux sorts d'une valeur de mana totale de 6, exilés ensuite", () => {
+    let g = partie();
+    let a: string, b: string, trop: string;
+    [g, a] = auCimetiere(g, "p1", rituel("Premier", 4), 0);
+    [g, b] = auCimetiere(g, "p1", rituel("Second", 2), 1);
+    [g, trop] = auCimetiere(g, "p1", rituel("Trop cher", 7), 2);
+    const vie = pv(g, "p1");
+    let k: string;
+    [g, k] = inHand(g, "p1", real("Invoke Calamity"));
+    g = regler(act(g, "p1", { type: "castSpell", cardId: k } as never), conseil, [a, b, trop]);
+    for (let i = 0; i < 3 && g.pendingCast; i++) g = lancerPropose(g, g.pendingCast.cardId!);
+    expect(pv(g, "p1")).toBe(vie + 2);
+    expect(zones(g, a, b, trop, k)).toEqual(["exile", "exile", "graveyard", "exile"]);
+  });
+
+  it("Abstruse Appropriation : le permanent exilé se lance avec du mana incolore", () => {
+    let g = partie();
+    let a: string;
+    [g, a] = put(g, "p2", ours("Volée", 4, 4, { manaCost: "{G}{G}" }));
+    g = lancer(g, real("Abstruse Appropriation"), [carte(a)]);
+    expect(zone(g, a)).toBe("exile");
+    expect(() => act(mana(g, { R: 2 }), "p1", { type: "castSpell", cardId: a } as never)).toThrow();
+    g = regler(act(mana(g, { C: 2 }), "p1", { type: "castSpell", cardId: a } as never));
+    expect([zone(g, a), g.cards[a]!.controllerId]).toEqual(["battlefield", "p1"]);
+  });
 });

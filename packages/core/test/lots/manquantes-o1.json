@@ -2552,7 +2552,7 @@
        },
        "thenFrom": {
         "types": [
-         "creature"
+         "Creature"
         ]
        },
        "then": [

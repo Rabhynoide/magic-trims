@@ -1,6 +1,6 @@
 # État du moteur et des chantiers
 
-Dernière mise à jour : 2027-01-02. **30 560 cartes Commander « full »** (moteur 353, bulk du 01/01), **186 préconstruits sur 186 à 100 %**.
+Dernière mise à jour : 2027-01-02. **30 629 cartes Commander « full »** (moteur 354, bulk du 01/01), **186 préconstruits sur 186 à 100 %**.
 
 **Règle de mise à jour : une PR ajoute UNE ligne (≤ 300 caractères) au tableau ci-dessous** (date, lot, moteur, PR, total « Commander full » avant → après, reste éventuel) et remplace le total ci-dessus ; le détail va dans la PR et `changelog.d/`, pas ici. Au-delà d'une douzaine de lignes, supprimer les plus anciennes (les PR les gardent).
 
@@ -8,7 +8,8 @@ Dernière mise à jour : 2027-01-02. **30 560 cartes Commander « full »** (mot
 
 | Date | Lot | Moteur | Total full | Reste notable |
 |---|---|---|---|---|
-| 02/01 | Cartes manquantes, lot S1 : 53 des cartes les plus jouées (rang EDHREC) ; plan des lots suivants dans `inventaire/plan-cartes-manquantes.txt` (fichiers du projet) | 353 | 30 507 → 30 560 (+53) | 2 086 cartes restent ; lots O1 (Opus) puis S2 |
+| 02/01 | Cartes manquantes, lot O1 (PR 1251) : remplacements et prévention, 66 des 70 cartes visées (+ 3) ; « If you do, A, then B » (#1249) | 354 | 30 560 → 30 629 (+69) | Megatron, Celestial Reunion, Sokrates, Xanathar ; 2 017 cartes ; puis S2 (Sonnet), O2 |
+| 02/01 | Cartes manquantes, lot S1 : 53 des cartes les plus jouées (rang EDHREC) ; plan des lots suivants dans `inventaire/plan-cartes-manquantes.txt` (fichiers du projet) | 353 | 30 507 → 30 560 (+53) | |
 | 01/01 | Bot (#1167, #1240) : sorts du cimetière, éphémères de combat, plus de blocage sur cibles, modes, attaques ; règles 508.1d et 603.3c ; les 53 blocages du benchmark rejouent sans refus | 352 | 30 507 → 30 507 (lecture inchangée) | Nouveau benchmark sur le PC du user |
 | 01/01 | Défauts du benchmark, cartes simples (#1236, #1241, #1242) : Mazemind Tome exilé, « target Squirrel/Sliver », capacités prises à une autre carte, Decree of Justice, capacités ajoutées aux copies | 351 | 30 507 → 30 507 (=, 0 baisse) | Bot : #1240 |
 | 31/12 | Gels du benchmark, cartes délicates (#1235, #1237, #1238, #1239, PR 1246) : copie de la carte exilée, paiement impossible, cibles d'un joueur parti, blocs obligatoires | 350 | 30 506 → 30 507 (+1) | Suite (Sonnet) : #1236, #1241, #1242 ; bot : #1240 |
