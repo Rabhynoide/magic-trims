@@ -20,6 +20,7 @@ import { NUMBER_WORDS_AND_DIGITS } from "./triggers-conditions.js";
 import { grantedTextsRead } from "./triggers-acces.js";
 import { parseTantQue } from "./statics-tant-que.js";
 import { lireStatiquesEnDernier, sousCondition } from "./statics-directes.js";
+import { remplacementDonne } from "./lecteurs/statiques-manquantes-o1.js";
 import { relireSurLHote } from "./hote-evenement.js";
 import { coutParAge } from "./lecteurs/entretien.js";
 import { RE_SORTIE_DU_CHAMP_DE_BATAILLE } from "./motifs-phrases.js";
@@ -1112,7 +1113,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       result.statics.push(...pair);
       continue;
     }
-    let stat = parseStaticLine(tilde);
+    let stat = remplacementDonne(tilde, (x) => parseStaticLine(x)) ?? parseStaticLine(tilde);
     // Une capacité donnée entre guillemets doit être lue, et ne pas nommer la source (« ~ » y désigne le permanent qui la reçoit) ;
     // sinon, la lecture d'avant (sans les guillemets) reste.
     if (stat && "grantText" in stat && stat.grantText && !grantedTextsRead(stat.grantText, line, cardName)) {

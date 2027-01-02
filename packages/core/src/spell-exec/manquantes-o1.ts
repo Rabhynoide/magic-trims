@@ -11,7 +11,7 @@ import { defendingPlayerOf, transformPermanent } from "../reducer-divers.js";
 import { applySpellEffects, withZoneBatch } from "../reducer-effets.js";
 import { lifeLocked } from "../reducer-permanents.js";
 import { grantAbilityText } from "../reducer-sorts.js";
-import { shuffleLibrary, shuffleZone } from "../reducer-instances.js";
+import { shuffleLibrary } from "../reducer-instances.js";
 import { askReplacementChoice } from "../replacement.js";
 import { hasSuspend } from "../statics-mots-cles.js";
 import { NOM_DU_MANA, type ManaType } from "../mana.js";
@@ -19,6 +19,7 @@ import { statiquesActifs } from "../remplacements-actifs.js";
 import type { CardInstance, CardInstanceId } from "../types.js";
 import { choisir } from "./chapitres.js";
 import type { EffectContext } from "./context.js";
+import { sousLaBibliothequeAuHasard } from "./manquantes-s1.js";
 import { lancerGratuit } from "./lancer-gratuit.js";
 
 /** Effets de `lecteurs/manquantes-o1.ts`. Retourne faux si l'effet n'est pas de cette famille. */
@@ -74,8 +75,7 @@ export function applyManquantesO1(c: EffectContext, effect: Effect): boolean {
         for (const id of prises) moveCardTo(g, id, enJeuAussi ? "battlefield" : "hand", "top", enJeuAussi ? { controllerId: caster.id } : {});
       });
       const reste = vues.filter((id) => !prises.includes(id));
-      shuffleZone(g, reste);
-      for (const id of reste) moveCardTo(g, id, "library", "bottom");
+      sousLaBibliothequeAuHasard(g, caster, reste);
       return true;
     }
     case "garderPourChacun": {

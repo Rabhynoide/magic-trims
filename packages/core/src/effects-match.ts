@@ -1124,7 +1124,7 @@ export function modesCost(effects: SpellEffects | null | undefined, chosen: numb
 }
 
 /** Les clés qui portent un numéro de cible, quantités comprises (Balor : « the number of cards in their hand » d'un second mode vise bien le joueur de ce mode). */
-const TARGET_KEYS = ["target", "player", "permanent", "a", "b", "controllerOf", "first", "from", "to", "targetsFrom", "onlyTargetsFrom", "creature", "source", "ownerOf", "handOf", "libraryOf", "exileOf", "manaValueOf", "chosenTypeOf", "countersAmongOf", "couleursDe", "of", "ofTarget", "parmi", "proprietaireDe"];
+const TARGET_KEYS = ["target", "player", "permanent", "a", "b", "controllerOf", "first", "from", "to", "targetsFrom", "onlyTargetsFrom", "creature", "source", "ownerOf", "handOf", "libraryOf", "exileOf", "manaValueOf", "chosenTypeOf", "countersAmongOf", "couleursDe", "of", "ofTarget", "parmi", "proprietaireDe", "cible", "depuis"];
 
 /** Change les numéros de cible d'un effet par `f`. */
 export function mapTargets<T>(value: T, f: (i: number) => number): T {
@@ -1133,7 +1133,7 @@ export function mapTargets<T>(value: T, f: (i: number) => number): T {
   for (const [k, v] of Object.entries(copy)) {
     // Un numéro négatif désigne la source, pas une cible (`moveAllCounters.from`).
     if (TARGET_KEYS.includes(k) && typeof v === "number") copy[k] = v < 0 ? v : f(v);
-    else if ((k === "targets" || k === "controllersOf") && Array.isArray(v) && v.every((i) => typeof i === "number")) copy[k] = v.map(f);
+    else if ((k === "targets" || k === "controllersOf" || k === "cibles") && Array.isArray(v) && v.every((i) => typeof i === "number")) copy[k] = v.map(f);
     // « … if it has the same name as that card » : la suite emploie les mêmes cibles.
     else if (k === "effets" && copy.type === "siCible") copy[k] = (v as unknown[]).map((e) => mapTargets(e, f));
     else if (v && typeof v === "object" && !Array.isArray(v) && k !== "filter" && k !== "token") copy[k] = mapTargets(v, f);

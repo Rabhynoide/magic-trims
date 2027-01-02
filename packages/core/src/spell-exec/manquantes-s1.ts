@@ -5,7 +5,7 @@ import { addCounters, addRevealed, announceReveal, cardName, changeLife, current
 import { transformPermanent } from "../reducer-divers.js";
 import { shuffleZone } from "../reducer-instances.js";
 import { askReplacementChoice } from "../replacement.js";
-import type { PlayerId } from "../types.js";
+import type { GameState, PlayerId, PlayerState } from "../types.js";
 import { creatureDamage } from "../reducer-degats.js";
 import { applySpellEffects, withZoneBatch } from "../reducer-effets.js";
 import type { CardInstanceId } from "../types.js";
@@ -259,8 +259,7 @@ export function applyManquantesS1(c: EffectContext, effect: Effect): boolean {
       });
       // Le reste au fond, dans un ordre aléatoire.
       const reste = reveles.filter((id) => !poses.includes(id));
-      shuffleZone(g, reste);
-      for (const id of reste) moveCardTo(g, id, "library", "bottom");
+      sousLaBibliothequeAuHasard(g, caster, reste);
       return true;
     }
     case "exilerPourTresors": {
@@ -345,4 +344,13 @@ export function applyManquantesS1(c: EffectContext, effect: Effect): boolean {
       return true;
     }
   }
+}
+
+/** « … on the bottom of your library in a random order » : sous la bibliothèque, puis mélangées entre elles (nouveaux identifiants : personne ne les suit). */
+export function sousLaBibliothequeAuHasard(g: GameState, joueur: PlayerState, ids: CardInstanceId[]): void {
+  for (const id of ids) moveCardTo(g, id, "library", "bottom");
+  const bibliotheque = joueur.zones.library;
+  const dessous = bibliotheque.splice(bibliotheque.length - ids.length);
+  shuffleZone(g, dessous);
+  bibliotheque.push(...dessous);
 }

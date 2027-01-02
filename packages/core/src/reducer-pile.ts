@@ -466,7 +466,7 @@ function payerEnMana(
     r.rider === "copier" ? !!spell : r.rider === "creatureHaste" || r.rider === "creatureCounter" ? creatureSpell : !!spell?.commander;
   const depense = depenserMana(actor, usable(), { cost, x, extraGeneric, snowAnyColor: !!spell?.snowAnyColor }, payment, what, useful, /\{S\}/.test(spell?.oracleText ?? ""), g === V.dryState || !!actor.autoMana || imbrique === "auto");
   const paid = { ...depense, life: depense.life + vieEnPlus };
-  if (paid.life > actor.life) throw new ActionError(`Il faut payer ${paid.life} PV pour ${what} : tu n'en as que ${actor.life}.`);
+  if (paid.life > 0 && paid.life > actor.life) throw new ActionError(`Il faut payer ${paid.life} PV pour ${what} : tu n'en as que ${actor.life}.`);
   if (paid.life > 0) payLife(g, actor, paid.life);
   return paid;
 }

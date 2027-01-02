@@ -218,7 +218,7 @@ export const actions_jeu: { [T in "playLand" | "foretell" | "revealMiracle" | "o
         given.push(g.cards[pick]!);
       }
     }
-    if (info.life > actor.life) throw new ActionError(`Tu n'as pas assez de points de vie (${info.life} à payer).`);
+    if (info.life > 0 && info.life > actor.life) throw new ActionError(`Tu n'as pas assez de points de vie (${info.life} à payer).`);
     if (info.mana) payMana(g, actor, info.mana, 0, 0, card.instanceId, "retourner face visible", undefined, payWith);
     if (info.life > 0) payLife(g, actor, info.life);
     if (chosen && info.discard) {

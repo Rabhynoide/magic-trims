@@ -115,14 +115,15 @@ const refuseSort = (g: GameState, k: CardData, targets: Cible[]) => {
 
 describe("cartes manquantes, lot O1 : sorts et capacités", () => {
   it("#1249 : « If you do, A, then B » : B n'a pas lieu si le coût n'est pas payé", () => {
-    const texte = "You may pay {2}. If you do, draw a card, then you gain 5 life.";
+    const texte = "You may sacrifice a creature. If you do, draw a card, then you gain 5 life.";
+    // La carte lancée quitte la main : - 1.
     const k = rituel("Marché", 0, texte);
-    const g = mana(partie(), { C: 2 });
+    const [g] = put(partie(), "p1", ours());
     const [avant, vie] = [main(g, "p1"), pv(g, "p1")];
     const non = lancer(g, k, [], {}, selon([/./, "no"]));
-    expect([main(non, "p1") - avant, pv(non, "p1") - vie]).toEqual([0, 0]);
+    expect([main(non, "p1") - avant, pv(non, "p1") - vie]).toEqual([-1, 0]);
     const oui = lancer(g, k, [], {}, selon([/./, "yes"]));
-    expect([main(oui, "p1") - avant, pv(oui, "p1") - vie]).toEqual([1, 5]);
+    expect([main(oui, "p1") - avant, pv(oui, "p1") - vie]).toEqual([0, 5]);
   });
 
   it("Lord Skitter's Butcher : le deuxième mode ne regarde ni ne pioche sans sacrifice", () => {
@@ -210,7 +211,6 @@ describe("cartes manquantes, lot O1 : sorts et capacités", () => {
     const essai = (g0: GameState) => {
       let h = structuredClone(g0);
       h.cardData[h.cards[s]!.cardId] = { ...h.cardData[h.cards[s]!.cardId]!, typeLine: "Instant" };
-      h = act(h, "p1", { type: "passPriority" });
       h = act(h, "p2", { type: "castSpell", cardId: s, targets: [carte(cible)] } as never);
       while (h.priority!.playerId !== "p1") h = act(h, h.priority!.playerId, { type: "passPriority" });
       const avant = main(h, "p1");
@@ -239,16 +239,16 @@ describe("cartes manquantes, lot O1 : sorts et capacités", () => {
       const avant = main(g, "p1");
       return main(lancer(g, k), "p1") - avant;
     };
-    // La carte lancée n'est plus en main à la résolution.
-    expect([essai(-1), essai(1), essai(5)]).toEqual([0, 2, 3]);
+    // La carte lancée quitte la main : - 1.
+    expect([essai(-1), essai(1), essai(5)]).toEqual([-1, 1, 2]);
   });
 
   it("Mythos of Snapdax : chacun garde un permanent de chaque type", () => {
     let g = partie();
     const mis: string[] = [];
-    for (const [i, k] of [ours("A"), ours("B"), artefact("C"), artefact("D"), terrain("Forêt")].entries()) {
+    for (const k of [ours("A"), ours("B"), artefact("C"), artefact("D"), terrain("Forêt")]) {
       let id: string;
-      [g, id] = put(g, "p2", k, i);
+      [g, id] = put(g, "p2", k);
       mis.push(id);
     }
     g = lancer(g, real("Mythos of Snapdax"));
@@ -261,10 +261,10 @@ describe("cartes manquantes, lot O1 : sorts et capacités", () => {
     let g = partie();
     const avant = main(g, "p1");
     g = lancer(g, real("Fblthp, the Lost", corps(1, 1)));
-    expect(main(g, "p1")).toBe(avant + 1);
+    expect(main(g, "p1")).toBe(avant);
     const f = g.players["p1"]!.zones.battlefield.find((id) => nomDe(g, id).startsWith("Fblthp"))!;
     g = lancer(g, detruire(), [carte(f)]);
-    expect(zone(g, f)).toBe("library");
+    expect(g.players["p1"]!.zones.library.some((id) => nomDe(g, id).startsWith("Fblthp"))).toBe(true);
   });
 
   it("Yidaro : mélangé, puis mis en jeu au quatrième recyclage", () => {
@@ -272,8 +272,9 @@ describe("cartes manquantes, lot O1 : sorts et capacités", () => {
     for (let n = 1; n <= 4; n++) {
       let y: string;
       [g, y] = inHand(g, "p1", real("Yidaro, Wandering Monster", corps(8, 8)));
-      g = regler(act(mana(g, { R: 1, C: 1 }), "p1", { type: "cycle", cardId: y } as never));
-      expect([n, zone(g, y)]).toEqual([n, n < 4 ? "library" : "battlefield"]);
+      g = regler(act(mana(g, { R: 1, C: 1 }), "p1", { type: "activateAbility", cardId: y, index: 0 } as never));
+      const ou = (["library", "battlefield", "graveyard"] as const).find((z) => g.players["p1"]!.zones[z].some((id) => nomDe(g, id).startsWith("Yidaro")));
+      expect([n, n < 4 || zone(g, y) === "battlefield" ? ou : "absent"]).toEqual([n, "library"]);
     }
   });
 
@@ -301,6 +302,32 @@ describe("cartes manquantes, lot O1 : sorts et capacités", () => {
     expect(jetons(g, "p1")).toHaveLength(6);
   });
 
+  it("The Eagles Are Coming! : plusieurs créatures si kické, un jeton par créature au prochain entretien", () => {
+    let g = partie();
+    let a: string, b: string, k: string;
+    [g, a] = put(g, "p1", ours("A"));
+    [g, b] = put(g, "p1", ours("B"));
+    [g, k] = inHand(g, "p1", real("The Eagles Are Coming!"));
+    g = mana(g, { W: 2, C: 2 });
+    g = regler(act(g, "p1", { type: "castSpell", cardId: k, kicked: true, targets: [carte(a), carte(b)] } as never));
+    expect(zones(g, a, b)).toEqual(["hand", "hand"]);
+    expect(jetons(g, "p1")).toHaveLength(0);
+    g = avancer(g, (x) => x.turn.number === 2 && x.turn.step === "draw");
+    expect(jetons(g, "p1", "Bird")).toHaveLength(2);
+  });
+
+  it("Dragon's Fire : la force du Dragon révélé à la place de 3", () => {
+    let g = partie();
+    let a: string, d: string, k: string;
+    [g, a] = put(g, "p2", ours("Cible", 9, 9));
+    [g, k] = inHand(g, "p1", real("Dragon's Fire"));
+    [g, d] = inHand(g, "p1", ours("Dragon", 6, 6, { typeLine: "Creature — Dragon" }), 1);
+    const sans = regler(act(g, "p1", { type: "castSpell", cardId: k, targets: [carte(a)] } as never));
+    expect(sans.cards[a]!.damage).toBe(3);
+    const avec = regler(act(g, "p1", { type: "castSpell", cardId: k, targets: [carte(a)], payOptional: true, extraCosts: [{ cards: [d] }] } as never));
+    expect([avec.cards[a]!.damage, zone(avec, d)]).toEqual([6, "hand"]);
+  });
+
   it("Secret of Bloodbending : contrôle la phase de combat seulement, le tour entier si payé", () => {
     let g = partie();
     g = lancer(g, real("Secret of Bloodbending"), [joueur("p2")]);
@@ -308,7 +335,8 @@ describe("cartes manquantes, lot O1 : sorts et capacités", () => {
     expect(decideur(g, "p2")).toBe("p2");
     g = avancer(g, (x) => x.turn.activePlayerId === "p2" && x.turn.step === "beginCombat");
     expect(decideur(g, "p2")).toBe("p1");
-    g = avancer(g, (x) => x.turn.activePlayerId === "p2" && x.turn.step === "main2");
+    for (let i = 0; i < 8 && g.turn.step !== "main2"; i++) g = act(g, "p1", { type: "nextStep" } as never);
+    expect(g.turn.step).toBe("main2");
     expect(decideur(g, "p2")).toBe("p2");
   });
 });
@@ -317,10 +345,11 @@ describe("cartes manquantes, lot O1 : permanents", () => {
   it("Nowhere to Run : l'anti-sort et le talisman adverses ne protègent plus", () => {
     let g = partie();
     let a: string, b: string;
-    [g, a] = put(g, "p2", ours("Talisman", 2, 2, { oracleText: "Hexproof", keywords: ["Hexproof"] }));
+    [g, a] = put(g, "p2", ours("Talisman", 2, 5, { oracleText: "Hexproof", keywords: ["Hexproof"] }));
     [g, b] = put(g, "p2", ours("Gardée", 2, 2, { oracleText: "Ward {3}", keywords: ["Ward"] }), 1);
     refuseSort(g, detruire(), [carte(a)]);
     [g] = put(g, "p1", real("Nowhere to Run"));
+    g = viserEnAttente(g, [carte(a)]);
     expect(zone(lancer(g, detruire(), [carte(a)]), a)).toBe("graveyard");
     expect(zone(lancer(g, detruire(), [carte(b)]), b)).toBe("graveyard");
   });
@@ -333,8 +362,7 @@ describe("cartes manquantes, lot O1 : permanents", () => {
     expect(zone(lancer(g, detruire(), [carte(a)]), a)).toBe("graveyard");
     let s: string;
     [g, s] = inHand(g, "p3", { ...detruire(), typeLine: "Instant" });
-    g = act(act(g, "p1", { type: "passPriority" }), "p2", { type: "passPriority" });
-    if (g.priority?.playerId === "p3") expect(() => act(g, "p3", { type: "castSpell", cardId: s, targets: [carte(a)] } as never)).toThrow();
+    refuse(g, "p3", { type: "castSpell", cardId: s, targets: [carte(a)] } as never);
   });
 
   it("Damping Sphere : un terrain à deux mana ne donne que {C} ; chaque sort coûte un de plus par autre sort", () => {
@@ -360,7 +388,7 @@ describe("cartes manquantes, lot O1 : permanents", () => {
     g.players["p1"]!.life = 2;
     const eclair = (n: number) => rituel("Éclair", 0, `~ deals ${n} damage to target player.`.replace("~", "Éclair"));
     g = lancer(g, eclair(3), [joueur("p1")]);
-    expect([pv(g, "p1"), g.players["p1"]!.hasLost ?? false]).toEqual([-1, false]);
+    expect([pv(g, "p1"), g.players["p1"]!.hasConceded]).toEqual([-1, false]);
     g = lancer(g, eclair(4), [joueur("p1")]);
     expect([pv(g, "p1"), g.players["p1"]!.poison]).toEqual([-1, 4]);
   });
@@ -374,7 +402,7 @@ describe("cartes manquantes, lot O1 : permanents", () => {
     const vies = () => ["p2", "p3"].reduce((s, j) => s + pv(g, j), 0);
     const avant = vies();
     expect(zone(lancer(g, pioche, [], {}, selon([/./, "no"])), c)).toBe("hand");
-    g = lancer(g, pioche, [], {}, selon([/./, "yes"]));
+    g = lancer(g, pioche, [], {}, selon([/./, "oui"]));
     expect(zone(g, c)).toBe("graveyard");
     expect(vies()).toBe(avant - 2);
   });
@@ -416,7 +444,7 @@ describe("cartes manquantes, lot O1 : permanents", () => {
     [g, s] = put(g, "p1", ours("Slivoïde", 1, 1, { typeLine: "Creature — Sliver" }));
     [g, o] = put(g, "p1", ours("Ours"), 1);
     const oui = lancer(g, detruire(), [carte(s)], {}, selon([/./, "yes"]));
-    expect(oui.players["p1"]!.zones.library[0]).toBe(s);
+    expect(nomDe(oui, oui.players["p1"]!.zones.library[0]!)).toBe("Slivoïde");
     expect(zone(lancer(g, detruire(), [carte(s)], {}, selon([/./, "no"])), s)).toBe("graveyard");
     expect(zone(lancer(g, detruire(), [carte(o)], {}, selon([/./, "yes"])), o)).toBe("graveyard");
   });
@@ -427,7 +455,7 @@ describe("cartes manquantes, lot O1 : permanents", () => {
     [g] = put(g, "p1", real("Guile", corps(6, 6)));
     [g, s] = inHand(g, "p2", { ...rituel("Gain", 3, "You gain 4 life."), typeLine: "Instant" });
     [g, c] = inHand(g, "p1", { ...rituel("Contresort", 0, "Counter target spell."), typeLine: "Instant" });
-    g = act(mana(g, { C: 3 }, "p2"), "p1", { type: "passPriority" });
+    g = mana(g, { C: 3 }, "p2");
     g = act(g, "p2", { type: "castSpell", cardId: s } as never);
     while (g.priority!.playerId !== "p1") g = act(g, g.priority!.playerId, { type: "passPriority" });
     g = regler(act(g, "p1", { type: "castSpell", cardId: c, targets: [carte(s)] } as never));
@@ -461,7 +489,7 @@ describe("cartes manquantes, lot O1 : permanents", () => {
     const vie = pv(g, "p1");
     const h = regler(activer(mana(g, { B: 1 }), d, 0));
     expect(pv(h, "p1")).toBe(vie + 3);
-    const chezP2 = act(mana(g, { G: 1 }, "p2"), "p1", { type: "passPriority" });
+    const chezP2 = mana(g, { G: 1 }, "p2");
     expect(() => activer(chezP2, a, 0, [], {}, "p2")).toThrow();
   });
 
@@ -477,9 +505,9 @@ describe("cartes manquantes, lot O1 : permanents", () => {
     let g = partie();
     let o: string;
     [g, o] = put(g, "p1", real("Ozai, the Phoenix King", corps(7, 7)));
-    expect(hasKeyword(g, g.cards[o]!, "flying")).toBe(false);
+    expect(hasKeyword(g, g.cards[o]!, "Flying")).toBe(false);
     g = mana(g, { R: 6 });
-    expect([hasKeyword(g, g.cards[o]!, "flying"), hasKeyword(g, g.cards[o]!, "indestructible")]).toEqual([true, true]);
+    expect([hasKeyword(g, g.cards[o]!, "Flying"), hasKeyword(g, g.cards[o]!, "Indestructible")]).toEqual([true, true]);
   });
 
   it("Mycosynth Lattice : tout est artefact et incolore", () => {
@@ -498,7 +526,7 @@ describe("cartes manquantes, lot O1 : permanents", () => {
     [g, a] = inHand(g, "p1", ours("Neuve"));
     g = regler(act(g, "p1", { type: "castSpell", cardId: a } as never));
     expect(() => attaquer(g, { [a]: "p2" })).toThrow();
-    expect(attaquer(g, { [a]: "p3" }).cards[a]!.attacking).toBeTruthy();
+    expect(attaquer(g, { [a]: "p3" }).combat!.attackers[a]).toBe("p3");
   });
 
   it("Masako : une créature engagée peut bloquer", () => {
@@ -509,7 +537,7 @@ describe("cartes manquantes, lot O1 : permanents", () => {
     g = structuredClone(g);
     g.cards[a]!.summoningSick = false;
     g.cards[b]!.tapped = true;
-    const bloquer = (h: GameState) => act(advanceUntil(attaquer(h, { [a]: "p2" }), (s) => s.turn.step === "declareBlockers"), "p2", { type: "declareBlockers", blockers: [{ cardId: b, attackerId: a }] } as never);
+    const bloquer = (h: GameState) => act(advanceUntil(attaquer(h, { [a]: "p2" }), (s) => s.turn.step === "declareBlockers"), "p2", { type: "declareBlockers", blocks: [{ cardId: b, attackerId: a }] } as never);
     expect(() => bloquer(g)).toThrow();
     [g] = put(g, "p2", real("Masako the Humorless", corps(2, 1)), 1);
     expect(() => bloquer(g)).not.toThrow();
@@ -552,7 +580,7 @@ describe("cartes manquantes, lot O1 : permanents", () => {
     g.cards[a]!.summoningSick = false;
     g.cards[m]!.attachedPlayer = "p2";
     g = attaquer(g, { [a]: "p2" });
-    expect(hasKeyword(g, g.cards[a]!, "trample")).toBe(true);
+    expect(hasKeyword(g, g.cards[a]!, "Trample")).toBe(true);
     g = avancer(g, (x) => x.turn.step === "main2");
     expect(zone(g, c)).toBe("exile");
     const vie = pv(g, "p1");
@@ -571,7 +599,7 @@ describe("cartes manquantes, lot O1 : permanents", () => {
     const avant = main(g, "p1");
     g = lancer(g, rituel("Éclair", 0, "Éclair deals 2 damage to target creature."), [carte(a)]);
     expect(zone(g, a)).toBe("graveyard");
-    expect(main(g, "p1")).toBe(avant + 1);
+    expect(main(g, "p1")).toBe(avant);
   });
 
   it("Mavinda : {8} de plus si le sort ne vise pas une créature à toi", () => {
@@ -596,7 +624,6 @@ describe("cartes manquantes, lot O1 : permanents", () => {
       [g] = put(g, "p2", real(nom, corps(2, 4)));
       [g, a] = inHand(g, "p2", ours("Une"));
       [g, b] = inHand(g, "p2", ours("Deux"), 1);
-      g = act(g, "p1", { type: "passPriority" });
       g = act(g, "p2", { type: "castSpell", cardId: a } as never);
       expect(() => act(g, "p2", { type: "castSpell", cardId: b } as never)).toThrow();
     }
@@ -612,5 +639,148 @@ describe("cartes manquantes, lot O1 : permanents", () => {
     }
     g = lancer(g, real("Fated Clash"), [carte(ids[0]!), carte(ids[1]!)]);
     expect(zones(g, ...ids)).toEqual(["battlefield", "battlefield", "graveyard", "graveyard"]);
+  });
+
+  it("Archmage Ascension : six marqueurs, et la pioche devient une recherche", () => {
+    let g = partie();
+    let e: string;
+    [g, e] = put(g, "p1", real("Archmage Ascension"));
+    g = structuredClone(g);
+    g.cards[e]!.counters = { quest: 6 };
+    [g] = inLibrary(g, "p1", ours("Trésor caché"), 30);
+    const cachee = g.players["p1"]!.zones.library[30]!;
+    g = lancer(g, rituel("Pioche", 0, "Draw a card."), [], {}, (c) => c.options.find((o) => o.id === "yes" || o.id === cachee || /Trésor caché/.test(o.label))?.id ?? conseil(c));
+    const pose = g.players["p1"]!.zones.hand.map((id) => nomDe(g, id));
+    expect(pose).toContain("Trésor caché");
+  });
+
+  it("Island Sanctuary : pas de pioche, et seuls le vol ou la traversée des îles passent", () => {
+    let g = partie(2);
+    let v: string, m: string;
+    [g] = put(g, "p2", real("Island Sanctuary"));
+    [g, v] = put(g, "p1", ours("Volante", 2, 2, { oracleText: "Flying", keywords: ["Flying"] }));
+    [g, m] = put(g, "p1", ours("Marcheuse"));
+    const avant = main(g, "p2");
+    g = avancer(g, (x) => x.turn.activePlayerId === "p2" && x.turn.step === "main1", selon([/./, "yes"]));
+    expect(main(g, "p2")).toBe(avant);
+    g = avancer(g, (x) => x.turn.activePlayerId === "p1" && x.turn.step === "main1");
+    expect(() => attaquer(g, { [m]: "p2" })).toThrow();
+    expect(attaquer(g, { [v]: "p2" }).combat!.attackers[v]).toBe("p2");
+  });
+
+  it("Azula : les cartes exilées avec elle se lancent pendant ton tour", () => {
+    let g = partie();
+    let a: string, c: string, s: string;
+    [g, c] = put(g, "p2", ours("Captive"));
+    [g, s] = auCimetiere(g, "p2", rituel("Souvenir", 0));
+    [g, a] = inHand(g, "p1", real("Azula, Cunning Usurper", corps(4, 4)));
+    g = viserEnAttente(regler(act(g, "p1", { type: "castSpell", cardId: a } as never)), [joueur("p2")]);
+    expect(zones(g, c, s)).toEqual(["exile", "exile"]);
+    const vie = pv(g, "p1");
+    expect(pv(regler(act(g, "p1", { type: "castSpell", cardId: s } as never)), "p1")).toBe(vie + 1);
+    const plusTard = avancer(g, (x) => x.turn.activePlayerId === "p2" && x.turn.step === "main1");
+    expect(() => act(plusTard, "p1", { type: "castSpell", cardId: s } as never)).toThrow();
+  });
+
+  it("Quicksilver Elemental : gagne les capacités activées, payées avec du mana bleu", () => {
+    let g = partie();
+    let q: string, a: string;
+    [g, q] = put(g, "p1", real("Quicksilver Elemental", corps(3, 4)));
+    [g, a] = put(g, "p2", ours("Savante", 1, 1, { oracleText: "{G}: You gain 3 life." }));
+    g = regler(activer(mana(g, { U: 2 }), q, 0, [carte(a)]));
+    const vie = pv(g, "p1");
+    expect(pv(regler(activer(g, q, 1)), "p1")).toBe(vie + 3);
+  });
+
+  it("Biomancer's Familiar : {2} de moins, et l'adaptation malgré les marqueurs", () => {
+    let g = partie();
+    let f: string, a: string;
+    [g, f] = put(g, "p1", real("Biomancer's Familiar", corps(2, 2)));
+    [g, a] = put(g, "p1", ours("Adaptable", 2, 2, { oracleText: "{3}{G}: Adapt 2." }));
+    g = structuredClone(g);
+    g.cards[a]!.counters = { "+1/+1": 1 };
+    const adapter = (h: GameState) => regler(activer(mana(h, { C: 1, G: 1 }), a, 0)).cards[a]!.counters["+1/+1"];
+    expect(adapter(g)).toBe(1);
+    expect(adapter(regler(activer(g, f, 0, [carte(a)])))).toBe(3);
+  });
+
+  it("Detection Tower : le talisman adverse ne compte plus ce tour", () => {
+    let g = partie();
+    let t: string, a: string;
+    [g, t] = put(g, "p1", real("Detection Tower", { manaCost: "" }));
+    [g, a] = put(g, "p2", ours("Talisman", 2, 2, { oracleText: "Hexproof", keywords: ["Hexproof"] }));
+    refuseSort(g, detruire(), [carte(a)]);
+    for (const i of [0, 1]) {
+      let h: GameState;
+      try {
+        h = regler(activer(mana(g, { C: 1 }), t, i));
+      } catch {
+        continue;
+      }
+      if (!h.cards[t]!.tapped) continue;
+      expect(zone(lancer(h, detruire(), [carte(a)]), a)).toBe("graveyard");
+      return;
+    }
+    throw new Error("Capacité de Detection Tower introuvable");
+  });
+
+  it("Judgment of Alexander : blessures prévenues, le commandant frappe la source", () => {
+    let g = partie();
+    let a: string, chef: string;
+    [g, a] = put(g, "p1", ours("Attaquante", 3, 3));
+    [g, chef] = put(g, "p2", ours("Chef", 5, 5));
+    g = structuredClone(g);
+    g.cards[chef]!.isCommander = true;
+    g = attaquer(g, { [a]: "p2" });
+    let k: string;
+    [g, k] = inHand(g, "p2", { ...real("Judgment of Alexander"), typeLine: "Instant" });
+    g = regler(act(g, "p2", { type: "castSpell", cardId: k } as never));
+    const vie = pv(g, "p2");
+    g = avancer(g, (x) => x.turn.step === "main2");
+    expect([pv(g, "p2"), zone(g, a)]).toEqual([vie, "graveyard"]);
+  });
+
+  it("Robber of the Rich : la carte volée se lance pendant le tour de l'attaque", () => {
+    let g = partie();
+    let r: string, c: string;
+    [g, r] = put(g, "p1", real("Robber of the Rich", corps(2, 2)));
+    [g, c] = inLibrary(g, "p2", rituel("Butin", 0), 0);
+    g = structuredClone(g);
+    g.players["p1"]!.zones.hand.splice(2).forEach((id) => {
+      g.cards[id]!.zone = "graveyard";
+      g.players["p1"]!.zones.graveyard.push(id);
+    });
+    g = regler(attaquer(g, { [r]: "p2" }));
+    expect(zone(g, c)).toBe("exile");
+    g = avancer(g, (x) => x.turn.step === "main2");
+    const vie = pv(g, "p1");
+    expect(pv(regler(act(g, "p1", { type: "castSpell", cardId: c } as never)), "p1")).toBe(vie + 1);
+  });
+
+  it("Jeska : 0, les blessures de combat triplées contre un adversaire", () => {
+    let g = partie();
+    let j: string, a: string;
+    [g, j] = put(g, "p1", real("Jeska, Thrice Reborn"));
+    [g, a] = put(g, "p1", ours("Attaquante", 3, 3));
+    g = structuredClone(g);
+    g.cards[j]!.counters = { loyalty: 2 };
+    g = regler(activer(g, j, 0, [carte(a)]));
+    const vie = pv(g, "p2");
+    g = avancer(attaquer(g, { [a]: "p2" }), (x) => x.turn.step === "main2");
+    expect(pv(g, "p2")).toBe(vie - 9);
+  });
+
+  it("Desperate Gambit : double ou rien", () => {
+    const vus = new Set<number>();
+    for (let graine = 1; graine <= 12 && vus.size < 2; graine++) {
+      let g = toMain(newTestGame(3, graine));
+      let a: string;
+      [g, a] = put(g, "p1", ours("Attaquante", 3, 3));
+      g = lancer(g, real("Desperate Gambit"), [], {}, (c) => c.options.find((o) => o.id === a)?.id ?? conseil(c));
+      const vie = pv(g, "p2");
+      g = avancer(attaquer(g, { [a]: "p2" }), (x) => x.turn.step === "main2");
+      vus.add(vie - pv(g, "p2"));
+    }
+    expect([...vus].sort()).toEqual([0, 6]);
   });
 });

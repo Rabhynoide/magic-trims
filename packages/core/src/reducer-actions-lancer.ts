@@ -383,7 +383,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     if (permEnergy > (actor.counters.energy ?? 0)) throw new ActionError(`Tu n'as pas assez d'énergie (${permEnergy} {E} à payer).`);
     // Noctis, Prince of Lucis : des PV en plus des autres coûts (601.2f).
     const vieEnPlus = (!topCast && gyPlay?.avec?.vie ? gyPlay.avec.vie : 0) + (permission?.lifeCost ?? 0);
-    if (topLife + vieEnPlus > actor.life) throw new ActionError(`Tu n'as pas assez de points de vie (${topLife + vieEnPlus} à payer).`);
+    if (topLife + vieEnPlus > 0 && topLife + vieEnPlus > actor.life) throw new ActionError(`Tu n'as pas assez de points de vie (${topLife + vieEnPlus} à payer).`);
     // Squee, Dubious Monarch : un seul coût alternatif à la fois (118.9a).
     if ((prixDonne?.mana || gyPlay?.vie) && (grant || altCost || evokeCost || alternative)) throw new ActionError("Un seul coût alternatif à la fois (118.9a).");
     const costText = prixDonne?.mana ? prixDonne.mana : permission?.free || permission?.energyForMv || permission?.lifeForMv || topByLife || grant?.cost === "free" || grant?.cost === "energy" ? "" : grant?.cost === "mana" ? grant.mana! : permission?.altCost ? permission.altCost : altCost ? altCost : permission?.foretell ? permission.foretell : gyCast ? gyCast.mana : evokeCost ? evokeCost.mana : alternative ? effects!.alternativeCost! : faceData?.manaCost || data.manaCost;
@@ -609,7 +609,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     // Terror of the Peaks : les PV demandés en plus par un effet statique (« cost an additional 3 life to cast ») se paient avec le coût (601.2f).
     const lifeX = (effects?.payLifeX ? xValue : 0) + reductions.life;
     if (effects?.payLifeX && x === undefined) throw new ActionError(`Choisis X, les PV à payer pour lancer ${name}.`);
-    if (lifeX + optionalLife > actor.life) throw new ActionError(reductions.life > 0 ? `Il faut payer ${reductions.life} PV de plus pour lancer ${name} : tu n'as que ${actor.life} PV.` : `Tu n'as que ${actor.life} PV : X ne peut pas dépasser ${actor.life}.`);
+    if (lifeX + optionalLife > 0 && lifeX + optionalLife > actor.life) throw new ActionError(reductions.life > 0 ? `Il faut payer ${reductions.life} PV de plus pour lancer ${name} : tu n'as que ${actor.life} PV.` : `Tu n'as que ${actor.life} PV : X ne peut pas dépasser ${actor.life}.`);
     // Improvise : chaque artefact engagé paie {1} du coût générique.
     // Harmonie (702.180a-b) : on peut engager une créature dégagée ; le coût total baisse d'autant de mana générique que sa force.
     let harmonizeTapped: CardInstance | undefined;

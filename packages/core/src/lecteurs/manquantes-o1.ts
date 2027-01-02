@@ -200,7 +200,7 @@ const MOTIFS: Motif[] = [
     return complet(r) ? r : null;
   }],
   // Judgment of Alexander.
-  [/^Prevent all damage that would be dealt to you this turn by sources your opponents control\. Whenever damage from a creature is prevented this way, each commander creature you control deals damage equal to its power to that creature\.$/i, () => lu([{ type: "preventDamage", to: { you: true }, by: { notYours: true }, thenFrom: { types: ["creature"] }, then: [{ type: "reflexive", effects: lu([lot({ op: "commandantsFrappent" })]) }] }])],
+  [/^Prevent all damage that would be dealt to you this turn by sources your opponents control\. Whenever damage from a creature is prevented this way, each commander creature you control deals damage equal to its power to that creature\.$/i, () => lu([{ type: "preventDamage", to: { you: true }, by: { notYours: true }, thenFrom: { types: ["Creature"] }, then: [{ type: "reflexive", effects: lu([lot({ op: "commandantsFrappent" })]) }] }])],
   // Anoint with Affliction.
   [/^Exile target creature if it has mana value (\d+) or less\. (?:Corrupted [—-] )?Exile that creature instead if its controller has (\w+) or more poison counters\.$/i, (m, lire) => {
     const t = creature("target creature", lire);
