@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- **49 cartes Commander de plus gérées** (Doomsday, Command the Dreadhorde, Settle the Wreckage, Turnabout, Telepathy, Lantern of Insight…). Moteur 355 (PR 1252).
 - **69 cartes de plus gérées (30 629)** : Agatha's Soul Cauldron, Mycosynth Lattice, Nowhere to Run, Damping Sphere, Delay, Uba Mask, Goblin Charbelcher, Fblthp, Invoke Calamity, Guile, Secret of Bloodbending… Moteur 354 (PR 1251).
 - **Correctifs** : « Si vous faites ainsi, A, puis B » n'applique plus B quand le coût n'est pas payé ; un joueur à 0 point de vie ou moins (Phyrexian Unlife) peut de nouveau lancer ses sorts (PR 1251).
 - Moteur : 53 cartes Commander parmi les plus jouées sont maintenant gérées (30 560 au total), dont Self-Destruct, Lively Dirge, Omnath, Light-Paws, Lobelia, Street Wraith. (PR 1250)
