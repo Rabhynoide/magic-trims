@@ -17,7 +17,7 @@ const volant = (nom: string, f: number, e: number, plus: Partial<CardData> = {})
 /** Lance toutes les copies proposées l'une après l'autre. */
 const lancerCopies = (g: GameState, cibles: Cible[] = [], choix: Choix = conseil) => {
   for (let i = 0; i < 10 && g.pendingCast; i++) {
-    const id = g.pendingCast.cardId ?? g.pendingCast.cardIds![0]!;
+    const id = g.pendingCast.cardId;
     g = regler(act(g, g.pendingCast.playerId, { type: "castSpell", cardId: id, ...(cibles.length ? { targets: cibles } : {}) } as never), choix);
   }
   return g;
@@ -91,7 +91,7 @@ describe("cartes manquantes, lot O2 : devenir une copie", () => {
     g = lancer(g, real("Metamorphic Alteration"), [carte(moi)], {}, (c) => c.options.find((o) => o.id === gros)?.id ?? conseil(c));
     expect([copieDe(g, moi), ...force(g, moi)]).toEqual(["Dragon", 6, 6]);
     const aura = enJeu(g).find((id) => nomDe(g, id) === "Metamorphic Alteration")!;
-    expect(hasKeyword(g, g.cards[moi]!, "flying")).toBe(true);
+    expect(hasKeyword(g, g.cards[moi]!, "Flying")).toBe(true);
     g = lancer(g, rituel("Casse", 0, "Destroy target enchantment."), [carte(aura)]);
     expect([copieDe(g, moi), ...force(g, moi)]).toEqual(["Petit", 1, 1]);
   });
@@ -144,7 +144,7 @@ describe("cartes manquantes, lot O2 : devenir une copie", () => {
     g = regler(activer(g, m, 0, [carte(pris)]));
     expect(copieDe(g, m)).toContain("Dragon");
     expect(force(g, m)).toEqual([6, 6]);
-    expect(hasKeyword(g, g.cards[m]!, "flying")).toBe(true);
+    expect(hasKeyword(g, g.cards[m]!, "Flying")).toBe(true);
   });
 
   it("Dinosaur Headdress : la créature équipée copie une carte de la fabrication", () => {
@@ -169,9 +169,9 @@ describe("cartes manquantes, lot O2 : devenir une copie", () => {
     expect([zone(g, d), g.players["p1"]!.zones.graveyard.length, g.players["p1"]!.zones.library.length]).toEqual(["graveyard", 1, n - 1]);
     const m = enJeu(g)[0]!;
     expect(copieDe(g, m)).toBe("Dixième");
-    expect(hasKeyword(g, g.cards[m]!, "haste")).toBe(true);
+    expect(hasKeyword(g, g.cards[m]!, "Haste")).toBe(true);
     g = avancer(g, (s) => s.turn.activePlayerId === "p2");
-    expect(hasKeyword(g, g.cards[m]!, "haste")).toBe(false);
+    expect(hasKeyword(g, g.cards[m]!, "Haste")).toBe(false);
   });
 
   it("Niko : les Éclats copient la créature exilée, qui revient à l'étape de fin", () => {
@@ -242,7 +242,7 @@ describe("cartes manquantes, lot O2 : devenir une copie", () => {
     g = viserEnAttente(g, [carte(c)]);
     expect([copieDe(g, t), ...force(g, t)]).toEqual(["Taskmaster, Mercenary Mimic", 6, 6]);
     expect(type(g, t)).toMatch(/Legendary.*Creature — Human Mercenary Villain/);
-    expect(hasKeyword(g, g.cards[t]!, "flying")).toBe(true);
+    expect(hasKeyword(g, g.cards[t]!, "Flying")).toBe(true);
   });
 
   it("The Animus : marqueur de mémoire puis copie jusqu'à ton prochain tour", () => {
@@ -285,7 +285,7 @@ describe("cartes manquantes, lot O2 : devenir une copie", () => {
     g = lancer(g, rituel("Exil", 0, "Exile target card from a graveyard."), [carte(c)], {}, (x) => x.options.find((o) => o.id === c)?.id ?? oui(x));
     g = viserEnAttente(g, [carte(s)], (x) => x.options.find((o) => o.id === c)?.id ?? oui(x));
     expect(k).toBeTruthy();
-    expect([copieDe(g, s), ...force(g, s), hasKeyword(g, g.cards[s]!, "flying")]).toEqual(["Géant", 7, 7, true]);
+    expect([copieDe(g, s), ...force(g, s), hasKeyword(g, g.cards[s]!, "Flying")]).toEqual(["Géant", 7, 7, true]);
   });
 });
 
@@ -389,7 +389,7 @@ describe("cartes manquantes, lot O2 : jetons copies", () => {
     if (g.stack.some((id) => g.cards[id]!.ability?.needsTargets)) g = act(g, "p2", { type: "chooseTargets", cardId: g.stack[0]!, targets: [carte(a)] } as never);
     g = regler(g, choix);
     const [j] = jetons(g, "p1");
-    expect([copieDe(g, j!), hasKeyword(g, g.cards[j!]!, "haste")]).toEqual(["Faible", true]);
+    expect([copieDe(g, j!), hasKeyword(g, g.cards[j!]!, "Haste")]).toEqual(["Faible", true]);
     expect(b).toBeTruthy();
     g = avancer(g, (s) => s.turn.activePlayerId === "p2");
     expect(jetons(g, "p1")).toHaveLength(0);
@@ -414,7 +414,7 @@ describe("cartes manquantes, lot O2 : jetons copies", () => {
     g = lancer(g, artefact("Marteau", { manaCost: "{0}", typeLine: "Artifact — Equipment", oracleText: "Equipped creature gets +3/+0.\nEquip {2}" }));
     const [j] = jetons(g, "p1", "Marteau");
     g = regler(activer(g, j!, 0, [carte(f)]));
-    expect([g.cards[j!]!.attachedTo, hasKeyword(g, g.cards[f]!, "haste"), force(g, f)[0]]).toEqual([f, true, 6]);
+    expect([g.cards[j!]!.attachedTo, hasKeyword(g, g.cards[f]!, "Haste"), force(g, f)[0]]).toEqual([f, true, 6]);
     g = avancer(g, (s) => s.turn.activePlayerId === "p2" && s.turn.step === "draw");
     expect(jetons(g, "p1")).toHaveLength(0);
   });
@@ -432,7 +432,6 @@ describe("cartes manquantes, lot O2 : jetons copies", () => {
     expect(jetons(h, "p1").map((j) => h.cards[j]!.counters["deathtouch"])).toEqual([1]);
     let k = structuredClone(h);
     k.cards[gr]!.counters["loyalty"] = 7;
-    k.cards[gr]!.loyaltyActivatedTurn = undefined as never;
     k = avancer(k, debutDeTour("main1"));
     k = regler(activer(k, gr, 2));
     const js = jetons(k, "p1").filter((j) => /Noire|Verte/.test(copieDe(k, j)));
@@ -475,7 +474,7 @@ describe("cartes manquantes, lot O2 : jetons copies", () => {
         continue;
       }
       expect(zone(g, a)).toBe("exile");
-      expect([copieDe(g, js[0]!), type(g, js[0]!), ...force(g, js[0]!), hasKeyword(g, g.cards[js[0]!]!, "flying")]).toEqual(["Relique", "Artifact Creature — Thopter", 0, 2, true]);
+      expect([copieDe(g, js[0]!), type(g, js[0]!), ...force(g, js[0]!), hasKeyword(g, g.cards[js[0]!]!, "Flying")]).toEqual(["Relique", "Artifact Creature — Thopter", 0, 2, true]);
     }
   });
 
@@ -501,9 +500,9 @@ describe("cartes manquantes, lot O2 : jetons copies", () => {
     g = avancer(g, (s) => s.turn.step === "beginCombat" && s.stack.length === 0 && jetons(s, "p1").length > 0);
     const js = jetons(g, "p1");
     expect(js.map((j) => copieDe(g, j)).sort()).toEqual(["Ami", "Mirage Phalanx"]);
-    expect(js.every((j) => hasKeyword(g, g.cards[j]!, "haste"))).toBe(true);
+    expect(js.every((j) => hasKeyword(g, g.cards[j]!, "Haste"))).toBe(true);
     const copie = js.find((j) => copieDe(g, j) === "Mirage Phalanx")!;
-    expect(hasKeyword(g, g.cards[copie]!, "soulbond")).toBe(false);
+    expect(g.cardData[g.cards[copie]!.cardId]!.oracleText).not.toMatch(/^Soulbond/m);
     g = avancer(g, (s) => s.turn.step === "main2");
     expect(jetons(g, "p1")).toHaveLength(0);
   });
@@ -571,7 +570,7 @@ describe("cartes manquantes, lot O2 : jetons copies", () => {
     g = regler(activer(mana(g, { C: 5 }), s, 0, [carte(c)]));
     const js = jetons(g, "p1");
     const geant = js.find((j) => copieDe(g, j) === "Géant")!;
-    expect([...force(g, geant), /Spirit/.test(type(g, geant)), hasKeyword(g, g.cards[geant]!, "flying")]).toEqual([1, 1, true, true]);
+    expect([...force(g, geant), /Spirit/.test(type(g, geant)), hasKeyword(g, g.cards[geant]!, "Flying")]).toEqual([1, 1, true, true]);
     expect(js.filter((j) => j !== geant).map((j) => [...force(g, j), type(g, j)])).toEqual([[7, 5, "Token Creature — Zombie"]]);
   });
 
@@ -845,8 +844,8 @@ describe("cartes manquantes, lot O2 : copies de sorts et de capacités", () => {
     [g, c] = auCimetiere(g, "p1", ours("Revenant", 2, 2, { oracleText: "You may cast this card from your graveyard." }));
     g = regler(act(g, "p1", { type: "castSpell", cardId: c } as never), oui);
     const [j] = jetons(g, "p1", "Revenant");
-    expect(hasKeyword(g, g.cards[j!]!, "haste")).toBe(true);
-    expect(hasKeyword(g, g.cards[c]!, "haste")).toBe(false);
+    expect(hasKeyword(g, g.cards[j!]!, "Haste")).toBe(true);
+    expect(hasKeyword(g, g.cards[c]!, "Haste")).toBe(false);
     g = lancer(g, ours("Main", 1, 1), [], {}, oui);
     expect(jetons(g, "p1")).toHaveLength(1);
   });
