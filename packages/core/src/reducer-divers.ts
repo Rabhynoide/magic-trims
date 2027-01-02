@@ -9,7 +9,7 @@ import { editCardOf } from "./etat-copie.js";
 import { areTeammates, isActivePlayer, teamOf } from "./modes.js";
 import { parseSpellEffects, parseToken, matchesPermanent, resolveAmount, type Amount, type TokenSpec } from "./effects.js";
 import { objetInterdit } from "./interdits-objet.js";
-import { grantedTo, staticConditionHolds, drawsLimitedToOne, partySize, topPlayOption, graveyardPlayOption, hasNoMaxHandSize, maxHandSizeOf, staticsOf, staticsOfKind, staticsOfData, miracleCostFor, countValue } from "./statics.js";
+import { grantedTo, matchesFilter, staticConditionHolds, drawsLimitedToOne, partySize, topPlayOption, graveyardPlayOption, hasNoMaxHandSize, maxHandSizeOf, staticsOf, staticsOfKind, staticsOfData, miracleCostFor, countValue } from "./statics.js";
 import { DUNGEON_TEXTS, INITIATIVE_TEXT, VENTURE_DUNGEONS, dungeonRooms } from "./dungeons.js";
 import { characteristicsBeforePT } from "./layers.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
@@ -279,8 +279,19 @@ export function drawReplacement(g: GameState, player: PlayerState, stolen: Set<s
         }
         if (s.kind === "drawReplace") {
           const r = s.rep;
+          // Scion of Halaster : « Commander creatures you own have "… you would draw …" » : « you » est le contrôleur de chaque créature qui a la capacité.
+          if (r.porteurs) {
+            for (const porteur of player.zones.battlefield) {
+              const rp = `${rid}:${porteur}`;
+              if (stolen.has(rp) || (r.firstEachTurn && usedThisTurn.includes(rp)) || !matchesFilter(g, g.cards[porteur]!, r.porteurs, source)) continue;
+              sourceNames.set(rp, cardName(g, source));
+              effects.push({ id: rp, label: `${cardName(g, source)} : autre chose à la place de la pioche`, applies: (e) => e.result === "draw", apply: () => ({ result: "replaced", then: { effets: { sourceId: porteur, liste: r.effets ?? [] } } }), commit: () => void (player.drawReplacedOnce = { turn: g.turn.number, ids: [...usedThisTurn, rp] }) });
+            }
+            return;
+          }
           if (stolen.has(rid) || !replaceWhoMatches(g, r.who, p.id, player.id) || (r.exceptFirst && firstInDrawStep) || (r.firstEachTurn && usedThisTurn.includes(rid))) return;
           if (r.libraryEmpty && player.zones.library.length > 0) return;
+          if (r.etapeDePioche && !(g.turn.step === "draw" && isActivePlayer(g, player.id))) return;
           if (s.when && !staticConditionHolds(g, s.when, source)) return;
           const name = cardName(g, source);
           sourceNames.set(rid, name);

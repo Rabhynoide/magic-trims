@@ -204,7 +204,7 @@ export function matchesFilterState(g: GameState, card: CardInstance, st: CardSta
   if (filter.attaque) {
     const vise = g.combat?.attackers[card.instanceId];
     if (!vise || g.combat?.attackTargets?.[card.instanceId]) return false;
-    if (filter.attaque === "source" ? vise !== source.controllerId : !g.cards[source.instanceId]?.chosenPlayers?.includes(vise)) return false;
+    if (filter.attaque === "enchante" ? vise !== g.cards[source.instanceId]?.attachedPlayer : filter.attaque === "source" ? vise !== source.controllerId : !g.cards[source.instanceId]?.chosenPlayers?.includes(vise)) return false;
   }
   if (filter.transforme && !estTransforme(g, card)) return false;
   if (filter.sansCapacite && !sansAucuneCapacite(g, card, st)) return false;
@@ -415,6 +415,8 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
       return me.energySpent?.turn === g.turn.number ? me.energySpent.amount : 0;
     case "manaVertEnReserve":
       return me.manaPool.G ?? 0;
+    case "manaEnReserve":
+      return Object.values(me.manaPool).reduce((n, v) => n + v, 0) + (me.restrictedMana?.length ?? 0);
     case "vieSousDepart":
       return Math.max(0, startingLifeOf(g, me.id) - me.life);
     case "lifeTotal":

@@ -726,6 +726,10 @@ export interface CardInstance {
     when?: { cond: StaticCondition; sourceId: CardInstanceId };
     /** Elite Spellbinder : « A spell cast this way costs {2} more to cast » (négatif : de moins). */
     costMore?: number;
+    /** Mavinda : ce mana générique en plus si le sort ne cible pas une créature que son lanceur contrôle (601.2f). */
+    surcoutSansTaCreature?: number;
+    /** Abstruse Appropriation : le mana incolore peut être dépensé comme s'il était de n'importe quelle couleur (609.4b). */
+    incoloreLibre?: true;
     /** Durnan of the Yawning Portal : « That spell has undaunted » (702.125 : {1} de moins par adversaire, compté au lancement). */
     undaunted?: boolean;
     /** Strago and Relm : « If you cast a creature spell this way, it gains haste and "…" » (sur le sort, puis sur le permanent, 400.7a). */
@@ -877,6 +881,12 @@ export interface CardInstance {
   suspended?: boolean;
   /** « It gains suspend » (The Tenth Doctor, Sibylline Soothsayer) : la carte exilée a la suspension tant qu'elle reste en exil. */
   gainsSuspend?: boolean;
+  /** Biomancer's Familiar : la prochaine adaptation de ce tour ignore ses marqueurs +1/+1. */
+  adaptationLibre?: { turn: number; moves: number };
+  /** Lancé depuis une bibliothèque (Fblthp). */
+  castFromLibrary?: true;
+  /** Fblthp : arrivé d'une bibliothèque, ou du sort lancé depuis elle : le `moves` de cet objet. */
+  deBibliotheque?: number;
   /** Lancé grâce à la suspension : la créature arrive avec la célérité (702.62a). */
   suspendCast?: boolean;
   /** Lancé avec son coût de kicker (« If this creature was kicked »). */
@@ -1280,6 +1290,8 @@ export interface PlayerState {
   /** Points de vie gagnés ce tour (Sanguine Indulgence : « if you've gained 3 or more life this turn »). */
   lifeGainedThisTurn?: { turn: number; amount: number };
   /** Ce que ce joueur a fait ce tour (décomptes « this turn », `CountSpec` « turnCount ») : cartes défaussées, permanents sacrifiés et leurs types de carte, créatures non-jetons arrivées sous son contrôle. */
+  /** Yidaro : les cartes recyclées pendant la partie, par nom. */
+  recyclees?: Record<string, number>;
   turnCounts?: { turn: number; discarded?: number; sacrificed?: number; sacrificedTypes?: string[]; nontokenCreaturesEntered?: number; /** Cartes mises dans son cimetière depuis la main ou la bibliothèque. */ handOrLibraryToGraveyard?: number };
   /** Dernier tour où ce joueur a déclaré des attaquants (« if you attacked this turn », Raid). */
   attackedTurn?: number;
@@ -1613,9 +1625,9 @@ export interface GameState {
   /** All in Good Time : numéro du tour pendant lequel aucune machination ne peut être mise en marche (701.32). */
   schemesBlockedTurn?: number;
   /** Contrôle du tour d'un autre joueur (722, Mindslaver) : effets résolus, qui s'appliqueront au prochain tour du joueur contrôlé (le plus récent l'emporte). */
-  turnControlPending?: { controllerId: PlayerId; controlledId: PlayerId; extraTurnAfter?: boolean }[];
+  turnControlPending?: { controllerId: PlayerId; controlledId: PlayerId; extraTurnAfter?: boolean; /** Secret of Bloodbending : sa prochaine phase de combat seulement. */ combat?: true }[];
   /** Le tour en cours est contrôlé : `controllerId` prend toutes les décisions de `controlledId` jusqu'au début du tour suivant. */
-  turnControl?: { controllerId: PlayerId; controlledId: PlayerId; extraTurnAfter?: boolean };
+  turnControl?: { controllerId: PlayerId; controlledId: PlayerId; extraTurnAfter?: boolean; combat?: true; /** Le contrôle du tour que celui de la phase de combat a pris (723.7), repris ensuite. */ avant?: { controllerId: PlayerId; controlledId: PlayerId } };
   /** Incrémenté à chaque action appliquée. */
   version: number;
   settings: GameSettings;
@@ -1640,7 +1652,7 @@ export interface GameState {
    * at the beginning of the next end step ». Une seule structure pour toutes ces capacités (Flickerwisp, Chandra, The Eternal Wanderer…).
    */
   /** 614.1a modifications de blessures jusqu'à la fin du tour (Insult, Goblin Goliath, The Flame of Keld III), appliquées par `modifyDamage`, effacées au nettoyage. */
-  damageModifiers?: { controllerId: PlayerId; /** Approach My Molten Realm : « until your next turn » (611.2b) : dure jusqu'au début du prochain tour de ce joueur. */ untilTurnOf?: PlayerId; sourceName: string; sourceCardId?: CardInstanceId; mod: DamageModify; /** Seulement les blessures de ces permanents. */ byCardIds?: CardInstanceId[]; /** Lightning, Army of One : seulement les blessures infligées à ce joueur ou à un permanent qu'il contrôle. */ victime?: PlayerId; /** La prochaine fois seulement (`used` une fois appliqué, `usedIn` : l'événement de blessures où il l'a été). */ once?: boolean; used?: boolean; usedIn?: number }[];
+  damageModifiers?: { controllerId: PlayerId; /** Approach My Molten Realm : « until your next turn » (611.2b) : dure jusqu'au début du prochain tour de ce joueur. */ untilTurnOf?: PlayerId; sourceName: string; sourceCardId?: CardInstanceId; mod: DamageModify; /** Seulement les blessures de ces permanents. */ byCardIds?: CardInstanceId[]; /** Lightning, Army of One : seulement les blessures infligées à ce joueur ou à un permanent qu'il contrôle. */ victime?: PlayerId; /** Desperate Gambit : seulement les blessures de ces sorts. */ bySpellIds?: CardInstanceId[]; /** La prochaine fois seulement (`used` une fois appliqué, `usedIn` : l'événement de blessures où il l'a été). */ once?: boolean; used?: boolean; usedIn?: number }[];
   /** 614.1a remplacements de mise au cimetière jusqu'à la fin du tour (Malicious Eclipse), appliqués par `moveCardTo`, effacés au nettoyage. */
   graveyardReplaces?: { controllerId: PlayerId; sourceName: string; rep: GraveyardReplace }[];
   /** Gather Specimens : jusqu'à la fin du tour, les créatures qui arriveraient sous le contrôle d'un adversaire de `controllerId` arrivent sous le sien (616.1b). */

@@ -100,8 +100,15 @@ export function conditionFinDeTourHolds(g: GameState, cond: ConditionFinDeTour, 
   switch (cond.kind) {
     case "sourceCeTour":
       if (cond.quoi === "kicke") return !!source.kicked;
+      if (cond.quoi === "horsMain") return !source.castFromHand && !source.spellCopy;
+      if (cond.quoi === "presagee") return !!source.foretold;
       if (cond.quoi === "blessee") return source.lastDamagedTurn === g.turn.number;
       return source.regeneree?.turn === g.turn.number && source.regeneree.n > 0;
+    case "cibleViseTonCommandant": {
+      const t = source.targets?.[0];
+      const sort = t?.kind === "card" ? g.cards[t.id] : undefined;
+      return !!sort?.targets?.some((x) => x.kind === "card" && g.cards[x.id]?.zone === "battlefield" && !!g.cards[x.id]!.isCommander && g.cards[x.id]!.controllerId === moi);
+    }
     case "aBlesse": {
       const id = cond.qui === "soi" ? source.instanceId : source.attachedTo;
       const objet = id ? g.cards[id] : undefined;

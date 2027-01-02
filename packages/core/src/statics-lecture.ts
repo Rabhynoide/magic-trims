@@ -22,6 +22,7 @@ import { parseStatiqueCouleur, parseTraverseeParType } from "./statics-couleurs.
 import { lireStatiqueNom } from "./statics-noms.js";
 import { lirePermissionAinsi } from "./statics-permission-ainsi.js";
 import { lireStatiquesEnDernier, sousCondition } from "./statics-directes.js";
+import { remplacementDonne } from "./lecteurs/statiques-manquantes-o1.js";
 import { RE_TANT_QUE_SI } from "./motifs-phrases.js";
 import type { Effect, SpellEffects } from "./effects-types.js";
 import { conditionManaDepense, origineDe } from "./lecteurs/mana-depense.js";
@@ -2446,7 +2447,7 @@ export function parseStatics(oracleText: string, cardName: string): StaticAbilit
     const stripped = stripAbilityWord(line);
     const pair = parseStaticPair(stripped);
     if (pair) { result.push(...pair); continue; }
-    const s = parseStaticLine(stripped);
+    const s = remplacementDonne(stripped, (x) => parseStaticLine(x)) ?? parseStaticLine(stripped);
     const tantQue = s ? null : lireStatiquesEnDernier(stripped, (x) => parseStaticLine(x));
     if (tantQue) { result.push(...tantQue); continue; }
     if (s) result.push(s);

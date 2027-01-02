@@ -8233,7 +8233,8 @@
       {
        "text": "Ward {1}",
        "condition": {
-        "on": "targeted"
+        "on": "targeted",
+        "garde": true
        },
        "effects": {
         "targets": [],

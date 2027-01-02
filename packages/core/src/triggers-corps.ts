@@ -9,6 +9,7 @@ import { corpsPreconsLot5d } from "./lecteurs/precons-lot5d.js";
 import { corpsPreconsLot5e } from "./lecteurs/precons-lot5e.js";
 import { corpsPreconsLot5f } from "./lecteurs/precons-lot5f.js";
 import { corpsManquantesS1 } from "./lecteurs/manquantes-s1.js";
+import { corpsManquantesO1 } from "./lecteurs/manquantes-o1.js";
 import { lireBlocImperatif } from "./lecteurs/blocs-imperatifs.js";
 import { corpsPeutPayer } from "./lecteurs/peut-payer.js";
 import { corpsChapitres } from "./lecteurs/chapitres.js";
@@ -190,6 +191,8 @@ export function parseTriggerBody(text: string): ReturnType<typeof lireCorps> {
   if (lot5f) return { effects: lot5f, optional: false };
   const s1 = corpsManquantesS1(text);
   if (s1) return { effects: s1, optional: false };
+  const o1 = corpsManquantesO1(text);
+  if (o1) return { effects: o1, optional: false };
   // Paiement proposé pendant la résolution que rien d'autre ne lit (lecteurs/peut-payer.ts).
   const paye = /\bmay pay\b/i.test(text) ? corpsPeutPayer(text) : null;
   if (paye) return { effects: paye, optional: false };
@@ -768,7 +771,9 @@ function lireCorps(text: string): { effects: SpellEffects; optional: boolean; pa
     // Scaretiller : « You may put a land card from your hand onto the battlefield tapped » (`putFromHand` : choix facultatif).
     // Grenzo, Havoc Raiser : « you may cast that card » est une permission (`playExiledThisTurn`), pas un effet facultatif.
     const optionalPick = (e: { type: string }) => (e.type === "deplacerCarte" && !!(e as { facultatif?: boolean }).facultatif) || e.type === "digPicks" || e.type === "takeMilled" || e.type === "putFromHand" || e.type === "playExiledThisTurn" || e.type === "playExiledFree";
-    if (parsed.unknown.length === 0 && parsed.modes?.list.every((m) => !/\bmay\b/i.test(m.label) || m.effects.some(optionalPick))) return { effects: parsed, optional: false };
+    // Lord Skitter's Butcher : « You may sacrifice another creature. If you do, scry 2, then draw a card. » : payé ou non à la résolution.
+    const prixFacultatif = (m: { label: string; effects: Effect[] }) => (m.effects[0]?.type === "mayPayCost" || m.effects[0]?.type === "mayPayMana") && /^you may /i.test(m.label) && (m.label.match(/\bmay\b/gi) ?? []).length === 1;
+    if (parsed.unknown.length === 0 && parsed.modes?.list.every((m) => !/\bmay\b/i.test(m.label) || m.effects.some(optionalPick) || prixFacultatif(m))) return { effects: parsed, optional: false };
   }
   // Agitator Ant, Orzhov Advokist : « each player may put two +1/+1 counters on a creature they control » : chaque joueur choisit (`eachPutCounter.optional`).
   if (/^each (?:player|opponent) may put /i.test(text) && (text.match(/\bmay\b/gi) ?? []).length === 1) {

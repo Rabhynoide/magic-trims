@@ -1,6 +1,6 @@
 import type { Effect } from "../effects-types.js";
 import { isLegalTarget, matchesCardInHand, matchesPermanent } from "../effects.js";
-import { emptyPool } from "../mana.js";
+import { emptyPool, NOM_DU_MANA } from "../mana.js";
 import { areTeammates } from "../modes.js";
 import { statiquesActifs } from "../remplacements-actifs.js";
 import { faireCommeJoueur } from "./entretien.js";
@@ -213,13 +213,14 @@ export function applySortsSuiteEffect(c: EffectContext, effect: Effect): boolean
       for (const p of c.whoOf(effect.who)) {
         // Kruphix, Horizon Stone : « If you would lose unspent mana, that mana becomes colorless instead ».
         const perdu = Object.values(p.manaPool).reduce((n, v) => n + v, 0);
-        const garde = perdu > 0 && statiquesActifs(g, p.id, "manaDevientIncolore").length > 0 ? perdu : 0;
-        p.manaPool = { ...emptyPool(), C: garde };
+        const devient = perdu > 0 ? statiquesActifs(g, p.id, "manaDevientIncolore")[0] : undefined;
+        const garde = devient ? perdu : 0;
+        p.manaPool = { ...emptyPool(), [devient?.s.couleur ?? "C"]: garde };
         delete p.manaPersist;
         delete p.manaCombat;
         delete p.snowMana;
         delete p.originMana;
-        if (perdu > 0) log(g, null, garde ? `${p.name} garde ${perdu} mana, devenu incolore.` : `${p.name} perd ${perdu} mana inutilisé (${sourceName}).`);
+        if (perdu > 0) log(g, null, devient ? `${p.name} garde ${perdu} mana, devenu ${devient.s.couleur ? NOM_DU_MANA[devient.s.couleur] : "incolore"}.` : `${p.name} perd ${perdu} mana inutilisé (${sourceName}).`);
       }
       return true;
     case "inverserEngagement": {

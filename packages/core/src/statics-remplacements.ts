@@ -39,9 +39,9 @@ export type StatiqueRemplacement =
   /** Exquisite Archangel, Lich's Mirror : « If you would lose the game, instead … » (104.3, 614.1a). */
   | { kind: "defaiteRemplacee"; effets: Effect[] }
   /** Horizon Stone, Kruphix : « If you would lose unspent mana, that mana becomes colorless instead » (106.4, 500.4). */
-  | { kind: "manaDevientIncolore" }
+  | { kind: "manaDevientIncolore"; /** Ozai (rouge), Omnath (noir) : cette couleur au lieu de l'incolore. */ couleur?: "W" | "U" | "B" | "R" | "G" }
   /** Chromatic Orrery, Oath of Nissa, Vizier of the Menagerie, Sunglasses of Urza : « You may spend [white] mana as though it were mana of any color [to cast planeswalker spells] » (609.4b). */
-  | { kind: "depenseLibre"; /** Seul ce mana a ce pouvoir ; absent : tout mana. */ de?: string; /** Il paie seulement cette couleur ; absent : toute couleur. */ pour?: string; /** « mana of any type » : paie aussi {C}. */ type?: true; /** Seulement pour ces sorts. */ regle?: RegleMana }
+  | { kind: "depenseLibre"; /** Mycosynth Lattice : « Players may spend … ». */ tous?: true; /** Seul ce mana a ce pouvoir ; absent : tout mana. */ de?: string; /** Il paie seulement cette couleur ; absent : toute couleur. */ pour?: string; /** « mana of any type » : paie aussi {C}. */ type?: true; /** Seulement pour ces sorts. */ regle?: RegleMana }
   /** Yurlok of Scorch Thrash : « A player losing unspent mana causes that player to lose that much life. » (106.4, 119.3). */
   | { kind: "manaPerduBlesse" }
   /** Containment Priest, Hallowed Moonlight : « If a [nontoken] creature would enter and it wasn't cast, exile it instead » ; `soi` : Primeval Spawn (« or no mana was spent to cast it »). */
@@ -331,6 +331,7 @@ export function lireRemplacement(ligne: string): StaticAbility | null {
   }
   if (/^if a spell or ability would cause its controller to gain life, that player loses that much life instead$/i.test(l)) return { kind: "lifeGainReplace", rep: { who: "player", op: { kind: "lose" }, parSonEffet: true } };
   if (/^if you would lose unspent mana, that mana becomes colorless instead$/i.test(l)) return { kind: "manaDevientIncolore" };
+  if ((m = /^if you would lose unspent mana, that mana becomes (white|blue|black|red|green) instead$/i.exec(l))) return { kind: "manaDevientIncolore", couleur: COLOR_WORDS[m[1]!.toLowerCase()] as "R" };
   if ((m = /^if your life total would be reduced to 0 or less, instead transform ~ and your life total becomes (\d+)\. then if ~ didn't transform this way, you lose the game$/i.exec(l))) return { kind: "pvSousZero", pv: parseInt(m[1]!, 10) };
   if ((m = /^if you would lose the game, instead (.+)$/i.exec(l))) {
     const effets = suiteImmediate(m[1]!);

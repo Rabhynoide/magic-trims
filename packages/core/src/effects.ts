@@ -57,6 +57,7 @@ import { relirePreconsLot5d } from "./lecteurs/precons-lot5d.js";
 import { relirePreconsLot5e } from "./lecteurs/precons-lot5e.js";
 import { relirePreconsLot5f } from "./lecteurs/precons-lot5f.js";
 import { relireManquantesS1 } from "./lecteurs/manquantes-s1.js";
+import { relireManquantesO1 } from "./lecteurs/manquantes-o1.js";
 import { RE_ACTIVEE_D_UN_SORT, RE_DECLENCHEE_D_UN_SORT, RE_DECLENCHEE_DE_RECYCLAGE, RE_BONUS_DE_COUT_ET_EFFET } from "./motifs-phrases.js";
 
 export { selfToTilde };
@@ -100,7 +101,7 @@ function lireOuRelire(oracleText: string, cardName: string, options: OptionsLect
   // Paiements proposés à la résolution et leurs suites, sur plusieurs phrases (lecteurs/peut-payer.ts).
   if ((options.relecture ?? 0) >= 3) return lu;
   const relire = (texte: string) => parseSpellEffects(texte, cardName, { ...options, relecture: (options.relecture ?? 0) + 1 });
-  return relirePreconsBibliotheque(oracleText, cardName, relire) ?? relirePreconsLot2(oracleText, cardName, relire) ?? relirePreconsLot3(oracleText, cardName, relire) ?? relirePreconsLot4(oracleText, cardName, relire) ?? relirePreconsLot5a(oracleText, cardName, relire) ?? relirePreconsLot5b(oracleText, cardName, relire) ?? relirePreconsLot5c(oracleText, cardName, relire) ?? relirePreconsLot5d(oracleText, cardName, relire) ?? relirePreconsLot5e(oracleText, cardName, relire) ?? relirePreconsLot5f(oracleText, cardName, relire) ?? relireManquantesS1(oracleText, cardName, relire) ?? relireEntier(oracleText, relire) ?? lireSelonCondition(oracleText, relire) ?? relireChapitre(oracleText, relire) ?? relireTirages(oracleText, cardName, relire) ?? relireNoms(oracleText, cardName, relire) ?? relireFacultatives(oracleText, cardName, relire) ?? relireDefausse(oracleText, cardName, relire) ?? relireCouleurs(oracleText, relire) ?? relireCombat(oracleText, relire) ?? relireDeCetteFacon(oracleText, relire) ?? relireActivee(oracleText, relire) ?? relireArrivee(oracleText, relire) ?? (options.relecture ? null : relireSort(oracleText, cardName, lu, (texte) => parseSpellEffects(texte, cardName, { ...options, relecture: 2 }), options.alternative !== undefined)) ?? (options.relecture ? null : relireActiveeSuite(oracleText, relire, (texte) => parseSpellEffects(texte, cardName, options))) ?? (options.relecture ? null : lireBlocImperatif(oracleText, cardName, (texte) => parseSpellEffects(texte, cardName, { ...options, relecture: 2 }))) ?? lu;
+  return relirePreconsBibliotheque(oracleText, cardName, relire) ?? relirePreconsLot2(oracleText, cardName, relire) ?? relirePreconsLot3(oracleText, cardName, relire) ?? relirePreconsLot4(oracleText, cardName, relire) ?? relirePreconsLot5a(oracleText, cardName, relire) ?? relirePreconsLot5b(oracleText, cardName, relire) ?? relirePreconsLot5c(oracleText, cardName, relire) ?? relirePreconsLot5d(oracleText, cardName, relire) ?? relirePreconsLot5e(oracleText, cardName, relire) ?? relirePreconsLot5f(oracleText, cardName, relire) ?? relireManquantesS1(oracleText, cardName, relire) ?? relireManquantesO1(oracleText, cardName, relire) ?? relireEntier(oracleText, relire) ?? lireSelonCondition(oracleText, relire) ?? relireChapitre(oracleText, relire) ?? relireTirages(oracleText, cardName, relire) ?? relireNoms(oracleText, cardName, relire) ?? relireFacultatives(oracleText, cardName, relire) ?? relireDefausse(oracleText, cardName, relire) ?? relireCouleurs(oracleText, relire) ?? relireCombat(oracleText, relire) ?? relireDeCetteFacon(oracleText, relire) ?? relireActivee(oracleText, relire) ?? relireArrivee(oracleText, relire) ?? (options.relecture ? null : relireSort(oracleText, cardName, lu, (texte) => parseSpellEffects(texte, cardName, { ...options, relecture: 2 }), options.alternative !== undefined)) ?? (options.relecture ? null : relireActiveeSuite(oracleText, relire, (texte) => parseSpellEffects(texte, cardName, options))) ?? (options.relecture ? null : lireBlocImperatif(oracleText, cardName, (texte) => parseSpellEffects(texte, cardName, { ...options, relecture: 2 }))) ?? lu;
 }
 
 type OptionsLecture = { alternative?: boolean; /** Brique « dessus de la bibliothèque » en premier (voir `parseSpellEffects`) ; `false` : jamais, même en relecture. */ dessus?: boolean; relecture?: number };
@@ -389,7 +390,8 @@ function lireTexte(oracleText: string, cardName: string, options: { alternative?
     c.index = index;
     // Dans un découpage, la condition de tête (« If you control a Wizard, … ») porte sur toutes les propositions : pas de clôture entre elles.
     if (!c.group) {
-      flushIf();
+      // 608.2c : « If you do, draw a card, then scry 2 » : la condition de tête vaut pour toute la phrase, donc pour ce qui suit « , then » (#1249).
+      if (!c.suitesDePhrase.has(sentence) || index === 0 || /^(?:if|for each) /i.test(sentence) || c.pendingPerVote || c.pendingPaid === null) flushIf();
       c.beforePreviousStart = c.previousStart;
       c.previousStart = c.sentenceStart;
       c.sentenceStart = result.effects.length;
@@ -431,7 +433,7 @@ function lireTexte(oracleText: string, cardName: string, options: { alternative?
   if (!options.relecture) for (let i = result.effects.length - 1; i > 0; i--) {
     const e = result.effects[i]!;
     const prev = result.effects[i - 1]!;
-    if (e.type === "discardChoose" && prev.type === "draw" && prev.who === "you" && !prev.ifControls && prev.ifKicked === e.ifKicked && prev.ifExtra === e.ifExtra) {
+    if (e.type === "discardChoose" && prev.type === "draw" && prev.who === "you" && !prev.ifControls && prev.ifKicked === e.ifKicked && prev.ifExtra === e.ifExtra && prev.ifPaid === e.ifPaid) {
       e.drawFirst = prev.count;
       // Ancient Excavation : « discard a card for each card drawn this way » : les cartes vraiment piochées (608.2c).
       if (typeof e.countAmount === "object" && "q" in e.countAmount && "thisWay" in e.countAmount.q) {

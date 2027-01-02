@@ -7,6 +7,8 @@ import { lireRegleMana, type RegleMana } from "./mana-regle.js";
 
 export const MANA_TYPES = ["W", "U", "B", "R", "G", "C"] as const;
 export type ManaType = (typeof MANA_TYPES)[number];
+/** Le nom français d'une couleur de mana, dans une phrase du journal. */
+export const NOM_DU_MANA: Record<string, string> = { W: "blanc", U: "bleu", B: "noir", R: "rouge", G: "vert", C: "incolore" };
 
 /** Sorte de source dont vient un mana (« mana from a Treasure / an artifact / a creature / a Desert / a Cave was spent »). */
 export const MANA_ORIGINS = ["treasure", "artifact", "creature", "desert", "cave"] as const;

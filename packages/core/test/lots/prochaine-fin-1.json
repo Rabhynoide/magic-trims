@@ -4222,7 +4222,8 @@
       {
        "text": "Ward {3}, pay 3 life",
        "condition": {
-        "on": "targeted"
+        "on": "targeted",
+        "garde": true
        },
        "effects": {
         "targets": [],

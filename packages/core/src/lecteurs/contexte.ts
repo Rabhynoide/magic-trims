@@ -387,6 +387,12 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
     .split("\n")
     .filter((line) => !isCastTrigger(line))
     .join("\n");
+  /** Les morceaux qui suivent « , then » dans leur phrase (« If you do, A, then B » : « B »). */
+  const suitesDePhrase = new Set<string>();
+  const noterSuites = (morceaux: string[]) => {
+    for (const x of morceaux.slice(1)) suitesDePhrase.add(x.trim());
+    return morceaux;
+  };
   const sentences = text
     .split("\n")
     .flatMap((line) => splitSentencesOutsideQuotes(line))
@@ -394,7 +400,7 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
     // La fusion (« exile them, then meld them into … ») reste une seule phrase.
     // « exile ~, then return her to the battlefield transformed under her owner's control » (Liliana, Heretical Healer) : une seule action.
     // Jace, Cunning Castaway : « Whenever … this turn, draw a card, then discard a card. » : tout le corps appartient à la capacité retardée (603.7a).
-    .flatMap((s) => (/then meld them into|^whenever [^,"]+ this turn, [^"]+$|, then (?:sacrifices|destroys) the rest\.?$|shuffles? the cards from (?:their|your) hand into (?:their|your) library, then draws? that many cards\.?$|^any number of target opponents each discard their hands?, then draw \w+ cards?\.?$|^put any number of cards from your hand on the bottom of your library, then draw that many cards plus \w+\.?$|^(?:.*, )?exile (?:~|her|him), then return (?:her|him) to the battlefield transformed under (?:her|his|its) owner's control\.?$/i.test(s) ? [s] : villainSplit(s) ?? seuilPartout(splitThenOutsideQuotes(s))))
+    .flatMap((s) => (/then meld them into|^whenever [^,"]+ this turn, [^"]+$|, then (?:sacrifices|destroys) the rest\.?$|shuffles? the cards from (?:their|your) hand into (?:their|your) library, then draws? that many cards\.?$|^any number of target opponents each discard their hands?, then draw \w+ cards?\.?$|^put any number of cards from your hand on the bottom of your library, then draw that many cards plus \w+\.?$|^(?:.*, )?exile (?:~|her|him), then return (?:her|him) to the battlefield transformed under (?:her|his|its) owner's control\.?$/i.test(s) ? [s] : villainSplit(s) ?? noterSuites(seuilPartout(splitThenOutsideQuotes(s)))))
     // Thaumatic Compass : « Untap target attacking creature an opponent controls and remove it from combat. » : deux phrases sur la même cible.
     .flatMap((s) => {
       const u = /^(untap target .+?) and (remove it from combat\.?)$/i.exec(s);
@@ -557,7 +563,7 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
     return { effects: read.effects, targets: read.targets };
   };
   const readAlone = Object.assign(relireSeule, { base: () => result.targets.length });
-  return Object.assign(c, { oracleText, cardName, options, result, target, roleHost, preventRecipient, chosenSource, preventSource, parsePrevention, parsePreventionByTarget, damageRecipient, damageRecipients, eachOfTargets, dividedTargets, isCastTrigger, text, sentences, lastFightable, followUps, flushIf, snapshot, oneOrTwo, restore, readAlone });
+  return Object.assign(c, { oracleText, cardName, options, result, target, roleHost, preventRecipient, chosenSource, preventSource, suitesDePhrase, parsePrevention, parsePreventionByTarget, damageRecipient, damageRecipients, eachOfTargets, dividedTargets, isCastTrigger, text, sentences, lastFightable, followUps, flushIf, snapshot, oneOrTwo, restore, readAlone });
 }
 
 /** « A, then B » coupé en deux phrases, sauf à l'intérieur d'un texte entre guillemets (Tezzeret, Artifice Master : l'emblème « …, search your library for a permanent card, put it onto the battlefield, then shuffle »). */

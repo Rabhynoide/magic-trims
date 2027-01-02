@@ -102,6 +102,11 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     return { on: "enters", self: true, another: false, creature: false, whose: "you" };
   }
   // Infinite Reflection : « When this Aura enters attached to a creature ».
+  const enCombat = /^(.+ enters) during combat$/i.exec(t);
+  if (enCombat) {
+    const c = parseTriggerCondition(enCombat[1]!);
+    return c?.on === "enters" ? { ...c, pendantCombat: true } : null;
+  }
   if (/^~ enters attached to a creature$/i.test(t)) return { on: "enters", self: true, another: false, creature: false, whose: "you", attachee: true };
   // Curse of the Restless Dead : « a land enchanted player controls enters » (Aura sur un joueur).
   if ((m = /^an? (creature|land|artifact|enchantment|permanent) enchanted player controls enters(?: the battlefield)?$/i.exec(t))) {
@@ -595,6 +600,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     return { on: "combatDamage", self: false, creature: "you", player: "any", batched: true, powerAboveBase: true };
   }
   // The Beast, Deathless Prince : « a creature deals combat damage to its owner ».
+  if (/^a creature deals combat damage to enchanted player$/i.test(t)) return { on: "combatDamage", self: false, creature: "any", player: "any", auJoueurEnchante: true };
   if (/^a creature deals combat damage to its owner$/i.test(t)) return { on: "combatDamage", self: false, creature: "any", player: "any", toOwner: true };
   // The Rani : « a goaded creature deals combat damage to one of your opponents ».
   if ((m = /^a goaded creature deals combat damage to (a player|an opponent|one of your opponents)$/i.exec(t))) {
@@ -651,6 +657,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
       ...(/^a permanent/i.test(m[4]!) ? { recipient: true } : {}),
     };
   }
+  // Taii Wakeen : « a source you control deals noncombat damage to a creature equal to that creature's toughness ».
+  if (/^a source you control deals noncombat damage to a creature equal to that creature's toughness$/i.test(t)) return { on: "dealsDamage", by: "yours", noncombat: true, to: "creature", egalesALEndurance: true };
   // Blessures infligées par une source, quel que soit le destinataire (ou vers une créature, un joueur ou un planeswalker…) : une fois par source (603.2c).
   if ((m = /^(~|equipped creature|enchanted creature|a source you control|a noncreature source you control) deals (combat |noncombat )?damage(?: to (a creature|a player or planeswalker|a player or battle|an opponent))?$/i.exec(t))) {
     const who = m[1]!.toLowerCase();

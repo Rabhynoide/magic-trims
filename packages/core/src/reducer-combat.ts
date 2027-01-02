@@ -1,5 +1,5 @@
 import { toutFletrit } from "./combat.js";
-import { plafonnerPerte, pvSousZero } from "./remplacements-actifs.js";
+import { infecteSansPv, loyautePerdue, plafonnerPerte, pvSousZero } from "./remplacements-actifs.js";
 import { editCard, editCardOf } from "./etat-copie.js";
 import { noteDamageStat } from "./recap.js";
 import { quiDeclareLesBlocages } from "./combat-choisi.js";
@@ -547,7 +547,7 @@ function applyCombatHit(g: GameState, hit: { source: CardInstanceId; card?: Card
 function applyRoutedCombatHit(g: GameState, hit: { source: CardInstanceId; card?: CardInstanceId; player?: PlayerId; amount: number }, skip?: ReadonlySet<string>): void {
   const source = g.cards[hit.source]!;
   const sourceName = cardName(g, source);
-  const infect = hasKeyword(g, source, "Infect");
+  const infect = hasKeyword(g, source, "Infect") || (!!hit.player && infecteSansPv(g, hit.player));
   // Prévention et blessures doublées (Statecraft, Glacial Chasm, Goldnight Castigator…).
   const applied: string[] = [];
   const modified = modifyDamage(
@@ -572,7 +572,7 @@ function applyRoutedCombatHit(g: GameState, hit: { source: CardInstanceId; card?
     let target = editCard(g, hit.card);
     // Planeswalker : les blessures retirent des marqueurs de loyauté ; bataille : des marqueurs de défense.
     target = editCardOf(g, target);
-    if (target.hasLoyalty) removeCounters(g, target, "loyalty", hit.amount);
+    if (target.hasLoyalty) removeCounters(g, target, "loyalty", loyautePerdue(g, target, hit.amount));
     target = editCardOf(g, target);
     if (target.hasDefense) target.counters["défense"] = Math.max(0, (target.counters["défense"] ?? 0) - hit.amount);
     if (isCreature(g, target) || (!target.hasLoyalty && !target.hasDefense)) {

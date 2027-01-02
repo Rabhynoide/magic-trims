@@ -7741,7 +7741,8 @@
       {
        "text": "Ward — Pay 2 life",
        "condition": {
-        "on": "targeted"
+        "on": "targeted",
+        "garde": true
        },
        "effects": {
         "targets": [],

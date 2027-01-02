@@ -5,7 +5,7 @@ import { symbolesDepenses } from "./mana.js";
 import { RE_CHANGELIN, TOUS_LES_TYPES } from "./motifs-phrases.js";
 /** Filtres de sorts et de permanents, cibles légales, modes et valeur des quantités. */
 import { basePT, ligneHorsChamp, withReadOnlyLayers } from "./layers.js";
-import { type CombatKeyword, colorsOf, creatureStats, isCreature, hasKeyword, objectInfo, playerProtectedFrom, protectedFromObject, protegeParTalisman } from "./combat.js";
+import { cibleMalgreTalisman, type CombatKeyword, colorsOf, creatureStats, isCreature, hasKeyword, objectInfo, playerProtectedFrom, protectedFromObject, protegeParTalisman } from "./combat.js";
 import { CARD_TYPES, COLORS, parsePermanentFilter } from "./effects-filters.js";
 import { parseAdditionalCost, parseCopyExcept } from "./effects-helpers.js";
 import { type Amount, type FilterThreshold, type GraveyardFilter, type PermanentFilter, type PlayerCount, type Quantity, type SpellEffects, type SpellFilter, type Target, type TargetSpec, cibleAuRang, rangCible, rangsFiables, specAt } from "./effects-types.js";
@@ -760,7 +760,7 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
     // Protection contre tout (Teferi's Protection) : ni ses propres sorts ni ceux des autres ne le ciblent.
     const protSrc = sourceId ? g.cards[sourceId] : undefined;
     if (!spec.choice && playerProtectedFrom(g, p.id, casterId, protSrc?.ability ? g.cards[protSrc.ability.sourceId] : protSrc)) return false;
-    if (!spec.choice && playerHasHexproof(g, p.id) && p.id !== casterId && !areTeammates(g, p.id, casterId)) return false;
+    if (!spec.choice && playerHasHexproof(g, p.id) && p.id !== casterId && !areTeammates(g, p.id, casterId) && !cibleMalgreTalisman(g, casterId, p.id, true)) return false;
     // Veil of Summer : « hexproof from blue and from black » : pas ciblé par les sorts et capacités adverses de ces couleurs.
     if (!spec.choice && p.hexproofFrom?.turn === g.turn.number && p.id !== casterId && !areTeammates(g, p.id, casterId)) {
       const from = sourceId ? g.cards[sourceId] : undefined;
@@ -806,6 +806,7 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
     }
     if (spec.plusPetiteValeur && spec.permanent && Object.values(g.cards).some((k) => k.zone === "battlefield" && objectInfo(g, k).manaValue < objectInfo(g, card).manaValue && matchesPermanent(g, k, spec.permanent!, casterId))) return false;
     if (spec.mvAuPlusCimetiere && objectInfo(g, card).manaValue > (g.players[card.controllerId]?.zones.graveyard.length ?? 0)) return false;
+    if (spec.duJoueurActif && !isActivePlayer(g, card.controllerId)) return false;
     if (spec.eventPlayer && card.controllerId !== (sourceId ? g.cards[sourceId]?.ability?.eventPlayerId : undefined)) return false;
     if (spec.permanent.defendingPlayer && joueurDefenseur(g, sourceId ? g.cards[sourceId] : undefined) !== card.controllerId) return false;
     if (spec.permanent.powerAtMostSource) {
@@ -825,7 +826,7 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
     }
     if (hasKeyword(g, card, "Shroud")) return false;
     // 702.11b, d : « hexproof » arrête tout ce que contrôlent les adversaires, « hexproof from black » seulement ce qui est noir.
-    if (card.controllerId !== casterId && !areTeammates(g, card.controllerId, casterId) && protegeParTalisman(g, card, sourceId ? g.cards[sourceId] : undefined)) return false;
+    if (card.controllerId !== casterId && !areTeammates(g, card.controllerId, casterId) && protegeParTalisman(g, card, sourceId ? g.cards[sourceId] : undefined) && !(isCreature(g, card) && cibleMalgreTalisman(g, casterId, card.controllerId))) return false;
     // Vines of Vastwood : pas la cible des sorts et capacités des adversaires du joueur nommé.
     for (const k of grantedTo(g, card).keywords) {
       if (!k.startsWith(OPPONENT_UNTARGETABLE)) continue;
@@ -1123,7 +1124,7 @@ export function modesCost(effects: SpellEffects | null | undefined, chosen: numb
 }
 
 /** Les clés qui portent un numéro de cible, quantités comprises (Balor : « the number of cards in their hand » d'un second mode vise bien le joueur de ce mode). */
-const TARGET_KEYS = ["target", "player", "permanent", "a", "b", "controllerOf", "first", "from", "to", "targetsFrom", "onlyTargetsFrom", "creature", "source", "ownerOf", "handOf", "libraryOf", "exileOf", "manaValueOf", "chosenTypeOf", "countersAmongOf", "couleursDe", "of", "ofTarget", "parmi", "proprietaireDe"];
+const TARGET_KEYS = ["target", "player", "permanent", "a", "b", "controllerOf", "first", "from", "to", "targetsFrom", "onlyTargetsFrom", "creature", "source", "ownerOf", "handOf", "libraryOf", "exileOf", "manaValueOf", "chosenTypeOf", "countersAmongOf", "couleursDe", "of", "ofTarget", "parmi", "proprietaireDe", "cible", "depuis"];
 
 /** Change les numéros de cible d'un effet par `f`. */
 export function mapTargets<T>(value: T, f: (i: number) => number): T {
@@ -1132,7 +1133,7 @@ export function mapTargets<T>(value: T, f: (i: number) => number): T {
   for (const [k, v] of Object.entries(copy)) {
     // Un numéro négatif désigne la source, pas une cible (`moveAllCounters.from`).
     if (TARGET_KEYS.includes(k) && typeof v === "number") copy[k] = v < 0 ? v : f(v);
-    else if ((k === "targets" || k === "controllersOf") && Array.isArray(v) && v.every((i) => typeof i === "number")) copy[k] = v.map(f);
+    else if ((k === "targets" || k === "controllersOf" || k === "cibles") && Array.isArray(v) && v.every((i) => typeof i === "number")) copy[k] = v.map(f);
     // « … if it has the same name as that card » : la suite emploie les mêmes cibles.
     else if (k === "effets" && copy.type === "siCible") copy[k] = (v as unknown[]).map((e) => mapTargets(e, f));
     else if (v && typeof v === "object" && !Array.isArray(v) && k !== "filter" && k !== "token") copy[k] = mapTargets(v, f);

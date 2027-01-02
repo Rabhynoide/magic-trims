@@ -44,6 +44,8 @@ export interface ManaRemplace {
   par: ManaType | "choix" | "choisie";
   /** « and amount » : un seul mana. */
   unite?: true;
+  /** Damping Sphere : seulement si le permanent est engagé pour deux manas ou plus. */
+  deuxOuPlus?: true;
   /** Hall of Gemstone : « instead of any other color » : le mana incolore ne change pas. */
   couleurs?: true;
 }
@@ -127,6 +129,7 @@ export function lireRemplacementMana(line: string): ManaRemplace[] {
     const paires = m[1]!.split(/,? and |, /).map((p) => /^(Plains|Islands|Swamps|Mountains|Forests) produce \{([WUBRGC])\}$/.exec(p.trim()));
     return paires.every((p) => p) ? paires.map((p) => ({ who: "player", source: p![1] === "Plains" ? "Plains" : p![1]!.slice(0, -1), par: p![2] as ManaType })) : [];
   }
+  if (/^if a land is tapped for two or more mana, it produces \{C\} instead of any other type and amount$/i.test(text)) return [{ who: "player", source: "Land", par: "C", unite: true, deuxOuPlus: true }];
   m = /^lands tapped for mana produce mana of the chosen color instead of any other color$/i.exec(text);
   if (m) return [{ who: "player", source: "Land", par: "choisie", couleurs: true }];
   m = /^If (?:(you) tap|(a player) taps|) ?(an? .+?)( you control)?( is tapped)? for mana, (?:it|that \w+) produces (.+?) instead of any other type( and amount)?$/i.exec(text);

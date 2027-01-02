@@ -11,7 +11,7 @@ import { matchesPermanent } from "./effects.js";
 import { thresholdValue, withThresholdBounds } from "./effects-match.js";
 import { sagaChapters } from "./triggers.js";
 import { manaSpentCondHolds } from "./statics-couts-alternatifs.js";
-import { type GraveyardReplace, goadersOf, handGrantedAbilities, cantEnterFrom, isModified, enterAsCopyOf, devourCount, devourQualite, marqueursDevores, marqueursDArrivee, marqueursDonnesAuSort, sharesCreatureType, playsTopRevealed, countersForbiddenOn, entersTapped, entersTappedForRad, entersPrepared, entersTappedByOthers, entersUntappedByOthers, extraEnterCounters, enterAsByOthers, entersInstead, entersWithCounters, kickConditionHolds, looksAtTop, staticsOf, staticsOfData, staticsOfKind, chooseTypeOf, choosePlayersOf, chooseOptionsOf, madnessCostFor, controls, mostCommonCreatureType, countValue, staticConditionHolds, typesDeCreature, typeChoisiEnCout } from "./statics.js";
+import { type GraveyardReplace, matchesFilter, goadersOf, handGrantedAbilities, cantEnterFrom, isModified, enterAsCopyOf, devourCount, devourQualite, marqueursDevores, marqueursDArrivee, marqueursDonnesAuSort, sharesCreatureType, playsTopRevealed, countersForbiddenOn, entersTapped, entersTappedForRad, entersPrepared, entersTappedByOthers, entersUntappedByOthers, extraEnterCounters, enterAsByOthers, entersInstead, entersWithCounters, kickConditionHolds, looksAtTop, staticsOf, staticsOfData, staticsOfKind, chooseTypeOf, choosePlayersOf, chooseOptionsOf, madnessCostFor, controls, mostCommonCreatureType, countValue, staticConditionHolds, typesDeCreature, typeChoisiEnCout } from "./statics.js";
 import { addContinuousEffect, characteristics, grantedAbilityTexts, forgetEffectsOn, nextTimestamp } from "./layers.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
 import { colorsOf, COMBAT_KEYWORDS, creatureStats, forceHorsJeu, hasKeyword, isCreature, motsClesDeBlessures, objectInfo } from "./combat.js";
@@ -77,7 +77,7 @@ export function canSee(g: GameState, card: CardInstance, viewerId: PlayerId): bo
   if (card.zone === "library" && g.players[card.ownerId]?.zones.library[0] === card.instanceId && playsTopRevealed(g, card.ownerId)) return true;
   if (HIDDEN_ORDERED_ZONES.has(card.zone)) return false;
   if (card.zone === "hand") {
-    return card.ownerId === viewerId || (g.settings.teammatesSeeHands && areTeammates(g, card.ownerId, viewerId));
+    return card.ownerId === viewerId || statiquesActifs(g, undefined, "mainsRevelees").length > 0 || (g.settings.teammatesSeeHands && areTeammates(g, card.ownerId, viewerId));
   }
   // 406.3 : une carte exilée face cachée depuis la bibliothèque d'un autre joueur (Siphon Insight, Gonti) n'est vue que de ceux à qui elle est montrée.
   if (card.faceDown && card.zone === "exile" && card.revealedTo.length > 0) return false;
@@ -550,6 +550,7 @@ export function moveCardTo(
   }
   // 107.3m : le X choisi pour le sort, que ses capacités d'arrivée reprennent (celui du permanent vaut 0).
   const castFromHand = from === "stack" && !!card.castFromHand;
+  const deBibliotheque = from === "library" || (from === "stack" && !!card.castFromLibrary);
   const spellX = from === "stack" ? card.xValue : undefined;
   // « … this way » : les déplacements de l'effet en cours de résolution (zone voulue, type juste avant).
   if (V.moveJournal && from !== to) V.moveJournal.push({ cardId, from, to, controllerId: card.controllerId, ...(card.isToken ? { token: true } : {}), typeLine: card.faceDown ? "" : currentTypeLine(g, card), colors: colorsOf(g, card), info: objectInfo(g, card) });
@@ -625,6 +626,7 @@ export function moveCardTo(
       if (!rep.anywhere && from !== "battlefield") return false;
       if (rep.dies && (from !== "battlefield" || card.faceDown || !isCreature(g, card))) return false;
       if (rep.self) return !!holder && holder.instanceId === card.instanceId;
+      if (rep.groupe && !(from === "battlefield" && holder && matchesFilter(g, card, rep.groupe, holder))) return false;
       if (rep.filter && (from !== "battlefield" || !matchesPermanent(g, card, rep.filter, ctrl))) return false;
       if (rep.cards) {
         if (card.isToken && !rep.cards.tokens) return false;
@@ -640,15 +642,18 @@ export function moveCardTo(
       if (rep.damagedBy === "attached" && (!holder?.attachedTo || !card.damagedBy?.includes(holder.attachedTo))) return false;
       return true;
     };
+    /** « you may put it … instead » : le contrôleur de la carte décide (614.1a). */
+    const veutRemplacer = (rep: GraveyardReplace): boolean =>
+      askReplacementChoice(card.controllerId, `${cardName(g, card)} : ${destLabel[rep.to]} du cimetière ?`, [{ id: "yes", label: "Oui" }, { id: "no", label: "Non, au cimetière" }], card.isToken ? "no" : "yes") === "yes";
     // Remplacement de soi-même (616.1a), imprimé sur la carte qui bouge (de n'importe quelle zone avec « from anywhere »).
     own.forEach((s, i) => {
-      if (s.kind === "graveyardReplace" && s.rep.self && fits(s.rep, card.controllerId, card)) push(`soi:${i}`, `${cardName(g, card)} : ${destLabel[s.rep.to]}`, s.rep.to, true, undefined, s.rep.then ? card : undefined, undefined, s.rep.then);
+      if (s.kind === "graveyardReplace" && s.rep.self && fits(s.rep, card.controllerId, card) && (!s.rep.facultatif || veutRemplacer(s.rep))) push(`soi:${i}`, `${cardName(g, card)} : ${destLabel[s.rep.to]}`, s.rep.to, true, undefined, s.rep.then ? card : undefined, undefined, s.rep.then);
     });
     // 614.6, 603.10a : un permanent parti dans le même événement (balayage, blessures simultanées) remplace encore le départ des autres.
     const porteurs = g.turnOrder.flatMap((id) => g.players[id]!.zones.battlefield.map((cid) => g.cards[cid]!)).map((carte) => ({ carte, statiques: staticsOf(g, carte) }));
     for (const { carte: holder, statiques } of from === "battlefield" ? [...porteurs, ...partisEnsemble(g)] : porteurs) {
       statiques.forEach((s, i) => {
-        if (s.kind === "graveyardReplace" && !s.rep.self && fits(s.rep, holder.controllerId, holder)) {
+        if (s.kind === "graveyardReplace" && !s.rep.self && fits(s.rep, holder.controllerId, holder) && (!s.rep.facultatif || veutRemplacer(s.rep))) {
           push(`${holder.instanceId}:${i}`, `${cardName(g, holder)} : ${destLabel[s.rep.to]}${s.rep.counter ? ` avec un marqueur ${counterLabel(s.rep.counter)}` : ""}${s.rep.gainLife ? ` et ${g.players[holder.controllerId]?.name ?? "son contrôleur"} gagne ${s.rep.gainLife} PV` : ""}`, s.rep.to, false, s.rep.counter, holder, s.rep.gainLife, s.rep.then);
           // Valentin : « When you do, … » (603.12) : la capacité réflexe de ce permanent, si ce remplacement s'applique.
           if (s.rep.to === "exile") {
@@ -1221,6 +1226,7 @@ export function moveCardTo(
     delete card.dessousSiCimetiere;
     delete card.alternative;
     delete card.castFromHand;
+    delete card.castFromLibrary;
     if (to !== "battlefield") delete card.castFromGraveyard;
     delete card.bargained;
     delete card.gainsRebound;
@@ -1459,6 +1465,7 @@ export function moveCardTo(
     }
     // Sigarda's Splendor : « As this enchantment enters, note your life total. »
     if (!entered.faceDown && staticsOfData(g.cardData[entered.cardId], entered.faceIndex).some((st) => st.kind === "noteLifeOnEnter")) editCardOf(g, entered).notedLife = g.players[entered.controllerId]!.life;
+    if (deBibliotheque) editCardOf(g, entered).deBibliotheque = entered.moves ?? 0;
     emettreMarqueursArrivee(g, entered);
     emitEnters(g, entered, from === "stack" && !options.contrecarre, spellX, true, from, castFromHand);
   }

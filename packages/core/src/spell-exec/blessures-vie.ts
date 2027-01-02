@@ -1173,9 +1173,9 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
         const c = t.kind === "card" ? g.cards[t.id] : undefined;
         if (c) list.push(c);
       }
-      const hits = list.filter((c) => c.zone === "battlefield" && isCreature(g, c)).map((c) => ({ c, n: Math.max(0, creatureStats(g, c).power) }));
+      const hits = list.filter((c) => c.zone === "battlefield" && isCreature(g, c)).map((c) => ({ c, n: Math.max(0, creatureStats(g, c).power) * (effect.fois ?? 1) }));
       for (const { c, n } of hits) {
-        log(g, null, `${cardName(g, c)} s'inflige des blessures égales à sa force (${n}).`);
+        log(g, null, `${cardName(g, c)} s'inflige des blessures égales à ${effect.fois ? `${effect.fois} fois ` : ""}sa force (${n}).`);
         creatureDamage(g, c, { kind: "card", id: c.instanceId }, n);
       }
       break;

@@ -13,6 +13,7 @@ import { parsePumpSentence } from "../effects-pump.js";
 import type { Effect, TargetSpec, VillainFacing } from "../effects-types.js";
 import { parseSpellEffects } from "../effects.js";
 import { parseStaticLine } from "../statics.js";
+import { lireStatiquesEnDernier } from "../statics-directes.js";
 import { NUMBER_WORDS, NUM } from "../text.js";
 import { lireRaccord } from "../raccord.js";
 import type { Lecture } from "./contexte.js";
@@ -437,7 +438,8 @@ export function lireTete(c: Lecture): boolean {
   if (/^kicker\s*[—–-]/i.test(sentence) && kickerInfo({ oracleText: sentence } as CardData)) return true;
   // « This spell costs {1} less to cast for each creature on the battlefield » : appliqué en le lançant (selfCostReduction).
   {
-    const k = parseStaticLine(sentence)?.kind;
+    // Fated Clash : « if a creature is attacking and a creature is blocking », lue en dernier recours.
+    const k = parseStaticLine(sentence)?.kind ?? (/^you may cast /i.test(sentence) ? lireStatiquesEnDernier(sentence.replace(/\.$/, ""), parseStaticLine)?.[0]?.kind : undefined);
     if (k === "selfCost" || k === "striveCost" || k === "selfFlash" || k === "castWhen") return true;
   }
   const followUp = followUps.findIndex((re) => re.test(s));

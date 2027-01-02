@@ -11,6 +11,7 @@ import { lireStatiquePreconsLot5c } from "./lecteurs/statiques-precons-lot5c.js"
 import { lireStatiquePreconsLot5d } from "./lecteurs/statiques-precons-lot5d.js";
 import { lireStatiquePreconsLot5e } from "./lecteurs/statiques-precons-lot5e.js";
 import { lireStatiquePreconsLot5f } from "./lecteurs/statiques-precons-lot5f.js";
+import { lireStatiqueManquantesO1 } from "./lecteurs/statiques-manquantes-o1.js";
 import { lireStatiqueManquantesS1 } from "./lecteurs/statiques-manquantes-s1.js";
 import { keywordReminderLines } from "./text.js";
 import { lireDeclencheursEnPlus } from "./lecteurs/declencheurs-en-plus.js";
@@ -28,7 +29,7 @@ type Lire = (ligne: string) => StaticAbility | null;
 
 /** Les lectures de dernier recours d'une ligne que `parseStaticLine` ne lit pas, dans l'ordre (chacune peut rendre plusieurs statiques). */
 export function lireStatiquesEnDernier(l: string, lire: Lire): StaticAbility[] | null {
-  return lireStatiquePreconsLot3(l, lire) ?? lireStatiquePreconsLot5a(l, lire) ?? lireStatiquePreconsLot5b(l) ?? lireStatiquePreconsLot5c(l, lire) ?? lireStatiquePreconsLot5d(l) ?? lireStatiquePreconsLot5e(l) ?? lireStatiquePreconsLot5f(l) ?? lireStatiqueManquantesS1(l) ?? parseTantQue(l, lire) ?? parseStatiqueHote(l, lire) ?? lireStatiquesArrivee(l, lire) ?? lireMotsClesDesSorts(l, lire) ?? lireDeclencheursEnPlus(l) ?? lirePermissionDeJouer(l) ?? lireStatiqueDirecte(l, lire) ?? lireStatiqueRare(l, lire) ?? sansNomDeCapacite(l, lire);
+  return lireStatiquePreconsLot3(l, lire) ?? lireStatiquePreconsLot5a(l, lire) ?? lireStatiquePreconsLot5b(l) ?? lireStatiquePreconsLot5c(l, lire) ?? lireStatiquePreconsLot5d(l) ?? lireStatiquePreconsLot5e(l) ?? lireStatiquePreconsLot5f(l) ?? lireStatiqueManquantesS1(l) ?? lireStatiqueManquantesO1(l, lire) ?? parseTantQue(l, lire) ?? parseStatiqueHote(l, lire) ?? lireStatiquesArrivee(l, lire) ?? lireMotsClesDesSorts(l, lire) ?? lireDeclencheursEnPlus(l) ?? lirePermissionDeJouer(l) ?? lireStatiqueDirecte(l, lire) ?? lireStatiqueRare(l, lire) ?? sansNomDeCapacite(l, lire);
 }
 
 /** Mots qui changent le sens de la suite (coût, moment, condition) : ce ne sont pas de simples noms (207.2c). */

@@ -20,6 +20,7 @@ import { NUMBER_WORDS_AND_DIGITS } from "./triggers-conditions.js";
 import { grantedTextsRead } from "./triggers-acces.js";
 import { parseTantQue } from "./statics-tant-que.js";
 import { lireStatiquesEnDernier, sousCondition } from "./statics-directes.js";
+import { remplacementDonne } from "./lecteurs/statiques-manquantes-o1.js";
 import { relireSurLHote } from "./hote-evenement.js";
 import { coutParAge } from "./lecteurs/entretien.js";
 import { RE_SORTIE_DU_CHAMP_DE_BATAILLE } from "./motifs-phrases.js";
@@ -286,7 +287,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         const part = parts[i]!;
         result.triggers.push({
           text: `Ward ${unless.waterbend ? `— Waterbend ${unless.mana}` : unless.blight ? `— Blight ${unless.blight}` : unless.evidence ? `— Collect evidence ${unless.evidence}` : unless.mana ? (unless.life ? `${unless.mana}, pay ${unless.life} life` : unless.mana) : (unless.life ? `— Pay ${unless.life} life` : unless.permanent ? `— ${part.trim().replace(/^ward\s*[—-]\s*/i, "").replace(/\.$/, "")}` : "— Discard a card")}`,
-          condition: { on: "targeted" },
+          condition: { on: "targeted", garde: true },
           effects: { targets: [], effects: [{ type: "counterTriggering" }], unknown: [] },
           ifUntapped: false,
           optional: false,
@@ -586,6 +587,12 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       if (defenderLands && condition?.on === "combat") {
         onlyIf = "defenderMoreLands";
         body = defenderLands[1]!;
+      }
+      // Robber of the Rich : « if defending player has more cards in hand than you ».
+      const defenderHand = /^if defending player has more cards in hand than you, (.+)$/i.exec(body);
+      if (defenderHand && condition?.on === "combat") {
+        onlyIf = "defenderMoreHand";
+        body = defenderHand[1]!;
       }
       // Kazuul : « if you're the defending player » (le joueur attaqué par la créature de l'événement, 506.2).
       const defenderYou = /^if you're the defending player, (.+)$/i.exec(body);
@@ -1106,7 +1113,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       result.statics.push(...pair);
       continue;
     }
-    let stat = parseStaticLine(tilde);
+    let stat = remplacementDonne(tilde, (x) => parseStaticLine(x)) ?? parseStaticLine(tilde);
     // Une capacité donnée entre guillemets doit être lue, et ne pas nommer la source (« ~ » y désigne le permanent qui la reçoit) ;
     // sinon, la lecture d'avant (sans les guillemets) reste.
     if (stat && "grantText" in stat && stat.grantText && !grantedTextsRead(stat.grantText, line, cardName)) {

@@ -126,6 +126,11 @@ export function costReductions(g: GameState, playerId: PlayerId, spell: { /** La
           const isCardType = ["artifact", "battle", "creature", "enchantment", "instant", "kindred", "land", "planeswalker", "sorcery"].includes(chosen.toLowerCase());
           if (isCardType ? !has(chosen.toLowerCase()) : !typeLineHasCreatureType(spell.typeLine, spell.oracleText ?? "", chosen)) continue;
         }
+        if (s.parSortLance) {
+          const lances = g.players[playerId]?.castHistory;
+          generic += s.amount * (lances?.turn === g.turn.number ? lances.spells.length : 0);
+          continue;
+        }
         if (s.perOpponentLifeLost) {
           const lost = g.turnOrder
             .filter((id) => id !== pid && !areTeammates(g, id, pid))

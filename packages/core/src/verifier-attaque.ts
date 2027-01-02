@@ -10,6 +10,7 @@ import type { GameAction } from "./actions.js";
 import { ActionError } from "./reducer-types.js";
 import { getCard, getPlayer } from "./reducer-zones.js";
 import { cardName, names } from "./reducer-divers.js";
+import { currentTypeLine } from "./reducer-mana.js";
 import { permanentDefender } from "./reducer-combat.js";
 import { attackDutyBreach, attackRequirementsObeyed, bestSingleAttack, forcedAttackFor, forcedPlayerAttackFor, goadViolationUnavoidable, lesPlusRiches, ecarteePourSeule } from "./reducer-tour.js";
 
@@ -43,7 +44,7 @@ export function verifierAttaque(g: GameState, actor: PlayerState, attackers: Dec
       }
       if (!isCreature(g, card)) throw new ActionError(`${name} n'est pas une créature.`);
       if (card.tapped) throw new ActionError(`${name} est engagé.`);
-      if (card.summoningSick && !hasKeyword(g, card, "Haste") && !canAttackAsThoughHaste(g, card)) {
+      if (card.summoningSick && !hasKeyword(g, card, "Haste") && !canAttackAsThoughHaste(g, card, permanent && /\bBattle\b/.test(currentTypeLine(g, g.cards[permanent]!)) ? null : defender)) {
         throw new ActionError(`${name} vient d'arriver : mal d'invocation.`);
       }
       if (defenderBlocksAttack(g, card)) throw new ActionError(`${name} a le défenseur et ne peut pas attaquer.`);

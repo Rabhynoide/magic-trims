@@ -3509,7 +3509,8 @@
       {
        "text": "Ward — Sacrifice a permanent with mana value 1 or greater",
        "condition": {
-        "on": "targeted"
+        "on": "targeted",
+        "garde": true
        },
        "effects": {
         "targets": [],

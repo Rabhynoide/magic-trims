@@ -156,6 +156,8 @@ export interface TargetSpec {
   maxDistinct?: number;
   /** « … that player controls » : un permanent du joueur de l'événement (le joueur attaqué, pour The Spear of Bashenga) ; « from that player's graveyard » : une carte de son cimetière (Wrexial). */
   eventPlayer?: boolean;
+  /** Delirium : « that player » est l'adversaire dont c'est le tour. */
+  duJoueurActif?: true;
   /** Culling Scales : aucun permanent de ce genre sur le champ de bataille n'a une valeur de mana plus petite. */
   plusPetiteValeur?: true;
   /** Drown in the Loch : valeur de mana au plus égale au nombre de cartes du cimetière de son contrôleur. */

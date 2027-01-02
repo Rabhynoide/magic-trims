@@ -3,7 +3,7 @@ import { avancerInterdictions } from "./statics-interdits.js";
 import { editCardOf, editCard, liveCard } from "./etat-copie.js";
 import { noteDebutDuTour, photoDuTour } from "./conditions-entretien.js";
 import { isActivePlayer, isArchenemy } from "./modes.js";
-import { emptyPool, type ManaOrigin, type ManaPool, type ManaType } from "./mana.js";
+import { emptyPool, NOM_DU_MANA, type ManaOrigin, type ManaPool, type ManaType } from "./mana.js";
 import { sagaChapters } from "./triggers.js";
 import { doesntUntap, limitesDeDegagement, matchesFilter, untapDuringOthers, hasNoMaxHandSize, maxHandSizeOf, mayStayTapped, staticsOfKind, typeLineHasCreatureType } from "./statics.js";
 import { endCombatEffects, endEffectsUntilTurnOf, endEffectsUntilUpkeepOf, endTurnEffects } from "./layers.js";
@@ -131,9 +131,9 @@ export function startTurn(g: GameState, playerId: PlayerId, extra = false): void
   g.turn.planarDieRolls = 0;
   // 722 : le contrôle d'un tour finit avec lui ; un nouvel effet prend le relais si le joueur qui commence son tour en subit un (le dernier résolu l'emporte).
   delete g.turnControl;
-  const taken = (g.turnControlPending ?? []).filter((c) => c.controlledId === playerId);
+  const taken = (g.turnControlPending ?? []).filter((c) => c.controlledId === playerId && !c.combat);
   if (g.turnControlPending) {
-    g.turnControlPending = g.turnControlPending.filter((c) => c.controlledId !== playerId);
+    g.turnControlPending = g.turnControlPending.filter((c) => c.controlledId !== playerId || c.combat);
     if (g.turnControlPending.length === 0) delete g.turnControlPending;
   }
   const control = taken.reverse().find((c) => !g.players[c.controllerId]?.hasConceded);
@@ -312,6 +312,13 @@ export function enterStep(g: GameState, step: TurnStep): void {
   // Le nettoyage suit directement le combat quand un effet a terminé le tour (724.1d).
   const combatFini = step === "main2" || step === "end" || step === "beginCombat" || step === "cleanup";
   if (combatFini) endCombatEffects(g);
+  // Secret of Bloodbending (723) : le contrôle d'une seule phase de combat commence et finit avec elle.
+  if (combatFini && g.turnControl?.combat) {
+    const avant = g.turnControl.avant;
+    if (avant) g.turnControl = avant;
+    else delete g.turnControl;
+  }
+  if (step === "beginCombat") controleDuCombat(g);
   // « this combat » (Ria Ivor, Suppressor Skyguard) : ces préventions finissent avec la phase de combat.
   if (combatFini && g.damagePreventions?.some((p) => p.untilEndOfCombat)) {
     g.damagePreventions = g.damagePreventions.filter((p) => !p.untilEndOfCombat);
@@ -445,9 +452,10 @@ export function enterStep(g: GameState, step: TurnStep): void {
     }
     // Horizon Stone, Kruphix : « If you would lose unspent mana, that mana becomes colorless instead » (106.4, 614.1a).
     let perdu = (Object.keys(kept) as ManaType[]).reduce((n, k) => n + p.manaPool[k] - kept[k], 0);
-    if (perdu > 0 && statiquesActifs(g, p.id, "manaDevientIncolore").length > 0) {
-      kept.C += perdu;
-      log(g, null, `${p.name} garde ${perdu} mana, devenu incolore.`);
+    const devient = perdu > 0 ? statiquesActifs(g, p.id, "manaDevientIncolore")[0] : undefined;
+    if (devient) {
+      kept[devient.s.couleur ?? "C"] += perdu;
+      log(g, null, `${p.name} garde ${perdu} mana, devenu ${devient.s.couleur ? NOM_DU_MANA[devient.s.couleur] : "incolore"}.`);
       perdu = 0;
     }
     perdu += (p.restrictedMana ?? []).filter((r) => r.persistTurn !== g.turn.number).length;
@@ -669,4 +677,17 @@ export function enterStep(g: GameState, step: TurnStep): void {
       }
       break;
   }
+}
+
+/** 723 : « You control target opponent during their next combat phase » : le dernier effet résolu l'emporte (723.7). */
+function controleDuCombat(g: GameState): void {
+  const actifs = new Set(activePlayers(g).map((p) => p.id));
+  const pris = (g.turnControlPending ?? []).filter((c) => c.combat && actifs.has(c.controlledId));
+  if (pris.length === 0) return;
+  g.turnControlPending = g.turnControlPending!.filter((c) => !pris.includes(c));
+  if (g.turnControlPending.length === 0) delete g.turnControlPending;
+  const controle = pris.reverse().find((c) => !g.players[c.controllerId]?.hasConceded);
+  if (!controle) return;
+  g.turnControl = { ...controle, ...(g.turnControl ? { avant: g.turnControl } : {}) };
+  log(g, null, `${g.players[controle.controllerId]!.name} contrôle ${g.players[controle.controlledId]!.name} pendant cette phase de combat : il prend toutes ses décisions.`);
 }

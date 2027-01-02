@@ -225,7 +225,8 @@
       {
        "text": "Ward — Collect evidence 4",
        "condition": {
-        "on": "targeted"
+        "on": "targeted",
+        "garde": true
        },
        "effects": {
         "targets": [],
@@ -288,7 +289,8 @@
       {
        "text": "Ward {2}",
        "condition": {
-        "on": "targeted"
+        "on": "targeted",
+        "garde": true
        },
        "effects": {
         "targets": [],
@@ -3537,7 +3539,8 @@
       {
        "text": "Ward — Waterbend {4}",
        "condition": {
-        "on": "targeted"
+        "on": "targeted",
+        "garde": true
        },
        "effects": {
         "targets": [],

@@ -699,7 +699,7 @@ export function flushTriggers(g: GameState): boolean {
     // Rona : « that source's controller » (la source de blessures de l'événement).
     if (ev.type === "damaged" && trigger.condition.on === "damaged" && trigger.condition.sourceController && ev.sourceControllerId) instance.ability.eventPlayerId = ev.sourceControllerId;
     // Turf War : la condition « if that player controls … » parle du joueur blessé, qui reste celui de l'événement.
-    if (ev.type === "combatDamage" && trigger.condition.on === "combatDamage" && (trigger.condition.perController || /\b(?:its|that creature's) controller\b/i.test(trigger.text) && !trigger.si?.some((s) => "de" in s && s.de === "joueur"))) instance.ability.eventPlayerId = ev.controllerId;
+    if (ev.type === "combatDamage" && trigger.condition.on === "combatDamage" && !trigger.condition.auJoueurEnchante && (trigger.condition.perController || /\b(?:its|that creature's) controller\b/i.test(trigger.text) && !trigger.si?.some((s) => "de" in s && s.de === "joueur"))) instance.ability.eventPlayerId = ev.controllerId;
     // Brainstealer Dragon : « they lose life » : le propriétaire (adverse) du permanent arrivé sous votre contrôle.
     if (ev.type === "enters" && trigger.condition.on === "enters" && trigger.condition.ownedByOpponent && g.cards[ev.cardId]) instance.ability.eventPlayerId = g.cards[ev.cardId]!.ownerId;
     if ("amount" in ev) instance.ability.eventAmount = ev.type === "damageDealt" && trigger.condition.on === "dealsDamage" && trigger.condition.excess ? (ev.excess ?? 0) : ev.amount;

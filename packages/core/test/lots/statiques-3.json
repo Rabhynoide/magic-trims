@@ -3174,7 +3174,8 @@
       {
        "text": "Ward — Discard a card",
        "condition": {
-        "on": "targeted"
+        "on": "targeted",
+        "garde": true
        },
        "effects": {
         "targets": [],
@@ -3563,7 +3564,8 @@
       {
        "text": "Ward — Pay 5 life",
        "condition": {
-        "on": "targeted"
+        "on": "targeted",
+        "garde": true
        },
        "effects": {
         "targets": [],

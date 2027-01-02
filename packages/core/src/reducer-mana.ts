@@ -609,7 +609,7 @@ function remplacerMana(g: GameState, card: CardInstance, typeLine: string, optio
     if (!manaTapSourceFits(effet, typeLine) || effet.par === "choisie") continue;
     const types: ManaType[] = effet.par === "choix" ? ["W", "U", "B", "R", "G"] : [effet.par];
     const vus = new Set<string>();
-    out = out.flatMap((o) => types.map((t) => ({ ...o, mana: effet.unite ? [t] : o.mana.map((m) => (effet.couleurs && m === "C" ? m : t)) }))).filter((o) => {
+    out = out.flatMap((o) => (effet.deuxOuPlus && o.mana.length < 2 ? [o] : types.map((t) => ({ ...o, mana: effet.unite ? [t] : o.mana.map((m) => (effet.couleurs && m === "C" ? m : t)) })))).filter((o) => {
       const cle = JSON.stringify(o);
       return vus.has(cle) ? false : (vus.add(cle), true);
     });

@@ -1182,7 +1182,8 @@
       {
        "text": "Ward {3}",
        "condition": {
-        "on": "targeted"
+        "on": "targeted",
+        "garde": true
        },
        "effects": {
         "targets": [],

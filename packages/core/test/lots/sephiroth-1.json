@@ -1915,7 +1915,8 @@
       {
        "text": "Ward — Sacrifice a creature",
        "condition": {
-        "on": "targeted"
+        "on": "targeted",
+        "garde": true
        },
        "effects": {
         "targets": [],

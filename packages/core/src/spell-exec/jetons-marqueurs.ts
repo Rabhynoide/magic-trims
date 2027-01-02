@@ -1,9 +1,10 @@
+import { contreParExil } from "./manquantes-o1.js";
 import { joueurDeLEvenement } from "../joueur-evenement.js";
 import { sourceContree } from "./de-cette-facon.js";
 import { actionsRemplacees, executerRemplacement } from "../remplacements-actifs.js";
 import { tapCard } from "../reducer-permanents.js";
 import { V } from "../reducer-variables.js";
-import { editCardOf, liveCard } from "../etat-copie.js";
+import { editCard, editCardOf, liveCard } from "../etat-copie.js";
 import { blockedBy, blockersOf, formerlyBlockedBy, creatureStats, isCreature } from "../combat.js";
 import { counterLabel, playerCounterAmount } from "../counters.js";
 import { depuis, rangsDepuis, type Effect, matchesPermanent, parseToken, remplacerCible } from "../effects.js";
@@ -861,7 +862,10 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
     case "adapt": {
       // 701.46a : seulement si le permanent n'a aucun marqueur +1/+1.
       if (!self || self.zone !== "battlefield") break;
-      if ((self.counters["+1/+1"] ?? 0) > 0) {
+      // Biomancer's Familiar : cette adaptation se fait comme s'il n'en avait pas.
+      const libre = self.adaptationLibre?.turn === g.turn.number && self.adaptationLibre.moves === (self.moves ?? 0);
+      if (libre) delete editCard(g, self.instanceId).adaptationLibre;
+      if (!libre && (self.counters["+1/+1"] ?? 0) > 0) {
         log(g, null, `${cardName(g, self)} a déjà un marqueur +1/+1 : l'adaptation ne fait rien.`);
         break;
       }
@@ -962,6 +966,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         log(g, null, `${name} n'est pas contré(e) : ${g.players[c.controllerId]!.name} a payé le coût demandé.`);
         break;
       }
+      if (contreParExil(contexte, c)) break;
       // Baral, Multani's Presence : le sort contrecarré, qui l'avait lancé et qui le contrecarre (701.6a).
       emit(g, { type: "action", action: "contre", playerId: caster.id, cardId: c.instanceId, lanceur: c.controllerId });
       // 614 : « exile it instead » / « put it on top of its owner's library instead ».
@@ -989,6 +994,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
           log(g, null, `${name} ne peut pas être contré(e).`);
           continue;
         }
+        if (contreParExil(contexte, c)) continue;
         emit(g, { type: "action", action: "contre", playerId: caster.id, cardId: c.instanceId, lanceur: c.controllerId });
         moveCardTo(g, c.instanceId, "graveyard", "top");
         log(g, null, `${name} est contré(e).`);
@@ -1042,6 +1048,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         log(g, null, `${name} ne peut pas être contré(e).`);
         break;
       }
+      if (!c.ability && contreParExil(contexte, c)) break;
       // Chalice of the Void, garde : contrecarrer un sort (701.6a) se voit aussi (Multani's Presence, Baral).
       if (!c.ability) emit(g, { type: "action", action: "contre", playerId: caster.id, cardId: c.instanceId, lanceur: c.controllerId });
       moveCardTo(g, c.instanceId, "graveyard", "top");

@@ -452,6 +452,7 @@ function effetsSurBlessures(g: GameState, source: DamageSource, target: { player
       const holder = d.sourceCardId ? g.cards[d.sourceCardId] : undefined;
       if (d.victime && (target.player ?? target.card?.controllerId) !== d.victime) return;
       if (d.byCardIds && (source.spell || !srcPerm || !d.byCardIds.includes(srcPerm.instanceId))) return;
+      if (d.bySpellIds && !(srcPerm && d.bySpellIds.includes(srcPerm.instanceId))) return;
       // 614.1a « the next time … » : une seule fois (toutes les blessures du même événement comprises).
       if (d.once && d.used && !(d.usedIn !== undefined && d.usedIn === g.damageEvent)) return;
       if (applies(d.mod, d.controllerId, holder?.zone === "battlefield" ? holder : undefined)) add(`damageModifyTurn:${i}`, `${d.sourceName} : ${damageOpLabel(d.mod.op)}`, op(d.mod), d.once ? () => {

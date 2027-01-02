@@ -263,6 +263,10 @@ function flashAllowedIn(g: GameState, playerId: PlayerId, spell: { typeLine: str
         if (s.when && !staticConditionHolds(g, s.when, g.cards[id]!)) continue;
         if (s.afterOpponentCast && !g.turnOrder.some((id) => id !== playerId && !areTeammates(g, id, playerId) && g.players[id]!.castHistory?.turn === g.turn.number && (g.players[id]!.castHistory?.spells.length ?? 0) > 0)) continue;
         if (s.classes && !s.classes.some((c) => spellClassMatches(c, spell))) continue;
+        if (s.premierDuTour) {
+          const lances = g.players[playerId]!.castHistory;
+          if (lances?.turn === g.turn.number && lances.spells.some((r) => s.types.every((t) => new RegExp(`\\b${t}\\b`, "i").test(r.typeLine)))) continue;
+        }
         if (s.historic ? historic : s.types.every((t) => (t.startsWith("non") ? !type.includes(t.slice(3)) : new RegExp(`\\b${t}\\b`).test(type)))) return true;
       }
     }
