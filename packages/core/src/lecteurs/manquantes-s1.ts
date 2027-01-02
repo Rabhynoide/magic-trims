@@ -35,6 +35,93 @@ const creature = (texte: string, lire: Lire): TargetSpec | null => {
 type Motif = [RegExp, (m: RegExpExecArray, lire: Lire) => SpellEffects | null];
 
 const MOTIFS: Motif[] = [
+  // Press the Enemy.
+  [/^(Return target spell or nonland permanent an opponent controls to its owner's hand\.) You may cast an instant or sorcery spell with equal or lesser mana value from your hand without paying its mana cost\.$/i, (m, lire) => {
+    const r = parseSpellEffects(m[1]!, "~");
+    return complet(r) ? lu([lot({ op: "renvoyerPuisLancer", cible: 0 })], r.targets) : null;
+  }],
+  // Getaway Glamer.
+  [/^(?:\+ \{\d+\} [—-] )?Destroy target creature if no other creature has greater power\.$/i, (_m, lire) => {
+    const t = creature("target creature", lire);
+    return t ? lu([lot({ op: "detruireSiPlusForte", cible: 0 })], [t]) : null;
+  }],
+  // Tifa's Limit Break.
+  [/^(?:Final Heaven [—-] (?:\{[^}]+\})+ [—-] )?Triple target creature's power and toughness until end of turn\.$/i, (_m, lire) => {
+    const t = creature("target creature", lire);
+    return t ? lu([lot({ op: "tripler", cible: 0 })], [t]) : null;
+  }],
+  // Get Out.
+  [/^Return one or two target creatures and\/or enchantments you own to your hand\.$/i, (_m, lire) => {
+    const r = lire("Return up to two target creatures you control to their owners' hands.");
+    if (!complet(r)) return null;
+    const cibles = r.targets.map((t, i) => ({ ...t, label: "créature ou enchantement que tu possèdes", upTo: i === 1, permanent: { types: ["creature", "enchantment"], notTypes: [], owner: "you" as const } }));
+    return lu(r.effects, cibles);
+  }],
+  // Gix's Command : « up to one creature » n'est pas une cible, choisie à la résolution.
+  [/^Put two \+1\/\+1 counters on up to one creature\. It gains lifelink until end of turn\.$/i, (_m, lire) => {
+    const r = lire("Put two +1/+1 counters on target creature. It gains lifelink until end of turn.");
+    if (!complet(r)) return null;
+    const choix: Effect = { type: "choisirEnCible", target: 40, zone: "battlefield", filtre: { types: ["creature"], notTypes: [] } };
+    return lu([choix, ...r.effects.map((e) => ({ ...e, target: 40 }) as Effect)]);
+  }],
+  // Abiding Grace.
+  [/^Return target creature card with mana value (\d+) from your graveyard to the battlefield\.$/i, (m, lire) => {
+    const r = lire("Return target creature card from your graveyard to the battlefield.");
+    const t = r.targets[0];
+    if (!complet(r) || !t?.graveyard) return null;
+    const v = parseInt(m[1]!, 10);
+    return lu(r.effects, [{ ...t, label: `carte de créature de valeur de mana ${v} de ton cimetière`, graveyard: { ...t.graveyard, minManaValue: v, maxManaValue: v } }]);
+  }],
+  // Daretti, Rocketeer Engineer.
+  [/^choose target artifact card in your graveyard\. You may sacrifice an artifact\. If you do, return the chosen card to the battlefield\.$/i, (_m, lire) => {
+    const r = lire("Return target artifact card from your graveyard to the battlefield.");
+    const p = lire("You may sacrifice an artifact. If you do, draw a card.");
+    const payer = p.effects[0];
+    return complet(r) && payer?.type === "mayPayCost" ? lu([payer, ...r.effects.map((e) => ({ ...e, ifPaid: true }) as Effect)], r.targets) : null;
+  }],
+  // Bandit's Talent.
+  [/^draw an additional card for each opponent who has one or fewer cards in hand\.$/i, () => lu([lot({ op: "piocherParAdversaireSansMain" })])],
+  // Caustic Bronco.
+  [/^reveal the top card of your library and put it into your hand\. You lose life equal to that card's mana value if ~ isn't saddled\. Otherwise, each opponent loses that much life\.$/i, () => lu([lot({ op: "reveler1EtPerdre" })])],
+  // Kastral.
+  [/^(?:You may )?put an? (\w+) creature card from your hand or graveyard onto the battlefield with a finality counter on it\.$/i, (m) => lu([lot({ op: "poserDeMainOuCimetiere", sousType: m[1]! })])],
+  // Ashcoat of the Shadow Swarm.
+  [/^you may mill (\w+) cards\. If you do, return up to (\w+) (\w+) creature cards from your graveyard to your hand\.$/i, (m) => {
+    const n = nombre(m[1]!);
+    const max = nombre(m[2]!);
+    return n && max ? lu([lot({ op: "meulerPuisReprendre", n, max, sousType: m[3]! })]) : null;
+  }],
+  // Kinscaer Sentry.
+  [/^you may put a creature card with mana value X or less from your hand onto the battlefield tapped and attacking, where X is the number of attacking creatures you control\.$/i, () => lu([lot({ op: "poserAttaquantSelonAttaquants" })])],
+  // Bringer of the Last Gift.
+  [/^each player sacrifices all other creatures they control\. Then each player returns all creature cards from their graveyard that weren't put there this way to the battlefield\.$/i, () => lu([lot({ op: "sacrifierToutPuisRamener" })])],
+  // Venom, Lethal Protector.
+  [/^you may sacrifice another creature\. If you do, draw X cards, then you may put a permanent card with mana value X or less from your hand onto the battlefield, where X is the sacrificed creature's mana value\.$/i, () => lu([lot({ op: "sacrifierPiocherPoser" })])],
+  // Progenitor Exarch.
+  [/^incubate (\d+) X times\.$/i, (m) => lu([lot({ op: "incuberFois", n: parseInt(m[1]!, 10) })])],
+  // Blood for Bones.
+  [/^Return a creature card from your graveyard to the battlefield, then return another creature card from your graveyard to your hand\.$/i, () => lu([lot({ op: "ramenerPuisReprendre" })])],
+  // Aurora Awakener.
+  [/^(?:Vivid [—-] )?reveal cards from the top of your library until you reveal X permanent cards, where X is the number of colors among permanents you control\. Put any number of those permanent cards onto the battlefield, then put the rest of the revealed cards on the bottom of your library in a random order\.$/i, () => lu([lot({ op: "revelerPermanentsVivid" })])],
+  // Lobelia Sackville-Baggins.
+  [/^exile target creature card from an opponent's graveyard that was put there from the battlefield this turn, then create X Treasure tokens, where X is the exiled card's power\.$/i, () =>
+    lu([lot({ op: "exilerPourTresors", cible: 0 })], [{ label: "carte de créature d'un adversaire morte ce tour", graveyard: { types: ["creature"], whose: "opponent", fromBattlefieldThisTurn: true } }])],
+  // Cloudstone Curio.
+  [/^you may return another permanent you control that shares a permanent type with it to its owner's hand\.$/i, () => lu([lot({ op: "renvoyerMemeType" })])],
+  // Widespread Brutality.
+  [/^(Amass Zombies 2), then the Army you amassed deals damage equal to its power to each non-Army creature\.$/i, (m, lire) => {
+    const r = lire(`${m[1]!}.`);
+    return complet(r) ? lu([...r.effects, lot({ op: "armeeFrappe" })]) : null;
+  }],
+  // Moonmist.
+  [/^Transform all Humans\. (Prevent all combat damage that would be dealt this turn by creatures other than Werewolves and Wolves\.)$/i, (m, lire) => {
+    const r = lire(m[1]!);
+    return complet(r) ? lu([lot({ op: "transformerHumains" }), ...r.effects], r.targets) : null;
+  }],
+  // Fall of Cair Andros : X = les blessures en excès (la quantité de l'événement).
+  [/^amass (\w+?)s? X, where X is that excess damage\.$/i, (m) => lu([{ type: "amass", subtype: m[1]!, count: { q: { eventAmount: true } } }])],
+  // Guilty Conscience.
+  [/^~ deals that much damage to that creature\.$/i, () => lu([{ type: "damage", target: "eventCard", amount: { q: { eventAmount: true } } }])],
   [/^(?:\+ \{\d+\} [—-] )?Return up to (\w+) creature cards with total mana value (\d+) or less from your graveyard to the battlefield\.$/i, (m) => {
     const max = nombre(m[1]!);
     return max ? lu([lot({ op: "ramenerParTotal", max, total: parseInt(m[2]!, 10) })]) : null;

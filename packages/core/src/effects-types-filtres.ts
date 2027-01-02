@@ -3,6 +3,8 @@ import { thresholdOf } from "./effects-filters.js";
 
 
 export interface GraveyardFilter {
+  /** Abiding Grace : « with mana value 1 » : au moins cette valeur (avec `maxManaValue`, la valeur exacte). */
+  minManaValue?: number;
   /** Au moins un de ces types (vide : n'importe quelle carte). */
   types: string[];
   maxManaValue?: number;
